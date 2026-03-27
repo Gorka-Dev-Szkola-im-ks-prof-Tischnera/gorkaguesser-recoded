@@ -1,0 +1,244 @@
+import type { Server as HTTPServer } from 'http'
+import type { Socket as NetSocket } from 'net'
+import type { NextApiResponse } from 'next'
+import { Server as SocketIOServer } from 'socket.io'
+import { prisma } from './prisma'
+import { calculateRoundScore, coinsFromScore, xpFromCoins } from './scoreUtils'
+import { handleLevelUp } from './levelUtils'
+import { ROUNDS_PER_GAME } from './constants'
+
+interface ServerToClientEvents {
+  room_updated: (room: RoomState) => void
+  game_started: (data: { panorama: { id: number; panoramaPath: string }; roundNumber: number; totalRounds: number }) => void
+  round_results: (results: PlayerRoundResult[]) => void
+  game_finished: (results: PlayerFinalResult[]) => void
+  chat_message: (msg: { username: string; text: string; timestamp: number }) => void
+  error: (msg: string) => void
+}
+
+interface ClientToServerEvents {
+  create_room: (data: { username: string }, cb: (roomCode: string) => void) => void
+  join_room: (data: { roomCode: string; username: string }, cb: (ok: boolean, error?: string) => void) => void
+  set_ready: (ready: boolean) => void
+  submit_guess: (data: { guessedX: number; guessedY: number; guessedFloor: number }) => void
+  send_chat: (text: string) => void
+  leave_room: () => void
+}
+
+interface PlayerState {
+  socketId: string
+  userId?: number
+  username: string
+  ready: boolean
+  guess?: { x: number; y: number; floor: number; submittedAt: number }
+  score: number
+}
+
+interface RoomState {
+  code: string
+  players: Omit<PlayerState, 'guess'>[]
+  status: 'lobby' | 'playing' | 'results'
+  currentRound: number
+  totalRounds: number
+}
+
+interface PlayerRoundResult {
+  username: string
+  score: number
+  distance: number | null
+  wrongFloor: boolean
+  totalScore: number
+}
+
+interface PlayerFinalResult {
+  username: string
+  totalScore: number
+  coinsEarned: number
+}
+
+const rooms = new Map<string, {
+  code: string
+  players: Map<string, PlayerState>
+  status: 'lobby' | 'playing' | 'results'
+  currentRound: number
+  panoramaIds: number[]
+  guessTimeout?: ReturnType<typeof setTimeout>
+}>()
+
+function generateRoomCode(): string {
+  return Math.random().toString(36).substring(2, 8).toUpperCase()
+}
+
+function getRoomState(room: NonNullable<ReturnType<typeof rooms.get>>): RoomState {
+  return {
+    code: room.code,
+    players: Array.from(room.players.values()).map(({ guess, ...p }) => p),
+    status: room.status,
+    currentRound: room.currentRound,
+    totalRounds: room.panoramaIds.length,
+  }
+}
+
+let io: SocketIOServer | null = null
+
+export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
+  if (!server) return io
+  if (!io) {
+    io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents>(server, {
+      path: '/api/socket',
+      cors: { origin: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000', methods: ['GET', 'POST'] },
+      pingTimeout: 60000,
+      pingInterval: 25000,
+    })
+
+    io.on('connection', (socket) => {
+      let currentRoomCode: string | null = null
+
+      socket.on('create_room', async (data, cb) => {
+        const panoramas = await prisma.panorama.findMany({ where: { isActive: true } })
+        const selected = panoramas.sort(() => Math.random() - 0.5).slice(0, ROUNDS_PER_GAME)
+        const code = generateRoomCode()
+
+        rooms.set(code, {
+          code,
+          players: new Map([[socket.id, { socketId: socket.id, username: data.username, ready: false, score: 0 }]]),
+          status: 'lobby',
+          currentRound: 0,
+          panoramaIds: selected.map((p) => p.id),
+        })
+
+        currentRoomCode = code
+        socket.join(code)
+        cb(code)
+        io!.to(code).emit('room_updated', getRoomState(rooms.get(code)!))
+      })
+
+      socket.on('join_room', async (data, cb) => {
+        const room = rooms.get(data.roomCode)
+        if (!room) return cb(false, 'Pokój nie istnieje')
+        if (room.status !== 'lobby') return cb(false, 'Gra już trwa')
+        if (room.players.size >= 10) return cb(false, 'Pokój pełny')
+
+        room.players.set(socket.id, { socketId: socket.id, username: data.username, ready: false, score: 0 })
+        currentRoomCode = data.roomCode
+        socket.join(data.roomCode)
+        cb(true)
+        io!.to(data.roomCode).emit('room_updated', getRoomState(room))
+      })
+
+      socket.on('set_ready', (ready) => {
+        if (!currentRoomCode) return
+        const room = rooms.get(currentRoomCode)
+        if (!room || room.status !== 'lobby') return
+        const player = room.players.get(socket.id)
+        if (!player) return
+
+        player.ready = ready
+        io!.to(currentRoomCode).emit('room_updated', getRoomState(room))
+
+        // Start game if all players (≥2) are ready
+        const players = Array.from(room.players.values())
+        if (players.length >= 2 && players.every((p) => p.ready)) {
+          startRound(room, currentRoomCode)
+        }
+      })
+
+      socket.on('submit_guess', async ({ guessedX, guessedY, guessedFloor }) => {
+        if (!currentRoomCode) return
+        const room = rooms.get(currentRoomCode)
+        if (!room || room.status !== 'playing') return
+        const player = room.players.get(socket.id)
+        if (!player || player.guess) return
+
+        player.guess = { x: guessedX, y: guessedFloor, floor: guessedFloor, submittedAt: Date.now() }
+
+        // Check if all players have guessed
+        const allGuessed = Array.from(room.players.values()).every((p) => p.guess)
+        if (allGuessed) {
+          clearTimeout(room.guessTimeout)
+          await resolveRound(room, currentRoomCode)
+        }
+      })
+
+      socket.on('send_chat', (text) => {
+        if (!currentRoomCode) return
+        const room = rooms.get(currentRoomCode)
+        const player = room?.players.get(socket.id)
+        if (!player) return
+        // Basic filter
+        const safe = text.slice(0, 200).replace(/[<>]/g, '')
+        io!.to(currentRoomCode).emit('chat_message', { username: player.username, text: safe, timestamp: Date.now() })
+      })
+
+      socket.on('leave_room', () => cleanupPlayer(socket.id, currentRoomCode))
+      socket.on('disconnect', () => cleanupPlayer(socket.id, currentRoomCode))
+    })
+  }
+  return io
+}
+
+function startRound(room: NonNullable<ReturnType<typeof rooms.get>>, code: string) {
+  room.currentRound++
+  room.status = 'playing'
+
+  // Reset guesses
+  room.players.forEach((p) => { p.guess = undefined })
+
+  const panoramaId = room.panoramaIds[room.currentRound - 1]
+  prisma.panorama.findUnique({ where: { id: panoramaId } }).then((panorama) => {
+    if (!panorama) return
+    io!.to(code).emit('game_started', {
+      panorama: { id: panorama.id, panoramaPath: panorama.panoramaPath },
+      roundNumber: room.currentRound,
+      totalRounds: room.panoramaIds.length,
+    })
+  })
+
+  // 60s timeout
+  room.guessTimeout = setTimeout(() => resolveRound(room, code), 60_000)
+}
+
+async function resolveRound(room: NonNullable<ReturnType<typeof rooms.get>>, code: string) {
+  const panorama = await prisma.panorama.findUnique({ where: { id: room.panoramaIds[room.currentRound - 1] } })
+  if (!panorama) return
+
+  const results: PlayerRoundResult[] = []
+  room.players.forEach((player) => {
+    if (player.guess) {
+      const { score, distance, wrongFloor } = calculateRoundScore(
+        player.guess.floor, player.guess.x, player.guess.y,
+        panorama.floor, panorama.x, panorama.y,
+      )
+      player.score += score
+      results.push({ username: player.username, score, distance: distance === Infinity ? null : Math.round(distance), wrongFloor, totalScore: player.score })
+    } else {
+      results.push({ username: player.username, score: 0, distance: null, wrongFloor: false, totalScore: player.score })
+    }
+  })
+
+  io!.to(code).emit('round_results', results)
+  room.status = 'results'
+
+  if (room.currentRound >= room.panoramaIds.length) {
+    // Game over
+    const final: PlayerFinalResult[] = Array.from(room.players.values()).map((p) => ({
+      username: p.username,
+      totalScore: p.score,
+      coinsEarned: coinsFromScore(p.score),
+    }))
+    io!.to(code).emit('game_finished', final)
+    setTimeout(() => rooms.delete(code), 60_000)
+  } else {
+    // Next round after 5s
+    setTimeout(() => startRound(room, code), 5000)
+  }
+}
+
+function cleanupPlayer(socketId: string, code: string | null) {
+  if (!code) return
+  const room = rooms.get(code)
+  if (!room) return
+  room.players.delete(socketId)
+  if (room.players.size === 0) rooms.delete(code)
+  else io?.to(code).emit('room_updated', getRoomState(room))
+}

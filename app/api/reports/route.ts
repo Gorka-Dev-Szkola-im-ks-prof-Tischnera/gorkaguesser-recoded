@@ -1,0 +1,69 @@
+import { NextResponse } from 'next/server'
+import { auth } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
+
+export async function GET() {
+  const session = await auth()
+  if (!session?.user.isAdmin && !session?.user.isModerator) {
+    return NextResponse.json({ error: 'Brak dostępu' }, { status: 403 })
+  }
+
+  const reports = await prisma.report.findMany({
+    orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+    include: {
+      reporter: {
+        select: {
+          id: true,
+          username: true,
+          reportsMade: { select: { status: true } },
+        },
+      },
+      reported: {
+        select: { id: true, username: true, warnCount: true, isBanned: true },
+      },
+      reviewedBy: { select: { username: true } },
+    },
+  })
+
+  const data = reports.map((r) => ({
+    ...r,
+    reporter: {
+      id: r.reporter.id,
+      username: r.reporter.username,
+      goodReports: r.reporter.reportsMade.filter((x) => x.status === 'valid').length,
+      badReports: r.reporter.reportsMade.filter((x) => x.status === 'false').length,
+    },
+  }))
+
+  return NextResponse.json(data)
+}
+
+export async function POST(req: Request) {
+  const session = await auth()
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { reportedId, reason, details } = await req.json()
+
+  const VALID_REASONS = ['spam', 'offensive_username', 'cheating', 'harassment', 'other']
+  if (!reportedId || !VALID_REASONS.includes(reason)) {
+    return NextResponse.json({ error: 'Nieprawidłowe dane' }, { status: 400 })
+  }
+
+  const reporterId = parseInt(session.user.id)
+  if (reporterId === reportedId) {
+    return NextResponse.json({ error: 'Nie możesz zgłosić siebie' }, { status: 400 })
+  }
+
+  const existing = await prisma.report.findFirst({
+    where: { reporterId, reportedId, status: 'pending' },
+  })
+  if (existing) {
+    return NextResponse.json({ error: 'Masz już oczekujące zgłoszenie na tego użytkownika' }, { status: 409 })
+  }
+
+  const report = await prisma.report.create({
+    data: { reporterId, reportedId, reason, details: details ?? null },
+  })
+
+  return NextResponse.json({ id: report.id })
+}

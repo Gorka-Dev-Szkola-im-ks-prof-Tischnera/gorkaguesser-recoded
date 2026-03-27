@@ -1,0 +1,108 @@
+import { NextResponse } from 'next/server'
+import { z } from 'zod'
+import { auth } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
+import { calculateRoundScore } from '@/lib/scoreUtils'
+
+const schema = z.object({
+  sessionId: z.number().int().positive(),
+  roundNumber: z.number().int().min(1).max(10),
+  guessedX: z.number().finite(),
+  guessedY: z.number().finite(),
+  guessedFloor: z.number().int().min(1).max(4),
+  timeTakenMs: z.number().int().nonnegative().optional(),
+})
+
+export async function POST(request: Request) {
+  const session = await auth()
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  try {
+    const body = await request.json()
+    const parsed = schema.safeParse(body)
+    if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
+
+    const { sessionId, roundNumber, guessedX, guessedY, guessedFloor, timeTakenMs } = parsed.data
+
+    // Load game session and verify ownership
+    const gameSession = await prisma.gameSession.findUnique({
+      where: { id: sessionId },
+      include: { rounds: true },
+    })
+
+    if (!gameSession || gameSession.userId !== parseInt(session.user.id)) {
+      return NextResponse.json({ error: 'Session not found' }, { status: 404 })
+    }
+    if (gameSession.status !== 'active') {
+      return NextResponse.json({ error: 'Session already completed' }, { status: 409 })
+    }
+
+    // Check this round hasn't already been answered
+    const existingRound = gameSession.rounds.find((r) => r.roundNumber === roundNumber)
+    if (existingRound) {
+      return NextResponse.json({ error: 'Round already submitted' }, { status: 409 })
+    }
+
+    // Get the panorama for this round (server-side — client never has coordinates)
+    const panoramaIds: number[] = JSON.parse(gameSession.panoramaIds)
+    const panoramaId = panoramaIds[roundNumber - 1]
+    if (!panoramaId) {
+      return NextResponse.json({ error: 'Invalid round number' }, { status: 400 })
+    }
+
+    const panorama = await prisma.panorama.findUnique({ where: { id: panoramaId } })
+    if (!panorama) return NextResponse.json({ error: 'Panorama not found' }, { status: 404 })
+
+    // Compute score server-side
+    const { score, distance, wrongFloor } = calculateRoundScore(
+      guessedFloor,
+      guessedX,
+      guessedY,
+      panorama.floor,
+      panorama.x,
+      panorama.y,
+    )
+
+    // Persist round
+    await prisma.gameRound.create({
+      data: {
+        sessionId,
+        panoramaId,
+        roundNumber,
+        guessedX,
+        guessedY,
+        guessedFloor,
+        score,
+        distance: distance === Infinity ? null : distance,
+        wrongFloor,
+        timeTakenMs: timeTakenMs ?? null,
+      },
+    })
+
+    const isLastRound = roundNumber === panoramaIds.length
+
+    // Get the next panorama path (without coordinates) if not last round
+    let nextPanorama: { id: number; panoramaPath: string; roundNumber: number } | null = null
+    if (!isLastRound) {
+      const nextId = panoramaIds[roundNumber]
+      const next = await prisma.panorama.findUnique({ where: { id: nextId } })
+      if (next) {
+        nextPanorama = { id: next.id, panoramaPath: next.panoramaPath, roundNumber: roundNumber + 1 }
+      }
+    }
+
+    return NextResponse.json({
+      score,
+      distance: distance === Infinity ? null : Math.round(distance),
+      wrongFloor,
+      correctX: panorama.x,
+      correctY: panorama.y,
+      correctFloor: panorama.floor,
+      correctName: panorama.name,
+      isLastRound,
+      nextPanorama,
+    })
+  } catch {
+    return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
+  }
+}

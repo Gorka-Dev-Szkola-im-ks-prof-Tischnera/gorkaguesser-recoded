@@ -1,0 +1,30 @@
+import type { NextAuthConfig } from 'next-auth'
+
+export const authConfig = {
+  providers: [],
+  callbacks: {
+    jwt({ token, user }) {
+      if (user) {
+        token.id = user.id
+        token.isAdmin = (user as { isAdmin?: boolean }).isAdmin ?? false
+        token.isModerator = (user as { isModerator?: boolean }).isModerator ?? false
+        token.isBanned = (user as { isBanned?: boolean }).isBanned ?? false
+      }
+      return token
+    },
+    session({ session, token }) {
+      if (session.user) {
+        session.user.id = token.id as string
+        session.user.isAdmin = token.isAdmin as boolean
+        session.user.isModerator = token.isModerator as boolean
+        session.user.isBanned = token.isBanned as boolean
+      }
+      return session
+    },
+  },
+  pages: {
+    signIn: '/login',
+  },
+  session: { strategy: 'jwt' },
+  trustHost: true,
+} satisfies NextAuthConfig

@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id             Int             @id @default(autoincrement())
+  username       String          @unique
+  email          String          @unique
+  passwordHash   String
+  bio            String          @default("")
+  instagram      String          @default("")
+  discord        String          @default("")
+  avatarUrl      String?
+  bannerUrl      String?
+  coins          Int             @default(0)
+  gems           Int             @default(0)
+  totalScore     Int             @default(0)
+  level          Int             @default(1)
+  experience     Int             @default(0)
+  gamesPlayed    Int             @default(0)
+  wins           Int             @default(0)
+  versusWins     Int             @default(0)
+  isAdmin        Boolean         @default(false)
+  isModerator    Boolean         @default(false)
+  warnCount      Int             @default(0)
+  isBanned       Boolean         @default(false)
+  banReason      String?
+  lastDailyClaimedAt  DateTime?
+  dailyStreak    Int             @default(0)
+  lastWeeklyClaimedAt DateTime?
+  createdAt      DateTime        @default(now())
+  sessions       GameSession[]
+  inventory      UserInventory[]
+  claimedRewards ClaimedReward[]
+  uploadedPanoramas Panorama[]   @relation("PanoramaUploader")
+  reviewedPanoramas Panorama[]   @relation("PanoramaReviewer")
+  notifications  Notification[]
+  reportsMade    Report[]        @relation("ReportsMade")
+  reportsReceived Report[]       @relation("ReportsReceived")
+  reportsReviewed Report[]       @relation("ReportsReviewed")
+  announcements  Announcement[]
+  friendRequestsSent     Friendship[] @relation("FriendRequester")
+  friendRequestsReceived Friendship[] @relation("FriendAddressee")
+  wishlist               WishlistItem[]
+}
+
+model Panorama {
+  id           Int         @id @default(autoincrement())
+  name         String
+  floor        Int
+  x            Float
+  y            Float
+  panoramaPath String
+  isActive     Boolean     @default(false)
+  status       String      @default("pending")
+  notes           String?
+  rejectionReason String?
+  uploadedById Int?
+  uploadedBy   User?       @relation("PanoramaUploader", fields: [uploadedById], references: [id])
+  reviewedById Int?
+  reviewedBy   User?       @relation("PanoramaReviewer", fields: [reviewedById], references: [id])
+  reviewedAt   DateTime?
+  createdAt    DateTime    @default(now())
+  rounds       GameRound[]
+}
+
+model GameSession {
+  id          Int         @id @default(autoincrement())
+  userId      Int
+  user        User        @relation(fields: [userId], references: [id])
+  mode        String      @default("solo")
+  status      String      @default("active")
+  totalScore  Int         @default(0)
+  coinsEarned Int         @default(0)
+  xpEarned    Int         @default(0)
+  roundCount  Int         @default(0)
+  panoramaIds String      @default("[]")
+  createdAt   DateTime    @default(now())
+  completedAt DateTime?
+  rounds      GameRound[]
+}
+
+model GameRound {
+  id           Int         @id @default(autoincrement())
+  sessionId    Int
+  session      GameSession @relation(fields: [sessionId], references: [id])
+  panoramaId   Int
+  panorama     Panorama    @relation(fields: [panoramaId], references: [id])
+  roundNumber  Int
+  guessedX     Float?
+  guessedY     Float?
+  guessedFloor Int?
+  score        Int         @default(0)
+  distance     Float?
+  wrongFloor   Boolean     @default(false)
+  timeTakenMs  Int?
+  completedAt  DateTime    @default(now())
+}
+
+model ShopItem {
+  id            Int             @id @default(autoincrement())
+  name          String
+  description   String
+  icon          String          @default("📦")
+  category      String
+  price         Int
+  currency      String
+  onSale        Boolean         @default(false)
+  salePercent   Int             @default(0)
+  originalPrice Int?
+  stock         Int             @default(-1)
+  isActive      Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  inventory     UserInventory[]
+  wishlistedBy  WishlistItem[]
+}
+
+model UserInventory {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id])
+  itemId      Int
+  item        ShopItem @relation(fields: [itemId], references: [id])
+  purchasedAt DateTime @default(now())
+
+  @@unique([userId, itemId])
+}
+
+model LevelReward {
+  id            Int             @id @default(autoincrement())
+  name          String
+  description   String
+  icon          String          @default("🎁")
+  requiredLevel Int
+  rewardType    String
+  rewardValue   Int
+  isActive      Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  claimed       ClaimedReward[]
+}
+
+model ClaimedReward {
+  id        Int         @id @default(autoincrement())
+  userId    Int
+  user      User        @relation(fields: [userId], references: [id])
+  rewardId  Int
+  reward    LevelReward @relation(fields: [rewardId], references: [id])
+  claimedAt DateTime    @default(now())
+
+  @@unique([userId, rewardId])
+}
+
+model Report {
+  id           Int       @id @default(autoincrement())
+  reporterId   Int
+  reporter     User      @relation("ReportsMade",     fields: [reporterId],   references: [id])
+  reportedId   Int
+  reported     User      @relation("ReportsReceived", fields: [reportedId],   references: [id])
+  reason       String
+  details      String?
+  status       String    @default("pending")
+  reviewedById Int?
+  reviewedBy   User?     @relation("ReportsReviewed", fields: [reviewedById], references: [id])
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  type      String
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Announcement {
+  id        Int      @id @default(autoincrement())
+  authorId  Int
+  author    User     @relation(fields: [authorId], references: [id])
+  title     String
+  body      String
+  createdAt DateTime @default(now())
+}
+
+model Friendship {
+  id          Int      @id @default(autoincrement())
+  requesterId Int
+  requester   User     @relation("FriendRequester", fields: [requesterId], references: [id])
+  addresseeId Int
+  addressee   User     @relation("FriendAddressee", fields: [addresseeId], references: [id])
+  status      String   @default("pending")
+  createdAt   DateTime @default(now())
+  @@unique([requesterId, addresseeId])
+}
+
+model WishlistItem {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  itemId    Int
+  item      ShopItem @relation(fields: [itemId], references: [id])
+  createdAt DateTime @default(now())
+  @@unique([userId, itemId])
+}

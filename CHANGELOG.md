@@ -1,0 +1,52 @@
+# Changelog
+
+## [1.0.0] — 2026-03-25 (Rewrite)
+
+### Added
+- Full rewrite from Create React App + Express.js to Next.js 16 (App Router) + TypeScript
+- Server-authoritative game engine: scores computed server-side, panorama coordinates never sent to client until after guess is submitted
+- Multi-floor floor plan map with graceful fallback when floor image is missing
+- Full spherical 360° panorama viewer (`@photo-sphere-viewer/core`) with touch support, replacing the broken Three.js implementation that had vertical rotation locked
+- Real-time Versus multiplayer mode via Socket.io with 60-second guess timeout, room code sharing, and in-room chat
+- Per-round game storage (`GameRound` model) enabling full score audit trail and per-panorama difficulty stats
+- Admin panel with drag-and-drop panorama coordinate picker (click on floor plan to set x/y)
+- Shop system with coin/gem purchases and sale pricing
+- Level rewards system with claimable milestone rewards
+- Leaderboard with four sort modes (level, score, coins, games)
+- Profile page with avatar upload, bio, and social links
+- HTTP-only session cookies via NextAuth v5 (replacing JWT in localStorage)
+- Zod input validation on all API routes
+- Prisma 7 + SQLite for type-safe database access with proper migrations
+- `turbopack.root` config to silence workspace root warning
+
+### Changed
+- Auth: JWT in localStorage → HTTP-only NextAuth session cookie
+- Score: client-side `calculateScore()` → `POST /api/game/guess` server computation
+- Panorama viewer: custom Three.js sphere (vertical rotation locked) → `@photo-sphere-viewer/core` (full spherical)
+- Database: raw SQLite3 callbacks → Prisma ORM with type-safe queries
+- Frontend: CRA (deprecated) → Next.js 16 with Turbopack
+- Styling: inline style objects → Tailwind CSS v4 + shadcn/ui components
+- CORS: wildcard `cors()` → restricted to `NEXT_PUBLIC_APP_URL`
+- Game flow: client-picks-panorama → server-picks-panorama (session-scoped)
+
+### Fixed
+- CV-1: Client-side score manipulation — scores now computed server-side
+- CV-2: CORS wildcard — restricted to configured `NEXT_PUBLIC_APP_URL`
+- CV-3: Unauthenticated Socket.io — versus rooms now use NextAuth session username
+- CV-4: Password reset token logged — password change route uses bcrypt compare only, no tokens logged
+- MA-1: Vertical panorama rotation disabled — replaced viewer entirely
+- MA-2: Non-server-authoritative game state — server owns panorama selection and coordinates
+- MA-3: No frontend route protection — `proxy.ts` redirects unauthenticated users
+- MA-5: No per-round game storage — `GameRound` records every guess with coordinates, distance, score, and timing
+- MI-2: Duplicate `experience`/`xp` columns — single `experience` field in new schema
+- MI-3: Missing floor plan images — floor tabs hidden gracefully when image fails to load
+- MI-5: No error boundaries — `proxy.ts` handles auth at the edge; component-level error handling via Next.js conventions
+- MI-10: No loading state for panorama — Photo Sphere Viewer includes built-in loader spinner
+
+### Removed
+- `react-scripts` (CRA) — replaced by Next.js
+- Raw SQLite3 callback-style queries
+- JWT in localStorage
+- Client-side score/distance calculation (`calculateScore`, `calculateDistance` in `Game.js`)
+- `xp` column (merged with `experience`)
+- Inline CSS style objects

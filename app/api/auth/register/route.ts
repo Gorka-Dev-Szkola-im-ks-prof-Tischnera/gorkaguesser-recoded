@@ -1,0 +1,42 @@
+import { NextResponse } from 'next/server'
+import bcrypt from 'bcryptjs'
+import { z } from 'zod'
+import { prisma } from '@/lib/prisma'
+
+const schema = z.object({
+  username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/, 'Tylko litery, cyfry i _'),
+  email: z.email('Nieprawidłowy email'),
+  password: z.string().min(6, 'Hasło musi mieć min. 6 znaków'),
+})
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json()
+    const parsed = schema.safeParse(body)
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
+    }
+
+    const { username, email, password } = parsed.data
+
+    const exists = await prisma.user.findFirst({
+      where: { OR: [{ username }, { email }] },
+    })
+    if (exists) {
+      return NextResponse.json(
+        { error: exists.username === username ? 'Nazwa użytkownika zajęta' : 'Email już używany' },
+        { status: 409 },
+      )
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12)
+    const user = await prisma.user.create({
+      data: { username, email, passwordHash },
+      select: { id: true, username: true, email: true },
+    })
+
+    return NextResponse.json({ user }, { status: 201 })
+  } catch {
+    return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
+  }
+}

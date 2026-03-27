@@ -1,0 +1,41 @@
+import { NextResponse } from 'next/server'
+import { auth } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
+import { MAX_AVATAR_SIZE_BYTES, ALLOWED_IMAGE_TYPES } from '@/lib/constants'
+import { writeFile, mkdir } from 'fs/promises'
+import path from 'path'
+
+export async function POST(request: Request) {
+  const session = await auth()
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  try {
+    const formData = await request.formData()
+    const file = formData.get('avatar') as File | null
+
+    if (!file) return NextResponse.json({ error: 'Brak pliku' }, { status: 400 })
+    if (file.size > MAX_AVATAR_SIZE_BYTES) return NextResponse.json({ error: 'Plik za duży (max 5MB)' }, { status: 400 })
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      return NextResponse.json({ error: 'Nieobsługiwany format (JPG, PNG, GIF, WebP)' }, { status: 400 })
+    }
+
+    const bytes = await file.arrayBuffer()
+    const buffer = Buffer.from(bytes)
+
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
+    const filename = `avatar-${session.user.id}-${Date.now()}.${ext}`
+    const uploadsDir = path.join(process.cwd(), 'public', 'avatars')
+    await mkdir(uploadsDir, { recursive: true })
+    await writeFile(path.join(uploadsDir, filename), buffer)
+
+    const avatarUrl = `/avatars/${filename}`
+    await prisma.user.update({
+      where: { id: parseInt(session.user.id) },
+      data: { avatarUrl },
+    })
+
+    return NextResponse.json({ avatarUrl })
+  } catch {
+    return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
+  }
+}

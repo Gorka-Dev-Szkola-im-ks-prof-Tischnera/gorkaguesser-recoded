@@ -1,0 +1,139 @@
+import { create } from 'zustand'
+import { ROUNDS_PER_GAME } from '@/lib/constants'
+
+export interface RoundResult {
+  roundNumber: number
+  score: number
+  distance: number | null
+  wrongFloor: boolean
+  correctX: number
+  correctY: number
+  correctFloor: number
+  correctName: string
+  guessedX: number
+  guessedY: number
+  guessedFloor: number
+}
+
+export interface PanoramaInfo {
+  id: number
+  panoramaPath: string
+  roundNumber: number
+}
+
+type GamePhase = 'idle' | 'loading' | 'playing' | 'round-result' | 'finished'
+
+interface GameStore {
+  sessionId: number | null
+  totalRounds: number
+  currentRound: number
+  totalScore: number
+  rounds: RoundResult[]
+  currentPanorama: PanoramaInfo | null
+  phase: GamePhase
+  coinsEarned: number
+  xpEarned: number
+  newLevel: number
+  levelsGained: number
+  roundStartTime: number | null
+
+  startGame: () => Promise<void>
+  submitGuess: (guessedX: number, guessedY: number, guessedFloor: number) => Promise<void>
+  advanceRound: () => void
+  finishGame: () => Promise<void>
+  reset: () => void
+}
+
+const initialState = {
+  sessionId: null,
+  totalRounds: ROUNDS_PER_GAME,
+  currentRound: 1,
+  totalScore: 0,
+  rounds: [],
+  currentPanorama: null,
+  phase: 'idle' as GamePhase,
+  coinsEarned: 0,
+  xpEarned: 0,
+  newLevel: 1,
+  levelsGained: 0,
+  roundStartTime: null,
+}
+
+export const useGameStore = create<GameStore>((set, get) => ({
+  ...initialState,
+
+  startGame: async () => {
+    set({ phase: 'loading' })
+    try {
+      const res = await fetch('/api/game/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'solo' }) })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error)
+      set({
+        sessionId: data.sessionId,
+        totalRounds: data.totalRounds,
+        currentPanorama: data.firstPanorama,
+        phase: 'playing',
+        rounds: [],
+        totalScore: 0,
+        currentRound: 1,
+        roundStartTime: Date.now(),
+      })
+    } catch {
+      set({ phase: 'idle' })
+    }
+  },
+
+  submitGuess: async (guessedX, guessedY, guessedFloor) => {
+    const { sessionId, currentRound, roundStartTime } = get()
+    if (!sessionId) return
+    const timeTakenMs = roundStartTime ? Date.now() - roundStartTime : undefined
+
+    const res = await fetch('/api/game/guess', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId, roundNumber: currentRound, guessedX, guessedY, guessedFloor, timeTakenMs }),
+    })
+    const data = await res.json()
+    if (!res.ok) return
+
+    const result: RoundResult = {
+      roundNumber: currentRound,
+      score: data.score,
+      distance: data.distance,
+      wrongFloor: data.wrongFloor,
+      correctX: data.correctX,
+      correctY: data.correctY,
+      correctFloor: data.correctFloor,
+      correctName: data.correctName,
+      guessedX,
+      guessedY,
+      guessedFloor,
+    }
+
+    set((s) => ({
+      rounds: [...s.rounds, result],
+      totalScore: s.totalScore + data.score,
+      phase: 'round-result',
+      currentPanorama: data.isLastRound ? s.currentPanorama : (data.nextPanorama ?? s.currentPanorama),
+    }))
+
+    if (data.isLastRound) {
+      await get().finishGame()
+    }
+  },
+
+  advanceRound: () => {
+    set((s) => ({ currentRound: s.currentRound + 1, phase: 'playing', roundStartTime: Date.now() }))
+  },
+
+  finishGame: async () => {
+    const { sessionId } = get()
+    if (!sessionId) return
+    const res = await fetch('/api/game/finish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId }) })
+    const data = await res.json()
+    if (!res.ok) return
+    set({ phase: 'finished', coinsEarned: data.coinsEarned, xpEarned: data.xpEarned, newLevel: data.newLevel, levelsGained: data.levelsGained })
+  },
+
+  reset: () => set(initialState),
+}))

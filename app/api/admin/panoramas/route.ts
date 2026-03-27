@@ -1,0 +1,70 @@
+import { NextResponse } from 'next/server'
+import { z } from 'zod'
+import { auth } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
+import { writeFile, mkdir } from 'fs/promises'
+import path from 'path'
+
+async function requireAdmin() {
+  const session = await auth()
+  if (!session?.user.isAdmin) return null
+  return session
+}
+
+export async function GET() {
+  if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+
+  try {
+    const panoramas = await prisma.panorama.findMany({ orderBy: { createdAt: 'desc' } })
+    return NextResponse.json(panoramas)
+  } catch {
+    return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
+  }
+}
+
+const createSchema = z.object({
+  name: z.string().min(1).max(100),
+  floor: z.number().int().min(1).max(4),
+  x: z.number().finite(),
+  y: z.number().finite(),
+})
+
+export async function POST(request: Request) {
+  const session = await requireAdmin()
+  if (!session) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+
+  try {
+    const formData = await request.formData()
+    const file = formData.get('panorama') as File | null
+    const metaRaw = formData.get('meta') as string | null
+
+    if (!file || !metaRaw) return NextResponse.json({ error: 'Brak pliku lub metadanych' }, { status: 400 })
+
+    const meta = createSchema.safeParse(JSON.parse(metaRaw))
+    if (!meta.success) return NextResponse.json({ error: meta.error.issues[0].message }, { status: 400 })
+
+    const bytes = await file.arrayBuffer()
+    const buffer = Buffer.from(bytes)
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
+    const filename = `panorama-${Date.now()}.${ext}`
+    const dir = path.join(process.cwd(), 'public', 'panoramas')
+    await mkdir(dir, { recursive: true })
+    await writeFile(path.join(dir, filename), buffer)
+
+    const uploaderId = parseInt(session.user.id)
+    const panorama = await prisma.panorama.create({
+      data: {
+        ...meta.data,
+        panoramaPath: `/panoramas/${filename}`,
+        status: 'approved',
+        isActive: true,
+        uploadedById: uploaderId,
+        reviewedById: uploaderId,
+        reviewedAt: new Date(),
+      },
+    })
+    return NextResponse.json(panorama, { status: 201 })
+  } catch {
+    return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
+  }
+}

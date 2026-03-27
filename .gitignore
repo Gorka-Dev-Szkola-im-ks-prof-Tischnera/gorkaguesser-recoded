@@ -39,3 +39,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/lib/generated/prisma
+
+# Prisma SQLite database
+/prisma/*.db
+/prisma/*.db-journal
+
+# User-uploaded content
+/public/avatars/
+/public/banners/

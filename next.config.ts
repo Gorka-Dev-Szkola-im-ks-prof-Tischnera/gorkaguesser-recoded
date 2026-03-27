@@ -1,7 +1,13 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  /* config options here */
-};
+  serverExternalPackages: ['better-sqlite3', '@prisma/adapter-better-sqlite3'],
+  experimental: {
+    serverComponentsHmrCache: true,
+  },
+  turbopack: {
+    root: __dirname,
+  },
+}
 
-export default nextConfig;
+export default nextConfig

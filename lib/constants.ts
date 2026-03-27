@@ -1,0 +1,11 @@
+export const ROUNDS_PER_GAME = 5
+export const MAX_ROUND_SCORE = 500
+export const MAX_SCORE_DISTANCE_PX = 500
+export const COINS_PER_SCORE_POINT = 0.1
+export const XP_PER_COIN = 0.5
+export const XP_BASE = 100
+export const XP_MULTIPLIER = 1.5
+export const MAX_AVATAR_SIZE_BYTES = 5 * 1024 * 1024
+export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+export const FLOORS = [1, 2, 3, 4] as const
+export type Floor = (typeof FLOORS)[number]

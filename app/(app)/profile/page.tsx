@@ -1,0 +1,671 @@
+'use client'
+
+import { useEffect, useState, useRef, useCallback } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+import {
+  Loader2, Camera, Save, Lock, ChevronDown, ChevronUp,
+  Link2, MessageSquare, Trophy, Gamepad2, Star, TrendingUp, LogOut,
+  Gift, X, UserCheck, UserX, Check, Plus,
+} from 'lucide-react'
+import { Progress } from '@/components/ui/progress'
+import { signOut } from 'next-auth/react'
+import UploadConsentModal from '@/components/UploadConsentModal'
+
+interface Profile {
+  id: number
+  username: string
+  email: string
+  bio: string
+  instagram: string
+  discord: string
+  avatarUrl: string | null
+  bannerUrl: string | null
+  coins: number
+  gems: number
+  totalScore: number
+  level: number
+  experience: number
+  gamesPlayed: number
+  wins: number
+  versusWins: number
+  xpProgress: { current: number; needed: number; pct: number }
+}
+
+interface ShopItem { id: number; name: string; icon: string; price: number; currency: string }
+interface Friend { id: number; username: string; avatarUrl: string | null; level: number }
+interface PendingFriend extends Friend { friendshipId: number }
+
+export default function ProfilePage() {
+  const router = useRouter()
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [changingPw, setChangingPw] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
+  const [pwOpen, setPwOpen] = useState(false)
+  const avatarInputRef = useRef<HTMLInputElement>(null)
+  const bannerInputRef = useRef<HTMLInputElement>(null)
+
+  // Upload consent modal
+  const [showConsent, setShowConsent] = useState(false)
+  const pendingUploadRef = useRef<'avatar' | 'banner' | null>(null)
+
+  // Wishlist
+  const [wishlist, setWishlist] = useState<ShopItem[]>([])
+  const [showShopPicker, setShowShopPicker] = useState(false)
+  const [shopItems, setShopItems] = useState<ShopItem[]>([])
+
+  // Friends
+  const [friends, setFriends] = useState<Friend[]>([])
+  const [pendingIncoming, setPendingIncoming] = useState<PendingFriend[]>([])
+
+  const fetchWishlist = useCallback(async () => {
+    const res = await fetch('/api/wishlist')
+    if (res.ok) setWishlist(await res.json())
+  }, [])
+
+  const fetchFriends = useCallback(async () => {
+    const res = await fetch('/api/friends')
+    if (res.ok) {
+      const d = await res.json()
+      setFriends(d.friends)
+      setPendingIncoming(d.pendingIncoming)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetch('/api/profile').then((r) => r.json()).then(setProfile)
+    fetchWishlist()
+    fetchFriends()
+  }, [fetchWishlist, fetchFriends])
+
+  async function handleSaveProfile(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const data = new FormData(e.currentTarget)
+    setSaving(true)
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bio: data.get('bio'),
+          instagram: data.get('instagram'),
+          discord: data.get('discord'),
+        }),
+      })
+      if (res.ok) {
+        toast.success('Profil zaktualizowany')
+        fetch('/api/profile').then((r) => r.json()).then(setProfile)
+        setEditOpen(false)
+      } else {
+        const j = await res.json()
+        toast.error(j.error)
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function triggerUpload(type: 'avatar' | 'banner') {
+    if (typeof window !== 'undefined' && localStorage.getItem('uploadConsent') === '1') {
+      type === 'avatar' ? avatarInputRef.current?.click() : bannerInputRef.current?.click()
+    } else {
+      pendingUploadRef.current = type
+      setShowConsent(true)
+    }
+  }
+
+  function handleConsentAccepted() {
+    setShowConsent(false)
+    const type = pendingUploadRef.current
+    pendingUploadRef.current = null
+    if (type === 'avatar') avatarInputRef.current?.click()
+    else if (type === 'banner') bannerInputRef.current?.click()
+  }
+
+  async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const fd = new FormData()
+    fd.append('avatar', file)
+    const res = await fetch('/api/profile/avatar', { method: 'POST', body: fd })
+    const j = await res.json()
+    if (res.ok) {
+      toast.success('Avatar zaktualizowany')
+      setProfile((p) => p ? { ...p, avatarUrl: j.avatarUrl } : p)
+      router.refresh()
+    } else {
+      toast.error(j.error)
+    }
+  }
+
+  async function handleBannerChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const fd = new FormData()
+    fd.append('banner', file)
+    const res = await fetch('/api/profile/banner', { method: 'POST', body: fd })
+    const j = await res.json()
+    if (res.ok) {
+      toast.success('Baner zaktualizowany')
+      setProfile((p) => p ? { ...p, bannerUrl: j.bannerUrl } : p)
+    } else {
+      toast.error(j.error)
+    }
+  }
+
+  async function removeWishlistItem(itemId: number) {
+    await fetch(`/api/wishlist/${itemId}`, { method: 'DELETE' })
+    setWishlist((prev) => prev.filter((i) => i.id !== itemId))
+  }
+
+  async function addToWishlist(itemId: number) {
+    const res = await fetch(`/api/wishlist/${itemId}`, { method: 'POST' })
+    if (res.ok) {
+      toast.success('Dodano do listy życzeń')
+      fetchWishlist()
+      setShowShopPicker(false)
+    } else {
+      const j = await res.json()
+      toast.error(j.error)
+    }
+  }
+
+  async function openShopPicker() {
+    const res = await fetch('/api/shop')
+    if (res.ok) {
+      const items = await res.json()
+      const wishlistIds = new Set(wishlist.map((w) => w.id))
+      setShopItems(items.filter((i: ShopItem) => !wishlistIds.has(i.id)))
+    }
+    setShowShopPicker(true)
+  }
+
+  async function respondFriendRequest(userId: number, action: 'accept' | 'reject') {
+    const res = await fetch(`/api/friends/${userId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action }),
+    })
+    if (res.ok) {
+      toast.success(action === 'accept' ? 'Zaakceptowano zaproszenie!' : 'Odrzucono zaproszenie')
+      fetchFriends()
+    }
+  }
+
+  async function handleChangePassword(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const data = new FormData(e.currentTarget)
+    if (data.get('newPw') !== data.get('confirmPw')) {
+      toast.error('Hasła nie są identyczne')
+      return
+    }
+    setChangingPw(true)
+    try {
+      const res = await fetch('/api/profile/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: data.get('currentPw'),
+          newPassword: data.get('newPw'),
+        }),
+      })
+      const j = await res.json()
+      if (res.ok) {
+        toast.success('Hasło zmienione')
+        setPwOpen(false)
+        ;(e.target as HTMLFormElement).reset()
+      } else {
+        toast.error(j.error)
+      }
+    } finally {
+      setChangingPw(false)
+    }
+  }
+
+  if (!profile) {
+    return (
+      <div className="flex justify-center py-20">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
+      </div>
+    )
+  }
+
+  const xp = profile.xpProgress
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-8 space-y-6">
+
+      {/* ── BANNER + AVATAR ── */}
+      <div className="relative mb-14">
+        {/* Banner */}
+        <div className="relative h-40 rounded-2xl overflow-hidden group/banner">
+          {profile.bannerUrl ? (
+            <Image src={profile.bannerUrl} alt="" fill className="object-cover" unoptimized />
+          ) : (
+            <div className="absolute inset-0 bg-gradient-to-r from-indigo-900/80 via-slate-900 to-violet-900/60" />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-r from-indigo-950/70 to-transparent" />
+          {/* Banner upload button */}
+          <button
+            onClick={() => triggerUpload('banner')}
+            className="absolute top-3 right-3 flex items-center gap-1.5 bg-black/50 hover:bg-black/70 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg opacity-0 group-hover/banner:opacity-100 transition-all backdrop-blur-sm"
+          >
+            <Camera className="h-3.5 w-3.5" />
+            Zmień baner
+          </button>
+          <input ref={bannerInputRef} type="file" accept="image/*" className="hidden" onChange={handleBannerChange} />
+          {/* Username in banner */}
+          <div className="absolute bottom-4 left-36 right-4">
+            <h1 className="text-2xl font-bold text-white drop-shadow">{profile.username}</h1>
+            <p className="text-slate-400 text-sm">{profile.email}</p>
+          </div>
+        </div>
+
+        {/* Avatar overlapping banner */}
+        <div className="absolute -bottom-10 left-6 group">
+          <div className="w-24 h-24 rounded-full bg-slate-700 overflow-hidden ring-4 ring-slate-950 border-2 border-indigo-500/50">
+            {profile.avatarUrl ? (
+              <Image src={profile.avatarUrl} alt={profile.username} width={96} height={96} className="object-cover" unoptimized />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-slate-300 text-3xl font-black">
+                {profile.username[0].toUpperCase()}
+              </div>
+            )}
+          </div>
+          <button
+            onClick={() => triggerUpload('avatar')}
+            className="absolute inset-0 rounded-full bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+          >
+            <Camera className="h-5 w-5 text-white" />
+          </button>
+          <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
+          {/* Level badge */}
+          <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap shadow-lg">
+            Lv. {profile.level}
+          </div>
+        </div>
+      </div>
+
+      {/* Upload consent modal */}
+      {showConsent && (
+        <UploadConsentModal onAccepted={handleConsentAccepted} onCancel={() => setShowConsent(false)} />
+      )}
+
+      {/* ── XP BAR ── */}
+      <div className="bg-slate-900 rounded-xl p-4 border border-slate-800/40">
+        <div className="flex justify-between text-sm mb-2">
+          <span className="text-slate-400 font-medium">Poziom {profile.level}</span>
+          <span className="text-slate-400 tabular-nums">{xp.current} / {xp.needed} XP</span>
+        </div>
+        <Progress value={xp.pct} className="h-2" />
+        <p className="text-xs text-slate-500 mt-1.5">
+          Do poziomu {profile.level + 1}: {xp.needed - xp.current} XP
+        </p>
+      </div>
+
+      {/* ── STATS GRID ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {[
+          { icon: Gamepad2, label: 'Gier', value: profile.gamesPlayed, color: 'text-indigo-400', bg: 'bg-indigo-500/10' },
+          { icon: Trophy, label: 'Wygrane', value: profile.wins, color: 'text-amber-400', bg: 'bg-amber-500/10' },
+          { icon: TrendingUp, label: 'Łączny wynik', value: profile.totalScore.toLocaleString(), color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
+          { icon: Star, label: 'Łączne XP', value: profile.experience.toLocaleString(), color: 'text-violet-400', bg: 'bg-violet-500/10' },
+        ].map(({ icon: Icon, label, value, color, bg }) => (
+          <div key={label} className="bg-slate-900 rounded-xl p-4 border border-slate-800/40 flex flex-col items-center text-center gap-2">
+            <div className={`w-10 h-10 ${bg} rounded-xl flex items-center justify-center`}>
+              <Icon className={`h-5 w-5 ${color}`} />
+            </div>
+            <p className="font-bold text-xl leading-none tabular-nums">{value}</p>
+            <p className="text-xs text-slate-500">{label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* ── COINS + GEMS ── */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="bg-slate-900 rounded-xl p-4 border border-slate-800/40 flex items-center gap-3">
+          <Image src="/icons/Coins_money.png" alt="coins" width={36} height={36} className="w-9 h-9 object-contain" />
+          <div>
+            <p className="font-bold text-amber-400 text-xl tabular-nums">{profile.coins.toLocaleString()}</p>
+            <p className="text-xs text-slate-500">Monety</p>
+          </div>
+        </div>
+        <div className="bg-slate-900 rounded-xl p-4 border border-slate-800/40 flex items-center gap-3">
+          <Image src="/icons/Diamond_Gems.png" alt="gems" width={36} height={36} className="w-9 h-9 object-contain" />
+          <div>
+            <p className="font-bold text-cyan-400 text-xl tabular-nums">{profile.gems}</p>
+            <p className="text-xs text-slate-500">Gemy</p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── WISHLIST ── */}
+      <div className="bg-slate-900 rounded-xl p-5 border border-slate-800/40 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Gift className="h-4 w-4 text-emerald-400" />
+            <h2 className="font-semibold text-slate-100">Lista życzeń</h2>
+            <span className="text-xs text-slate-500">({wishlist.length}/10)</span>
+          </div>
+          {wishlist.length < 10 && (
+            <button
+              onClick={openShopPicker}
+              className="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-2.5 py-1.5 rounded-lg transition-colors"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Dodaj
+            </button>
+          )}
+        </div>
+
+        {wishlist.length === 0 ? (
+          <p className="text-slate-500 text-sm">Brak przedmiotów. Dodaj coś ze sklepu!</p>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {wishlist.map((item) => (
+              <div key={item.id} className="bg-slate-800 rounded-xl p-3 flex flex-col gap-2 relative group">
+                <button
+                  onClick={() => removeWishlistItem(item.id)}
+                  className="absolute top-2 right-2 text-slate-600 hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-all"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+                <div className="w-10 h-10 bg-slate-700 rounded-lg flex items-center justify-center text-2xl">
+                  {item.icon}
+                </div>
+                <p className="text-xs font-semibold text-slate-200 leading-tight line-clamp-2 pr-4">{item.name}</p>
+                <div className={`flex items-center gap-0.5 text-xs font-bold ${item.currency === 'coins' ? 'text-amber-400' : 'text-cyan-400'}`}>
+                  <span>{item.price}</span>
+                  <Image
+                    src={item.currency === 'coins' ? '/icons/Coins_money.png' : '/icons/Diamond_Gems.png'}
+                    alt=""
+                    width={12}
+                    height={12}
+                    className="w-3 h-3 object-contain ml-0.5"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Shop picker modal */}
+      {showShopPicker && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm">
+          <div className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-2xl max-h-[80vh] flex flex-col">
+            <button onClick={() => setShowShopPicker(false)} className="absolute top-4 right-4 text-slate-500 hover:text-slate-300 transition-colors">
+              <X className="h-4 w-4" />
+            </button>
+            <div className="flex items-center gap-2">
+              <Gift className="h-5 w-5 text-emerald-400" />
+              <h2 className="text-lg font-bold text-slate-50">Dodaj do listy życzeń</h2>
+            </div>
+            {shopItems.length === 0 ? (
+              <p className="text-slate-500 text-sm">Brak przedmiotów do dodania.</p>
+            ) : (
+              <div className="overflow-y-auto flex-1 grid grid-cols-2 gap-3 pr-1">
+                {shopItems.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => addToWishlist(item.id)}
+                    className="bg-slate-800 hover:bg-slate-700 rounded-xl p-3 flex flex-col gap-2 text-left transition-colors"
+                  >
+                    <div className="w-10 h-10 bg-slate-700 rounded-lg flex items-center justify-center text-2xl">
+                      {item.icon}
+                    </div>
+                    <p className="text-xs font-semibold text-slate-200 leading-tight line-clamp-2">{item.name}</p>
+                    <div className={`flex items-center gap-0.5 text-xs font-bold ${item.currency === 'coins' ? 'text-amber-400' : 'text-cyan-400'}`}>
+                      <span>{item.price}</span>
+                      <Image
+                        src={item.currency === 'coins' ? '/icons/Coins_money.png' : '/icons/Diamond_Gems.png'}
+                        alt=""
+                        width={12}
+                        height={12}
+                        className="w-3 h-3 object-contain ml-0.5"
+                      />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── FRIENDS ── */}
+      <div className="bg-slate-900 rounded-xl p-5 border border-slate-800/40 space-y-4">
+        <div className="flex items-center gap-2">
+          <UserCheck className="h-4 w-4 text-indigo-400" />
+          <h2 className="font-semibold text-slate-100">Znajomi</h2>
+          {friends.length > 0 && <span className="text-xs text-slate-500">({friends.length})</span>}
+        </div>
+
+        {/* Pending incoming */}
+        {pendingIncoming.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Zaproszenia</p>
+            {pendingIncoming.map((p) => (
+              <div key={p.id} className="flex items-center gap-3 bg-slate-800/60 rounded-xl px-3 py-2">
+                <div className="w-8 h-8 rounded-full bg-slate-700 overflow-hidden shrink-0">
+                  {p.avatarUrl ? (
+                    <Image src={p.avatarUrl} alt={p.username} width={32} height={32} className="object-cover" unoptimized />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-slate-300 text-sm font-black">
+                      {p.username[0].toUpperCase()}
+                    </div>
+                  )}
+                </div>
+                <span className="flex-1 text-sm font-medium text-slate-200">{p.username}</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => respondFriendRequest(p.id, 'accept')}
+                    className="flex items-center gap-1 text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-2.5 py-1.5 rounded-lg transition-colors"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Akceptuj
+                  </button>
+                  <button
+                    onClick={() => respondFriendRequest(p.id, 'reject')}
+                    className="flex items-center gap-1 text-xs bg-slate-700 hover:bg-slate-600 text-slate-300 px-2 py-1.5 rounded-lg transition-colors"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Accepted friends */}
+        {friends.length === 0 && pendingIncoming.length === 0 ? (
+          <p className="text-slate-500 text-sm">Brak znajomych. Znajdź kogoś na tablicy wyników!</p>
+        ) : friends.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {friends.map((f) => (
+              <Link
+                key={f.id}
+                href={`/profile/${f.username}`}
+                className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 rounded-xl px-3 py-2 transition-colors"
+              >
+                <div className="w-7 h-7 rounded-full bg-slate-700 overflow-hidden shrink-0">
+                  {f.avatarUrl ? (
+                    <Image src={f.avatarUrl} alt={f.username} width={28} height={28} className="object-cover" unoptimized />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-slate-300 text-xs font-black">
+                      {f.username[0].toUpperCase()}
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-slate-200 leading-none">{f.username}</p>
+                  <p className="text-[10px] text-slate-500 mt-0.5">Lv. {f.level}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      {/* ── BIO + SOCIAL ── */}
+      <div className="bg-slate-900 rounded-xl p-5 border border-slate-800/40 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold text-slate-100">Informacje</h2>
+          <button
+            onClick={() => setEditOpen(!editOpen)}
+            className="flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 font-medium transition-colors"
+          >
+            {editOpen ? (
+              <><ChevronUp className="h-3 w-3" /> Zwiń</>
+            ) : (
+              <><ChevronDown className="h-3 w-3" /> Edytuj</>
+            )}
+          </button>
+        </div>
+
+        {!editOpen && (
+          <div className="space-y-3">
+            {profile.bio ? (
+              <p className="text-slate-300 text-sm leading-relaxed">{profile.bio}</p>
+            ) : (
+              <p className="text-slate-500 text-sm italic">Brak opisu. Kliknij Edytuj aby dodać bio.</p>
+            )}
+            <div className="flex gap-4 flex-wrap">
+              {profile.instagram && (
+                <a
+                  href={`https://instagram.com/${profile.instagram.replace('@', '')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 text-xs font-medium text-pink-400 hover:text-pink-300 transition-colors"
+                >
+                  <Link2 className="h-3.5 w-3.5" />
+                  @{profile.instagram.replace('@', '')}
+                </a>
+              )}
+              {profile.discord && (
+                <span className="flex items-center gap-1.5 text-xs font-medium text-indigo-400">
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  {profile.discord}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {editOpen && (
+          <form onSubmit={handleSaveProfile} className="space-y-4 pt-2 border-t border-slate-800">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Bio</label>
+              <textarea
+                name="bio"
+                defaultValue={profile.bio}
+                maxLength={300}
+                rows={3}
+                placeholder="Napisz coś o sobie…"
+                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 resize-none transition-all"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Instagram</label>
+                <input
+                  name="instagram"
+                  defaultValue={profile.instagram}
+                  placeholder="@username"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Discord</label>
+                <input
+                  name="discord"
+                  defaultValue={profile.discord}
+                  placeholder="username"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
+                />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-4 py-2 rounded-lg text-sm transition-all disabled:opacity-60"
+              >
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                Zapisz
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditOpen(false)}
+                className="px-4 py-2 rounded-lg text-sm text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-all"
+              >
+                Anuluj
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+
+      {/* ── CHANGE PASSWORD (collapsible) ── */}
+      <div className="bg-slate-900 rounded-xl border border-slate-800/40 overflow-hidden">
+        <button
+          onClick={() => setPwOpen(!pwOpen)}
+          className="w-full flex items-center justify-between px-5 py-4 text-sm font-medium text-slate-300 hover:bg-slate-800/50 transition-colors"
+        >
+          <div className="flex items-center gap-2">
+            <Lock className="h-4 w-4 text-slate-500" />
+            Zmień hasło
+          </div>
+          {pwOpen
+            ? <ChevronUp className="h-4 w-4 text-slate-500" />
+            : <ChevronDown className="h-4 w-4 text-slate-500" />}
+        </button>
+        {pwOpen && (
+          <form onSubmit={handleChangePassword} className="px-5 pb-5 space-y-3 border-t border-slate-800">
+            <div className="pt-4 space-y-3">
+              {[
+                { name: 'currentPw', label: 'Obecne hasło', minLength: undefined },
+                { name: 'newPw', label: 'Nowe hasło', minLength: 6 },
+                { name: 'confirmPw', label: 'Potwierdź nowe hasło', minLength: undefined },
+              ].map(({ name, label, minLength }) => (
+                <div key={name} className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{label}</label>
+                  <input
+                    name={name}
+                    type="password"
+                    required
+                    minLength={minLength}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
+                  />
+                </div>
+              ))}
+            </div>
+            <button
+              type="submit"
+              disabled={changingPw}
+              className="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 text-white font-semibold px-4 py-2 rounded-lg text-sm transition-all disabled:opacity-60"
+            >
+              {changingPw && <Loader2 className="h-4 w-4 animate-spin" />}
+              Zmień hasło
+            </button>
+          </form>
+        )}
+      </div>
+
+      {/* Logout */}
+      <div className="flex justify-center pt-2 pb-4">
+        <button
+          onClick={() => signOut({ callbackUrl: '/login' })}
+          className="flex items-center gap-2 text-sm text-slate-500 hover:text-rose-400 transition-colors"
+        >
+          <LogOut className="h-4 w-4" />
+          Wyloguj się
+        </button>
+      </div>
+
+    </div>
+  )
+}

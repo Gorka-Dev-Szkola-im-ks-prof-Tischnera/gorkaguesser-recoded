@@ -1,36 +1,183 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GórkaGuesser
+
+A GeoGuesser-style game for a Polish school. View 360° panoramas of the school building and guess where you are on the floor plan.
+
+## Features
+
+- **Solo mode** — 5 rounds, full spherical panorama, click on floor plan to guess
+- **Versus mode** — real-time multiplayer with room codes and in-room chat
+- **Economy** — coins, gems, XP, leveling, shop, and claimable level rewards
+- **Leaderboard** — sortable by level, total score, coins, or games played
+- **Admin panel** — upload panoramas with interactive coordinate picker
+- **Server-authoritative scoring** — scores computed server-side; coordinates never exposed to client
+
+---
+
+## Tech Stack
+
+| Concern | Technology |
+|---------|-----------|
+| Framework | Next.js 16 (App Router) |
+| Language | TypeScript 5 strict |
+| Styling | Tailwind CSS v4 + shadcn/ui |
+| ORM | Prisma 7 + SQLite |
+| Auth | NextAuth v5 (credentials, HTTP-only cookies) |
+| Panorama | @photo-sphere-viewer/core v5 |
+| Real-time | Socket.io v4 |
+| Validation | Zod v4 |
+| State | Zustand |
+
+---
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+- Node.js 20+
+- npm 10+
+
+### Installation
+
+```bash
+cd gorkaguesser_recoded
+npm install
+```
+
+### Environment
+
+Create `.env.local`:
+
+```env
+DATABASE_URL="file:./prisma/gorkaguesser.db"
+NEXTAUTH_SECRET="<64-char-random-string>"
+NEXTAUTH_URL="http://localhost:3000"
+NEXT_PUBLIC_APP_URL="http://localhost:3000"
+```
+
+Generate a secret:
+```bash
+openssl rand -base64 48
+```
+
+### Database Setup
+
+```bash
+# Run migrations
+npm run db:migrate
+
+# Seed initial data (admin user + sample panoramas + shop items + level rewards)
+npm run db:seed
+```
+
+Default admin credentials: `admin` / `admin123`
+⚠️ Change the admin password immediately after first login in production.
+
+### Development
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Starts the custom server (Next.js + Socket.io) on `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Production Build
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm start
+```
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## Project Structure
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+gorkaguesser_recoded/
+├── server.ts                  # Custom HTTP server (Next.js + Socket.io)
+├── proxy.ts                   # Route protection (Next.js 16 middleware)
+├── prisma/
+│   ├── schema.prisma          # Database schema
+│   ├── seed.ts                # Initial data
+│   └── gorkaguesser.db        # SQLite database (gitignored)
+├── app/
+│   ├── (auth)/                # Login, Register
+│   ├── (app)/                 # Protected app routes
+│   │   ├── home/
+│   │   ├── game/
+│   │   ├── versus/
+│   │   ├── leaderboard/
+│   │   ├── profile/
+│   │   ├── shop/
+│   │   ├── level-rewards/
+│   │   └── admin/
+│   └── api/                   # Route handlers
+├── features/
+│   └── game/                  # PanoramaViewer, FloorPlanMap, game store
+├── lib/
+│   ├── prisma.ts              # Singleton Prisma client
+│   ├── auth.ts                # NextAuth config
+│   ├── socket.ts              # Socket.io server setup
+│   ├── scoreUtils.ts          # Server-side score calculation
+│   ├── levelUtils.ts          # XP/level formulas
+│   └── constants.ts           # Game configuration
+└── public/
+    ├── panoramas/             # 360° panorama images
+    └── maps/                  # Floor plan PNGs (floor_1.png through floor_4.png)
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## Adding Panoramas
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Go to `/admin` (requires admin account)
+2. Click **Dodaj panoramę** tab
+3. Upload a 360° equirectangular image
+4. Click on the floor plan image to set the panorama's correct location
+5. Enter name, floor (1–4), and submit
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## Adding Floor Plans
+
+Place floor plan images at `public/maps/floor_N.png` where `N` is 1–4. The game UI automatically shows or hides floor tabs based on whether the image loads successfully.
+
+---
+
+## Score Formula
+
+```
+if guessed_floor ≠ correct_floor → score = 0 (wrong floor)
+else:
+  distance = √((guessX - correctX)² + (guessY - correctY)²)  [pixels]
+  accuracy = max(0, 1 - distance / 500)
+  score = round(accuracy × 500)  [0–500 per round]
+```
+
+Max score per game (5 rounds): **2,500 points**
+
+---
+
+## Versus Mode
+
+1. One player creates a room, shares the 6-character code
+2. All players join and click **Jestem gotowy**
+3. Game starts when all players (≥2) are ready
+4. Each player guesses independently; results shown after everyone guesses or 60s timeout
+5. Round results show all players' scores; next round starts automatically after 5s
+6. Final results after 5 rounds
+
+---
+
+## Security Notes
+
+- Scores are **never** accepted from the client
+- Panorama coordinates are **never** sent to the client until after the guess is submitted
+- All API routes validate input with Zod before touching the database
+- Admin routes require `session.user.isAdmin === true` verified server-side
+- Session stored in HTTP-only cookies
+
+---
+
+## Migration from Classic
+
+See [MIGRATION.md](MIGRATION.md) for instructions on migrating data from the original Express.js version.

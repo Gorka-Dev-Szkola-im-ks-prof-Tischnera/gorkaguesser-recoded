@@ -1,0 +1,141 @@
+'use client'
+
+import Link from 'next/link'
+import Image from 'next/image'
+
+import { usePathname } from 'next/navigation'
+import { signOut } from 'next-auth/react'
+import { Home, Trophy, ShoppingBag, Gift, User, LogOut, Shield } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import NotificationBell from '@/features/notifications/NotificationBell'
+
+const NAV_ITEMS = [
+  { href: '/home', label: 'Główna', icon: Home },
+  { href: '/leaderboard', label: 'Ranking', icon: Trophy },
+  { href: '/shop', label: 'Sklep', icon: ShoppingBag },
+  { href: '/level-rewards', label: 'Nagrody', icon: Gift },
+  { href: '/profile', label: 'Profil', icon: User },
+]
+
+interface NavbarProps {
+  coins: number
+  gems: number
+  level: number
+  avatarUrl: string | null
+  username: string
+  isAdmin: boolean
+  isModerator: boolean
+  unreadCount: number
+  dailyAvailable?: boolean
+}
+
+export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmin, isModerator, unreadCount, dailyAvailable }: NavbarProps) {
+  const pathname = usePathname()
+
+  return (
+    <nav className="sticky top-0 z-50 border-b border-slate-800/60 bg-slate-950/90 backdrop-blur-sm">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 h-14 gap-4">
+
+        {/* Logo */}
+        <Link href="/home" className="flex items-center gap-2 hover:opacity-80 transition-opacity shrink-0">
+          <Image
+            src="/logo/GG_Logo_Notxt_nobg.png"
+            alt="GórkaGuesser"
+            width={28}
+            height={28}
+            className="h-7 w-7 object-contain"
+          />
+          <span className="font-bold text-lg text-indigo-400 hidden sm:inline">GórkaGuesser</span>
+        </Link>
+
+        {/* Center nav (desktop only) */}
+        <div className="hidden lg:flex items-center gap-0.5 flex-1 justify-center">
+          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            const active = pathname === href
+            const showBadge = href === '/level-rewards' && dailyAvailable
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={cn(
+                  'relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
+                  active
+                    ? 'text-slate-100 bg-slate-800'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50',
+                )}
+              >
+                <span className="relative">
+                  <Icon className="h-4 w-4" />
+                  {showBadge && (
+                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-rose-500" />
+                  )}
+                </span>
+                {label}
+                {active && (
+                  <span className="absolute bottom-0 left-3 right-3 h-0.5 bg-indigo-500 rounded-full" />
+                )}
+              </Link>
+            )
+          })}
+        </div>
+
+        {/* Right: stats + avatar */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Coins */}
+          <div className="hidden sm:flex items-center gap-1.5 bg-slate-800/80 rounded-lg px-2.5 py-1.5">
+            <Image src="/icons/Coins_money.png" alt="coins" width={16} height={16} className="w-4 h-4 object-contain" />
+            <span className="text-sm font-semibold text-amber-400 tabular-nums">{coins.toLocaleString()}</span>
+          </div>
+          {/* Gems */}
+          <div className="hidden sm:flex items-center gap-1.5 bg-slate-800/80 rounded-lg px-2.5 py-1.5">
+            <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain" />
+            <span className="text-sm font-semibold text-cyan-400 tabular-nums">{gems}</span>
+          </div>
+          {/* Level */}
+          <div className="hidden sm:flex items-center bg-indigo-500/20 border border-indigo-500/30 rounded-lg px-2.5 py-1.5">
+            <span className="text-xs font-bold text-indigo-300">Lv.{level}</span>
+          </div>
+
+          {/* Notification bell */}
+          <NotificationBell initialUnreadCount={unreadCount} />
+
+          {/* Avatar → profile */}
+          <Link
+            href="/profile"
+            className="w-8 h-8 rounded-full bg-slate-700 overflow-hidden ring-2 ring-slate-700 hover:ring-indigo-500/60 transition-all flex items-center justify-center"
+          >
+            {avatarUrl ? (
+              <Image src={avatarUrl} alt={username} width={32} height={32} className="object-cover w-full h-full" unoptimized />
+            ) : (
+              <span className="text-xs font-bold text-slate-300">{username?.[0]?.toUpperCase() ?? '?'}</span>
+            )}
+          </Link>
+
+          {/* Moderation link (admin or moderator) */}
+          {(isAdmin || isModerator) && (
+            <Link
+              href="/moderate"
+              title="Moderacja"
+              className={cn(
+                'hidden lg:flex items-center justify-center w-8 h-8 rounded-lg transition-colors',
+                pathname === '/moderate' ? 'text-indigo-400 bg-slate-800' : 'text-slate-500 hover:text-indigo-400 hover:bg-slate-800',
+              )}
+            >
+              <Shield className="h-4 w-4" />
+            </Link>
+          )}
+
+          {/* Logout (desktop) */}
+          <button
+            onClick={() => signOut({ callbackUrl: '/login' })}
+            title="Wyloguj"
+            className="hidden lg:flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
+
+      </div>
+    </nav>
+  )
+}

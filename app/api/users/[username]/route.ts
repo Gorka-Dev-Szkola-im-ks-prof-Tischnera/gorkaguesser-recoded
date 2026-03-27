@@ -1,0 +1,99 @@
+import { NextResponse } from 'next/server'
+import { auth } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
+
+export async function GET(_req: Request, { params }: { params: Promise<{ username: string }> }) {
+  const { username } = await params
+  const session = await auth()
+  const viewerId = session?.user?.id ? parseInt(session.user.id) : null
+
+  const user = await prisma.user.findUnique({
+    where: { username },
+    select: {
+      id: true,
+      username: true,
+      level: true,
+      avatarUrl: true,
+      bannerUrl: true,
+      bio: true,
+      instagram: true,
+      discord: true,
+      totalScore: true,
+      gamesPlayed: true,
+      wins: true,
+      createdAt: true,
+      isAdmin: true,
+      isModerator: true,
+      wishlist: {
+        include: {
+          item: { select: { id: true, name: true, icon: true, price: true, currency: true, isActive: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      },
+    },
+  })
+
+  if (!user) return NextResponse.json({ error: 'Nie znaleziono użytkownika' }, { status: 404 })
+
+  // Compute friendStatus relative to viewer
+  let friendStatus: 'none' | 'pending_sent' | 'pending_received' | 'friends' = 'none'
+  if (viewerId && viewerId !== user.id) {
+    const friendship = await prisma.friendship.findFirst({
+      where: {
+        OR: [
+          { requesterId: viewerId, addresseeId: user.id },
+          { requesterId: user.id, addresseeId: viewerId },
+        ],
+      },
+    })
+    if (friendship) {
+      if (friendship.status === 'accepted') {
+        friendStatus = 'friends'
+      } else if (friendship.requesterId === viewerId) {
+        friendStatus = 'pending_sent'
+      } else {
+        friendStatus = 'pending_received'
+      }
+    }
+  }
+
+  // Mark which wishlist items viewer already owns
+  let viewerInventory: Set<number> = new Set()
+  if (viewerId) {
+    const owned = await prisma.userInventory.findMany({
+      where: { userId: viewerId },
+      select: { itemId: true },
+    })
+    viewerInventory = new Set(owned.map((o) => o.itemId))
+  }
+
+  const wishlist = user.wishlist
+    .filter((w) => w.item.isActive)
+    .map((w) => ({
+      id: w.item.id,
+      name: w.item.name,
+      icon: w.item.icon,
+      price: w.item.price,
+      currency: w.item.currency,
+      ownedByViewer: viewerInventory.has(w.item.id),
+    }))
+
+  return NextResponse.json({
+    id: user.id,
+    username: user.username,
+    level: user.level,
+    avatarUrl: user.avatarUrl,
+    bannerUrl: user.bannerUrl,
+    bio: user.bio,
+    instagram: user.instagram,
+    discord: user.discord,
+    totalScore: user.totalScore,
+    gamesPlayed: user.gamesPlayed,
+    wins: user.wins,
+    createdAt: user.createdAt,
+    isAdmin: user.isAdmin,
+    isModerator: user.isModerator,
+    friendStatus,
+    wishlist,
+  })
+}

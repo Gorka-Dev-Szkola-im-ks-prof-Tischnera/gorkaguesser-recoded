@@ -1,0 +1,53 @@
+import { NextResponse } from 'next/server'
+import { z } from 'zod'
+import { auth } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
+import { writeFile, mkdir } from 'fs/promises'
+import path from 'path'
+
+const metaSchema = z.object({
+  name: z.string().min(1).max(100),
+  floor: z.number().int().min(1).max(4),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  notes: z.string().max(500).optional(),
+})
+
+export async function POST(request: Request) {
+  const session = await auth()
+  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  try {
+    const formData = await request.formData()
+    const file = formData.get('panorama') as File | null
+    const metaRaw = formData.get('meta') as string | null
+
+    if (!file || !metaRaw) return NextResponse.json({ error: 'Brak pliku lub metadanych' }, { status: 400 })
+
+    const meta = metaSchema.safeParse(JSON.parse(metaRaw))
+    if (!meta.success) return NextResponse.json({ error: meta.error.issues[0].message }, { status: 400 })
+
+    const bytes = await file.arrayBuffer()
+    const buffer = Buffer.from(bytes)
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
+    const filename = `panorama-${Date.now()}.${ext}`
+    const dir = path.join(process.cwd(), 'public', 'panoramas')
+    await mkdir(dir, { recursive: true })
+    await writeFile(path.join(dir, filename), buffer)
+
+    const { notes, ...rest } = meta.data
+    const panorama = await prisma.panorama.create({
+      data: {
+        ...rest,
+        panoramaPath: `/panoramas/${filename}`,
+        status: 'pending',
+        isActive: false,
+        uploadedById: parseInt(session.user.id),
+        ...(notes ? { notes } : {}),
+      },
+    })
+    return NextResponse.json(panorama, { status: 201 })
+  } catch {
+    return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
+  }
+}
