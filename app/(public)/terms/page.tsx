@@ -55,6 +55,7 @@ export default function TermsPage() {
 
         <div className="pt-4 border-t border-slate-800 flex gap-4 text-xs text-slate-600">
           <Link href="/privacy" className="hover:text-slate-400 transition-colors">Polityka prywatności</Link>
+          <Link href="/regulamin" className="hover:text-slate-400 transition-colors">Regulamin</Link>
         </div>
       </div>
     </div>

@@ -1,16 +1,26 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
+import { useSearchParams } from 'next/navigation'
 import { notFound } from 'next/navigation'
 import { Shield, Loader2 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import SubmissionsTab from '@/features/moderation/SubmissionsTab'
 import ReportsTab from '@/features/moderation/ReportsTab'
 import AnnouncementsTab from '@/features/moderation/AnnouncementsTab'
+import MessagesTab from '@/features/moderation/MessagesTab'
 
 export default function ModeratePage() {
   const { data: session, status } = useSession()
+  const searchParams = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  const threadParam = searchParams.get('thread')
+  const [defaultTab, setDefaultTab] = useState('submissions')
+
+  useEffect(() => {
+    if (tabParam === 'messages') setDefaultTab('messages')
+  }, [tabParam])
 
   useEffect(() => {
     if (status === 'loading') return
@@ -38,13 +48,16 @@ export default function ModeratePage() {
         </div>
       </div>
 
-      <Tabs defaultValue="submissions">
+      <Tabs value={defaultTab} onValueChange={setDefaultTab}>
         <TabsList className="bg-slate-800 border border-slate-700">
           <TabsTrigger value="submissions" className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white">
             Lokacje
           </TabsTrigger>
           <TabsTrigger value="reports" className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white">
             Zgłoszenia
+          </TabsTrigger>
+          <TabsTrigger value="messages" className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white">
+            Wiadomości
           </TabsTrigger>
           {session?.user.isAdmin && (
             <TabsTrigger value="announcements" className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white">
@@ -59,6 +72,10 @@ export default function ModeratePage() {
 
         <TabsContent value="reports">
           <ReportsTab />
+        </TabsContent>
+
+        <TabsContent value="messages">
+          <MessagesTab defaultThreadId={threadParam ? parseInt(threadParam) : undefined} />
         </TabsContent>
 
         {session?.user.isAdmin && (

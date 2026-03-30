@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Image from 'next/image'
 import Link from 'next/link'
 import { Trophy, ChevronLeft, ChevronRight } from 'lucide-react'
+import { UserAvatar } from '@/components/UserAvatar'
 
 type SortField = 'level' | 'totalScore' | 'coins' | 'gamesPlayed'
 
@@ -11,6 +11,7 @@ interface Entry {
   id: number
   username: string
   avatarUrl: string | null
+  frameImageUrl: string | null
   level: number
   totalScore: number
   coins: number
@@ -44,20 +45,7 @@ const PODIUM = [
 ]
 
 function Avatar({ user, size = 36 }: { user: Entry; size?: number }) {
-  return (
-    <div
-      style={{ width: size, height: size }}
-      className="rounded-full bg-slate-700 overflow-hidden flex items-center justify-center flex-shrink-0"
-    >
-      {user.avatarUrl ? (
-        <Image src={user.avatarUrl} alt={user.username} width={size} height={size} className="object-cover" unoptimized />
-      ) : (
-        <span className="font-bold text-slate-300" style={{ fontSize: size * 0.38 }}>
-          {user.username[0].toUpperCase()}
-        </span>
-      )}
-    </div>
-  )
+  return <UserAvatar avatarUrl={user.avatarUrl} username={user.username} size={size} frameImageUrl={user.frameImageUrl} />
 }
 
 export default function LeaderboardPage() {

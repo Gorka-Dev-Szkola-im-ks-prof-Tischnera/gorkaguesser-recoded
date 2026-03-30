@@ -34,12 +34,18 @@ model User {
   dailyStreak    Int             @default(0)
   lastWeeklyClaimedAt DateTime?
   createdAt      DateTime        @default(now())
+  equippedFrameId  Int?
+  equippedThemeId  Int?
+  equippedTitleId  Int?
+  bannerUnlocked   Boolean         @default(false)
   sessions       GameSession[]
   inventory      UserInventory[]
   claimedRewards ClaimedReward[]
   uploadedPanoramas Panorama[]   @relation("PanoramaUploader")
   reviewedPanoramas Panorama[]   @relation("PanoramaReviewer")
   notifications  Notification[]
+  contactThreads ContactThread[]
+  contactMessages ContactMessage[]
   reportsMade    Report[]        @relation("ReportsMade")
   reportsReceived Report[]       @relation("ReportsReceived")
   reportsReviewed Report[]       @relation("ReportsReviewed")
@@ -47,6 +53,7 @@ model User {
   friendRequestsSent     Friendship[] @relation("FriendRequester")
   friendRequestsReceived Friendship[] @relation("FriendAddressee")
   wishlist               WishlistItem[]
+  dailyFreeClaims        DailyFreeClaim[]
 }
 
 model Panorama {
@@ -103,30 +110,47 @@ model GameRound {
 }
 
 model ShopItem {
-  id            Int             @id @default(autoincrement())
-  name          String
-  description   String
-  icon          String          @default("📦")
-  category      String
-  price         Int
-  currency      String
-  onSale        Boolean         @default(false)
-  salePercent   Int             @default(0)
-  originalPrice Int?
-  stock         Int             @default(-1)
-  isActive      Boolean         @default(true)
-  createdAt     DateTime        @default(now())
-  inventory     UserInventory[]
-  wishlistedBy  WishlistItem[]
+  id               Int             @id @default(autoincrement())
+  name             String
+  description      String
+  icon             String          @default("📦")
+  imageUrl         String?
+  category         String
+  itemType         String          @default("cosmetic")
+  rarity           String          @default("common")
+  isPermanent      Boolean         @default(false)
+  price            Int
+  currency         String
+  onSale           Boolean         @default(false)
+  salePercent      Int             @default(0)
+  originalPrice    Int?
+  saleEndsAt       DateTime?
+  stock            Int             @default(-1)
+  isActive         Boolean         @default(true)
+  isDailyFree      Boolean         @default(false)
+  rotationActive   Boolean         @default(true)
+  isLimitedEdition Boolean         @default(false)
+  limitedUntil     DateTime?
+  requiresItemId   Int?
+  particleColor    String?
+  particleImageUrl String?
+  titleEffect      String?
+  createdAt        DateTime        @default(now())
+  inventory        UserInventory[]
+  wishlistedBy     WishlistItem[]
+  dailyFreeClaims  DailyFreeClaim[]
 }
 
 model UserInventory {
-  id          Int      @id @default(autoincrement())
+  id          Int       @id @default(autoincrement())
   userId      Int
-  user        User     @relation(fields: [userId], references: [id])
+  user        User      @relation(fields: [userId], references: [id])
   itemId      Int
-  item        ShopItem @relation(fields: [itemId], references: [id])
-  purchasedAt DateTime @default(now())
+  item        ShopItem  @relation(fields: [itemId], references: [id])
+  purchasedAt DateTime  @default(now())
+  quantity    Int       @default(1)
+  isEquipped  Boolean   @default(false)
+  equippedAt  DateTime?
 
   @@unique([userId, itemId])
 }
@@ -177,6 +201,7 @@ model Notification {
   type      String
   title     String
   body      String
+  link      String?
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
 }
@@ -209,4 +234,46 @@ model WishlistItem {
   item      ShopItem @relation(fields: [itemId], references: [id])
   createdAt DateTime @default(now())
   @@unique([userId, itemId])
+}
+
+model DailyShopState {
+  id           Int      @id @default(autoincrement())
+  date         String   @unique
+  rotatedInIds String
+  saleItemIds  String
+  createdAt    DateTime @default(now())
+}
+
+model DailyFreeClaim {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  itemId    Int
+  item      ShopItem @relation(fields: [itemId], references: [id])
+  claimedAt DateTime @default(now())
+}
+
+model ContactThread {
+  id        Int              @id @default(autoincrement())
+  userId    Int?
+  user      User?            @relation(fields: [userId], references: [id])
+  guestName String?
+  guestEmail String?
+  subject   String
+  status    String           @default("open")   // open | closed | solved
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  messages  ContactMessage[]
+}
+
+model ContactMessage {
+  id        Int           @id @default(autoincrement())
+  threadId  Int
+  thread    ContactThread @relation(fields: [threadId], references: [id])
+  authorId  Int?
+  author    User?         @relation(fields: [authorId], references: [id])
+  guestName String?
+  body      String
+  isAdmin   Boolean       @default(false)
+  createdAt DateTime      @default(now())
 }

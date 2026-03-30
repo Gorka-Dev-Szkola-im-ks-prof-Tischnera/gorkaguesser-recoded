@@ -26,25 +26,6 @@ async function main() {
     },
   })
 
-  // Shop items
-  const shopItems = [
-    { name: 'Złota Ramka', description: 'Ekskluzywna złota ramka do avatara', icon: '🏅', category: 'avatar_frame', price: 5000, currency: 'coins' },
-    { name: 'Diamentowa Ramka', description: 'Luksusowa diamentowa ramka', icon: '💎', category: 'avatar_frame', price: 100, currency: 'gems' },
-    { name: 'Tęczowa Ramka', description: 'Kolorowa tęczowa ramka', icon: '🌈', category: 'avatar_frame', price: 3000, currency: 'coins', onSale: true, salePercent: 25, originalPrice: 4000 },
-    { name: 'Ciemny Motyw', description: 'Elegancki ciemny motyw profilu', icon: '🌙', category: 'profile_theme', price: 2000, currency: 'coins' },
-    { name: 'XP Boost x2', description: 'Podwój zdobywane XP na 24h', icon: '🚀', category: 'boost', price: 50, currency: 'gems' },
-    { name: 'Coins Boost x1.5', description: 'Zwiększ zdobywane Coiny o 50% na 12h', icon: '💰', category: 'boost', price: 30, currency: 'gems', onSale: true, salePercent: 33, originalPrice: 45 },
-    { name: 'Tytułek "Pro"', description: 'Odznaka PRO przy nicku', icon: '⭐', category: 'cosmetic', price: 10000, currency: 'coins' },
-    { name: 'Animowany Avatar', description: 'Możliwość dodania GIF jako avatar', icon: '✨', category: 'cosmetic', price: 150, currency: 'gems' },
-  ]
-
-  for (const item of shopItems) {
-    const existing = await prisma.shopItem.findFirst({ where: { name: item.name } })
-    if (!existing) {
-      await prisma.shopItem.create({ data: item })
-    }
-  }
-
   // Level rewards
   const rewards = [
     { name: 'Bonus Startowy', description: 'Za osiągnięcie poziomu 2', icon: '🎁', requiredLevel: 2, rewardType: 'coins', rewardValue: 100 },

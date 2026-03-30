@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { AlertTriangle, ShieldX, CheckCircle2, XCircle, Megaphone, Gift, Bell, UserPlus, UserCheck, ImageOff, MapPinOff, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
 import type { NotificationItem } from './useNotifications'
@@ -39,6 +40,7 @@ interface Props {
 
 export default function NotificationPanel({ notifications, onMarkOne, onClearAll }: Props) {
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
+  const router = useRouter()
 
   function toggleExpand(id: number) {
     setExpanded((prev) => {
@@ -88,11 +90,15 @@ export default function NotificationPanel({ notifications, onMarkOne, onClearAll
                 key={n.id}
                 onClick={() => {
                   if (!n.read) onMarkOne(n.id)
-                  if (isLong) toggleExpand(n.id)
+                  if (n.link) {
+                    router.push(n.link)
+                  } else if (isLong) {
+                    toggleExpand(n.id)
+                  }
                 }}
                 className={`w-full text-left px-4 py-3 border-b border-slate-800/60 last:border-0 flex gap-3 transition-colors cursor-pointer hover:bg-slate-800/40 ${
                   !n.read ? 'bg-indigo-500/5 border-l-2 border-l-indigo-500' : ''
-                }`}
+                } ${n.link ? 'hover:bg-slate-700/60' : ''}`}
               >
                 <div className={`shrink-0 mt-0.5 ${cfg.color}`}>
                   <Icon className="h-4 w-4" />

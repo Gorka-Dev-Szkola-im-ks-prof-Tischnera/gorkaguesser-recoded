@@ -4,7 +4,9 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { MapPin, Swords, Trophy, ShoppingBag, Gift, Settings, ArrowRight, Gamepad2, Plus } from 'lucide-react'
+import { SearchBar } from '@/components/SearchBar'
 import { xpProgress } from '@/lib/levelUtils'
+import Footer from '@/components/Footer'
 
 export default async function HomePage() {
   const session = await auth()
@@ -32,6 +34,7 @@ export default async function HomePage() {
   const strokeOffset = CIRCUMFERENCE * (1 - xp.pct / 100)
 
   return (
+    <>
     <div className="min-h-screen">
 
       {/* ── HERO ── */}
@@ -55,7 +58,7 @@ export default async function HomePage() {
             <p className="text-slate-300 text-lg">
               Zgadnij gdzie w szkole zostało zrobione to zdjęcie.
             </p>
-            <div className="flex flex-wrap gap-3 pt-1">
+            <div className="flex flex-wrap gap-3 pt-1 items-center">
               <Link
                 href="/game"
                 className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-6 py-2.5 rounded-xl transition-all duration-200 shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 hover:-translate-y-0.5"
@@ -71,6 +74,9 @@ export default async function HomePage() {
                 <Swords className="h-4 w-4 text-violet-400" />
                 Versus
               </Link>
+              <div className="w-48">
+                <SearchBar variant="inline" />
+              </div>
             </div>
           </div>
 
@@ -200,14 +206,8 @@ export default async function HomePage() {
 
       </div>
 
-      {/* Footer */}
-      <div className="border-t border-slate-800/40 mt-8">
-        <div className="mx-auto max-w-6xl px-4 py-4 flex gap-4 text-xs text-slate-600">
-          <Link href="/terms" className="hover:text-slate-400 transition-colors">Warunki korzystania</Link>
-          <Link href="/privacy" className="hover:text-slate-400 transition-colors">Polityka prywatności</Link>
-        </div>
-      </div>
-
     </div>
+    <Footer />
+    </>
   )
 }

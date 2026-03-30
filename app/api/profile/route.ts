@@ -17,12 +17,30 @@ export async function GET() {
         id: true, username: true, email: true, bio: true, instagram: true, discord: true,
         avatarUrl: true, bannerUrl: true, coins: true, gems: true, totalScore: true, level: true,
         experience: true, gamesPlayed: true, wins: true, versusWins: true,
-        isAdmin: true, createdAt: true,
+        isAdmin: true, isModerator: true, createdAt: true,
+        equippedFrameId: true, equippedThemeId: true, equippedTitleId: true, bannerUnlocked: true,
+        inventory: {
+          include: { item: { select: { id: true, name: true, icon: true, imageUrl: true, category: true, itemType: true } } },
+          orderBy: { purchasedAt: 'desc' },
+        },
       },
     })
     if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-    return NextResponse.json({ ...user, xpProgress: xpProgress(user.level, user.experience) })
+    // Resolve equipped cosmetics
+    const equippedIds = [user.equippedFrameId, user.equippedThemeId, user.equippedTitleId].filter(Boolean) as number[]
+    const equippedItems = equippedIds.length
+      ? await prisma.shopItem.findMany({ where: { id: { in: equippedIds } }, select: { id: true, name: true, icon: true, imageUrl: true, category: true, particleColor: true, particleImageUrl: true, titleEffect: true } })
+      : []
+    const equippedMap = new Map(equippedItems.map((i) => [i.id, i]))
+
+    return NextResponse.json({
+      ...user,
+      xpProgress: xpProgress(user.level, user.experience),
+      equippedFrame: user.equippedFrameId ? equippedMap.get(user.equippedFrameId) ?? null : null,
+      equippedTheme: user.equippedThemeId ? equippedMap.get(user.equippedThemeId) ?? null : null,
+      equippedTitle: user.equippedTitleId ? equippedMap.get(user.equippedTitleId) ?? null : null,
+    })
   } catch {
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }

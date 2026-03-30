@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
 import { toast } from 'sonner'
-import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff } from 'lucide-react'
+import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 interface Panorama { id: number; name: string; floor: number; x: number; y: number; panoramaPath: string; isActive: boolean; createdAt: string }
 interface Stats { totalUsers: number; totalGames: number; totalPanoramas: number; hardestPanoramas: { panoramaId: number; name: string; avgScore: number; guesses: number }[] }
 interface AdminUser { id: number; username: string; email: string; isAdmin: boolean; isModerator: boolean; createdAt: string; gamesPlayed: number }
+interface AdminCosmetic { id: number; name: string; description: string; icon: string; imageUrl: string | null; category: string; itemType: string; rarity: string; isPermanent: boolean; price: number; currency: string; onSale: boolean; salePercent: number; saleEndsAt: string | null; isActive: boolean; isDailyFree: boolean; requiresItemId: number | null; particleColor: string | null; particleImageUrl: string | null; titleEffect: string | null }
 
 export default function AdminPage() {
   const [panoramas, setPanoramas] = useState<Panorama[]>([])
@@ -26,10 +27,24 @@ export default function AdminPage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const coordImageRef = useRef<HTMLImageElement>(null)
 
+  // Cosmetics
+  const [cosmetics, setCosmetics] = useState<AdminCosmetic[]>([])
+  const [showAddCosmetic, setShowAddCosmetic] = useState(false)
+  const [editingCosmetic, setEditingCosmetic] = useState<AdminCosmetic | null>(null)
+  const [saleTarget, setSaleTarget] = useState<AdminCosmetic | null>(null)
+  const [savingCosmetic, setSavingCosmetic] = useState(false)
+  const [resettingShop, setResettingShop] = useState(false)
+  const [cosImagePreview, setCosImagePreview] = useState<string | null>(null)
+  const [cosParticlePreview, setCosParticlePreview] = useState<string | null>(null)
+  const [cosCategory, setCosCategory] = useState<string>('avatar_frame')
+  const cosFileRef = useRef<HTMLInputElement>(null)
+  const cosParticleFileRef = useRef<HTMLInputElement>(null)
+
   useEffect(() => {
     fetch('/api/admin/panoramas').then((r) => r.json()).then(setPanoramas)
     fetch('/api/admin/stats').then((r) => r.json()).then(setStats)
     fetch('/api/admin/users').then((r) => r.json()).then(setUsers)
+    fetch('/api/admin/cosmetics').then((r) => r.json()).then(setCosmetics)
   }, [])
 
   async function toggleMod(user: AdminUser) {
@@ -105,6 +120,65 @@ export default function AdminPage() {
     }
   }
 
+  async function handleSaveCosmetic(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setSavingCosmetic(true)
+    try {
+      const form = new FormData(e.currentTarget)
+      if (cosFileRef.current?.files?.[0]) {
+        form.set('imageFile', cosFileRef.current.files[0])
+      }
+      if (cosParticleFileRef.current?.files?.[0]) {
+        form.set('particleFile', cosParticleFileRef.current.files[0])
+      }
+      const url = editingCosmetic ? `/api/admin/cosmetics/${editingCosmetic.id}` : '/api/admin/cosmetics'
+      const method = editingCosmetic ? 'PUT' : 'POST'
+      const res = await fetch(url, { method, body: form })
+      const j = await res.json()
+      if (res.ok) {
+        toast.success(editingCosmetic ? 'Zaktualizowano' : 'Dodano kosmetyk')
+        setCosmetics((prev) => editingCosmetic
+          ? prev.map((c) => c.id === j.id ? j : c)
+          : [j, ...prev]
+        )
+        setShowAddCosmetic(false)
+        setEditingCosmetic(null)
+        setCosImagePreview(null)
+      } else {
+        toast.error(j.error)
+      }
+    } finally {
+      setSavingCosmetic(false)
+    }
+  }
+
+  async function handleSoftDelete(id: number) {
+    const res = await fetch(`/api/admin/cosmetics/${id}`, { method: 'DELETE' })
+    if (res.ok) {
+      setCosmetics((prev) => prev.map((c) => c.id === id ? { ...c, isActive: false } : c))
+      toast.success('Dezaktywowano')
+    }
+  }
+
+  async function handleSetSale(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!saleTarget) return
+    const form = new FormData(e.currentTarget)
+    const res = await fetch(`/api/admin/cosmetics/${saleTarget.id}/sale`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ salePercent: parseInt(form.get('salePercent') as string), saleEndsAt: form.get('saleEndsAt') }),
+    })
+    const j = await res.json()
+    if (res.ok) {
+      setCosmetics((prev) => prev.map((c) => c.id === j.id ? j : c))
+      setSaleTarget(null)
+      toast.success('Wyprzedaż ustawiona')
+    } else {
+      toast.error(j.error)
+    }
+  }
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 space-y-6">
       <div className="flex items-center gap-3">
@@ -113,11 +187,14 @@ export default function AdminPage() {
       </div>
 
       <Tabs defaultValue="panoramas">
-        <TabsList className="bg-slate-800">
+        <TabsList className="bg-slate-800 flex-wrap h-auto gap-1">
           <TabsTrigger value="panoramas">Panoramy</TabsTrigger>
           <TabsTrigger value="upload">Dodaj panoramę</TabsTrigger>
           <TabsTrigger value="stats">Statystyki</TabsTrigger>
           <TabsTrigger value="users">Użytkownicy</TabsTrigger>
+          <TabsTrigger value="cosmetics" className="flex items-center gap-1.5">
+            <Palette className="h-3.5 w-3.5" /> Kosmetyki
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="panoramas" className="space-y-3 mt-4">
@@ -268,6 +345,260 @@ export default function AdminPage() {
             </div>
           ))}
           {users.length === 0 && <p className="text-slate-400 text-center py-8">Brak użytkowników</p>}
+        </TabsContent>
+
+        {/* ── COSMETICS TAB ── */}
+        <TabsContent value="cosmetics" className="space-y-4 mt-4">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <p className="text-sm text-slate-400">{cosmetics.length} kosmetyków</p>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={resettingShop}
+                onClick={async () => {
+                  setResettingShop(true)
+                  const res = await fetch('/api/admin/shop-reset', { method: 'POST' })
+                  setResettingShop(false)
+                  if (res.ok) {
+                    toast.success('Rotacja sklepu zresetowana — 6 nowych przedmiotów zostanie wylosowanych przy następnym otwarciu sklepu')
+                  } else {
+                    toast.error('Błąd resetowania')
+                  }
+                }}
+                className="gap-1.5 border-slate-700 text-slate-300 hover:text-white"
+              >
+                {resettingShop ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                Resetuj rotację sklepu
+              </Button>
+              <Button size="sm" onClick={() => { setEditingCosmetic(null); setCosImagePreview(null); setCosCategory('avatar_frame'); setShowAddCosmetic(true) }} className="gap-1.5 bg-indigo-600 hover:bg-indigo-500">
+                <Plus className="h-3.5 w-3.5" /> Dodaj kosmetyk
+              </Button>
+            </div>
+          </div>
+
+          {/* Add/Edit modal */}
+          {(showAddCosmetic || editingCosmetic) && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-lg space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-bold text-lg">{editingCosmetic ? 'Edytuj kosmetyk' : 'Dodaj kosmetyk'}</h2>
+                  <button onClick={() => { setShowAddCosmetic(false); setEditingCosmetic(null); setCosImagePreview(null); setCosParticlePreview(null); setCosCategory('avatar_frame') }} className="text-slate-500 hover:text-slate-300 transition-colors">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <form onSubmit={handleSaveCosmetic} className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="col-span-2 space-y-1.5">
+                      <Label>Nazwa</Label>
+                      <Input name="name" required defaultValue={editingCosmetic?.name} className="bg-slate-800 border-slate-700" />
+                    </div>
+                    <div className="col-span-2 space-y-1.5">
+                      <Label>Opis</Label>
+                      <Input name="description" required defaultValue={editingCosmetic?.description} className="bg-slate-800 border-slate-700" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Ikona (emoji)</Label>
+                      <Input name="icon" defaultValue={editingCosmetic?.icon ?? '📦'} className="bg-slate-800 border-slate-700" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Kategoria</Label>
+                      <select name="category" required value={cosCategory} onChange={(e) => setCosCategory(e.target.value)} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100">
+                        <option value="avatar_frame">Ramka avatara</option>
+                        <option value="profile_theme">Motyw profilu</option>
+                        <option value="boost">Boost</option>
+                        <option value="title">Tytuł</option>
+                        <option value="unlock">Odblokowanie</option>
+                        <option value="features">Funkcja (animacja)</option>
+                        <option value="cosmetic">Kosmetyk</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Typ przedmiotu</Label>
+                      <select name="itemType" required defaultValue={editingCosmetic?.itemType ?? 'cosmetic'} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100">
+                        <option value="cosmetic">Kosmetyk</option>
+                        <option value="consumable">Konsumable</option>
+                        <option value="unlock">Odblokowanie</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Cena</Label>
+                      <Input name="price" type="number" min={0} required defaultValue={editingCosmetic?.price ?? 100} className="bg-slate-800 border-slate-700" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Waluta</Label>
+                      <select name="currency" required defaultValue={editingCosmetic?.currency ?? 'coins'} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100">
+                        <option value="coins">Monety</option>
+                        <option value="gems">Gemy</option>
+                      </select>
+                    </div>
+                    <div className="col-span-2 space-y-1.5">
+                      <Label>Obraz (PNG/GIF — opcjonalnie)</Label>
+                      {cosImagePreview && <img src={cosImagePreview} alt="" className="h-16 rounded-lg object-contain bg-slate-800 p-1" />}
+                      {!cosImagePreview && editingCosmetic?.imageUrl && <img src={editingCosmetic.imageUrl} alt="" className="h-16 rounded-lg object-contain bg-slate-800 p-1" />}
+                      <Input ref={cosFileRef} type="file" accept="image/*" className="bg-slate-800 border-slate-700" onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        if (f) setCosImagePreview(URL.createObjectURL(f))
+                      }} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Rzadkość</Label>
+                      <select name="rarity" defaultValue={editingCosmetic?.rarity ?? 'common'} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100">
+                        <option value="common">Zwykły</option>
+                        <option value="uncommon">Niezwykły</option>
+                        <option value="rare">Rzadki</option>
+                        <option value="epic">Epicki</option>
+                        <option value="legendary">Legendarny</option>
+                        <option value="limited">Limited Edition</option>
+                      </select>
+                    </div>
+                    {cosCategory === 'title' && (
+                      <div className="space-y-1.5">
+                        <Label>Efekt tytułu</Label>
+                        <select name="titleEffect" defaultValue={editingCosmetic?.titleEffect ?? ''} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100">
+                          <option value="">Brak efektu</option>
+                          <option value="glow">Glow (świecący)</option>
+                          <option value="shiny">Shiny (lśniący)</option>
+                          <option value="rainbow">Rainbow (tęczowy)</option>
+                          <option value="particles">Particles (cząsteczki)</option>
+                        </select>
+                      </div>
+                    )}
+                    <div className="space-y-1.5">
+                      <Label>Kolor cząsteczek (hex)</Label>
+                      <div className="flex gap-2">
+                        <Input name="particleColor" defaultValue={editingCosmetic?.particleColor ?? ''} placeholder="#a78bfa" className="bg-slate-800 border-slate-700 flex-1" />
+                        <input type="color" defaultValue={editingCosmetic?.particleColor ?? '#a78bfa'} onChange={(e) => { const el = document.querySelector('input[name=particleColor]') as HTMLInputElement; if (el) el.value = e.target.value }} className="h-10 w-12 rounded-lg bg-slate-800 border border-slate-700 cursor-pointer" />
+                      </div>
+                    </div>
+                    <div className="col-span-2 space-y-1.5">
+                      <Label>Obraz cząsteczek (PNG — opcjonalnie)</Label>
+                      {cosParticlePreview && <img src={cosParticlePreview} alt="" className="h-8 rounded-lg object-contain bg-slate-800 p-1" />}
+                      {!cosParticlePreview && editingCosmetic?.particleImageUrl && <img src={editingCosmetic.particleImageUrl} alt="" className="h-8 rounded-lg object-contain bg-slate-800 p-1" />}
+                      <Input ref={cosParticleFileRef} type="file" accept="image/png,image/gif,image/webp" className="bg-slate-800 border-slate-700" onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        if (f) setCosParticlePreview(URL.createObjectURL(f))
+                      }} />
+                    </div>
+                    <div className="col-span-2 flex items-center gap-4 flex-wrap">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="isDailyFree" value="true" defaultChecked={editingCosmetic?.isDailyFree} className="accent-indigo-500" />
+                        <span className="text-sm text-slate-300">Darmowy dzienny</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="isPermanent" value="true" defaultChecked={(editingCosmetic as AdminCosmetic & { isPermanent?: boolean })?.isPermanent} className="accent-indigo-500" />
+                        <span className="text-sm text-slate-300">Stały (zawsze w sklepie)</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          name="isLimitedEdition"
+                          value="true"
+                          defaultChecked={(editingCosmetic as AdminCosmetic & { isLimitedEdition?: boolean })?.isLimitedEdition}
+                          className="accent-rose-500"
+                          onChange={(e) => {
+                            const el = document.getElementById('limitedUntilField') as HTMLDivElement | null
+                            if (el) el.style.display = e.target.checked ? 'block' : 'none'
+                          }}
+                        />
+                        <span className="text-sm text-slate-300">Limitowana edycja <span className="text-rose-400">(tylko admin)</span></span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="isActive" value="true" defaultChecked={editingCosmetic?.isActive ?? true} className="accent-indigo-500" />
+                        <span className="text-sm text-slate-300">Aktywny</span>
+                      </label>
+                    </div>
+                    <div
+                      id="limitedUntilField"
+                      className="col-span-2 space-y-1.5"
+                      style={{ display: (editingCosmetic as AdminCosmetic & { isLimitedEdition?: boolean })?.isLimitedEdition ? 'block' : 'none' }}
+                    >
+                      <Label>Dostępny do (czas wygaśnięcia oferty)</Label>
+                      <Input
+                        name="limitedUntil"
+                        type="datetime-local"
+                        defaultValue={(editingCosmetic as AdminCosmetic & { limitedUntil?: string })?.limitedUntil?.slice(0, 16) ?? ''}
+                        className="bg-slate-800 border-slate-700"
+                      />
+                      <p className="text-xs text-slate-500">Zostaw puste, aby oferta nie wygasała automatycznie</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2 pt-2">
+                    <Button type="submit" disabled={savingCosmetic} className="flex-1 bg-indigo-600 hover:bg-indigo-500 gap-2">
+                      {savingCosmetic ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                      {editingCosmetic ? 'Zapisz zmiany' : 'Dodaj'}
+                    </Button>
+                    <Button type="button" variant="outline" onClick={() => { setShowAddCosmetic(false); setEditingCosmetic(null); setCosImagePreview(null); setCosParticlePreview(null) }} className="border-slate-700">
+                      Anuluj
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* Sale modal */}
+          {saleTarget && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-bold">Ustaw wyprzedaż — {saleTarget.name}</h2>
+                  <button onClick={() => setSaleTarget(null)} className="text-slate-500 hover:text-slate-300 transition-colors"><X className="h-4 w-4" /></button>
+                </div>
+                <form onSubmit={handleSetSale} className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label>Zniżka (%)</Label>
+                    <Input name="salePercent" type="number" min={1} max={90} required defaultValue={20} className="bg-slate-800 border-slate-700" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Koniec wyprzedaży</Label>
+                    <Input name="saleEndsAt" type="datetime-local" required className="bg-slate-800 border-slate-700" />
+                  </div>
+                  <Button type="submit" className="w-full bg-rose-600 hover:bg-rose-500">Ustaw</Button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* Cosmetics list */}
+          <div className="space-y-2">
+            {cosmetics.map((c) => (
+              <div key={c.id} className={`bg-slate-900 border border-slate-800/60 rounded-xl p-3 flex items-center gap-3 ${!c.isActive ? 'opacity-50' : ''}`}>
+                <div className="w-10 h-10 bg-slate-800 rounded-lg flex items-center justify-center overflow-hidden shrink-0">
+                  {c.imageUrl ? (
+                    <Image src={c.imageUrl} alt={c.name} width={40} height={40} className="object-contain" unoptimized />
+                  ) : (
+                    <span className="text-xl">{c.icon}</span>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-medium text-slate-200 text-sm truncate">{c.name}</span>
+                    <span className="text-[10px] bg-slate-800 text-slate-400 border border-slate-700 px-1 py-0.5 rounded">{c.category}</span>
+                    {c.onSale && <span className="text-[10px] bg-rose-900/50 text-rose-300 border border-rose-800 px-1 py-0.5 rounded">-{c.salePercent}%</span>}
+                    {c.isDailyFree && <span className="text-[10px] bg-emerald-900/50 text-emerald-300 border border-emerald-800 px-1 py-0.5 rounded">Gratis</span>}
+                  </div>
+                  <p className="text-xs text-slate-500">{c.price} {c.currency} · {c.itemType}</p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button size="sm" variant="ghost" onClick={() => { setEditingCosmetic(c); setCosCategory(c.category); setShowAddCosmetic(false); setCosImagePreview(null) }} className="h-7 w-7 p-0 text-slate-500 hover:text-slate-200">
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setSaleTarget(c)} className="h-7 w-7 p-0 text-slate-500 hover:text-rose-400">
+                    <Tag className="h-3.5 w-3.5" />
+                  </Button>
+                  {c.isActive && (
+                    <Button size="sm" variant="ghost" onClick={() => handleSoftDelete(c.id)} className="h-7 w-7 p-0 text-slate-500 hover:text-rose-400">
+                      <EyeOff className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {cosmetics.length === 0 && (
+              <p className="text-slate-400 text-center py-8">Brak kosmetyków. Dodaj pierwszy!</p>
+            )}
+          </div>
         </TabsContent>
 
       </Tabs>

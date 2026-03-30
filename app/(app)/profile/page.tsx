@@ -8,11 +8,18 @@ import { toast } from 'sonner'
 import {
   Loader2, Camera, Save, Lock, ChevronDown, ChevronUp,
   Link2, MessageSquare, Trophy, Gamepad2, Star, TrendingUp, LogOut,
-  Gift, X, UserCheck, UserX, Check, Plus,
+  Gift, X, UserCheck, Check, Plus, ShoppingBag, Zap,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
 import { signOut } from 'next-auth/react'
 import UploadConsentModal from '@/components/UploadConsentModal'
+import { UserAvatar } from '@/components/UserAvatar'
+import TitleBadge from '@/components/TitleBadge'
+import ReactCrop, { type Crop, centerCrop, makeAspectCrop } from 'react-image-crop'
+import 'react-image-crop/dist/ReactCrop.css'
+
+interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null }
+interface InventoryItem { itemId: number; quantity: number; isEquipped: boolean; item: { id: number; name: string; icon: string; imageUrl: string | null; category: string; itemType: string } }
 
 interface Profile {
   id: number
@@ -31,10 +38,17 @@ interface Profile {
   gamesPlayed: number
   wins: number
   versusWins: number
+  isAdmin: boolean
+  isModerator: boolean
   xpProgress: { current: number; needed: number; pct: number }
+  bannerUnlocked: boolean
+  equippedFrame: EquippedItem | null
+  equippedTheme: EquippedItem | null
+  equippedTitle: EquippedItem | null
+  inventory: InventoryItem[]
 }
 
-interface ShopItem { id: number; name: string; icon: string; price: number; currency: string }
+interface ShopItem { id: number; name: string; icon: string; imageUrl?: string | null; price: number; currency: string }
 interface Friend { id: number; username: string; avatarUrl: string | null; level: number }
 interface PendingFriend extends Friend { friendshipId: number }
 
@@ -46,11 +60,23 @@ export default function ProfilePage() {
   const [editOpen, setEditOpen] = useState(false)
   const [pwOpen, setPwOpen] = useState(false)
   const avatarInputRef = useRef<HTMLInputElement>(null)
+  const avatarGifInputRef = useRef<HTMLInputElement>(null)
   const bannerInputRef = useRef<HTMLInputElement>(null)
+  const bannerGifInputRef = useRef<HTMLInputElement>(null)
 
   // Upload consent modal
   const [showConsent, setShowConsent] = useState(false)
-  const pendingUploadRef = useRef<'avatar' | 'banner' | null>(null)
+  const pendingUploadRef = useRef<'avatar' | 'banner' | 'avatarGif' | 'bannerGif' | null>(null)
+
+  // Avatar popup
+  const [showAvatarPopup, setShowAvatarPopup] = useState(false)
+  const avatarPopupRef = useRef<HTMLDivElement>(null)
+
+  // Image crop modal
+  const [cropSrc, setCropSrc] = useState<string | null>(null)
+  const [crop, setCrop] = useState<Crop>()
+  const cropImgRef = useRef<HTMLImageElement>(null)
+  const [croppingFile, setCroppingFile] = useState<File | null>(null)
 
   // Wishlist
   const [wishlist, setWishlist] = useState<ShopItem[]>([])
@@ -108,9 +134,13 @@ export default function ProfilePage() {
     }
   }
 
-  function triggerUpload(type: 'avatar' | 'banner') {
+  function triggerUpload(type: 'avatar' | 'banner' | 'avatarGif' | 'bannerGif') {
+    setShowAvatarPopup(false)
     if (typeof window !== 'undefined' && localStorage.getItem('uploadConsent') === '1') {
-      type === 'avatar' ? avatarInputRef.current?.click() : bannerInputRef.current?.click()
+      if (type === 'avatar') avatarInputRef.current?.click()
+      else if (type === 'banner') bannerInputRef.current?.click()
+      else if (type === 'avatarGif') avatarGifInputRef.current?.click()
+      else if (type === 'bannerGif') bannerGifInputRef.current?.click()
     } else {
       pendingUploadRef.current = type
       setShowConsent(true)
@@ -123,11 +153,30 @@ export default function ProfilePage() {
     pendingUploadRef.current = null
     if (type === 'avatar') avatarInputRef.current?.click()
     else if (type === 'banner') bannerInputRef.current?.click()
+    else if (type === 'avatarGif') avatarGifInputRef.current?.click()
+    else if (type === 'bannerGif') bannerGifInputRef.current?.click()
   }
 
   async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
+    e.target.value = ''
+    if (file.type === 'image/gif') {
+      await uploadAvatar(file)
+    } else {
+      setCroppingFile(file)
+      setCropSrc(URL.createObjectURL(file))
+    }
+  }
+
+  async function handleAvatarGifChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    e.target.value = ''
+    await uploadAvatar(file)
+  }
+
+  async function uploadAvatar(file: File) {
     const fd = new FormData()
     fd.append('avatar', file)
     const res = await fetch('/api/profile/avatar', { method: 'POST', body: fd })
@@ -141,6 +190,36 @@ export default function ProfilePage() {
     }
   }
 
+  function onCropImageLoad(e: React.SyntheticEvent<HTMLImageElement>) {
+    const { naturalWidth: width, naturalHeight: height } = e.currentTarget
+    const c = centerCrop(makeAspectCrop({ unit: '%', width: 80 }, 1, width, height), width, height)
+    setCrop(c)
+  }
+
+  async function handleCropConfirm() {
+    if (!crop || !cropImgRef.current || !croppingFile) return
+    const canvas = document.createElement('canvas')
+    const size = 256
+    canvas.width = size
+    canvas.height = size
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    const img = cropImgRef.current
+    // Percentage-based crop → natural image pixels
+    const cropX = (crop.x / 100) * img.naturalWidth
+    const cropY = (crop.y / 100) * img.naturalHeight
+    const cropW = (crop.width / 100) * img.naturalWidth
+    const cropH = (crop.height / 100) * img.naturalHeight
+    ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, size, size)
+    canvas.toBlob(async (blob) => {
+      if (!blob) return
+      const file = new File([blob], 'avatar.png', { type: 'image/png' })
+      setCropSrc(null)
+      setCroppingFile(null)
+      await uploadAvatar(file)
+    }, 'image/png')
+  }
+
   async function handleBannerChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
@@ -151,6 +230,22 @@ export default function ProfilePage() {
     if (res.ok) {
       toast.success('Baner zaktualizowany')
       setProfile((p) => p ? { ...p, bannerUrl: j.bannerUrl } : p)
+    } else {
+      toast.error(j.error)
+    }
+  }
+
+  async function handleEquipItem(itemId: number) {
+    const res = await fetch('/api/shop/equip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ itemId }),
+    })
+    const j = await res.json()
+    if (res.ok) {
+      toast.success('Założono!')
+      fetch('/api/profile').then((r) => r.json()).then(setProfile)
+      router.refresh()
     } else {
       toast.error(j.error)
     }
@@ -176,9 +271,10 @@ export default function ProfilePage() {
   async function openShopPicker() {
     const res = await fetch('/api/shop')
     if (res.ok) {
-      const items = await res.json()
+      const data = await res.json()
+      const allItems: ShopItem[] = data.items ?? data
       const wishlistIds = new Set(wishlist.map((w) => w.id))
-      setShopItems(items.filter((i: ShopItem) => !wishlistIds.has(i.id)))
+      setShopItems(allItems.filter((i) => !wishlistIds.has(i.id)))
     }
     setShowShopPicker(true)
   }
@@ -248,46 +344,130 @@ export default function ProfilePage() {
             <div className="absolute inset-0 bg-gradient-to-r from-indigo-900/80 via-slate-900 to-violet-900/60" />
           )}
           <div className="absolute inset-0 bg-gradient-to-r from-indigo-950/70 to-transparent" />
-          {/* Banner upload button */}
-          <button
-            onClick={() => triggerUpload('banner')}
-            className="absolute top-3 right-3 flex items-center gap-1.5 bg-black/50 hover:bg-black/70 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg opacity-0 group-hover/banner:opacity-100 transition-all backdrop-blur-sm"
-          >
-            <Camera className="h-3.5 w-3.5" />
-            Zmień baner
-          </button>
-          <input ref={bannerInputRef} type="file" accept="image/*" className="hidden" onChange={handleBannerChange} />
+
+          {profile.bannerUnlocked ? (
+            <>
+              <button
+                onClick={() => triggerUpload('banner')}
+                className="absolute top-3 right-3 flex items-center gap-1.5 bg-black/50 hover:bg-black/70 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg opacity-0 group-hover/banner:opacity-100 transition-all backdrop-blur-sm"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                Zmień baner
+              </button>
+              <input ref={bannerInputRef} type="file" accept="image/*" className="hidden" onChange={handleBannerChange} />
+              <input ref={bannerGifInputRef} type="file" accept="image/gif" className="hidden" onChange={handleBannerChange} />
+            </>
+          ) : (
+            <Link
+              href="/shop?category=unlock"
+              className="absolute top-3 right-3 flex items-center gap-1.5 bg-black/50 hover:bg-black/70 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg opacity-0 group-hover/banner:opacity-100 transition-all backdrop-blur-sm"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              Odblokuj baner w sklepie
+            </Link>
+          )}
+
           {/* Username in banner */}
           <div className="absolute bottom-4 left-36 right-4">
-            <h1 className="text-2xl font-bold text-white drop-shadow">{profile.username}</h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-2xl font-bold text-white drop-shadow">{profile.username}</h1>
+              {(profile.isAdmin || profile.isModerator) && (
+                <span className={`text-xs font-bold px-1.5 py-0.5 rounded-md ${profile.isAdmin ? 'bg-rose-600 text-white' : 'bg-indigo-600 text-white'}`}>
+                  {profile.isAdmin ? 'ADMIN' : 'MOD'}
+                </span>
+              )}
+              {profile.equippedTitle && (
+                <TitleBadge name={profile.equippedTitle.name} effect={profile.equippedTitle.titleEffect} size="md" />
+              )}
+            </div>
             <p className="text-slate-400 text-sm">{profile.email}</p>
           </div>
         </div>
 
         {/* Avatar overlapping banner */}
-        <div className="absolute -bottom-10 left-6 group">
-          <div className="w-24 h-24 rounded-full bg-slate-700 overflow-hidden ring-4 ring-slate-950 border-2 border-indigo-500/50">
-            {profile.avatarUrl ? (
-              <Image src={profile.avatarUrl} alt={profile.username} width={96} height={96} className="object-cover" unoptimized />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-slate-300 text-3xl font-black">
-                {profile.username[0].toUpperCase()}
-              </div>
-            )}
+        <div className="absolute -bottom-10 left-6" ref={avatarPopupRef}>
+          <div className="relative group cursor-pointer" onClick={() => setShowAvatarPopup((v) => !v)}>
+            <div className="ring-4 ring-slate-950 rounded-full border-2 border-indigo-500/50">
+              <UserAvatar
+                avatarUrl={profile.avatarUrl}
+                username={profile.username}
+                size={96}
+                frameImageUrl={profile.equippedFrame?.imageUrl}
+                particleColor={profile.equippedFrame?.particleColor}
+                particleImageUrl={profile.equippedFrame?.particleImageUrl}
+              />
+            </div>
+            <div className="absolute inset-0 rounded-full bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
+              <Camera className="h-5 w-5 text-white" />
+            </div>
           </div>
-          <button
-            onClick={() => triggerUpload('avatar')}
-            className="absolute inset-0 rounded-full bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
-          >
-            <Camera className="h-5 w-5 text-white" />
-          </button>
+
+          {/* Avatar popup */}
+          {showAvatarPopup && (
+            <div className="absolute top-full mt-2 left-0 z-30 bg-slate-800 border border-slate-700 rounded-xl shadow-xl py-1 min-w-[200px]">
+              <button
+                onClick={() => triggerUpload('avatar')}
+                className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700 transition-colors"
+              >
+                <Camera className="h-4 w-4 text-slate-400" />
+                Zmień zdjęcie profilowe
+              </button>
+              {profile.inventory.some((i) => i.item.category === 'cosmetic' && i.item.name.toLowerCase().includes('animowan')) ? (
+                <button
+                  onClick={() => triggerUpload('avatarGif')}
+                  className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700 transition-colors"
+                >
+                  <Zap className="h-4 w-4 text-indigo-400" />
+                  Ustaw animowany avatar (GIF)
+                </button>
+              ) : (
+                <Link
+                  href="/shop"
+                  className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-400 hover:bg-slate-700 transition-colors"
+                  onClick={() => setShowAvatarPopup(false)}
+                >
+                  <ShoppingBag className="h-4 w-4" />
+                  <span>Animowany avatar <span className="text-indigo-400">→ Kup w sklepie</span></span>
+                </Link>
+              )}
+            </div>
+          )}
+
           <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
-          {/* Level badge */}
-          <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap shadow-lg">
+          <input ref={avatarGifInputRef} type="file" accept="image/gif" className="hidden" onChange={handleAvatarGifChange} />
+
+          {/* Level badge — sits on top of the frame (z-20) */}
+          <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap shadow-lg pointer-events-none" style={{ zIndex: 20 }}>
             Lv. {profile.level}
           </div>
         </div>
       </div>
+
+      {/* Image crop modal */}
+      {cropSrc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 space-y-4 max-w-sm w-full shadow-2xl">
+            <h2 className="font-bold text-slate-100">Przytnij zdjęcie profilowe</h2>
+            <ReactCrop crop={crop} onChange={(_, pct) => setCrop(pct)} aspect={1} circularCrop>
+              <img ref={cropImgRef} src={cropSrc} alt="crop" className="max-h-72 rounded-lg" onLoad={onCropImageLoad} />
+            </ReactCrop>
+            <div className="flex gap-2">
+              <button
+                onClick={handleCropConfirm}
+                className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2 rounded-xl text-sm transition-all"
+              >
+                Ustaw zdjęcie
+              </button>
+              <button
+                onClick={() => { setCropSrc(null); setCroppingFile(null) }}
+                className="px-4 py-2 rounded-xl text-sm text-slate-400 hover:bg-slate-800 transition-all"
+              >
+                Anuluj
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Upload consent modal */}
       {showConsent && (
@@ -341,6 +521,83 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
+
+      {/* ── TWOJE PRZEDMIOTY ── */}
+      {profile.inventory.length > 0 && (
+        <div className="bg-slate-900 rounded-xl p-5 border border-slate-800/40 space-y-4">
+          <div className="flex items-center gap-2">
+            <Star className="h-4 w-4 text-violet-400" />
+            <h2 className="font-semibold text-slate-100">Twoje przedmioty</h2>
+          </div>
+
+          {/* Cosmetics: frames, themes, titles */}
+          {(['avatar_frame', 'profile_theme', 'title'] as const).map((cat) => {
+            const catLabel: Record<string, string> = { avatar_frame: 'Ramki avatara', profile_theme: 'Motywy profilu', title: 'Tytuły' }
+            const catItems = profile.inventory.filter((i) => i.item.category === cat)
+            if (catItems.length === 0) return null
+            return (
+              <div key={cat} className="space-y-2">
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{catLabel[cat]}</p>
+                <div className="flex flex-wrap gap-2">
+                  {catItems.map((inv) => (
+                    <div key={inv.itemId} className="flex items-center gap-2 bg-slate-800 rounded-xl px-3 py-2">
+                      <div className="w-8 h-8 bg-slate-700 rounded-lg flex items-center justify-center overflow-hidden shrink-0">
+                        {inv.item.imageUrl ? (
+                          <Image src={inv.item.imageUrl} alt={inv.item.name} width={32} height={32} className="object-contain" unoptimized />
+                        ) : (
+                          <span className="text-lg">{inv.item.icon}</span>
+                        )}
+                      </div>
+                      <span className="text-xs font-medium text-slate-200">{inv.item.name}</span>
+                      <button
+                        disabled={inv.isEquipped}
+                        onClick={() => handleEquipItem(inv.itemId)}
+                        className={`text-xs font-semibold px-2 py-1 rounded-lg transition-all ${
+                          inv.isEquipped
+                            ? 'bg-violet-600/30 text-violet-400 cursor-default'
+                            : 'bg-violet-600 hover:bg-violet-500 text-white'
+                        }`}
+                      >
+                        {inv.isEquipped ? '★ Założone' : 'Załóż'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+
+          {/* Consumables */}
+          {profile.inventory.filter((i) => i.item.itemType === 'consumable' || i.item.category === 'boost').length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Konsumable</p>
+              <div className="flex flex-wrap gap-2">
+                {profile.inventory.filter((i) => i.item.itemType === 'consumable' || i.item.category === 'boost').map((inv) => (
+                  <div key={inv.itemId} className="flex items-center gap-2 bg-slate-800 rounded-xl px-3 py-2">
+                    <div className="w-8 h-8 bg-slate-700 rounded-lg flex items-center justify-center overflow-hidden shrink-0">
+                      {inv.item.imageUrl ? (
+                        <Image src={inv.item.imageUrl} alt={inv.item.name} width={32} height={32} className="object-contain" unoptimized />
+                      ) : (
+                        <span className="text-lg">{inv.item.icon}</span>
+                      )}
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-xs font-medium text-slate-200">{inv.item.name}</span>
+                      <span className="text-[10px] text-indigo-400 font-bold">x{inv.quantity}</span>
+                    </div>
+                    <button
+                      onClick={() => toast.info('Funkcja aktywacji wkrótce!')}
+                      className="text-xs font-semibold px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-all"
+                    >
+                      Użyj
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ── WISHLIST ── */}
       <div className="bg-slate-900 rounded-xl p-5 border border-slate-800/40 space-y-4">

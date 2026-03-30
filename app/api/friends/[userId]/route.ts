@@ -34,6 +34,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ userId
     'friend_request',
     'Nowe zaproszenie',
     `${requester?.username} wysłał(a) Ci zaproszenie do znajomych`,
+    `/profile/${requester?.username}`,
   )
 
   return NextResponse.json({ ok: true })
@@ -69,6 +70,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ userId: 
       'friend_accepted',
       'Zaproszenie zaakceptowane',
       `${accepter?.username} jest teraz Twoim znajomym!`,
+      `/profile/${accepter?.username}`,
     )
     return NextResponse.json({ ok: true })
   }

@@ -38,7 +38,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Niewystarczające środki' }, { status: 402 })
   }
 
-  // Deduct from sender + add to receiver inventory
+  // Deduct from sender + add to receiver inventory + remove from receiver's wishlist
   await prisma.$transaction([
     prisma.user.update({
       where: { id: senderId },
@@ -47,6 +47,7 @@ export async function POST(req: Request) {
         : { gems: { decrement: item.price } },
     }),
     prisma.userInventory.create({ data: { userId: receiverId, itemId } }),
+    prisma.wishlistItem.deleteMany({ where: { userId: receiverId, itemId } }),
   ])
 
   await createNotification(
@@ -54,6 +55,7 @@ export async function POST(req: Request) {
     'gift_received',
     'Otrzymałeś prezent!',
     `${sender.username} podarował Ci: ${item.name}`,
+    '/profile',
   )
 
   return NextResponse.json({ ok: true })

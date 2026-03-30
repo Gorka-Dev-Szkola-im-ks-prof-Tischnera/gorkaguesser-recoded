@@ -1,0 +1,71 @@
+import { NextResponse } from 'next/server'
+import { auth } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
+
+// POST /api/contact/threads/[id]/messages — send a reply
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params
+    const threadId = parseInt(id)
+
+    const session = await auth()
+    if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const userId = parseInt(session.user.id)
+
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { isAdmin: true, isModerator: true, username: true } })
+    const thread = await prisma.contactThread.findUnique({ where: { id: threadId } })
+    if (!thread) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (!user?.isAdmin && !user?.isModerator && thread.userId !== userId) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    if (thread.status === 'closed') {
+      return NextResponse.json({ error: 'Wątek jest zamknięty' }, { status: 409 })
+    }
+
+    const { body } = await request.json()
+    if (!body?.trim()) return NextResponse.json({ error: 'Brak treści' }, { status: 400 })
+
+    const isStaff = !!(user?.isAdmin || user?.isModerator)
+
+    const message = await prisma.contactMessage.create({
+      data: { threadId, authorId: userId, body: body.trim(), isAdmin: isStaff },
+      include: { author: { select: { id: true, username: true, avatarUrl: true, isAdmin: true } } },
+    })
+
+    // Bump thread updatedAt
+    await prisma.contactThread.update({ where: { id: threadId }, data: { updatedAt: new Date() } })
+
+    // Notify the other side
+    if (isStaff && thread.userId && thread.userId !== userId) {
+      // Staff replied — notify the user
+      await prisma.notification.create({
+        data: {
+          userId: thread.userId,
+          type: 'contact_reply',
+          title: 'Odpowiedź na Twoje zgłoszenie',
+          body: `Moderator odpowiedział na Twoje zgłoszenie: "${thread.subject}"`,
+          link: `/contact`,
+        },
+      })
+    } else if (!isStaff) {
+      // User replied — notify admins
+      const admins = await prisma.user.findMany({ where: { isAdmin: true }, select: { id: true } })
+      if (admins.length > 0) {
+        await prisma.notification.createMany({
+          data: admins.map(a => ({
+            userId: a.id,
+            type: 'contact_reply',
+            title: 'Nowa odpowiedź w zgłoszeniu',
+            body: `${user?.username} odpowiedział w zgłoszeniu: "${thread.subject}"`,
+            link: `/moderate?tab=messages&thread=${threadId}`,
+          })),
+        })
+      }
+    }
+
+    return NextResponse.json(message)
+  } catch (err) {
+    console.error('[contact messages POST]', err)
+    return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
+  }
+}

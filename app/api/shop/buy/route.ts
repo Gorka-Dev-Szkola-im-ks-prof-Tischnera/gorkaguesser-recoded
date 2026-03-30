@@ -15,34 +15,77 @@ export async function POST(request: Request) {
     if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
     const userId = parseInt(session.user.id)
-    const [item, user, alreadyOwned] = await Promise.all([
-      prisma.shopItem.findUnique({ where: { id: parsed.data.itemId } }),
+    const { itemId } = parsed.data
+
+    const [item, user, existingInv] = await Promise.all([
+      prisma.shopItem.findUnique({ where: { id: itemId } }),
       prisma.user.findUnique({ where: { id: userId } }),
-      prisma.userInventory.findUnique({ where: { userId_itemId: { userId, itemId: parsed.data.itemId } } }),
+      prisma.userInventory.findUnique({ where: { userId_itemId: { userId, itemId } } }),
     ])
 
     if (!item || !item.isActive) return NextResponse.json({ error: 'Przedmiot niedostępny' }, { status: 404 })
     if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    if (alreadyOwned) return NextResponse.json({ error: 'Już posiadasz ten przedmiot' }, { status: 409 })
 
-    const effectivePrice = item.onSale ? Math.round(item.price * (1 - item.salePercent / 100)) : item.price
+    const now = new Date()
 
-    if (item.currency === 'coins') {
-      if (user.coins < effectivePrice) return NextResponse.json({ error: 'Za mało monet' }, { status: 402 })
+    // Availability check — item must be in rotation, permanent, daily-free, or a valid limited edition
+    const todayStr = now.toISOString().slice(0, 10)
+    const dailyState = await prisma.dailyShopState.findUnique({ where: { date: todayStr } })
+    const rotationIds: number[] = dailyState ? JSON.parse(dailyState.rotatedInIds) : []
+    const isAvailable =
+      item.isPermanent ||
+      item.isDailyFree ||
+      (item.isLimitedEdition && (!item.limitedUntil || item.limitedUntil > now)) ||
+      rotationIds.includes(item.id)
+    if (!isAvailable) {
+      return NextResponse.json({ error: 'Niedostępne — przedmiot nie jest w tej chwili w sklepie' }, { status: 422 })
+    }
+
+    // Dependency check
+    if (item.requiresItemId) {
+      const dep = await prisma.userInventory.findUnique({
+        where: { userId_itemId: { userId, itemId: item.requiresItemId } },
+      })
+      if (!dep) {
+        const depItem = await prisma.shopItem.findUnique({ where: { id: item.requiresItemId }, select: { name: true } })
+        return NextResponse.json({ error: `Najpierw odblokuj: ${depItem?.name ?? 'wymagany przedmiot'}` }, { status: 403 })
+      }
+    }
+
+    const isConsumable = item.itemType === 'consumable' || item.category === 'boost'
+
+    // For non-consumables: block duplicate purchase
+    if (!isConsumable && existingInv) {
+      return NextResponse.json({ error: 'Już posiadasz ten przedmiot' }, { status: 409 })
+    }
+
+    const adminSaleActive = item.onSale && (!item.saleEndsAt || new Date(item.saleEndsAt) > now)
+    const effectivePrice = adminSaleActive ? Math.round(item.price * (1 - item.salePercent / 100)) : item.price
+
+    const deductField = item.currency === 'coins' ? 'coins' : 'gems'
+    const userBalance = item.currency === 'coins' ? user.coins : user.gems
+    if (userBalance < effectivePrice) {
+      return NextResponse.json({ error: item.currency === 'coins' ? 'Za mało monet' : 'Za mało gemów' }, { status: 402 })
+    }
+
+    if (isConsumable && existingInv) {
       await prisma.$transaction([
-        prisma.user.update({ where: { id: userId }, data: { coins: { decrement: effectivePrice } } }),
-        prisma.userInventory.create({ data: { userId, itemId: item.id } }),
+        prisma.user.update({ where: { id: userId }, data: { [deductField]: { decrement: effectivePrice } } }),
+        prisma.userInventory.update({ where: { userId_itemId: { userId, itemId } }, data: { quantity: { increment: 1 } } }),
+        prisma.wishlistItem.deleteMany({ where: { userId, itemId } }),
       ])
     } else {
-      if (user.gems < effectivePrice) return NextResponse.json({ error: 'Za mało gemów' }, { status: 402 })
+      const extraData = item.itemType === 'unlock' ? { bannerUnlocked: true } : {}
       await prisma.$transaction([
-        prisma.user.update({ where: { id: userId }, data: { gems: { decrement: effectivePrice } } }),
-        prisma.userInventory.create({ data: { userId, itemId: item.id } }),
+        prisma.user.update({ where: { id: userId }, data: { [deductField]: { decrement: effectivePrice }, ...extraData } }),
+        prisma.userInventory.create({ data: { userId, itemId } }),
+        prisma.wishlistItem.deleteMany({ where: { userId, itemId } }),
       ])
     }
 
     return NextResponse.json({ success: true, itemName: item.name })
-  } catch {
+  } catch (err) {
+    console.error('[shop buy]', err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }

@@ -19,6 +19,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     'content_removed',
     'Treść usunięta',
     'Moderator usunął Twój avatar za naruszenie regulaminu',
+    '/profile',
   )
 
   return NextResponse.json({ ok: true })

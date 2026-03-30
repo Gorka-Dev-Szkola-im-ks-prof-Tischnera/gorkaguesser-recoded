@@ -5,10 +5,20 @@ import { prisma } from '@/lib/prisma'
 const BASE_COINS = 50
 const STREAK_BONUS_PER_DAY = 5
 const STREAK_BONUS_CAP_PCT = 50
-const RESET_WINDOW_MS = 48 * 60 * 60 * 1000
-const COOLDOWN_MS = 24 * 60 * 60 * 1000
 const GEM_MILESTONE = 5
 const GEM_BONUS = 10
+
+// Returns "YYYY-MM-DD" in UTC for a given Date
+function utcDateStr(d: Date) {
+  return d.toISOString().slice(0, 10)
+}
+
+// Next UTC midnight as ISO string
+function nextMidnightUTC() {
+  const d = new Date()
+  d.setUTCHours(24, 0, 0, 0)
+  return d.toISOString()
+}
 
 function computeBonus(streak: number) {
   return Math.min(STREAK_BONUS_CAP_PCT, Math.min(streak, 10) * STREAK_BONUS_PER_DAY)
@@ -28,17 +38,16 @@ export async function GET() {
   })
   if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const now = Date.now()
-  const last = user.lastDailyClaimedAt?.getTime() ?? 0
-  const gap = now - last
-  const available = !user.lastDailyClaimedAt || gap >= COOLDOWN_MS
-  const nextAvailableAt = user.lastDailyClaimedAt
-    ? new Date(last + COOLDOWN_MS).toISOString()
-    : null
+  const today = utcDateStr(new Date())
+  const lastClaimedDay = user.lastDailyClaimedAt ? utcDateStr(user.lastDailyClaimedAt) : null
+  const available = lastClaimedDay !== today
 
-  // Would-be streak for display (don't mutate DB)
+  // Streak: reset if last claim was >1 day ago (missed a day)
   let displayStreak = user.dailyStreak
-  if (user.lastDailyClaimedAt && gap > RESET_WINDOW_MS) displayStreak = 0
+  if (lastClaimedDay) {
+    const yesterday = utcDateStr(new Date(Date.now() - 86400000))
+    if (lastClaimedDay !== today && lastClaimedDay !== yesterday) displayStreak = 0
+  }
 
   const wouldBeStreak = displayStreak + (available ? 1 : 0)
   const bonusPct = computeBonus(wouldBeStreak)
@@ -52,7 +61,7 @@ export async function GET() {
     baseCoins: BASE_COINS,
     totalCoins,
     gemsOnClaim,
-    nextAvailableAt,
+    nextAvailableAt: available ? null : nextMidnightUTC(),
   })
 }
 
@@ -66,21 +75,19 @@ export async function POST() {
   })
   if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const now = Date.now()
-  const last = user.lastDailyClaimedAt?.getTime() ?? 0
-  const gap = now - last
+  const today = utcDateStr(new Date())
+  const lastClaimedDay = user.lastDailyClaimedAt ? utcDateStr(user.lastDailyClaimedAt) : null
 
-  if (user.lastDailyClaimedAt && gap < COOLDOWN_MS) {
-    return NextResponse.json({ error: 'Nagroda już odebrana. Wróć później.' }, { status: 409 })
+  if (lastClaimedDay === today) {
+    return NextResponse.json({ error: 'Nagroda już odebrana. Wróć jutro!' }, { status: 409 })
   }
 
   let newStreak: number
-  if (!user.lastDailyClaimedAt) {
+  if (!lastClaimedDay) {
     newStreak = 1
-  } else if (gap <= RESET_WINDOW_MS) {
-    newStreak = user.dailyStreak + 1
   } else {
-    newStreak = 1
+    const yesterday = utcDateStr(new Date(Date.now() - 86400000))
+    newStreak = lastClaimedDay === yesterday ? user.dailyStreak + 1 : 1
   }
 
   const bonusPct = computeBonus(newStreak)

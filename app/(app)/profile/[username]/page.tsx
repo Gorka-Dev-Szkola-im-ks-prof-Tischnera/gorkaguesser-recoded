@@ -7,8 +7,12 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Loader2, Trophy, Gamepad2, Star, Link2, MessageSquare, Gift, ImageOff, Flag, X, Shield, ShieldCheck } from 'lucide-react'
+import { UserAvatar } from '@/components/UserAvatar'
 import FriendButton from '@/features/profile/FriendButton'
 import GiftModal from '@/features/profile/GiftModal'
+import TitleBadge from '@/components/TitleBadge'
+
+interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null }
 
 interface PublicProfile {
   id: number
@@ -25,6 +29,11 @@ interface PublicProfile {
   createdAt: string
   isAdmin: boolean
   isModerator: boolean
+  bannerUnlocked: boolean
+  equippedFrame: EquippedItem | null
+  equippedTheme: EquippedItem | null
+  equippedTitle: EquippedItem | null
+  ownedCosmetics: Array<{ id: number; name: string; icon: string; imageUrl: string | null; category: string; isEquipped: boolean }>
   friendStatus: 'none' | 'pending_sent' | 'pending_received' | 'friends'
   wishlist: Array<{
     id: number
@@ -133,35 +142,39 @@ export default function PublicProfilePage() {
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 to-transparent" />
           <div className="absolute bottom-4 left-36 right-4">
-            <h1 className="text-2xl font-bold text-white drop-shadow">{profile.username}</h1>
-            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-              <span className="text-xs bg-indigo-600 text-white font-bold px-2 py-0.5 rounded-full">Lv. {profile.level}</span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-2xl font-bold text-white drop-shadow">{profile.username}</h1>
               {profile.isAdmin && (
-                <span className="flex items-center gap-1 text-[11px] font-bold bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 px-2 py-0.5 rounded-full">
+                <span className="flex items-center gap-1 text-[11px] font-bold bg-rose-600 text-white px-2 py-0.5 rounded-md">
                   <Shield className="h-3 w-3" />
                   ADMIN
                 </span>
               )}
               {profile.isModerator && !profile.isAdmin && (
-                <span className="flex items-center gap-1 text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded-full">
+                <span className="flex items-center gap-1 text-[11px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-md">
                   <ShieldCheck className="h-3 w-3" />
                   MOD
                 </span>
               )}
+              {profile.equippedTitle && (
+                <TitleBadge name={profile.equippedTitle.name} effect={profile.equippedTitle.titleEffect} size="md" />
+              )}
             </div>
+            <span className="text-xs bg-indigo-600 text-white font-bold px-2 py-0.5 rounded-full mt-1 inline-block">Lv. {profile.level}</span>
           </div>
         </div>
 
         {/* Avatar */}
         <div className="absolute -bottom-10 left-6">
-          <div className="w-24 h-24 rounded-full bg-slate-700 overflow-hidden ring-4 ring-slate-950 border-2 border-indigo-500/50">
-            {profile.avatarUrl ? (
-              <Image src={profile.avatarUrl} alt={profile.username} width={96} height={96} className="object-cover" unoptimized />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-slate-300 text-3xl font-black">
-                {profile.username[0].toUpperCase()}
-              </div>
-            )}
+          <div className="ring-4 ring-slate-950 rounded-full border-2 border-indigo-500/50">
+            <UserAvatar
+              avatarUrl={profile.avatarUrl}
+              username={profile.username}
+              size={96}
+              frameImageUrl={profile.equippedFrame?.imageUrl}
+              particleColor={profile.equippedFrame?.particleColor}
+              particleImageUrl={profile.equippedFrame?.particleImageUrl}
+            />
           </div>
         </div>
       </div>
@@ -250,6 +263,31 @@ export default function PublicProfilePage() {
                 {profile.discord}
               </span>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ── OWNED COSMETICS ── */}
+      {profile.ownedCosmetics.length > 0 && (
+        <div className="bg-slate-900 rounded-xl p-5 border border-slate-800/40 space-y-3">
+          <div className="flex items-center gap-2">
+            <Star className="h-4 w-4 text-violet-400" />
+            <h2 className="font-semibold text-slate-100">Kosmetyki</h2>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {profile.ownedCosmetics.map((item) => (
+              <div key={item.id} className={`flex items-center gap-2 rounded-xl px-3 py-2 ${item.isEquipped ? 'bg-violet-900/40 border border-violet-500/30' : 'bg-slate-800'}`}>
+                <div className="w-7 h-7 bg-slate-700 rounded-lg flex items-center justify-center overflow-hidden shrink-0">
+                  {item.imageUrl ? (
+                    <Image src={item.imageUrl} alt={item.name} width={28} height={28} className="object-contain" unoptimized />
+                  ) : (
+                    <span className="text-base">{item.icon}</span>
+                  )}
+                </div>
+                <span className="text-xs font-medium text-slate-200">{item.name}</span>
+                {item.isEquipped && <span className="text-[10px] text-violet-400 font-bold">★</span>}
+              </div>
+            ))}
           </div>
         </div>
       )}

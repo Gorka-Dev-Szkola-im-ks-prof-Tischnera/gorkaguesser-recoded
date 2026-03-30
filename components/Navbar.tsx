@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-
+import { UserAvatar } from '@/components/UserAvatar'
+import { SearchBar } from '@/components/SearchBar'
 import { usePathname } from 'next/navigation'
 import { signOut } from 'next-auth/react'
 import { Home, Trophy, ShoppingBag, Gift, User, LogOut, Shield } from 'lucide-react'
@@ -27,9 +28,10 @@ interface NavbarProps {
   isModerator: boolean
   unreadCount: number
   dailyAvailable?: boolean
+  frameImageUrl?: string | null
 }
 
-export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmin, isModerator, unreadCount, dailyAvailable }: NavbarProps) {
+export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmin, isModerator, unreadCount, dailyAvailable, frameImageUrl }: NavbarProps) {
   const pathname = usePathname()
 
   return (
@@ -99,16 +101,12 @@ export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmi
           {/* Notification bell */}
           <NotificationBell initialUnreadCount={unreadCount} />
 
+          {/* Search */}
+          <SearchBar variant="navbar" />
+
           {/* Avatar → profile */}
-          <Link
-            href="/profile"
-            className="w-8 h-8 rounded-full bg-slate-700 overflow-hidden ring-2 ring-slate-700 hover:ring-indigo-500/60 transition-all flex items-center justify-center"
-          >
-            {avatarUrl ? (
-              <Image src={avatarUrl} alt={username} width={32} height={32} className="object-cover w-full h-full" unoptimized />
-            ) : (
-              <span className="text-xs font-bold text-slate-300">{username?.[0]?.toUpperCase() ?? '?'}</span>
-            )}
+          <Link href="/profile" className="ring-2 ring-slate-700 hover:ring-indigo-500/60 transition-all rounded-full">
+            <UserAvatar avatarUrl={avatarUrl} username={username} size={32} frameImageUrl={frameImageUrl} />
           </Link>
 
           {/* Moderation link (admin or moderator) */}

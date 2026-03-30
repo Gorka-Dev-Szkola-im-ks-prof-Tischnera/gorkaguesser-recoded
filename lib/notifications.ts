@@ -5,8 +5,9 @@ export async function createNotification(
   type: string,
   title: string,
   body: string,
+  link?: string,
 ) {
-  return prisma.notification.create({ data: { userId, type, title, body } })
+  return prisma.notification.create({ data: { userId, type, title, body, link } })
 }
 
 export async function createNotificationForAll(

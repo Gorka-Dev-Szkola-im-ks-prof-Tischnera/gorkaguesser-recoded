@@ -7,6 +7,7 @@ export interface NotificationItem {
   type: string
   title: string
   body: string
+  link: string | null
   read: boolean
   createdAt: string
 }

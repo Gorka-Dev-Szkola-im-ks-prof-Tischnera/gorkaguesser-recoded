@@ -42,6 +42,7 @@ export async function GET(request: Request) {
           gamesPlayed: true,
           isAdmin: true,
           isModerator: true,
+          equippedFrameId: true,
         },
       }),
     ])
@@ -58,8 +59,15 @@ export async function GET(request: Request) {
       callerEntry = users.find((u) => u.id === callerId) ?? null
     }
 
+    // Resolve frame images for users that have them equipped
+    const frameIds = [...new Set(users.map((u) => u.equippedFrameId).filter(Boolean) as number[])]
+    const frames = frameIds.length
+      ? await prisma.shopItem.findMany({ where: { id: { in: frameIds } }, select: { id: true, imageUrl: true } })
+      : []
+    const frameMap = new Map(frames.map((f) => [f.id, f.imageUrl]))
+
     return NextResponse.json({
-      users: users.map((u, i) => ({ ...u, rank: (page - 1) * limit + i + 1 })),
+      users: users.map((u, i) => ({ ...u, rank: (page - 1) * limit + i + 1, frameImageUrl: u.equippedFrameId ? frameMap.get(u.equippedFrameId) ?? null : null })),
       total,
       page,
       pages: Math.ceil(total / limit),

@@ -24,6 +24,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
       createdAt: true,
       isAdmin: true,
       isModerator: true,
+      equippedFrameId: true,
+      equippedThemeId: true,
+      equippedTitleId: true,
+      bannerUnlocked: true,
+      inventory: {
+        where: { item: { isActive: true } },
+        include: { item: { select: { id: true, name: true, icon: true, imageUrl: true, category: true } } },
+        orderBy: { purchasedAt: 'desc' },
+      },
       wishlist: {
         include: {
           item: { select: { id: true, name: true, icon: true, price: true, currency: true, isActive: true } },
@@ -78,6 +87,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
       ownedByViewer: viewerInventory.has(w.item.id),
     }))
 
+  // Resolve equipped cosmetics
+  const equippedIds = [user.equippedFrameId, user.equippedThemeId, user.equippedTitleId].filter(Boolean) as number[]
+  const equippedItems = equippedIds.length
+    ? await prisma.shopItem.findMany({ where: { id: { in: equippedIds } }, select: { id: true, name: true, icon: true, imageUrl: true, category: true, particleColor: true, particleImageUrl: true, titleEffect: true } })
+    : []
+  const equippedMap = new Map(equippedItems.map((i) => [i.id, i]))
+
+  const ownedCosmetics = user.inventory
+    .filter((inv) => ['avatar_frame', 'profile_theme', 'title', 'cosmetic'].includes(inv.item.category))
+    .map((inv) => ({ id: inv.item.id, name: inv.item.name, icon: inv.item.icon, imageUrl: inv.item.imageUrl, category: inv.item.category, isEquipped: inv.isEquipped }))
+
   return NextResponse.json({
     id: user.id,
     username: user.username,
@@ -93,6 +113,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
     createdAt: user.createdAt,
     isAdmin: user.isAdmin,
     isModerator: user.isModerator,
+    bannerUnlocked: user.bannerUnlocked,
+    equippedFrame: user.equippedFrameId ? equippedMap.get(user.equippedFrameId) ?? null : null,
+    equippedTheme: user.equippedThemeId ? equippedMap.get(user.equippedThemeId) ?? null : null,
+    equippedTitle: user.equippedTitleId ? equippedMap.get(user.equippedTitleId) ?? null : null,
+    ownedCosmetics,
     friendStatus,
     wishlist,
   })

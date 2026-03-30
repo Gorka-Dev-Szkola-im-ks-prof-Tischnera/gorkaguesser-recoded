@@ -103,10 +103,10 @@ export default function LevelRewardsPage() {
                 <div
                   className={`relative z-10 w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 transition-all ${
                     reward.claimed
-                      ? 'bg-emerald-500/20 border-2 border-emerald-500'
+                      ? 'bg-slate-950 border-2 border-emerald-500'
                       : reward.claimable
-                      ? 'bg-indigo-500/20 border-2 border-indigo-500 animate-pulse'
-                      : 'bg-slate-800 border-2 border-slate-700'
+                      ? 'bg-slate-950 border-2 border-indigo-500 animate-pulse'
+                      : 'bg-slate-950 border-2 border-slate-700'
                   }`}
                 >
                   {reward.claimed ? (
