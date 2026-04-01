@@ -33,7 +33,6 @@ export async function POST(request: Request) {
     const dailyState = await prisma.dailyShopState.findUnique({ where: { date: todayStr } })
     const rotationIds: number[] = dailyState ? JSON.parse(dailyState.rotatedInIds) : []
     const isAvailable =
-      item.isPermanent ||
       item.isDailyFree ||
       (item.isLimitedEdition && (!item.limitedUntil || item.limitedUntil > now)) ||
       rotationIds.includes(item.id)

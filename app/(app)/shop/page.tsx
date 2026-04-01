@@ -465,7 +465,14 @@ export default function ShopPage() {
     if (!isNaN(maxP) && maxP > 0) out = out.filter((i) => effectivePrice(i) <= maxP)
     if (filterDiscount) out = out.filter((i) => i.onSale)
     if (filterLimited) out = out.filter((i) => i.isLimitedEdition)
-    return out
+    // Sort: unclaimed daily-free first → available → unavailable → claimed daily-free last
+    const sortWeight = (i: ShopItem) => {
+      if (i.isDailyFree && !i.dailyFreeClaimed) return 0
+      if (i.isDailyFree && i.dailyFreeClaimed) return 3
+      if (i.inRotation) return 1
+      return 2
+    }
+    return [...out].sort((a, b) => sortWeight(a) - sortWeight(b))
   }
 
   const filtered = applyFilters(category === 'all' ? superFiltered : superFiltered.filter((i) => i.category === category))

@@ -16,16 +16,17 @@ function nextMidnight() {
   return d.toISOString()
 }
 
-async function getOrCreateDailyState(rotatableIds: number[]) {
+// permanentIds always get a guaranteed slot; rotatableIds fill remaining slots up to cap
+async function getOrCreateDailyState(permanentIds: number[], rotatableIds: number[]) {
   const today = todayString()
   const existing = await prisma.dailyShopState.findUnique({ where: { date: today } })
   if (existing) return existing
 
-  // Cap rotation at DAILY_ROTATION_CAP items
+  // Permanent items always included; DAILY_ROTATION_CAP random items added on top
   const shuffled = [...rotatableIds].sort(() => Math.random() - 0.5)
-  const rotatedInIds = shuffled.slice(0, Math.min(DAILY_ROTATION_CAP, shuffled.length))
+  const rotatedInIds = [...permanentIds, ...shuffled.slice(0, DAILY_ROTATION_CAP)]
 
-  const saleCount = Math.min(rotatedInIds.length, Math.floor(Math.random() * 3) + 3)
+  const saleCount = Math.min(rotatedInIds.length, Math.floor(Math.random() * 3) + 2)
   const saleItemIds = [...rotatedInIds].sort(() => Math.random() - 0.5).slice(0, saleCount)
 
   return prisma.dailyShopState.create({
@@ -55,12 +56,14 @@ export async function GET() {
       }),
     ])
 
-    // Only non-permanent, non-limitedEdition, non-dailyFree items go into the rotating pool
-    const rotatableIds = allItems
-      .filter((i) => !i.isPermanent && !i.isLimitedEdition && !i.isDailyFree)
-      .map((i) => i.id)
+    // Items excluded from the rotation pool (handled separately)
+    const isSpecial = (i: typeof allItems[number]) => i.isDailyFree || i.isLimitedEdition
 
-    const dailyState = await getOrCreateDailyState(rotatableIds)
+    // Permanent items always get a slot; non-permanent fill the rest
+    const permanentIds = allItems.filter((i) => i.isPermanent && !isSpecial(i)).map((i) => i.id)
+    const rotatableIds = allItems.filter((i) => !i.isPermanent && !isSpecial(i)).map((i) => i.id)
+
+    const dailyState = await getOrCreateDailyState(permanentIds, rotatableIds)
     const rotationPoolIds: number[] = JSON.parse(dailyState.rotatedInIds)
     const saleItemIds: number[] = JSON.parse(dailyState.saleItemIds)
 
@@ -77,7 +80,7 @@ export async function GET() {
 
     const items = allItems
       .filter((item) => {
-        // Expired limited edition items are omitted entirely
+        // Omit expired limited edition items entirely
         if (item.isLimitedEdition && item.limitedUntil && item.limitedUntil <= now) return false
         return true
       })
@@ -88,9 +91,9 @@ export async function GET() {
         const adminSaleActive = item.onSale && (!item.saleEndsAt || new Date(item.saleEndsAt) > now)
         const effectiveSalePercent = Math.max(adminSaleActive ? item.salePercent : 0, dailySalePercent)
 
-        // Determine if item is currently available
+        // inRotation: daily-free and active limited-edition are always available;
+        // everything else must be in today's rotation pool
         const inRotation =
-          item.isPermanent ||
           item.isDailyFree ||
           (item.isLimitedEdition && (!item.limitedUntil || item.limitedUntil > now)) ||
           rotationPoolIds.includes(item.id)
