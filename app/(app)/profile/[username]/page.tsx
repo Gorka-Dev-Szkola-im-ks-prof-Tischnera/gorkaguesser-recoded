@@ -14,7 +14,7 @@ import FriendButton from '@/features/profile/FriendButton'
 import GiftModal from '@/features/profile/GiftModal'
 import TitleBadge from '@/components/TitleBadge'
 
-interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null }
+interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null; frameEffect?: string | null }
 
 interface PublicProfile {
   id: number
@@ -181,9 +181,7 @@ export default function PublicProfilePage() {
               avatarUrl={profile.avatarUrl}
               username={profile.username}
               size={96}
-              frameImageUrl={profile.equippedFrame?.imageUrl}
-              particleColor={profile.equippedFrame?.particleColor}
-              particleImageUrl={profile.equippedFrame?.particleImageUrl}
+              frameEffect={profile.equippedFrame?.frameEffect}
             />
           </div>
         </div>

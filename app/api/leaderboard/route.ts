@@ -52,7 +52,7 @@ export async function GET(request: Request) {
           id: e.userId,
           username: e.username,
           avatarUrl: e.avatarUrl,
-          frameImageUrl: null,
+          frameEffect: null,
           level: e.level,
           totalScore: e.totalScore,
           coins: 0,
@@ -116,7 +116,7 @@ export async function GET(request: Request) {
       ...users.map((u) => u.equippedFontId),
     ].filter(Boolean) as number[])]
     const cosmItems = cosmId.length
-      ? await prisma.shopItem.findMany({ where: { id: { in: cosmId } }, select: { id: true, name: true, imageUrl: true } })
+      ? await prisma.shopItem.findMany({ where: { id: { in: cosmId } }, select: { id: true, name: true, imageUrl: true, frameEffect: true } })
       : []
     const cosmMap = new Map(cosmItems.map((c) => [c.id, c]))
 
@@ -124,7 +124,7 @@ export async function GET(request: Request) {
       users: users.map((u, i) => ({
         ...u,
         rank: (page - 1) * limit + i + 1,
-        frameImageUrl: u.equippedFrameId ? cosmMap.get(u.equippedFrameId)?.imageUrl ?? null : null,
+        frameEffect: u.equippedFrameId ? cosmMap.get(u.equippedFrameId)?.frameEffect ?? null : null,
         themeName: u.equippedThemeId ? cosmMap.get(u.equippedThemeId)?.name ?? null : null,
         fontName: u.equippedFontId ? cosmMap.get(u.equippedFontId)?.name ?? null : null,
       })),

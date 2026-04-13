@@ -17,10 +17,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     if (dbUser) user = { ...dbUser, unreadCount: (dbUser._count as { notifications: number }).notifications }
   }
 
-  let frameImageUrl: string | null = null
+  let frameEffect: string | null = null
   if (user.equippedFrameId) {
-    const frameItem = await prisma.shopItem.findUnique({ where: { id: user.equippedFrameId }, select: { imageUrl: true } })
-    frameImageUrl = frameItem?.imageUrl ?? null
+    const frameItem = await prisma.shopItem.findUnique({ where: { id: user.equippedFrameId }, select: { frameEffect: true } })
+    frameEffect = frameItem?.frameEffect ?? null
   }
 
   const dailyAvailable = !user.lastDailyClaimedAt || (Date.now() - user.lastDailyClaimedAt.getTime()) >= 24 * 60 * 60 * 1000
@@ -37,7 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         isModerator={user.isModerator}
         unreadCount={user.unreadCount}
         dailyAvailable={dailyAvailable}
-        frameImageUrl={frameImageUrl}
+        frameEffect={frameEffect}
       />
       <main className="flex-1 pb-16 lg:pb-0">{children}</main>
       <MobileNav dailyAvailable={dailyAvailable} />

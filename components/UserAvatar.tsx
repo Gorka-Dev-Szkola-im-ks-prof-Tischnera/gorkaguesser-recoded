@@ -6,63 +6,69 @@ interface UserAvatarProps {
   avatarUrl?: string | null
   username: string
   size?: number
-  frameImageUrl?: string | null
-  particleColor?: string | null
-  particleImageUrl?: string | null
+  frameEffect?: string | null
   className?: string
 }
 
-function seededRand(seed: number) {
-  const x = Math.sin(seed + 1) * 10000
-  return x - Math.floor(x)
+// ── Frame ring backgrounds ────────────────────────────────────────────────────
+const RING_BG: Record<string, string> = {
+  plain:   '#475569',
+  silver:  'linear-gradient(135deg, #64748b 0%, #e2e8f0 40%, #94a3b8 60%, #cbd5e1 100%)',
+  gold:    'linear-gradient(135deg, #92400e 0%, #fbbf24 40%, #fde68a 60%, #f59e0b 100%)',
+  diamond: 'conic-gradient(from 0deg, #67e8f9, #a5f3fc, #f0fdff, #38bdf8, #67e8f9)',
+  rainbow: 'conic-gradient(from 0deg, #ff0000, #ff8c00, #ffff00, #00ff80, #0088ff, #8800ff, #ff0000)',
+  fire:    'conic-gradient(from -50deg, #431407, #ea580c, #fbbf24, #ea580c, #431407)',
+  ice:     'linear-gradient(135deg, #bfdbfe 0%, #f0f9ff 40%, #e0f2fe 60%, #93c5fd 100%)',
+  energy:  'conic-gradient(from 0deg, #4c1d95, #c084fc, #f0abfc, #c084fc, #4c1d95)',
+  cosmic:  'conic-gradient(from 0deg, #1e1b4b, #6366f1, #a78bfa, #c7d2fe, #6366f1, #1e1b4b)',
+  neon:    'linear-gradient(135deg, #14532d 0%, #22c55e 40%, #86efac 60%, #4ade80 100%)',
 }
 
-const FRAME_SCALE = 1.3 // frame is 1.3× the avatar size
+// Conic effects that should spin
+const SPIN = new Set(['diamond', 'rainbow', 'energy', 'cosmic'])
+// Linear effects that pulse in opacity
+const PULSE = new Set(['plain', 'silver', 'gold', 'fire', 'ice', 'neon'])
 
-function FrameParticles({ color, particleImageUrl, avatarSize, framePad }: {
-  color: string
-  particleImageUrl?: string | null
-  avatarSize: number
-  framePad: number
-}) {
-  const count = 8
-  const radius = avatarSize / 2 + framePad + 4
+// Outer glow via box-shadow on the container
+const GLOW: Record<string, string> = {
+  plain:   '0 0 4px 1px rgba(100,116,139,0.4)',
+  silver:  '0 0 8px 2px rgba(148,163,184,0.4)',
+  gold:    '0 0 12px 4px rgba(251,191,36,0.45)',
+  diamond: '0 0 12px 4px rgba(103,232,249,0.55)',
+  rainbow: '0 0 14px 5px rgba(167,139,250,0.35)',
+  fire:    '0 0 14px 5px rgba(234,88,12,0.55)',
+  ice:     '0 0 10px 3px rgba(147,197,253,0.5)',
+  energy:  '0 0 14px 5px rgba(192,132,252,0.55)',
+  cosmic:  '0 0 14px 5px rgba(129,140,248,0.5)',
+  neon:    '0 0 16px 6px rgba(74,222,128,0.65)',
+}
 
+function FireParticles({ size }: { size: number }) {
   return (
     <>
-      {Array.from({ length: count }).map((_, i) => {
-        const angle = (i / count) * 2 * Math.PI
-        // Position relative to avatar center (which is at avatarSize/2 from top-left of the div)
-        const cx = avatarSize / 2 + radius * Math.cos(angle) - 4
-        const cy = avatarSize / 2 + radius * Math.sin(angle) - 4
-        const delay = `${(i * 0.25).toFixed(2)}s`
-        const dur = `${(1.5 + seededRand(i * 7) * 1.5).toFixed(2)}s`
-
+      {Array.from({ length: 8 }).map((_, i) => {
+        const angle = (130 + (i / 7) * 220) * (Math.PI / 180)
+        const r = size / 2 + 5
+        const x = size / 2 + r * Math.cos(angle)
+        const y = size / 2 + r * Math.sin(angle)
+        const ps = 5 + (i % 3) * 2
         return (
           <div
             key={i}
-            className="absolute rounded-full pointer-events-none"
+            className="absolute pointer-events-none rounded-full"
             style={{
-              left: cx,
-              top: cy,
-              width: 7,
-              height: 7,
-              backgroundColor: particleImageUrl ? 'transparent' : color,
-              backgroundImage: particleImageUrl ? `url(${particleImageUrl})` : undefined,
-              backgroundSize: 'cover',
-              animation: `particlePulse ${dur} ${delay} ease-in-out infinite`,
-              boxShadow: !particleImageUrl ? `0 0 6px 2px ${color}` : undefined,
-              zIndex: 20,
+              left: x - ps / 2,
+              top: y - ps / 2,
+              width: ps,
+              height: ps,
+              background: 'radial-gradient(circle, #fde68a, #f97316)',
+              boxShadow: '0 0 4px 2px rgba(249,115,22,0.6)',
+              animation: `ggFireRise ${(1.2 + (i % 4) * 0.35).toFixed(2)}s ${(i * 0.22).toFixed(2)}s ease-in infinite`,
+              zIndex: 15,
             }}
           />
         )
       })}
-      <style>{`
-        @keyframes particlePulse {
-          0%, 100% { opacity: 0.25; transform: scale(0.6); }
-          50% { opacity: 1; transform: scale(1.3); }
-        }
-      `}</style>
     </>
   )
 }
@@ -71,22 +77,36 @@ export function UserAvatar({
   avatarUrl,
   username,
   size = 36,
-  frameImageUrl,
-  particleColor,
-  particleImageUrl,
+  frameEffect,
   className = '',
 }: UserAvatarProps) {
-  const framePad = frameImageUrl ? Math.round(size * (FRAME_SCALE - 1) / 2) : 0
-  const frameSize = size + framePad * 2
+  const hasFrame = !!frameEffect && !!RING_BG[frameEffect]
+  const rw = hasFrame ? Math.max(2, Math.round(size * 0.042)) : 0
+  const isSpin = hasFrame && SPIN.has(frameEffect!)
+  const isPulse = hasFrame && PULSE.has(frameEffect!)
+  const spinDuration = frameEffect === 'rainbow' ? '4s' : '6s'
+  const pulseDuration = frameEffect === 'neon' ? '1.5s' : '2.5s'
 
   return (
-    // Container stays exactly `size × size` — overflow visible so frame/particles extend outward
     <div
-      style={{ width: size, height: size, overflow: 'visible' }}
+      style={{
+        width: size,
+        height: size,
+        overflow: 'visible',
+        boxShadow: hasFrame ? GLOW[frameEffect!] : undefined,
+        borderRadius: '50%',
+      }}
       className={`relative flex-shrink-0 ${className}`}
     >
-      {/* Avatar — fills the full container, never shrunk */}
-      <div className="absolute inset-0 rounded-full bg-black overflow-hidden flex items-center justify-center">
+      {/* Keyframes — injected once per render (idempotent since CSS text is identical) */}
+      <style>{`
+        @keyframes ggFrameSpin  { from { transform: rotate(0deg)   } to { transform: rotate(360deg) } }
+        @keyframes ggFramePulse { 0%,100% { opacity: 0.7 } 50% { opacity: 1 } }
+        @keyframes ggFireRise   { 0% { transform: translateY(0) scale(1); opacity: 0.9 } 100% { transform: translateY(-20px) scale(0.05); opacity: 0 } }
+      `}</style>
+
+      {/* Avatar */}
+      <div className="absolute inset-0 rounded-full bg-slate-900 overflow-hidden flex items-center justify-center">
         {avatarUrl ? (
           <Image
             src={avatarUrl}
@@ -103,32 +123,30 @@ export function UserAvatar({
         )}
       </div>
 
-      {/* Frame — 1.3× the avatar size, centred, extends outward without covering the pfp */}
-      {frameImageUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={frameImageUrl}
-          alt="frame"
-          className="absolute pointer-events-none object-contain"
+      {/* CSS ring — extends outward, never covers the avatar */}
+      {hasFrame && (
+        <div
+          className="absolute pointer-events-none"
           style={{
-            top: -framePad,
-            left: -framePad,
-            width: frameSize,
-            height: frameSize,
+            inset: -(rw + 1),
+            borderRadius: '50%',
+            padding: rw,
+            background: RING_BG[frameEffect!],
+            WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+            WebkitMaskComposite: 'xor',
+            maskComposite: 'exclude',
+            animation: isSpin
+              ? `ggFrameSpin ${spinDuration} linear infinite`
+              : isPulse
+              ? `ggFramePulse ${pulseDuration} ease-in-out infinite`
+              : undefined,
             zIndex: 10,
           }}
         />
       )}
 
-      {/* Particles — orbit just outside the frame */}
-      {(particleColor || particleImageUrl) && frameImageUrl && (
-        <FrameParticles
-          color={particleColor ?? '#a78bfa'}
-          particleImageUrl={particleImageUrl}
-          avatarSize={size}
-          framePad={framePad}
-        />
-      )}
+      {/* Fire particles — float upward around the avatar */}
+      {frameEffect === 'fire' && <FireParticles size={size} />}
     </div>
   )
 }

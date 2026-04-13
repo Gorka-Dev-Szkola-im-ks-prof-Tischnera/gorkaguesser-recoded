@@ -12,6 +12,7 @@ import {
 import { ThemePreviewMini, ThemePreviewFull } from '@/components/ThemePreviewCard'
 import { getFontFamily } from '@/lib/shopFonts'
 import TitleBadge from '@/components/TitleBadge'
+import { UserAvatar } from '@/components/UserAvatar'
 
 interface ShopItem {
   id: number
@@ -37,6 +38,7 @@ interface ShopItem {
   particleColor: string | null
   particleImageUrl: string | null
   titleEffect: string | null
+  frameEffect: string | null
   requiredLevel: number
   requiredGamesPlayed: number
   requiredTotalScore: number
@@ -216,7 +218,7 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
         onClick={(e) => e.stopPropagation()}
       >
         {/* Image / icon area */}
-        <div className={`relative overflow-hidden ${(item.category === 'profile_theme' || item.category === 'font' || item.category === 'title') && !item.imageUrl ? '' : 'bg-gradient-to-br from-slate-800 to-slate-900 p-8 flex items-center justify-center min-h-[200px]'}`}>
+        <div className={`relative overflow-hidden ${(item.category === 'profile_theme' || item.category === 'font' || item.category === 'title' || item.category === 'avatar_frame') && !item.imageUrl ? '' : 'bg-gradient-to-br from-slate-800 to-slate-900 p-8 flex items-center justify-center min-h-[200px]'}`}>
           <button onClick={onClose} className="absolute top-3 right-3 z-10 p-2 rounded-full text-slate-400 hover:text-white hover:bg-slate-700/80 transition-colors">
             <X className="h-4 w-4" />
           </button>
@@ -235,7 +237,12 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
               <Timer className="h-3 w-3" /> Limitowane
             </div>
           )}
-          {item.category === 'title' ? (
+          {item.category === 'avatar_frame' && !item.imageUrl ? (
+            <div className="w-full min-h-[200px] flex flex-col items-center justify-center gap-4 bg-gradient-to-b from-slate-900 to-slate-800">
+              <UserAvatar username="A" size={80} frameEffect={item.frameEffect} />
+              <span className="text-slate-500 text-xs tracking-wide">Wygląd po założeniu</span>
+            </div>
+          ) : item.category === 'title' ? (
             <div className="w-full min-h-[200px] flex flex-col items-center justify-center gap-4 bg-gradient-to-b from-slate-900 to-slate-800">
               <TitleBadge name={item.name} icon={item.icon} effect={item.titleEffect} size="md" />
               <span className="text-slate-500 text-xs tracking-wide">Wygląd po założeniu</span>
@@ -972,7 +979,11 @@ export default function ShopPage() {
 
                       {/* Icon */}
                       <div className="w-16 h-16 rounded-xl overflow-hidden mt-2">
-                        {item.category === 'title' ? (
+                        {item.category === 'avatar_frame' && !item.imageUrl ? (
+                          <div className="w-full h-full bg-slate-800/60 rounded-xl flex items-center justify-center">
+                            <UserAvatar username="A" size={44} frameEffect={item.frameEffect} />
+                          </div>
+                        ) : item.category === 'title' ? (
                           <div className="w-full h-full bg-slate-800/60 rounded-xl flex items-center justify-center px-1">
                             <TitleBadge name={item.name} icon={item.icon} effect={item.titleEffect} size="sm" />
                           </div>

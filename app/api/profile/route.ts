@@ -34,7 +34,7 @@ export async function GET() {
     // Resolve equipped cosmetics
     const equippedIds = [user.equippedFrameId, user.equippedThemeId, user.equippedTitleId, user.equippedFontId].filter(Boolean) as number[]
     const equippedItems = equippedIds.length
-      ? await prisma.shopItem.findMany({ where: { id: { in: equippedIds } }, select: { id: true, name: true, icon: true, imageUrl: true, category: true, particleColor: true, particleImageUrl: true, titleEffect: true } })
+      ? await prisma.shopItem.findMany({ where: { id: { in: equippedIds } }, select: { id: true, name: true, icon: true, imageUrl: true, category: true, particleColor: true, particleImageUrl: true, titleEffect: true, frameEffect: true } })
       : []
     const equippedMap = new Map(equippedItems.map((i) => [i.id, i]))
 

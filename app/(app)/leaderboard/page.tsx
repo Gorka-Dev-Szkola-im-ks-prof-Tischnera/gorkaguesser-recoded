@@ -13,7 +13,7 @@ interface Entry {
   id: number
   username: string
   avatarUrl: string | null
-  frameImageUrl: string | null
+  frameEffect: string | null
   level: number
   totalScore: number
   coins: number
@@ -63,7 +63,7 @@ function formatDate(iso: string) {
 }
 
 function Avatar({ user, size = 36 }: { user: Entry; size?: number }) {
-  return <UserAvatar avatarUrl={user.avatarUrl} username={user.username} size={size} frameImageUrl={user.frameImageUrl} />
+  return <UserAvatar avatarUrl={user.avatarUrl} username={user.username} size={size} frameEffect={user.frameEffect} />
 }
 
 function usernameStyle(user: Entry): React.CSSProperties {
@@ -218,18 +218,28 @@ export default function LeaderboardPage() {
                 return (
                   <div
                     key={user.id}
-                    className={`grid items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b border-slate-800/50 last:border-0 transition-colors ${
+                    className={`relative grid items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b border-slate-800/50 last:border-0 transition-colors ${
                       isMe
                         ? 'bg-indigo-500/10 border-l-2 border-l-indigo-500'
                         : i % 2 === 1 ? 'bg-slate-800/20' : ''
                     }`}
                     style={{ gridTemplateColumns: '32px 32px 1fr auto' }}
                   >
-                    <span className={`text-sm font-bold text-center ${user.rank <= 3 ? 'text-amber-400' : 'text-slate-500'}`}>
+                    {/* Theme row tint — fades from theme color on right to transparent on left */}
+                    {user.themeName && (() => {
+                      const theme = getProfileTheme(user.themeName)
+                      return (
+                        <div
+                          className="absolute inset-0 pointer-events-none"
+                          style={{ background: `linear-gradient(to left, ${theme.accentBg}55 0%, transparent 60%)`, zIndex: 0 }}
+                        />
+                      )
+                    })()}
+                    <span className={`relative text-sm font-bold text-center ${user.rank <= 3 ? 'text-amber-400' : 'text-slate-500'}`}>
                       #{user.rank}
                     </span>
-                    <Avatar user={user} size={32} />
-                    <div className="min-w-0">
+                    <div className="relative"><Avatar user={user} size={32} /></div>
+                    <div className="relative min-w-0">
                       <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
                         <Link href={`/profile/${user.username}`} className="font-semibold truncate text-sm transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.username}</Link>
                         {user.isAdmin && <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded px-1 py-0.5 leading-none">ADMIN</span>}
@@ -237,7 +247,7 @@ export default function LeaderboardPage() {
                       </div>
                       <p className="text-xs text-slate-500">Lv. {user.level}</p>
                     </div>
-                    <span className="text-sm font-bold text-slate-200 text-right whitespace-nowrap">
+                    <span className="relative text-sm font-bold text-slate-200 text-right whitespace-nowrap">
                       {sortConf.getValue(user)}
                     </span>
                   </div>

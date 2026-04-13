@@ -20,7 +20,7 @@ import TitleBadge from '@/components/TitleBadge'
 import ReactCrop, { type Crop, centerCrop, makeAspectCrop } from 'react-image-crop'
 import 'react-image-crop/dist/ReactCrop.css'
 
-interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null }
+interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null; frameEffect?: string | null }
 interface InventoryItem { itemId: number; quantity: number; isEquipped: boolean; item: { id: number; name: string; icon: string; imageUrl: string | null; category: string; itemType: string } }
 
 interface Profile {
@@ -418,9 +418,7 @@ export default function ProfilePage() {
                 avatarUrl={profile.avatarUrl}
                 username={profile.username}
                 size={96}
-                frameImageUrl={profile.equippedFrame?.imageUrl}
-                particleColor={profile.equippedFrame?.particleColor}
-                particleImageUrl={profile.equippedFrame?.particleImageUrl}
+                frameEffect={profile.equippedFrame?.frameEffect}
               />
             </div>
             <div className="absolute inset-0 rounded-full bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">

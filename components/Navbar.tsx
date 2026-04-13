@@ -28,10 +28,10 @@ interface NavbarProps {
   isModerator: boolean
   unreadCount: number
   dailyAvailable?: boolean
-  frameImageUrl?: string | null
+  frameEffect?: string | null
 }
 
-export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmin, isModerator, unreadCount, dailyAvailable, frameImageUrl }: NavbarProps) {
+export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmin, isModerator, unreadCount, dailyAvailable, frameEffect }: NavbarProps) {
   const pathname = usePathname()
 
   return (
@@ -106,7 +106,7 @@ export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmi
 
           {/* Avatar → profile */}
           <Link href="/profile" className="ring-2 ring-slate-700 hover:ring-indigo-500/60 transition-all rounded-full">
-            <UserAvatar avatarUrl={avatarUrl} username={username} size={32} frameImageUrl={frameImageUrl} />
+            <UserAvatar avatarUrl={avatarUrl} username={username} size={32} frameEffect={frameEffect} />
           </Link>
 
           {/* Moderation link (admin or moderator) */}

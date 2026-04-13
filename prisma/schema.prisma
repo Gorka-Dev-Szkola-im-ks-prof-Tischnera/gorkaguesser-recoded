@@ -153,6 +153,7 @@ model ShopItem {
   particleColor    String?
   particleImageUrl String?
   titleEffect      String?
+  frameEffect      String?
   lastRotatedAt    DateTime?
   lastSaleAt       DateTime?
   createdAt        DateTime        @default(now())
