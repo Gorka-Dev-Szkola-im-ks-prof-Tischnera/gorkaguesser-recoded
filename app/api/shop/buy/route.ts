@@ -26,6 +26,19 @@ export async function POST(request: Request) {
     if (!item || !item.isActive) return NextResponse.json({ error: 'Przedmiot niedostępny' }, { status: 404 })
     if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
+    // Requirement check
+    const unmet: string[] = []
+    if (item.requiredLevel > 0 && user.level < item.requiredLevel)
+      unmet.push(`Poziom ${item.requiredLevel}`)
+    if (item.requiredGamesPlayed > 0 && user.gamesPlayed < item.requiredGamesPlayed)
+      unmet.push(`${item.requiredGamesPlayed} rozegranych gier`)
+    if (item.requiredTotalScore > 0 && user.totalScore < item.requiredTotalScore)
+      unmet.push(`${item.requiredTotalScore.toLocaleString()} łącznych punktów`)
+    if (item.requiredDailyStreak > 0 && user.dailyStreak < item.requiredDailyStreak)
+      unmet.push(`Seria ${item.requiredDailyStreak} dni logowania`)
+    if (unmet.length > 0)
+      return NextResponse.json({ error: `Wymagania: ${unmet.join(', ')}` }, { status: 403 })
+
     const now = new Date()
 
     // Availability check — item must be in rotation, permanent, daily-free, or a valid limited edition

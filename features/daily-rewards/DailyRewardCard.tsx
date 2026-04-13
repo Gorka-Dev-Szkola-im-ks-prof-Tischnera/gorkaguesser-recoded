@@ -43,7 +43,7 @@ function Countdown({ target }: { target: string }) {
   return <span className="font-mono">{text}</span>
 }
 
-export default function DailyRewardCard() {
+export default function DailyRewardCard({ compact = false }: { compact?: boolean }) {
   const router = useRouter()
   const [data, setData] = useState<DailyData | null>(null)
   const [claiming, setClaiming] = useState(false)
@@ -86,13 +86,47 @@ export default function DailyRewardCard() {
   }
 
   if (!data) return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center justify-center h-32">
-      <Loader2 className="h-6 w-6 animate-spin text-indigo-400" />
+    <div className={`bg-slate-900 border border-slate-800 rounded-2xl flex items-center justify-center ${compact ? 'h-14 px-4' : 'p-5 h-32'}`}>
+      <Loader2 className="h-5 w-5 animate-spin text-indigo-400" />
     </div>
   )
 
   const streakDisplay = data.available ? data.streak + 1 : data.streak
   const bonusDisplay = Math.min(50, Math.min(streakDisplay, 10) * 5)
+
+  // Compact horizontal strip (for battle pass banner)
+  if (compact) {
+    return (
+      <div className="relative bg-black/30 border border-white/10 rounded-xl px-4 py-3 flex items-center gap-3 backdrop-blur-sm">
+        <AnimatePresence>
+          {floats.map((f) => (
+            <motion.div key={f.id} initial={{ opacity: 1, y: 0, x: '-50%' }} animate={{ opacity: 0, y: -40 }} transition={{ duration: 1, ease: 'easeOut' }}
+              className="absolute left-1/2 bottom-8 flex items-center gap-1 font-bold text-sm pointer-events-none z-50">
+              <span className={f.type === 'coins' ? 'text-amber-400' : 'text-cyan-400'}>+{f.amount}</span>
+              <Image src={f.type === 'coins' ? '/icons/Coins_money.png' : '/icons/Diamond_Gems.png'} alt="" width={14} height={14} className="w-3.5 h-3.5 object-contain" />
+            </motion.div>
+          ))}
+        </AnimatePresence>
+        <div className={`flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold ${data.streak > 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-500'}`}>
+          <Flame className="h-3.5 w-3.5" />
+          {streakDisplay}
+        </div>
+        <div className="text-slate-400 text-xs shrink-0">Codzienna</div>
+        {bonusDisplay > 0 && <span className="text-emerald-400 text-xs font-semibold shrink-0">+{bonusDisplay}%</span>}
+        <div className="flex-1" />
+        {data.available ? (
+          <button onClick={claim} disabled={claiming}
+            className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-all shrink-0">
+            {claiming ? <Loader2 className="h-3 w-3 animate-spin" /> : <>🎁 <span>{data.totalCoins}</span><Image src="/icons/Coins_money.png" alt="" width={12} height={12} className="w-3 h-3 object-contain" /></>}
+          </button>
+        ) : (
+          <div className="text-slate-500 text-xs font-mono shrink-0">
+            <Countdown target={data.nextAvailableAt!} />
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="relative bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">

@@ -27,6 +27,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
       equippedFrameId: true,
       equippedThemeId: true,
       equippedTitleId: true,
+      equippedFontId: true,
       bannerUnlocked: true,
       inventory: {
         where: { item: { isActive: true } },
@@ -88,7 +89,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
     }))
 
   // Resolve equipped cosmetics
-  const equippedIds = [user.equippedFrameId, user.equippedThemeId, user.equippedTitleId].filter(Boolean) as number[]
+  const equippedIds = [user.equippedFrameId, user.equippedThemeId, user.equippedTitleId, user.equippedFontId].filter(Boolean) as number[]
   const equippedItems = equippedIds.length
     ? await prisma.shopItem.findMany({ where: { id: { in: equippedIds } }, select: { id: true, name: true, icon: true, imageUrl: true, category: true, particleColor: true, particleImageUrl: true, titleEffect: true } })
     : []
@@ -117,6 +118,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
     equippedFrame: user.equippedFrameId ? equippedMap.get(user.equippedFrameId) ?? null : null,
     equippedTheme: user.equippedThemeId ? equippedMap.get(user.equippedThemeId) ?? null : null,
     equippedTitle: user.equippedTitleId ? equippedMap.get(user.equippedTitleId) ?? null : null,
+    equippedFont: user.equippedFontId ? equippedMap.get(user.equippedFontId) ?? null : null,
     ownedCosmetics,
     friendStatus,
     wishlist,

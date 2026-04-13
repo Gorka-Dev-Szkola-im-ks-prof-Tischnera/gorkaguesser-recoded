@@ -8,6 +8,8 @@ import Link from 'next/link'
 import { toast } from 'sonner'
 import { Loader2, Trophy, Gamepad2, Star, Link2, MessageSquare, Gift, ImageOff, Flag, X, Shield, ShieldCheck } from 'lucide-react'
 import { UserAvatar } from '@/components/UserAvatar'
+import { getProfileTheme } from '@/lib/profileThemes'
+import { getFontFamily } from '@/lib/shopFonts'
 import FriendButton from '@/features/profile/FriendButton'
 import GiftModal from '@/features/profile/GiftModal'
 import TitleBadge from '@/components/TitleBadge'
@@ -33,6 +35,7 @@ interface PublicProfile {
   equippedFrame: EquippedItem | null
   equippedTheme: EquippedItem | null
   equippedTitle: EquippedItem | null
+  equippedFont: EquippedItem | null
   ownedCosmetics: Array<{ id: number; name: string; icon: string; imageUrl: string | null; category: string; isEquipped: boolean }>
   friendStatus: 'none' | 'pending_sent' | 'pending_received' | 'friends'
   wishlist: Array<{
@@ -128,9 +131,16 @@ export default function PublicProfilePage() {
   }
 
   const isModAdmin = session?.user?.isAdmin || session?.user?.isModerator
+  const theme = getProfileTheme(profile.equippedTheme?.name)
+  const fontFamily = getFontFamily(profile.equippedFont?.name) ?? 'var(--font-sans)'
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 space-y-6">
+    <div className="min-h-screen" style={{ fontFamily } as React.CSSProperties}>
+      {theme.animatedBgClass
+        ? <div className={`fixed inset-0 ${theme.animatedBgClass}`} aria-hidden="true" />
+        : <div className="fixed inset-0" style={theme.backgroundStyle} aria-hidden="true" />
+      }
+    <div className="mx-auto max-w-3xl px-4 py-8 space-y-6 relative z-[1]">
 
       {/* ── BANNER + AVATAR ── */}
       <div className="relative mb-14">
@@ -138,12 +148,12 @@ export default function PublicProfilePage() {
           {profile.bannerUrl ? (
             <Image src={profile.bannerUrl} alt="" fill className="object-cover" unoptimized />
           ) : (
-            <div className="absolute inset-0 bg-gradient-to-r from-indigo-900/80 via-slate-900 to-violet-900/60" />
+            <div className="absolute inset-0" style={{ background: theme.bannerGradient }} />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 to-transparent" />
-          <div className="absolute bottom-4 left-36 right-4">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-bold text-white drop-shadow">{profile.username}</h1>
+          <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+          <div className="absolute bottom-4 left-[132px] right-3 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-white drop-shadow truncate">{profile.username}</h1>
               {profile.isAdmin && (
                 <span className="flex items-center gap-1 text-[11px] font-bold bg-rose-600 text-white px-2 py-0.5 rounded-md">
                   <Shield className="h-3 w-3" />
@@ -157,16 +167,16 @@ export default function PublicProfilePage() {
                 </span>
               )}
               {profile.equippedTitle && (
-                <TitleBadge name={profile.equippedTitle.name} effect={profile.equippedTitle.titleEffect} size="md" />
+                <TitleBadge name={profile.equippedTitle.name} icon={profile.equippedTitle.icon} effect={profile.equippedTitle.titleEffect} size="md" />
               )}
             </div>
-            <span className="text-xs bg-indigo-600 text-white font-bold px-2 py-0.5 rounded-full mt-1 inline-block">Lv. {profile.level}</span>
+            <span className="text-xs font-bold px-2 py-0.5 rounded-full mt-1 inline-block" style={{ backgroundColor: theme.badgeBg, color: theme.badgeText }}>Lv. {profile.level}</span>
           </div>
         </div>
 
         {/* Avatar */}
         <div className="absolute -bottom-10 left-6">
-          <div className="ring-4 ring-slate-950 rounded-full border-2 border-indigo-500/50">
+          <div className="rounded-full border-2" style={{ borderColor: theme.avatarRingColor, boxShadow: `0 0 0 4px ${theme.avatarOutlineRing}` }}>
             <UserAvatar
               avatarUrl={profile.avatarUrl}
               username={profile.username}
@@ -231,7 +241,7 @@ export default function PublicProfilePage() {
           { icon: Gamepad2, label: 'Gier', value: profile.gamesPlayed, color: 'text-slate-300', bg: 'bg-slate-800' },
           { icon: Trophy, label: 'Łączny wynik', value: profile.totalScore.toLocaleString(), color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
         ].map(({ icon: Icon, label, value, color, bg }) => (
-          <div key={label} className="bg-slate-900 rounded-xl p-4 border border-slate-800/40 flex flex-col items-center text-center gap-2">
+          <div key={label} className="rounded-xl p-4 border flex flex-col items-center text-center gap-2" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
             <div className={`w-9 h-9 ${bg} rounded-xl flex items-center justify-center`}>
               <Icon className={`h-4 w-4 ${color}`} />
             </div>
@@ -243,7 +253,7 @@ export default function PublicProfilePage() {
 
       {/* ── BIO + SOCIALS ── */}
       {(profile.bio || profile.instagram || profile.discord) && (
-        <div className="bg-slate-900 rounded-xl p-5 border border-slate-800/40 space-y-3">
+        <div className="rounded-xl p-5 border space-y-3" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
           {profile.bio && <p className="text-slate-300 text-sm leading-relaxed">{profile.bio}</p>}
           <div className="flex gap-4 flex-wrap">
             {profile.instagram && (
@@ -269,14 +279,14 @@ export default function PublicProfilePage() {
 
       {/* ── OWNED COSMETICS ── */}
       {profile.ownedCosmetics.length > 0 && (
-        <div className="bg-slate-900 rounded-xl p-5 border border-slate-800/40 space-y-3">
+        <div className="rounded-xl p-5 border space-y-3" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
           <div className="flex items-center gap-2">
             <Star className="h-4 w-4 text-violet-400" />
             <h2 className="font-semibold text-slate-100">Kosmetyki</h2>
           </div>
           <div className="flex flex-wrap gap-2">
             {profile.ownedCosmetics.map((item) => (
-              <div key={item.id} className={`flex items-center gap-2 rounded-xl px-3 py-2 ${item.isEquipped ? 'bg-violet-900/40 border border-violet-500/30' : 'bg-slate-800'}`}>
+              <div key={item.id} className={`flex items-center gap-2 rounded-xl px-3 py-2 ${item.isEquipped ? 'border border-violet-500/30' : ''}`} style={{ backgroundColor: item.isEquipped ? undefined : theme.innerBg, ...(item.isEquipped ? { backgroundColor: theme.accentBg + '22', borderColor: theme.avatarRingColor } : {}) }}>
                 <div className="w-7 h-7 bg-slate-700 rounded-lg flex items-center justify-center overflow-hidden shrink-0">
                   {item.imageUrl ? (
                     <Image src={item.imageUrl} alt={item.name} width={28} height={28} className="object-contain" unoptimized />
@@ -293,7 +303,7 @@ export default function PublicProfilePage() {
       )}
 
       {/* ── WISHLIST ── */}
-      <div className="bg-slate-900 rounded-xl p-5 border border-slate-800/40 space-y-4">
+      <div className="rounded-xl p-5 border space-y-4" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
         <div className="flex items-center gap-2">
           <Gift className="h-4 w-4 text-emerald-400" />
           <h2 className="font-semibold text-slate-100">Lista życzeń</h2>
@@ -304,7 +314,7 @@ export default function PublicProfilePage() {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {profile.wishlist.map((item) => (
-              <div key={item.id} className="bg-slate-800 rounded-xl p-3 flex flex-col gap-2">
+              <div key={item.id} className="rounded-xl p-3 flex flex-col gap-2" style={{ backgroundColor: theme.innerBg }}>
                 <div className="w-10 h-10 bg-slate-700 rounded-lg flex items-center justify-center text-2xl">
                   {item.icon}
                 </div>
@@ -408,6 +418,7 @@ export default function PublicProfilePage() {
         />
       )}
 
+    </div>
     </div>
   )
 }

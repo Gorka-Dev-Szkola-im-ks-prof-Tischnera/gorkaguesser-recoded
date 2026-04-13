@@ -20,12 +20,60 @@ export async function GET(request: Request) {
   const sort = (searchParams.get('sort') ?? 'level') as SortField
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1'))
   const limit = 20
+  const seasonParam = searchParams.get('season')
 
   if (!VALID_SORTS.includes(sort)) {
     return NextResponse.json({ error: 'Invalid sort' }, { status: 400 })
   }
 
   try {
+    // ── Historical season view ────────────────────────────────────
+    if (seasonParam && seasonParam !== 'current') {
+      const seasonId = parseInt(seasonParam)
+      if (isNaN(seasonId)) return NextResponse.json({ error: 'Invalid season' }, { status: 400 })
+
+      const season = await prisma.season.findUnique({ where: { id: seasonId } })
+      if (!season || season.endedAt === null) {
+        return NextResponse.json({ error: 'Season not found' }, { status: 404 })
+      }
+
+      const [total, entries] = await Promise.all([
+        prisma.seasonLeaderboardEntry.count({ where: { seasonId } }),
+        prisma.seasonLeaderboardEntry.findMany({
+          where: { seasonId },
+          orderBy: { rank: 'asc' },
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+      ])
+
+      return NextResponse.json({
+        users: entries.map((e) => ({
+          id: e.userId,
+          username: e.username,
+          avatarUrl: e.avatarUrl,
+          frameImageUrl: null,
+          level: e.level,
+          totalScore: e.totalScore,
+          coins: 0,
+          gamesPlayed: e.gamesPlayed,
+          wins: e.wins,
+          rank: e.rank,
+          isAdmin: false,
+          isModerator: false,
+        })),
+        total,
+        page,
+        pages: Math.ceil(total / limit),
+        sort: 'level' as SortField,
+        sortLabel: 'Poziom',
+        callerRank: null,
+        callerEntry: null,
+        season: { id: season.id, number: season.number, startedAt: season.startedAt, endedAt: season.endedAt },
+      })
+    }
+
+    // ── Live leaderboard ──────────────────────────────────────────
     const [total, users] = await Promise.all([
       prisma.user.count(),
       prisma.user.findMany({
@@ -43,11 +91,13 @@ export async function GET(request: Request) {
           isAdmin: true,
           isModerator: true,
           equippedFrameId: true,
+          equippedThemeId: true,
+          equippedFontId: true,
         },
       }),
     ])
 
-    // Find caller's rank if logged in
+    // Caller rank
     let callerRank: number | null = null
     let callerEntry: (typeof users)[0] | null = null
     if (session) {
@@ -59,15 +109,25 @@ export async function GET(request: Request) {
       callerEntry = users.find((u) => u.id === callerId) ?? null
     }
 
-    // Resolve frame images for users that have them equipped
-    const frameIds = [...new Set(users.map((u) => u.equippedFrameId).filter(Boolean) as number[])]
-    const frames = frameIds.length
-      ? await prisma.shopItem.findMany({ where: { id: { in: frameIds } }, select: { id: true, imageUrl: true } })
+    // Frame + theme + font item names
+    const cosmId = [...new Set([
+      ...users.map((u) => u.equippedFrameId),
+      ...users.map((u) => u.equippedThemeId),
+      ...users.map((u) => u.equippedFontId),
+    ].filter(Boolean) as number[])]
+    const cosmItems = cosmId.length
+      ? await prisma.shopItem.findMany({ where: { id: { in: cosmId } }, select: { id: true, name: true, imageUrl: true } })
       : []
-    const frameMap = new Map(frames.map((f) => [f.id, f.imageUrl]))
+    const cosmMap = new Map(cosmItems.map((c) => [c.id, c]))
 
     return NextResponse.json({
-      users: users.map((u, i) => ({ ...u, rank: (page - 1) * limit + i + 1, frameImageUrl: u.equippedFrameId ? frameMap.get(u.equippedFrameId) ?? null : null })),
+      users: users.map((u, i) => ({
+        ...u,
+        rank: (page - 1) * limit + i + 1,
+        frameImageUrl: u.equippedFrameId ? cosmMap.get(u.equippedFrameId)?.imageUrl ?? null : null,
+        themeName: u.equippedThemeId ? cosmMap.get(u.equippedThemeId)?.name ?? null : null,
+        fontName: u.equippedFontId ? cosmMap.get(u.equippedFontId)?.name ?? null : null,
+      })),
       total,
       page,
       pages: Math.ceil(total / limit),
@@ -75,6 +135,7 @@ export async function GET(request: Request) {
       sortLabel: SORT_LABELS[sort],
       callerRank,
       callerEntry,
+      season: null,
     })
   } catch {
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })

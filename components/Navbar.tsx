@@ -6,7 +6,7 @@ import { UserAvatar } from '@/components/UserAvatar'
 import { SearchBar } from '@/components/SearchBar'
 import { usePathname } from 'next/navigation'
 import { signOut } from 'next-auth/react'
-import { Home, Trophy, ShoppingBag, Gift, User, LogOut, Shield } from 'lucide-react'
+import { Home, Trophy, ShoppingBag, Star, User, LogOut, Shield } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import NotificationBell from '@/features/notifications/NotificationBell'
 
@@ -14,7 +14,7 @@ const NAV_ITEMS = [
   { href: '/home', label: 'Główna', icon: Home },
   { href: '/leaderboard', label: 'Ranking', icon: Trophy },
   { href: '/shop', label: 'Sklep', icon: ShoppingBag },
-  { href: '/level-rewards', label: 'Nagrody', icon: Gift },
+  { href: '/level-rewards', label: 'Karnet', icon: Star },
   { href: '/profile', label: 'Profil', icon: User },
 ]
 

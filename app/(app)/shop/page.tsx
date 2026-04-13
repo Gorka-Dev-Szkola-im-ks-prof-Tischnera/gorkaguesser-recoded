@@ -7,8 +7,11 @@ import Image from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ShoppingBag, Loader2, ShoppingCart, Star, X, Clock, Gift, Lock, Zap, Search,
-  SlidersHorizontal, ChevronDown, Timer,
+  SlidersHorizontal, ChevronDown, Timer, CheckCircle, XCircle,
 } from 'lucide-react'
+import { ThemePreviewMini, ThemePreviewFull } from '@/components/ThemePreviewCard'
+import { getFontFamily } from '@/lib/shopFonts'
+import TitleBadge from '@/components/TitleBadge'
 
 interface ShopItem {
   id: number
@@ -34,6 +37,14 @@ interface ShopItem {
   particleColor: string | null
   particleImageUrl: string | null
   titleEffect: string | null
+  requiredLevel: number
+  requiredGamesPlayed: number
+  requiredTotalScore: number
+  requiredDailyStreak: number
+  requiredAccountAgeDays: number
+  lastRotatedAt: string | null
+  lastSaleAt: string | null
+  isLocked: boolean
   inRotation: boolean
   owned: boolean
   quantity: number
@@ -50,13 +61,15 @@ const RARITY_CONFIG: Record<string, { label: string; color: string }> = {
   limited:   { label: 'Limited Edition', color: 'text-rose-400 bg-rose-900/40' },
 }
 
-interface ShopData { items: ShopItem[]; resetAt: string }
+interface UserStats { level: number; gamesPlayed: number; totalScore: number; dailyStreak: number; accountAgeDays: number }
+interface ShopData { items: ShopItem[]; resetAt: string; userStats: UserStats }
 interface Balance { coins: number; gems: number }
 
 const CATEGORY_LABELS: Record<string, string> = {
   all:           'Wszystko',
   avatar_frame:  'Ramki avatara',
   profile_theme: 'Motywy profilu',
+  font:          'Czcionki',
   boost:         'Konsumable',
   consumable:    'Konsumable',
   cosmetic:      'Kosmetyki',
@@ -68,7 +81,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 const SUPER_CATS = [
   { key: 'all',        label: 'Wszystko',   match: null },
   { key: 'funkcje',    label: 'Funkcje',    match: ['unlock', 'features'] },
-  { key: 'profil',     label: 'Profil',     match: ['avatar_frame', 'profile_theme'] },
+  { key: 'profil',     label: 'Profil',     match: ['avatar_frame', 'profile_theme', 'font'] },
   { key: 'tytuły',     label: 'Tytuły',     match: ['title'] },
   { key: 'konsumable', label: 'Konsumable', match: ['boost', 'consumable'] },
 ] as const
@@ -142,7 +155,17 @@ function FilterSection({ title, open, onToggle, children }: { title: string; ope
   )
 }
 
-function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, balance, ownedItemIds }: {
+function relativeTime(iso: string | null): string {
+  if (!iso) return 'Nigdy'
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
+  if (days === 0) return 'Dziś'
+  if (days === 1) return 'Wczoraj'
+  if (days < 7) return `${days} dni temu`
+  if (days < 30) return `${Math.floor(days / 7)} tyg. temu`
+  return `${Math.floor(days / 30)} mies. temu`
+}
+
+function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, balance, ownedItemIds, userStats, startConfirm }: {
   item: ShopItem
   onClose: () => void
   onBuy: (item: ShopItem) => void
@@ -151,11 +174,30 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
   buying: number | null
   balance: Balance
   ownedItemIds: Set<number>
+  userStats: UserStats | null
+  startConfirm: boolean
 }) {
+  const [confirming, setConfirming] = useState(startConfirm)
+
+  useEffect(() => {
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = '' }
+  }, [])
+
   const price = effectivePrice(item)
   const canAfford = item.currency === 'coins' ? balance.coins >= price : balance.gems >= price
   const dependencyMissing = item.requiresItemId !== null && !ownedItemIds.has(item.requiresItemId)
   const unavailable = !item.inRotation
+  const locked = item.isLocked && !item.owned
+  const balanceAfter = (item.currency === 'coins' ? balance.coins : balance.gems) - price
+
+  const requirements = [
+    item.requiredLevel > 0 && { label: `Poziom ${item.requiredLevel}`, met: (userStats?.level ?? 0) >= item.requiredLevel, current: `Twój: ${userStats?.level ?? '?'}` },
+    item.requiredGamesPlayed > 0 && { label: `${item.requiredGamesPlayed} gier`, met: (userStats?.gamesPlayed ?? 0) >= item.requiredGamesPlayed, current: `Twoje: ${userStats?.gamesPlayed ?? '?'}` },
+    item.requiredTotalScore > 0 && { label: `${item.requiredTotalScore.toLocaleString()} pkt`, met: (userStats?.totalScore ?? 0) >= item.requiredTotalScore, current: `Twoje: ${(userStats?.totalScore ?? 0).toLocaleString()}` },
+    item.requiredDailyStreak > 0 && { label: `Seria ${item.requiredDailyStreak} dni`, met: (userStats?.dailyStreak ?? 0) >= item.requiredDailyStreak, current: `Twoja: ${userStats?.dailyStreak ?? '?'} dni` },
+    item.requiredAccountAgeDays > 0 && { label: `Konto ${item.requiredAccountAgeDays}+ dni`, met: (userStats?.accountAgeDays ?? 0) >= item.requiredAccountAgeDays, current: `Twoje: ${userStats?.accountAgeDays ?? '?'} dni` },
+  ].filter(Boolean) as { label: string; met: boolean; current: string }[]
 
   return (
     <motion.div
@@ -170,138 +212,184 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.92, opacity: 0, y: 20 }}
         transition={{ type: 'spring', duration: 0.4 }}
-        className="bg-slate-900 border border-slate-700/50 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl"
+        className="bg-slate-900 border border-slate-700/50 rounded-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Image / icon area */}
-        <div className="relative bg-gradient-to-br from-slate-800 to-slate-900 p-8 flex items-center justify-center min-h-[200px]">
-          <button onClick={onClose} className="absolute top-3 right-3 p-1.5 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-slate-700 transition-colors">
+        <div className={`relative overflow-hidden ${(item.category === 'profile_theme' || item.category === 'font' || item.category === 'title') && !item.imageUrl ? '' : 'bg-gradient-to-br from-slate-800 to-slate-900 p-8 flex items-center justify-center min-h-[200px]'}`}>
+          <button onClick={onClose} className="absolute top-3 right-3 z-10 p-2 rounded-full text-slate-400 hover:text-white hover:bg-slate-700/80 transition-colors">
             <X className="h-4 w-4" />
           </button>
           {unavailable && (
-            <div className="absolute top-3 left-3 bg-slate-700 text-slate-300 text-xs font-bold px-2 py-1 rounded-lg">
+            <div className="absolute top-3 left-3 z-10 bg-slate-700 text-slate-300 text-xs font-bold px-2 py-1 rounded-lg">
               Niedostępne
             </div>
           )}
           {!unavailable && item.onSale && item.salePercent > 0 && (
-            <div className="absolute top-3 left-3 bg-rose-600 text-white text-xs font-bold px-2 py-1 rounded-lg">
+            <div className="absolute top-3 left-3 z-10 bg-rose-600 text-white text-xs font-bold px-2 py-1 rounded-lg">
               -{item.salePercent}% WYPRZEDAŻ
             </div>
           )}
           {item.isLimitedEdition && !unavailable && (
-            <div className="absolute top-3 left-3 bg-amber-600 text-white text-xs font-bold px-2 py-1 rounded-lg flex items-center gap-1">
+            <div className="absolute top-3 left-3 z-10 bg-amber-600 text-white text-xs font-bold px-2 py-1 rounded-lg flex items-center gap-1">
               <Timer className="h-3 w-3" /> Limitowane
             </div>
           )}
-          {item.imageUrl ? (
+          {item.category === 'title' ? (
+            <div className="w-full min-h-[200px] flex flex-col items-center justify-center gap-4 bg-gradient-to-b from-slate-900 to-slate-800">
+              <TitleBadge name={item.name} icon={item.icon} effect={item.titleEffect} size="md" />
+              <span className="text-slate-500 text-xs tracking-wide">Wygląd po założeniu</span>
+            </div>
+          ) : item.category === 'font' && !item.imageUrl ? (
+            <div className="w-full min-h-[200px] flex flex-col items-center justify-center gap-3 bg-slate-900">
+              <span style={{ fontFamily: getFontFamily(item.name), fontSize: 72, lineHeight: 1, color: '#e2e8f0' }}>Aa</span>
+              <span style={{ fontFamily: getFontFamily(item.name), fontSize: 18, color: '#94a3b8' }}>Gorka Guesser</span>
+            </div>
+          ) : item.category === 'profile_theme' && !item.imageUrl ? (
+            <ThemePreviewFull name={item.name} />
+          ) : item.imageUrl ? (
             <Image src={item.imageUrl} alt={item.name} width={160} height={160} className="object-contain max-h-40" unoptimized />
           ) : (
             <span className="text-7xl">{item.icon}</span>
           )}
         </div>
 
-        {/* Content */}
-        <div className="p-6 space-y-4">
-          <div>
-            <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                {CATEGORY_LABELS[item.category] ?? item.category}
-              </span>
-              {item.rarity !== 'common' && (
-                <span className={`text-xs font-bold px-1.5 py-0.5 rounded-md ${RARITY_CONFIG[item.rarity]?.color ?? ''}`}>
-                  {RARITY_CONFIG[item.rarity]?.label ?? item.rarity}
-                </span>
-              )}
-              {item.isDailyFree && (
-                <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-md flex items-center gap-1">
-                  <Gift className="h-3 w-3" /> Darmowy dziś
-                </span>
-              )}
-              {isConsumable(item) && item.owned && (
-                <span className="text-xs font-bold text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded-md flex items-center gap-1">
-                  <Zap className="h-3 w-3" /> x{item.quantity}
-                </span>
-              )}
-            </div>
-            <h2 className="text-xl font-bold text-white">{item.name}</h2>
-            <p className="text-slate-400 text-sm mt-2 leading-relaxed">{item.description}</p>
-            {item.isLimitedEdition && item.limitedUntil && !unavailable && (
-              <div className="mt-2 flex items-center gap-2 bg-amber-950/40 border border-amber-500/20 rounded-lg px-3 py-2">
-                <Timer className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                <span className="text-xs text-amber-300">Oferta wygasa za: <CountdownBadge until={item.limitedUntil} /></span>
+        {/* Content — info view / confirm view */}
+        <AnimatePresence mode="wait" initial={false}>
+          {!confirming ? (
+            <motion.div key="info" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.15 }} className="p-6 space-y-4">
+              {/* Header */}
+              <div>
+                <div className="flex items-center gap-2 mb-1 flex-wrap">
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{CATEGORY_LABELS[item.category] ?? item.category}</span>
+                  {item.rarity !== 'common' && (
+                    <span className={`text-xs font-bold px-1.5 py-0.5 rounded-md ${RARITY_CONFIG[item.rarity]?.color ?? ''}`}>{RARITY_CONFIG[item.rarity]?.label ?? item.rarity}</span>
+                  )}
+                  {item.isDailyFree && <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-md flex items-center gap-1"><Gift className="h-3 w-3" /> Darmowy dziś</span>}
+                  {isConsumable(item) && item.owned && <span className="text-xs font-bold text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded-md flex items-center gap-1"><Zap className="h-3 w-3" /> x{item.quantity}</span>}
+                </div>
+                <h2 className="text-xl font-bold text-white">{item.name}</h2>
+                <p className="text-slate-400 text-sm mt-2 leading-relaxed">{item.description}</p>
+                {item.isLimitedEdition && item.limitedUntil && !unavailable && (
+                  <div className="mt-2 flex items-center gap-2 bg-amber-950/40 border border-amber-500/20 rounded-lg px-3 py-2">
+                    <Timer className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                    <span className="text-xs text-amber-300">Oferta wygasa za: <CountdownBadge until={item.limitedUntil} /></span>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          {dependencyMissing && (
-            <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2.5 text-amber-400 text-sm">
-              <Lock className="h-4 w-4 shrink-0" />
-              <span>Wymaga wcześniejszego zakupu zależnego przedmiotu</span>
-            </div>
-          )}
-
-          {unavailable && (
-            <div className="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-400 text-sm">
-              <Clock className="h-4 w-4 shrink-0" />
-              <span>Niedostępne — wróci w przyszłej rotacji</span>
-            </div>
-          )}
-
-          {/* Price */}
-          {!item.isDailyFree && !unavailable && (
-            <div className="flex items-center gap-3">
-              {item.onSale && item.originalPrice && (
-                <div className="flex items-center gap-1 text-slate-500 text-sm line-through">
-                  <span>{item.originalPrice}</span>
-                  <CurrencyIcon currency={item.currency} size={13} />
+              {/* Alerts */}
+              {dependencyMissing && (
+                <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2.5 text-amber-400 text-sm">
+                  <Lock className="h-4 w-4 shrink-0" /><span>Wymaga wcześniejszego zakupu zależnego przedmiotu</span>
                 </div>
               )}
-              <div className={`flex items-center gap-1.5 font-bold text-xl ${item.currency === 'coins' ? 'text-amber-400' : 'text-cyan-400'}`}>
-                <span>{price}</span>
-                <CurrencyIcon currency={item.currency} size={18} />
-              </div>
-            </div>
-          )}
+              {unavailable && (
+                <div className="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-400 text-sm">
+                  <Clock className="h-4 w-4 shrink-0" /><span>Niedostępne — wróci w przyszłej rotacji</span>
+                </div>
+              )}
 
-          {/* Action button */}
-          <div className="pt-1">
-            {unavailable ? (
-              <button disabled className="w-full flex items-center justify-center gap-2 bg-slate-800 text-slate-500 cursor-not-allowed font-semibold py-3 rounded-xl">
-                Niedostępne
-              </button>
-            ) : item.isDailyFree ? (
-              <button
-                disabled={item.dailyFreeClaimed || buying === item.id}
-                onClick={() => onClaim(item)}
-                className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-all"
-              >
-                {buying === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
-                {item.dailyFreeClaimed ? 'Już odebrano dziś' : 'Odbierz za darmo'}
-              </button>
-            ) : item.owned && !isConsumable(item) ? (
-              <button
-                disabled={item.isEquipped || !['avatar_frame', 'profile_theme', 'title'].includes(item.category)}
-                onClick={() => onEquip(item)}
-                className="w-full flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-all"
-              >
-                {item.isEquipped ? '✓ Założone' : 'Załóż'}
-              </button>
-            ) : (
-              <button
-                disabled={!!((item.owned && !isConsumable(item)) || buying === item.id || !canAfford || dependencyMissing)}
-                onClick={() => onBuy(item)}
-                className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-all"
-              >
-                {buying === item.id ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+              {/* Requirements */}
+              {requirements.length > 0 && (
+                <div className="bg-slate-800/60 border border-slate-700/40 rounded-xl p-3 space-y-2">
+                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Wymagania</p>
+                  {requirements.map((req) => (
+                    <div key={req.label} className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        {req.met
+                          ? <CheckCircle className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                          : <XCircle className="h-3.5 w-3.5 text-red-400 shrink-0" />}
+                        <span className={`text-sm ${req.met ? 'text-slate-200' : 'text-slate-400'}`}>{req.label}</span>
+                      </div>
+                      <span className="text-xs text-slate-500 shrink-0">{req.current}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Last seen */}
+              <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                <Clock className="h-3 w-3 shrink-0" />
+                <span>{item.lastRotatedAt ? `W rotacji: ${relativeTime(item.lastRotatedAt)}` : 'Jeszcze nie było w sklepie'}</span>
+                {item.lastSaleAt && <><span className="text-slate-800">·</span><span>Wyprzedaż: {relativeTime(item.lastSaleAt)}</span></>}
+              </div>
+
+              {/* Price */}
+              {!item.isDailyFree && !unavailable && !locked && (
+                <div className="flex items-center gap-3">
+                  {item.onSale && item.originalPrice && (
+                    <div className="flex items-center gap-1 text-slate-500 text-sm line-through"><span>{item.originalPrice}</span><CurrencyIcon currency={item.currency} size={13} /></div>
+                  )}
+                  <div className={`flex items-center gap-1.5 font-bold text-xl ${item.currency === 'coins' ? 'text-amber-400' : 'text-cyan-400'}`}>
+                    <span>{price}</span><CurrencyIcon currency={item.currency} size={18} />
+                  </div>
+                </div>
+              )}
+
+              {/* Action button */}
+              <div className="pt-1">
+                {unavailable ? (
+                  <button disabled className="w-full flex items-center justify-center gap-2 bg-slate-800 text-slate-500 cursor-not-allowed font-semibold py-3 rounded-xl">Niedostępne</button>
+                ) : locked ? (
+                  <button disabled className="w-full flex items-center justify-center gap-2 bg-slate-800 text-slate-500 cursor-not-allowed font-semibold py-3 rounded-xl">
+                    <Lock className="h-4 w-4" /> Zablokowane
+                  </button>
+                ) : item.isDailyFree ? (
+                  <button disabled={item.dailyFreeClaimed || buying === item.id} onClick={() => onClaim(item)} className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-all">
+                    {buying === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
+                    {item.dailyFreeClaimed ? 'Już odebrano dziś' : 'Odbierz za darmo'}
+                  </button>
+                ) : item.owned && !isConsumable(item) ? (
+                  <button disabled={item.isEquipped || !['avatar_frame', 'profile_theme', 'title', 'font'].includes(item.category)} onClick={() => onEquip(item)} className="w-full flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-all">
+                    {item.isEquipped ? '✓ Założone' : 'Załóż'}
+                  </button>
                 ) : (
-                  <ShoppingCart className="h-4 w-4" />
+                  <button disabled={buying === item.id || !canAfford || dependencyMissing} onClick={() => setConfirming(true)} className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-all">
+                    <ShoppingCart className="h-4 w-4" />
+                    {!canAfford ? 'Za mało środków' : isConsumable(item) && item.owned ? `Kup jeszcze (x${item.quantity})` : 'Kup teraz'}
+                  </button>
                 )}
-                {!canAfford ? 'Za mało środków' : isConsumable(item) && item.owned ? `Kup jeszcze (x${item.quantity})` : 'Kup teraz'}
-              </button>
-            )}
-          </div>
-        </div>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div key="confirm" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.15 }} className="p-6 space-y-5">
+              <div className="text-center space-y-0.5">
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Potwierdź zakup</p>
+                <h2 className="text-lg font-bold text-white">{item.name}</h2>
+              </div>
+
+              <div className="bg-slate-800/60 border border-slate-700/40 rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-slate-400">Cena</span>
+                  <div className={`flex items-center gap-1.5 font-bold text-lg ${item.currency === 'coins' ? 'text-amber-400' : 'text-cyan-400'}`}>
+                    {item.onSale && item.originalPrice && <span className="text-slate-500 text-sm line-through font-normal mr-1">{item.originalPrice}</span>}
+                    <span>{price}</span><CurrencyIcon currency={item.currency} size={16} />
+                  </div>
+                </div>
+                {canAfford && (
+                  <div className="flex items-center justify-between border-t border-slate-700/40 pt-3">
+                    <span className="text-sm text-slate-400">Saldo po zakupie</span>
+                    <div className={`flex items-center gap-1.5 font-semibold ${item.currency === 'coins' ? 'text-amber-400' : 'text-cyan-400'}`}>
+                      <span>{Math.max(0, balanceAfter).toLocaleString()}</span><CurrencyIcon currency={item.currency} size={14} />
+                    </div>
+                  </div>
+                )}
+                {!canAfford && <p className="text-xs text-red-400 text-center">Za mało {item.currency === 'coins' ? 'monet' : 'gemów'}</p>}
+              </div>
+
+              <div className="flex gap-3">
+                <button onClick={() => setConfirming(false)} className="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition-all text-sm">
+                  Anuluj
+                </button>
+                <button disabled={buying === item.id || !canAfford} onClick={() => onBuy(item)} className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold transition-all text-sm">
+                  {buying === item.id && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Tak, kup
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </motion.div>
     </motion.div>
   )
@@ -326,11 +414,26 @@ export default function ShopPage() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [wishlistIds, setWishlistIds] = useState<Set<number>>(new Set())
   const [previewItem, setPreviewItem] = useState<ShopItem | null>(null)
+  const [modalStartConfirm, setModalStartConfirm] = useState(false)
+  const [userStats, setUserStats] = useState<UserStats | null>(null)
+
+  function openModal(item: ShopItem, confirm = false) {
+    setPreviewItem(item)
+    setModalStartConfirm(confirm)
+  }
   // Collapsible sidebar sections
   const [openRarity, setOpenRarity] = useState(true)
   const [openWaluta, setOpenWaluta] = useState(true)
   const [openCena, setOpenCena] = useState(true)
   const [openDodatkowe, setOpenDodatkowe] = useState(false)
+
+  // ESC key closes modal
+  useEffect(() => {
+    if (!previewItem) return
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setPreviewItem(null) }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [previewItem])
 
   const resetAt = shopData?.resetAt ?? new Date(Date.now() + 86400000).toISOString()
   const countdown = useCountdown(resetAt)
@@ -342,15 +445,25 @@ export default function ShopPage() {
       fetch('/api/wishlist').then((r) => r.json()),
     ]).then(([sd, profileData, wishlistData]) => {
       setShopData(sd)
+      if (sd?.userStats) setUserStats(sd.userStats)
       setBalance({ coins: profileData.coins ?? 0, gems: profileData.gems ?? 0 })
       if (Array.isArray(wishlistData)) {
         setWishlistIds(new Set(wishlistData.map((i: { id: number }) => i.id)))
       }
       setLoading(false)
-    })
+    }).catch(() => setLoading(false))
   }, [])
 
   useEffect(() => { loadData() }, [loadData])
+
+  // Auto-refresh when the daily rotation resets
+  useEffect(() => {
+    if (!shopData?.resetAt) return
+    const ms = new Date(shopData.resetAt).getTime() - Date.now()
+    if (ms <= 0) return
+    const id = setTimeout(() => loadData(), ms + 1000)
+    return () => clearTimeout(id)
+  }, [shopData?.resetAt, loadData])
 
   const items = shopData?.items ?? []
 
@@ -383,6 +496,7 @@ export default function ShopPage() {
       if (res.ok) {
         const cost = effectivePrice(item)
         toast.success(`Zakupiono: ${item.name}!`)
+        setPreviewItem(null)
         setShopData((prev) => prev ? {
           ...prev,
           items: prev.items.map((i) => i.id === item.id
@@ -465,12 +579,13 @@ export default function ShopPage() {
     if (!isNaN(maxP) && maxP > 0) out = out.filter((i) => effectivePrice(i) <= maxP)
     if (filterDiscount) out = out.filter((i) => i.onSale)
     if (filterLimited) out = out.filter((i) => i.isLimitedEdition)
-    // Sort: unclaimed daily-free first → available → unavailable → claimed daily-free last
+    // Sort: unclaimed daily-free → available → locked → unavailable → claimed daily-free
     const sortWeight = (i: ShopItem) => {
       if (i.isDailyFree && !i.dailyFreeClaimed) return 0
-      if (i.isDailyFree && i.dailyFreeClaimed) return 3
-      if (i.inRotation) return 1
-      return 2
+      if (i.isDailyFree && i.dailyFreeClaimed) return 4
+      if (i.inRotation && !i.isLocked) return 1
+      if (i.inRotation && i.isLocked) return 2  // in rotation but requirements not met
+      return 3                                    // not in rotation = niedostępne
     }
     return [...out].sort((a, b) => sortWeight(a) - sortWeight(b))
   }
@@ -629,7 +744,7 @@ export default function ShopPage() {
           {/* Featured item */}
           {featured && (
             <div
-              className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-indigo-900/80 to-violet-900/80 border border-indigo-500/20 p-6 flex items-center gap-6 cursor-pointer hover:border-indigo-500/40 transition-all"
+              className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-indigo-900/80 to-violet-900/80 border border-indigo-500/20 p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 cursor-pointer hover:border-indigo-500/40 transition-all"
               onClick={() => setPreviewItem(featured)}
             >
               <div className="absolute inset-0 bg-gradient-to-br from-indigo-600/5 to-violet-600/5" />
@@ -669,8 +784,8 @@ export default function ShopPage() {
                   </div>
                   <button
                     disabled={featured.owned || buying === featured.id}
-                    onClick={(e) => { e.stopPropagation(); handleBuy(featured) }}
-                    className="flex items-center gap-2 bg-white text-slate-900 font-semibold px-4 py-2 rounded-xl hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm"
+                    onClick={(e) => { e.stopPropagation(); openModal(featured, !featured.owned) }}
+                    className="flex items-center justify-center gap-2 bg-white text-slate-900 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm w-full sm:w-auto"
                   >
                     {buying === featured.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShoppingCart className="h-4 w-4" />}
                     {featured.owned ? 'Posiadasz' : 'Kup teraz'}
@@ -780,9 +895,9 @@ export default function ShopPage() {
                     </motion.div>
                   )}
                 </AnimatePresence>
-                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sticky top-0 z-10 bg-slate-950/90 backdrop-blur-sm -mx-4 px-4 pt-1">
                   {subCategories.map((c) => (
-                    <button key={c} onClick={() => setCategory(c)} className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${category === c ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
+                    <button key={c} onClick={() => setCategory(c)} className={`flex-shrink-0 px-3 py-2 min-h-[36px] rounded-full text-xs font-medium transition-all ${category === c ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
                       {CATEGORY_LABELS[c] ?? c}
                     </button>
                   ))}
@@ -795,20 +910,26 @@ export default function ShopPage() {
                   const price = effectivePrice(item)
                   const canAfford = item.currency === 'coins' ? balance.coins >= price : balance.gems >= price
                   const unavailable = !item.inRotation
+                  const locked = item.isLocked && !item.owned
+
+                  // Build requirement tooltip text
+                  const lockReqs: string[] = []
+                  if (item.requiredLevel > 0) lockReqs.push(`Poziom ${item.requiredLevel}`)
+                  if (item.requiredGamesPlayed > 0) lockReqs.push(`${item.requiredGamesPlayed} gier`)
+                  if (item.requiredTotalScore > 0) lockReqs.push(`${item.requiredTotalScore.toLocaleString()} pkt`)
+                  if (item.requiredDailyStreak > 0) lockReqs.push(`Seria ${item.requiredDailyStreak} dni`)
 
                   return (
                     <div
                       key={item.id}
-                      onClick={() => setPreviewItem(item)}
-                      className={`relative bg-slate-900 rounded-xl p-4 flex flex-col gap-3 transition-all duration-200 cursor-pointer border ${
+                      onClick={() => openModal(item)}
+                      className={`relative bg-slate-900 rounded-xl p-4 flex flex-col gap-3 transition-all duration-200 border cursor-pointer ${
                         item.isDailyFree && !unavailable
                           ? 'ring-2 ring-emerald-500 border-emerald-500/30'
                           : 'border-slate-800'
                       } ${
                         unavailable
-                          ? 'opacity-40 grayscale pointer-events-none'
-                          : item.owned && !isConsumable(item)
-                          ? 'opacity-70'
+                          ? 'opacity-40 grayscale'
                           : 'hover:bg-slate-800 hover:shadow-lg hover:shadow-black/20 hover:-translate-y-0.5'
                       }`}
                     >
@@ -816,6 +937,11 @@ export default function ShopPage() {
                       {unavailable && (
                         <div className="absolute top-2 right-2 bg-slate-700 text-slate-400 text-[10px] font-bold px-1.5 py-0.5 rounded-md">
                           Niedostępne
+                        </div>
+                      )}
+                      {locked && !unavailable && (
+                        <div className="absolute top-2 right-2 bg-slate-800/90 text-slate-400 p-1 rounded-md">
+                          <Lock className="h-3 w-3" />
                         </div>
                       )}
                       {!unavailable && item.isDailyFree && (
@@ -845,11 +971,25 @@ export default function ShopPage() {
                       )}
 
                       {/* Icon */}
-                      <div className="w-14 h-14 bg-slate-800 rounded-xl flex items-center justify-center overflow-hidden mt-3">
-                        {item.imageUrl ? (
-                          <Image src={item.imageUrl} alt={item.name} width={56} height={56} className="object-contain" unoptimized />
+                      <div className="w-16 h-16 rounded-xl overflow-hidden mt-2">
+                        {item.category === 'title' ? (
+                          <div className="w-full h-full bg-slate-800/60 rounded-xl flex items-center justify-center px-1">
+                            <TitleBadge name={item.name} icon={item.icon} effect={item.titleEffect} size="sm" />
+                          </div>
+                        ) : item.category === 'font' && !item.imageUrl ? (
+                          <div className="w-full h-full bg-slate-800/60 rounded-xl flex items-center justify-center">
+                            <span style={{ fontFamily: getFontFamily(item.name), fontSize: 28, color: '#e2e8f0', fontWeight: 700 }}>Aa</span>
+                          </div>
+                        ) : item.category === 'profile_theme' && !item.imageUrl ? (
+                          <ThemePreviewMini name={item.name} />
+                        ) : item.imageUrl ? (
+                          <div className="w-full h-full bg-slate-800/60 flex items-center justify-center">
+                            <Image src={item.imageUrl} alt={item.name} width={56} height={56} className="object-contain" unoptimized />
+                          </div>
                         ) : (
-                          <span className="text-3xl">{item.icon}</span>
+                          <div className="w-full h-full bg-slate-800/60 flex items-center justify-center">
+                            <span className="text-3xl">{item.icon}</span>
+                          </div>
                         )}
                       </div>
 
@@ -897,7 +1037,7 @@ export default function ShopPage() {
                             <button
                               onClick={(e) => toggleWishlist(e, item)}
                               title={wishlistIds.has(item.id) ? 'Usuń z listy życzeń' : 'Dodaj do listy życzeń'}
-                              className={`p-1.5 rounded-lg border transition-all ${
+                              className={`p-2 min-w-[36px] min-h-[44px] flex items-center justify-center rounded-lg border transition-all ${
                                 wishlistIds.has(item.id)
                                   ? 'bg-amber-500/20 border-amber-500/40 text-amber-400'
                                   : 'bg-slate-800 border-slate-700 text-slate-500 hover:text-amber-400 hover:border-amber-500/40'
@@ -907,14 +1047,18 @@ export default function ShopPage() {
                             </button>
                           )}
                           {unavailable ? (
-                            <button disabled className="flex items-center justify-center gap-1 bg-slate-800 text-slate-500 cursor-not-allowed text-xs font-semibold px-3 py-1.5 rounded-lg">
+                            <button disabled className="flex items-center justify-center gap-1 bg-slate-800 text-slate-500 cursor-not-allowed text-xs font-semibold px-3 py-2 min-h-[44px] rounded-lg">
                               Niedostępne
+                            </button>
+                          ) : locked ? (
+                            <button disabled className="flex items-center justify-center gap-1 bg-amber-900/60 text-amber-500 cursor-not-allowed text-xs font-semibold px-3 py-2 min-h-[44px] rounded-lg">
+                              <Lock className="h-3 w-3" /> Zablokowane
                             </button>
                           ) : item.isDailyFree ? (
                             <button
                               disabled={item.dailyFreeClaimed || buying === item.id}
                               onClick={() => handleClaim(item)}
-                              className="flex items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-all"
+                              className="flex items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold px-3 py-2 min-h-[44px] rounded-lg transition-all"
                             >
                               {buying === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : item.dailyFreeClaimed ? 'Odebrano' : 'Odbierz'}
                             </button>
@@ -922,23 +1066,17 @@ export default function ShopPage() {
                             <button
                               disabled={item.isEquipped || !['avatar_frame', 'profile_theme', 'title'].includes(item.category)}
                               onClick={() => handleEquip(item)}
-                              className="flex items-center justify-center gap-1 bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-all"
+                              className="flex items-center justify-center gap-1 bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold px-3 py-2 min-h-[44px] rounded-lg transition-all"
                             >
                               {item.isEquipped ? 'Założone' : 'Załóż'}
                             </button>
                           ) : (
                             <button
                               disabled={buying === item.id || !canAfford}
-                              onClick={() => handleBuy(item)}
-                              className="flex items-center justify-center gap-1 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-all"
+                              onClick={(e) => { e.stopPropagation(); openModal(item, true) }}
+                              className="flex items-center justify-center gap-1 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold px-3 py-2 min-h-[44px] rounded-lg transition-all"
                             >
-                              {buying === item.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : !canAfford ? (
-                                'Za mało'
-                              ) : (
-                                'Kup'
-                              )}
+                              {buying === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : !canAfford ? 'Za mało' : 'Kup'}
                             </button>
                           )}
                         </div>
@@ -969,6 +1107,8 @@ export default function ShopPage() {
             buying={buying}
             balance={balance}
             ownedItemIds={ownedItemIds}
+            userStats={userStats}
+            startConfirm={modalStartConfirm}
           />
         )}
       </AnimatePresence>

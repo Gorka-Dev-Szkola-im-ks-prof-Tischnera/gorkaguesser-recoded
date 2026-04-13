@@ -15,15 +15,21 @@ export async function GET() {
       ],
     },
     include: {
-      requester: { select: { id: true, username: true, avatarUrl: true, level: true } },
-      addressee: { select: { id: true, username: true, avatarUrl: true, level: true } },
+      requester: { select: { id: true, username: true, avatarUrl: true, level: true, lastActiveAt: true } },
+      addressee: { select: { id: true, username: true, avatarUrl: true, level: true, lastActiveAt: true } },
     },
     orderBy: { createdAt: 'desc' },
   })
 
+  const ONLINE_THRESHOLD_MS = 5 * 60 * 1000 // 5 minutes
+  const now = Date.now()
+
   const friends = friendships
     .filter((f) => f.status === 'accepted')
-    .map((f) => (f.requesterId === userId ? f.addressee : f.requester))
+    .map((f) => {
+      const u = f.requesterId === userId ? f.addressee : f.requester
+      return { ...u, isOnline: u.lastActiveAt ? now - new Date(u.lastActiveAt).getTime() < ONLINE_THRESHOLD_MS : false }
+    })
 
   const pendingIncoming = friendships
     .filter((f) => f.status === 'pending' && f.addresseeId === userId)

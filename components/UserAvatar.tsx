@@ -86,14 +86,14 @@ export function UserAvatar({
       className={`relative flex-shrink-0 ${className}`}
     >
       {/* Avatar — fills the full container, never shrunk */}
-      <div className="absolute inset-0 rounded-full bg-slate-700 overflow-hidden flex items-center justify-center">
+      <div className="absolute inset-0 rounded-full bg-black overflow-hidden flex items-center justify-center">
         {avatarUrl ? (
           <Image
             src={avatarUrl}
             alt={username}
             width={size}
             height={size}
-            className="object-cover w-full h-full"
+            className="object-contain w-full h-full"
             unoptimized
           />
         ) : (

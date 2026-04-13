@@ -142,7 +142,7 @@ function ThreadView({ threadId, onBack }: { threadId: number; onBack: () => void
 }
 
 export default function ContactPage() {
-  const { data: session } = useSession()
+  const { data: session, status } = useSession()
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
@@ -219,7 +219,7 @@ export default function ContactPage() {
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold text-white mb-3">Kontakt</h1>
             <p className="text-slate-400 text-lg max-w-xl">
-              Masz pytania, sugestie lub zgłoszenia błędów? Napisz do nas — odpowiadamy w ciągu 24–48 godzin.
+              Masz pytania, sugestie lub zgłoszenia błędów? Napisz do nas, odpiszemy w ciągu 24–48 godzin.
             </p>
           </div>
         </div>
@@ -271,6 +271,11 @@ export default function ContactPage() {
                 ) : (
                   <>
                     <h2 className="text-lg font-semibold text-white mb-6">Wyślij wiadomość</h2>
+                    {status === 'loading' ? (
+                      <div className="flex justify-center py-12">
+                        <div className="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />
+                      </div>
+                    ) : (
                     <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
                       {!session && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -318,6 +323,7 @@ export default function ContactPage() {
                         )}
                       </button>
                     </form>
+                    )}
                   </>
                 )}
               </div>

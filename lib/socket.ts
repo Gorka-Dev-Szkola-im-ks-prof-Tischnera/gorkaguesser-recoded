@@ -150,7 +150,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         const player = room.players.get(socket.id)
         if (!player || player.guess) return
 
-        player.guess = { x: guessedX, y: guessedFloor, floor: guessedFloor, submittedAt: Date.now() }
+        player.guess = { x: guessedX, y: guessedY, floor: guessedFloor, submittedAt: Date.now() }
 
         // Check if all players have guessed
         const allGuessed = Array.from(room.players.values()).every((p) => p.guess)

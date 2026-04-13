@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
 import { toast } from 'sonner'
-import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw } from 'lucide-react'
+import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 interface Panorama { id: number; name: string; floor: number; x: number; y: number; panoramaPath: string; isActive: boolean; createdAt: string }
 interface Stats { totalUsers: number; totalGames: number; totalPanoramas: number; hardestPanoramas: { panoramaId: number; name: string; avgScore: number; guesses: number }[] }
-interface AdminUser { id: number; username: string; email: string; isAdmin: boolean; isModerator: boolean; createdAt: string; gamesPlayed: number }
+interface AdminUser { id: number; username: string; email: string; isAdmin: boolean; isModerator: boolean; createdAt: string; gamesPlayed: number; coins: number; gems: number }
 interface AdminCosmetic { id: number; name: string; description: string; icon: string; imageUrl: string | null; category: string; itemType: string; rarity: string; isPermanent: boolean; price: number; currency: string; onSale: boolean; salePercent: number; saleEndsAt: string | null; isActive: boolean; isDailyFree: boolean; requiresItemId: number | null; particleColor: string | null; particleImageUrl: string | null; titleEffect: string | null }
 
 export default function AdminPage() {
@@ -22,6 +22,10 @@ export default function AdminPage() {
   const [users, setUsers] = useState<AdminUser[]>([])
   const [uploading, setUploading] = useState(false)
   const [togglingMod, setTogglingMod] = useState<number | null>(null)
+  const [grantTarget, setGrantTarget] = useState<AdminUser | null>(null)
+  const [grantCoins, setGrantCoins] = useState('')
+  const [grantGems, setGrantGems] = useState('')
+  const [granting, setGranting] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [coords, setCoords] = useState<{ x: number; y: number } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -34,6 +38,8 @@ export default function AdminPage() {
   const [saleTarget, setSaleTarget] = useState<AdminCosmetic | null>(null)
   const [savingCosmetic, setSavingCosmetic] = useState(false)
   const [resettingShop, setResettingShop] = useState(false)
+  const [resettingSeason, setResettingSeason] = useState(false)
+  const [lastSeasonReset, setLastSeasonReset] = useState<{ closedSeason: number; newSeason: number; snapshotCount: number } | null>(null)
   const [cosImagePreview, setCosImagePreview] = useState<string | null>(null)
   const [cosParticlePreview, setCosParticlePreview] = useState<string | null>(null)
   const [cosCategory, setCosCategory] = useState<string>('avatar_frame')
@@ -61,6 +67,34 @@ export default function AdminPage() {
       }
     } finally {
       setTogglingMod(null)
+    }
+  }
+
+  async function handleGrant(e: React.FormEvent) {
+    e.preventDefault()
+    if (!grantTarget) return
+    const coins = parseInt(grantCoins) || 0
+    const gems = parseInt(grantGems) || 0
+    if (coins === 0 && gems === 0) { toast.error('Podaj przynajmniej jedną wartość'); return }
+    setGranting(true)
+    try {
+      const res = await fetch(`/api/admin/users/${grantTarget.id}/grant`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coins: coins || undefined, gems: gems || undefined }),
+      })
+      const j = await res.json()
+      if (res.ok) {
+        setUsers((prev) => prev.map((u) => u.id === grantTarget.id ? { ...u, coins: j.coins, gems: j.gems } : u))
+        toast.success(`Dodano ${coins > 0 ? `${coins} monet ` : ''}${gems > 0 ? `${gems} gemów ` : ''}dla ${grantTarget.username}`)
+        setGrantTarget(null)
+        setGrantCoins('')
+        setGrantGems('')
+      } else {
+        toast.error(j.error)
+      }
+    } finally {
+      setGranting(false)
     }
   }
 
@@ -195,6 +229,7 @@ export default function AdminPage() {
           <TabsTrigger value="cosmetics" className="flex items-center gap-1.5">
             <Palette className="h-3.5 w-3.5" /> Kosmetyki
           </TabsTrigger>
+          <TabsTrigger value="season">Sezon</TabsTrigger>
         </TabsList>
 
         <TabsContent value="panoramas" className="space-y-3 mt-4">
@@ -247,7 +282,7 @@ export default function AdminPage() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       ref={coordImageRef}
-                      src="/maps/floor_1.png"
+                      src="/maps/gg_floor_1.png"
                       alt="Plan piętra"
                       className="w-full cursor-crosshair"
                       onClick={handleMapCoordClick}
@@ -321,7 +356,7 @@ export default function AdminPage() {
         </TabsContent>
         <TabsContent value="users" className="space-y-3 mt-4">
           {users.map((u) => (
-            <div key={u.id} className="bg-slate-900 border border-slate-800/60 rounded-xl p-3 flex items-center gap-3">
+            <div key={u.id} className="bg-slate-900 border border-slate-800/60 rounded-xl p-3 flex items-center gap-3 flex-wrap">
               <div className="w-9 h-9 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-sm font-bold text-indigo-300 shrink-0">
                 {u.username[0].toUpperCase()}
               </div>
@@ -331,17 +366,32 @@ export default function AdminPage() {
                   {u.isAdmin && <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded px-1 py-0.5">ADMIN</span>}
                   {u.isModerator && <span className="text-[10px] font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded px-1 py-0.5">MOD</span>}
                 </div>
-                <p className="text-slate-500 text-xs truncate">{u.email} · {u.gamesPlayed} gier</p>
+                <div className="flex items-center gap-3 mt-0.5 flex-wrap">
+                  <p className="text-slate-500 text-xs truncate">{u.email} · {u.gamesPlayed} gier</p>
+                  <span className="text-xs text-amber-400 font-semibold tabular-nums">{u.coins?.toLocaleString() ?? 0} 🪙</span>
+                  <span className="text-xs text-cyan-400 font-semibold tabular-nums">{u.gems ?? 0} 💎</span>
+                </div>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={u.isAdmin || togglingMod === u.id}
-                onClick={() => toggleMod(u)}
-                className={`shrink-0 text-xs border-slate-700 ${u.isAdmin ? 'opacity-30 cursor-not-allowed' : u.isModerator ? 'text-rose-400 hover:text-rose-300 hover:border-rose-500/50' : 'text-cyan-400 hover:text-cyan-300 hover:border-cyan-500/50'}`}
-              >
-                {togglingMod === u.id ? <Loader2 className="h-3 w-3 animate-spin" /> : u.isModerator ? 'Odbierz MOD' : 'Nadaj MOD'}
-              </Button>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => { setGrantTarget(u); setGrantCoins(''); setGrantGems('') }}
+                  className="text-xs border-slate-700 text-amber-400 hover:text-amber-300 hover:border-amber-500/50"
+                >
+                  <Wallet className="h-3 w-3 mr-1" />
+                  Waluta
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={u.isAdmin || togglingMod === u.id}
+                  onClick={() => toggleMod(u)}
+                  className={`text-xs border-slate-700 ${u.isAdmin ? 'opacity-30 cursor-not-allowed' : u.isModerator ? 'text-rose-400 hover:text-rose-300 hover:border-rose-500/50' : 'text-cyan-400 hover:text-cyan-300 hover:border-cyan-500/50'}`}
+                >
+                  {togglingMod === u.id ? <Loader2 className="h-3 w-3 animate-spin" /> : u.isModerator ? 'Odbierz MOD' : 'Nadaj MOD'}
+                </Button>
+              </div>
             </div>
           ))}
           {users.length === 0 && <p className="text-slate-400 text-center py-8">Brak użytkowników</p>}
@@ -601,7 +651,105 @@ export default function AdminPage() {
           </div>
         </TabsContent>
 
+        {/* ── SEASON TAB ── */}
+        <TabsContent value="season" className="mt-4">
+          <Card className="border-slate-800 bg-slate-900">
+            <CardHeader>
+              <CardTitle className="text-base">Reset sezonu</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-slate-400">
+                Zamyka aktualny sezon, zapisuje top 100 graczy w historii i zeruje poziomy,
+                doświadczenie, wyniki, liczniki gier i wygrane. Monety, klejnoty i kosmetyki
+                są zachowywane. Odebrane nagrody z Battle Passa są kasowane (można je
+                zdobyć ponownie).
+              </p>
+              <Button
+                variant="destructive"
+                disabled={resettingSeason}
+                onClick={async () => {
+                  if (!confirm('Na pewno? Ta operacja jest nieodwracalna i zresetuje poziomy wszystkich graczy.')) return
+                  setResettingSeason(true)
+                  try {
+                    const res = await fetch('/api/admin/season-reset', { method: 'POST' })
+                    const j = await res.json()
+                    if (res.ok) {
+                      toast.success(`Sezon ${j.closedSeason} zakończony. Sezon ${j.newSeason} rozpoczęty.`)
+                      setLastSeasonReset(j)
+                    } else {
+                      toast.error(j.error ?? 'Błąd resetu sezonu')
+                    }
+                  } finally {
+                    setResettingSeason(false)
+                  }
+                }}
+                className="gap-2"
+              >
+                {resettingSeason && <Loader2 className="h-4 w-4 animate-spin" />}
+                Zakończ sezon i zresetuj rankingi
+              </Button>
+              {lastSeasonReset && (
+                <p className="text-xs text-slate-400">
+                  Ostatni reset: Sezon {lastSeasonReset.closedSeason} → Sezon {lastSeasonReset.newSeason}
+                  {' '}({lastSeasonReset.snapshotCount} graczy w historii)
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
       </Tabs>
+
+      {/* Grant currency modal — outside Tabs so it renders on any tab */}
+      {grantTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-bold text-slate-100">Dodaj walutę</h2>
+                <p className="text-xs text-slate-500 mt-0.5">{grantTarget.username} · 🪙 {grantTarget.coins.toLocaleString()} · 💎 {grantTarget.gems}</p>
+              </div>
+              <button onClick={() => setGrantTarget(null)} className="text-slate-500 hover:text-slate-300 transition-colors">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleGrant} className="space-y-3">
+              <div className="space-y-1.5">
+                <Label className="flex items-center gap-1.5">
+                  <span>🪙</span> Monety (może być ujemna)
+                </Label>
+                <Input
+                  type="number"
+                  placeholder="0"
+                  value={grantCoins}
+                  onChange={(e) => setGrantCoins(e.target.value)}
+                  className="bg-slate-800 border-slate-700"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="flex items-center gap-1.5">
+                  <span>💎</span> Gemy (może być ujemna)
+                </Label>
+                <Input
+                  type="number"
+                  placeholder="0"
+                  value={grantGems}
+                  onChange={(e) => setGrantGems(e.target.value)}
+                  className="bg-slate-800 border-slate-700"
+                />
+              </div>
+              <div className="flex gap-2 pt-1">
+                <Button type="button" variant="outline" onClick={() => setGrantTarget(null)} className="flex-1 border-slate-700 text-slate-400">
+                  Anuluj
+                </Button>
+                <Button type="submit" disabled={granting} className="flex-1 bg-amber-600 hover:bg-amber-500 text-white">
+                  {granting ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Wallet className="h-4 w-4 mr-1.5" /> Zatwierdź</>}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

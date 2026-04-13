@@ -15,9 +15,9 @@ interface Props {
 }
 
 const FLOOR_IMAGES: Record<Floor, string> = {
-  1: '/maps/floor_1.png',
-  2: '/maps/floor_2.png',
-  3: '/maps/floor_3.png',
+  1: '/maps/gg_floor_1.png',
+  2: '/maps/gg_floor_2.png',
+  3: '/maps/gg_floor_3.png',
   4: '/maps/floor_4.png',
 }
 

@@ -12,7 +12,7 @@ export async function GET() {
   try {
     const userId = parseInt(session.user.id)
     const [user, rewards, claimed] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId }, select: { level: true } }),
+      prisma.user.findUnique({ where: { id: userId }, select: { level: true, experience: true } }),
       prisma.levelReward.findMany({ where: { isActive: true }, orderBy: { requiredLevel: 'asc' } }),
       prisma.claimedReward.findMany({ where: { userId }, select: { rewardId: true } }),
     ])
@@ -20,13 +20,24 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
     const claimedIds = new Set(claimed.map((c) => c.rewardId))
-    return NextResponse.json(
-      rewards.map((r) => ({
-        ...r,
+    return NextResponse.json({
+      userLevel: user.level,
+      userXP: user.experience,
+      rewards: rewards.map((r) => ({
+        id: r.id,
+        name: r.name,
+        description: r.description,
+        icon: r.icon,
+        requiredLevel: r.requiredLevel,
+        rewardType: r.rewardType,
+        rewardValue: r.rewardValue,
+        rewardItemId: r.rewardItemId ?? null,
+        isMilestone: r.requiredLevel % 5 === 0,
+        isMajor: r.requiredLevel % 10 === 0,
         claimed: claimedIds.has(r.id),
         claimable: !claimedIds.has(r.id) && user.level >= r.requiredLevel,
       })),
-    )
+    })
   } catch {
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
@@ -54,16 +65,34 @@ export async function POST(request: Request) {
     if (alreadyClaimed) return NextResponse.json({ error: 'Nagroda już odebrana' }, { status: 409 })
     if (user.level < reward.requiredLevel) return NextResponse.json({ error: 'Za niski poziom' }, { status: 403 })
 
-    const update = reward.rewardType === 'coins'
-      ? { coins: { increment: reward.rewardValue } }
-      : { gems: { increment: reward.rewardValue } }
+    if (reward.rewardType === 'item') {
+      if (!reward.rewardItemId) return NextResponse.json({ error: 'Brak przedmiotu' }, { status: 500 })
+      const shopItem = await prisma.shopItem.findUnique({ where: { id: reward.rewardItemId } })
+      await prisma.$transaction([
+        prisma.claimedReward.create({ data: { userId, rewardId: reward.id } }),
+        prisma.userInventory.upsert({
+          where: { userId_itemId: { userId, itemId: reward.rewardItemId } },
+          create: { userId, itemId: reward.rewardItemId },
+          update: {},
+        }),
+        ...(shopItem?.itemType === 'unlock'
+          ? [prisma.user.update({ where: { id: userId }, data: { bannerUnlocked: true } })]
+          : []),
+      ])
+    } else {
+      const update = reward.rewardType === 'coins'
+        ? { coins: { increment: reward.rewardValue } }
+        : { gems: { increment: reward.rewardValue } }
+      await prisma.$transaction([
+        prisma.user.update({ where: { id: userId }, data: update }),
+        prisma.claimedReward.create({ data: { userId, rewardId: reward.id } }),
+      ])
+    }
 
-    await prisma.$transaction([
-      prisma.user.update({ where: { id: userId }, data: update }),
-      prisma.claimedReward.create({ data: { userId, rewardId: reward.id } }),
-    ])
-
-    return NextResponse.json({ success: true, reward: { type: reward.rewardType, value: reward.rewardValue, name: reward.name } })
+    return NextResponse.json({
+      success: true,
+      reward: { type: reward.rewardType, value: reward.rewardValue, name: reward.name },
+    })
   } catch {
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }

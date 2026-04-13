@@ -19,6 +19,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Nieobsługiwany format (JPG, PNG, GIF, WebP)' }, { status: 400 })
     }
 
+    // GIF requires ownership of the "Animowany baner" item
+    if (file.type === 'image/gif') {
+      const userId = parseInt(session.user.id)
+      const gifItem = await prisma.shopItem.findFirst({ where: { name: 'Animowany baner' } })
+      if (gifItem) {
+        const inv = await prisma.userInventory.findUnique({
+          where: { userId_itemId: { userId, itemId: gifItem.id } },
+        })
+        if (!inv) {
+          return NextResponse.json({ error: 'Potrzebujesz przedmiotu "Animowany baner" aby ustawić animowany baner' }, { status: 403 })
+        }
+      }
+    }
+
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
 

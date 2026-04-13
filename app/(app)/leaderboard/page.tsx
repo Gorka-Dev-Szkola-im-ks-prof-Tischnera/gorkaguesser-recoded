@@ -1,9 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Trophy, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Trophy, ChevronLeft, ChevronRight, Calendar } from 'lucide-react'
 import { UserAvatar } from '@/components/UserAvatar'
+import { getProfileTheme } from '@/lib/profileThemes'
+import { getFontFamily } from '@/lib/shopFonts'
 
 type SortField = 'level' | 'totalScore' | 'coins' | 'gamesPlayed'
 
@@ -16,9 +18,19 @@ interface Entry {
   totalScore: number
   coins: number
   gamesPlayed: number
+  wins?: number
   rank: number
   isAdmin: boolean
   isModerator: boolean
+  themeName?: string | null
+  fontName?: string | null
+}
+
+interface SeasonMeta {
+  id: number
+  number: number
+  startedAt: string
+  endedAt: string | null
 }
 
 interface LeaderboardData {
@@ -29,6 +41,7 @@ interface LeaderboardData {
   sort: SortField
   callerRank: number | null
   callerEntry: Entry | null
+  season: { id: number; number: number; startedAt: string; endedAt: string } | null
 }
 
 const SORT_CONFIG: { key: SortField; label: string; getValue: (e: Entry) => string }[] = [
@@ -44,26 +57,51 @@ const PODIUM = [
   { ring: 'ring-amber-700', bg: 'from-amber-800/15 to-slate-900', border: 'border-amber-700/30', text: 'text-amber-700', medal: '🥉', pt: 'pt-14' },
 ]
 
+function formatDate(iso: string) {
+  const d = new Date(iso)
+  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`
+}
+
 function Avatar({ user, size = 36 }: { user: Entry; size?: number }) {
   return <UserAvatar avatarUrl={user.avatarUrl} username={user.username} size={size} frameImageUrl={user.frameImageUrl} />
+}
+
+function usernameStyle(user: Entry): React.CSSProperties {
+  const theme = getProfileTheme(user.themeName)
+  const fontFamily = getFontFamily(user.fontName)
+  const style: React.CSSProperties = {}
+  if (user.themeName) style.color = theme.xpColor
+  if (fontFamily) style.fontFamily = fontFamily
+  return style
 }
 
 export default function LeaderboardPage() {
   const [data, setData] = useState<LeaderboardData | null>(null)
   const [sort, setSort] = useState<SortField>('level')
   const [page, setPage] = useState(1)
+  const [seasons, setSeasons] = useState<SeasonMeta[]>([])
+  const [selectedSeasonId, setSelectedSeasonId] = useState<'current' | number>('current')
 
+  // Load past seasons once
+  useEffect(() => {
+    fetch('/api/seasons').then((r) => r.json()).then(setSeasons)
+  }, [])
+
+  // Load leaderboard data whenever sort/page/season changes
   useEffect(() => {
     setData(null)
-    fetch(`/api/leaderboard?sort=${sort}&page=${page}`)
+    const seasonParam = selectedSeasonId === 'current' ? '' : `&season=${selectedSeasonId}`
+    fetch(`/api/leaderboard?sort=${sort}&page=${page}${seasonParam}`)
       .then((r) => r.json())
       .then(setData)
-  }, [sort, page])
+  }, [sort, page, selectedSeasonId])
 
+  const isHistorical = selectedSeasonId !== 'current'
   const sortConf = SORT_CONFIG.find((s) => s.key === sort)!
   const top3 = data?.users.slice(0, 3) ?? []
   const showPodium = page === 1 && top3.length === 3
   const listUsers = showPodium ? (data?.users.slice(3) ?? []) : (data?.users ?? [])
+  const pastSeasons = seasons.filter((s) => s.endedAt !== null)
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 space-y-6">
@@ -75,26 +113,67 @@ export default function LeaderboardPage() {
         </div>
         <div>
           <h1 className="text-2xl font-bold">Tablica wyników</h1>
-          <p className="text-slate-400 text-sm">{data ? `${data.total} graczy` : 'Ładowanie…'}</p>
+          <p className="text-slate-400 text-sm">{data ? `${data.total} ${isHistorical ? 'wpisów' : 'graczy'}` : 'Ładowanie…'}</p>
         </div>
       </div>
 
-      {/* Sort pills */}
-      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {SORT_CONFIG.map((s) => (
+      {/* Season selector — only visible when ≥1 past season exists */}
+      {pastSeasons.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button
-            key={s.key}
-            onClick={() => { setSort(s.key); setPage(1) }}
+            onClick={() => { setSelectedSeasonId('current'); setPage(1) }}
             className={`flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
-              sort === s.key
-                ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20'
+              selectedSeasonId === 'current'
+                ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20'
                 : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
             }`}
           >
-            {s.label}
+            Aktualny sezon
           </button>
-        ))}
-      </div>
+          {pastSeasons.map((s) => (
+            <button
+              key={s.id}
+              onClick={() => { setSelectedSeasonId(s.id); setPage(1) }}
+              className={`flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+                selectedSeasonId === s.id
+                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20'
+                  : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
+              }`}
+            >
+              Sezon {s.number}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Date range banner for historical season */}
+      {isHistorical && data?.season && (
+        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/60 border border-slate-700/40 text-xs text-slate-400">
+          <Calendar className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+          <span>
+            Sezon {data.season.number} · {formatDate(data.season.startedAt)} – {formatDate(data.season.endedAt)}
+          </span>
+        </div>
+      )}
+
+      {/* Sort pills — hidden for historical view */}
+      {!isHistorical && (
+        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {SORT_CONFIG.map((s) => (
+            <button
+              key={s.key}
+              onClick={() => { setSort(s.key); setPage(1) }}
+              className={`flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+                sort === s.key
+                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20'
+                  : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Skeleton */}
       {!data && (
@@ -123,7 +202,7 @@ export default function LeaderboardPage() {
                     <div className={`rounded-full ring-2 ${c.ring} ring-offset-2 ring-offset-slate-950`}>
                       <Avatar user={user} size={52} />
                     </div>
-                    <Link href={`/profile/${user.username}`} className="font-bold text-slate-100 text-sm truncate max-w-full px-1 hover:text-indigo-300 transition-colors">{user.username}</Link>
+                    <Link href={`/profile/${user.username}`} className="font-bold text-sm truncate max-w-full px-1 transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.username}</Link>
                     <p className={`text-xs font-semibold ${c.text}`}>{sortConf.getValue(user)}</p>
                   </div>
                 )
@@ -139,20 +218,20 @@ export default function LeaderboardPage() {
                 return (
                   <div
                     key={user.id}
-                    className={`grid items-center gap-3 px-4 py-3 border-b border-slate-800/50 last:border-0 transition-colors ${
+                    className={`grid items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b border-slate-800/50 last:border-0 transition-colors ${
                       isMe
                         ? 'bg-indigo-500/10 border-l-2 border-l-indigo-500'
                         : i % 2 === 1 ? 'bg-slate-800/20' : ''
                     }`}
-                    style={{ gridTemplateColumns: '40px 36px 1fr auto' }}
+                    style={{ gridTemplateColumns: '32px 32px 1fr auto' }}
                   >
                     <span className={`text-sm font-bold text-center ${user.rank <= 3 ? 'text-amber-400' : 'text-slate-500'}`}>
                       #{user.rank}
                     </span>
-                    <Avatar user={user} size={36} />
+                    <Avatar user={user} size={32} />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Link href={`/profile/${user.username}`} className="font-semibold text-slate-100 truncate text-sm hover:text-indigo-300 transition-colors">{user.username}</Link>
+                      <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
+                        <Link href={`/profile/${user.username}`} className="font-semibold truncate text-sm transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.username}</Link>
                         {user.isAdmin && <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded px-1 py-0.5 leading-none">ADMIN</span>}
                         {user.isModerator && <span className="text-[10px] font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded px-1 py-0.5 leading-none">MOD</span>}
                       </div>
@@ -167,8 +246,8 @@ export default function LeaderboardPage() {
             </div>
           )}
 
-          {/* My rank if not in view */}
-          {data.callerRank && !data.users.find((u) => u.id === data.callerEntry?.id) && data.callerEntry && (
+          {/* My rank if not in view — hidden for historical */}
+          {!isHistorical && data.callerRank && !data.users.find((u) => u.id === data.callerEntry?.id) && data.callerEntry && (
             <div className="bg-indigo-600/10 border border-indigo-500/30 rounded-xl px-4 py-3 flex items-center gap-3">
               <span className="text-indigo-400 font-bold text-sm w-10">#{data.callerRank}</span>
               <Avatar user={data.callerEntry} size={32} />

@@ -42,10 +42,13 @@ export async function POST(request: Request) {
 
     const { newLevel, newXP, levelsGained } = handleLevelUp(user.level, user.experience, xpEarned)
 
+    const completedAt = new Date()
+    const playedMs = completedAt.getTime() - gameSession.createdAt.getTime()
+
     await prisma.$transaction([
       prisma.gameSession.update({
         where: { id: sessionId },
-        data: { status: 'completed', totalScore, coinsEarned, xpEarned, completedAt: new Date() },
+        data: { status: 'completed', totalScore, coinsEarned, xpEarned, completedAt },
       }),
       prisma.user.update({
         where: { id: userId },
@@ -56,9 +59,50 @@ export async function POST(request: Request) {
           level: newLevel,
           gamesPlayed: { increment: 1 },
           wins: totalScore > 0 ? { increment: 1 } : undefined,
+          totalPlaytimeMs: { increment: BigInt(playedMs) },
         },
       }),
     ])
+
+    // Update quest progress
+    const activeQuests = await prisma.userQuest.findMany({
+      where: {
+        userId,
+        completed: false,
+        claimedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      },
+      include: { quest: true },
+    })
+    for (const uq of activeQuests) {
+      const q = uq.quest
+      if (q.requirementType === 'reach_level') {
+        if (newLevel >= q.requirementValue) {
+          await prisma.userQuest.update({
+            where: { id: uq.id },
+            data: { progress: newLevel, completed: true, completedAt: new Date() },
+          })
+        } else {
+          await prisma.userQuest.update({ where: { id: uq.id }, data: { progress: newLevel } })
+        }
+        continue
+      }
+      const increment =
+        q.requirementType === 'play_games' ? 1 :
+        q.requirementType === 'score_total' ? totalScore :
+        q.requirementType === 'win_games' ? (totalScore > 0 ? 1 : 0) : 0
+      if (increment === 0) continue
+      const newProgress = Math.min(uq.progress + increment, q.requirementValue)
+      const nowComplete = newProgress >= q.requirementValue
+      await prisma.userQuest.update({
+        where: { id: uq.id },
+        data: {
+          progress: newProgress,
+          completed: nowComplete,
+          completedAt: nowComplete && !uq.completed ? new Date() : uq.completedAt,
+        },
+      })
+    }
 
     return NextResponse.json({
       totalScore,

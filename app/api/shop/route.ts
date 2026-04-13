@@ -4,8 +4,6 @@ import { prisma } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
 
-const DAILY_ROTATION_CAP = 6
-
 function todayString() {
   return new Date().toISOString().slice(0, 10)
 }
@@ -16,26 +14,47 @@ function nextMidnight() {
   return d.toISOString()
 }
 
-// permanentIds always get a guaranteed slot; rotatableIds fill remaining slots up to cap
-async function getOrCreateDailyState(permanentIds: number[], rotatableIds: number[]) {
+// Permanent items always shown; 40% of each non-permanent category rotates daily
+async function getOrCreateDailyState(permanentIds: number[], rotatableItems: Array<{ id: number; category: string }>) {
   const today = todayString()
   const existing = await prisma.dailyShopState.findUnique({ where: { date: today } })
   if (existing) return existing
 
-  // Permanent items always included; DAILY_ROTATION_CAP random items added on top
-  const shuffled = [...rotatableIds].sort(() => Math.random() - 0.5)
-  const rotatedInIds = [...permanentIds, ...shuffled.slice(0, DAILY_ROTATION_CAP)]
+  // Group by category, take 40% from each (min 1 per category)
+  const byCategory = new Map<string, number[]>()
+  for (const item of rotatableItems) {
+    const list = byCategory.get(item.category) ?? []
+    list.push(item.id)
+    byCategory.set(item.category, list)
+  }
 
-  const saleCount = Math.min(rotatedInIds.length, Math.floor(Math.random() * 3) + 2)
+  const rotatedInIds = [...permanentIds]
+  for (const ids of byCategory.values()) {
+    const shuffled = [...ids].sort(() => Math.random() - 0.5)
+    const count = Math.max(1, Math.round(shuffled.length * 0.4))
+    rotatedInIds.push(...shuffled.slice(0, count))
+  }
+
+  // Sale: 10–25% of rotated items
+  const saleRatio = 0.10 + Math.random() * 0.15
+  const saleCount = Math.max(0, Math.round(rotatedInIds.length * saleRatio))
   const saleItemIds = [...rotatedInIds].sort(() => Math.random() - 0.5).slice(0, saleCount)
 
-  return prisma.dailyShopState.create({
-    data: {
-      date: today,
-      rotatedInIds: JSON.stringify(rotatedInIds),
-      saleItemIds: JSON.stringify(saleItemIds),
-    },
-  })
+  const now = new Date()
+  const [state] = await Promise.all([
+    prisma.dailyShopState.create({
+      data: {
+        date: today,
+        rotatedInIds: JSON.stringify(rotatedInIds),
+        saleItemIds: JSON.stringify(saleItemIds),
+      },
+    }),
+    prisma.shopItem.updateMany({ where: { id: { in: rotatedInIds } }, data: { lastRotatedAt: now } }),
+    saleItemIds.length > 0
+      ? prisma.shopItem.updateMany({ where: { id: { in: saleItemIds } }, data: { lastSaleAt: now } })
+      : Promise.resolve(),
+  ])
+  return state
 }
 
 export async function GET() {
@@ -47,25 +66,28 @@ export async function GET() {
     const todayStart = new Date(todayString() + 'T00:00:00.000Z')
     const now = new Date()
 
-    const [allItems, ownedRows, claimedToday] = await Promise.all([
+    const [allItems, ownedRows, claimedToday, user] = await Promise.all([
       prisma.shopItem.findMany({ where: { isActive: true }, orderBy: { category: 'asc' } }),
       prisma.userInventory.findMany({ where: { userId }, select: { itemId: true, quantity: true, isEquipped: true } }),
       prisma.dailyFreeClaim.findMany({
         where: { userId, claimedAt: { gte: todayStart } },
         select: { itemId: true },
       }),
+      prisma.user.findUnique({ where: { id: userId }, select: { level: true, gamesPlayed: true, totalScore: true, dailyStreak: true, createdAt: true } }),
     ])
+    if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const accountAgeDays = Math.floor((Date.now() - user.createdAt.getTime()) / 86_400_000)
 
     // Items excluded from the rotation pool (handled separately)
     const isSpecial = (i: typeof allItems[number]) => i.isDailyFree || i.isLimitedEdition
 
     // Permanent items always get a slot; non-permanent fill the rest
     const permanentIds = allItems.filter((i) => i.isPermanent && !isSpecial(i)).map((i) => i.id)
-    const rotatableIds = allItems.filter((i) => !i.isPermanent && !isSpecial(i)).map((i) => i.id)
+    const rotatableItems = allItems.filter((i) => !i.isPermanent && !isSpecial(i)).map((i) => ({ id: i.id, category: i.category }))
 
-    const dailyState = await getOrCreateDailyState(permanentIds, rotatableIds)
-    const rotationPoolIds: number[] = JSON.parse(dailyState.rotatedInIds)
-    const saleItemIds: number[] = JSON.parse(dailyState.saleItemIds)
+    const dailyState = await getOrCreateDailyState(permanentIds, rotatableItems)
+    const rotationPoolIds: number[] = (() => { try { return JSON.parse(dailyState.rotatedInIds) } catch { return [] } })()
+    const saleItemIds: number[] = (() => { try { return JSON.parse(dailyState.saleItemIds) } catch { return [] } })()
 
     const ownedMap = new Map(ownedRows.map((r) => [r.itemId, r]))
     const claimedSet = new Set(claimedToday.map((c) => c.itemId))
@@ -73,8 +95,8 @@ export async function GET() {
     const today = todayString()
     const salePercentMap = new Map(
       saleItemIds.map((id) => {
-        const hash = ((id * 17 + parseInt(today.replace(/-/g, ''))) % 16)
-        return [id, 15 + hash] // 15–30%
+        const hash = ((id * 17 + parseInt(today.replace(/-/g, ''))) % 26)
+        return [id, 5 + hash] // 5–30%
       })
     )
 
@@ -122,6 +144,20 @@ export async function GET() {
           particleColor: item.particleColor,
           particleImageUrl: item.particleImageUrl,
           titleEffect: item.titleEffect,
+          requiredLevel: item.requiredLevel,
+          requiredGamesPlayed: item.requiredGamesPlayed,
+          requiredTotalScore: item.requiredTotalScore,
+          requiredDailyStreak: item.requiredDailyStreak,
+          requiredAccountAgeDays: item.requiredAccountAgeDays,
+          lastRotatedAt: item.lastRotatedAt?.toISOString() ?? null,
+          lastSaleAt: item.lastSaleAt?.toISOString() ?? null,
+          isLocked: (
+            user.level < item.requiredLevel ||
+            user.gamesPlayed < item.requiredGamesPlayed ||
+            user.totalScore < item.requiredTotalScore ||
+            user.dailyStreak < item.requiredDailyStreak ||
+            accountAgeDays < item.requiredAccountAgeDays
+          ),
           inRotation,
           owned: !!inv,
           quantity: inv?.quantity ?? 0,
@@ -130,7 +166,17 @@ export async function GET() {
         }
       })
 
-    return NextResponse.json({ items, resetAt: nextMidnight() })
+    return NextResponse.json({
+      items,
+      resetAt: nextMidnight(),
+      userStats: {
+        level: user.level,
+        gamesPlayed: user.gamesPlayed,
+        totalScore: user.totalScore,
+        dailyStreak: user.dailyStreak,
+        accountAgeDays,
+      },
+    })
   } catch (err) {
     console.error('[shop GET]', err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })

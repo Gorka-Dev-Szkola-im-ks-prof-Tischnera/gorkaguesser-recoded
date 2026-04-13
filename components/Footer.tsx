@@ -87,22 +87,20 @@ export default function Footer() {
             <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2.5">
               Społeczność
             </h3>
-            <div className="flex items-center gap-2.5">
-              <a
-                href="#"
-                aria-label="Discord"
-                className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-indigo-600 flex items-center justify-center transition-colors group"
-              >
-                <MessageCircle className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
-              </a>
-              <a
-                href="/contact"
-                aria-label="Kontakt"
-                className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-violet-600 flex items-center justify-center transition-colors group"
-              >
-                <Mail className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
-              </a>
-            </div>
+            <ul className="flex flex-col gap-1.5">
+              <li>
+                <a href="#" className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors">
+                  <MessageCircle className="w-3.5 h-3.5 text-slate-600" />
+                  Discord
+                </a>
+              </li>
+              <li>
+                <a href="/contact" className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors">
+                  <Mail className="w-3.5 h-3.5 text-slate-600" />
+                  Napisz do nas
+                </a>
+              </li>
+            </ul>
           </div>
         </div>
       </div>

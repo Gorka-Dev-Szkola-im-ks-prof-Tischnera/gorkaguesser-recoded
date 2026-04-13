@@ -8,10 +8,12 @@ import { toast } from 'sonner'
 import {
   Loader2, Camera, Save, Lock, ChevronDown, ChevronUp,
   Link2, MessageSquare, Trophy, Gamepad2, Star, TrendingUp, LogOut,
-  Gift, X, UserCheck, Check, Plus, ShoppingBag, Zap,
+  Gift, X, UserCheck, Check, Plus, ShoppingBag, Zap, Pencil,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
 import { signOut } from 'next-auth/react'
+import { getProfileTheme } from '@/lib/profileThemes'
+import { getFontFamily, FONT_FAMILIES } from '@/lib/shopFonts'
 import UploadConsentModal from '@/components/UploadConsentModal'
 import { UserAvatar } from '@/components/UserAvatar'
 import TitleBadge from '@/components/TitleBadge'
@@ -45,11 +47,12 @@ interface Profile {
   equippedFrame: EquippedItem | null
   equippedTheme: EquippedItem | null
   equippedTitle: EquippedItem | null
+  equippedFont: EquippedItem | null
   inventory: InventoryItem[]
 }
 
 interface ShopItem { id: number; name: string; icon: string; imageUrl?: string | null; price: number; currency: string }
-interface Friend { id: number; username: string; avatarUrl: string | null; level: number }
+interface Friend { id: number; username: string; avatarUrl: string | null; level: number; isOnline: boolean }
 interface PendingFriend extends Friend { friendshipId: number }
 
 export default function ProfilePage() {
@@ -245,7 +248,21 @@ export default function ProfilePage() {
     if (res.ok) {
       toast.success('Założono!')
       fetch('/api/profile').then((r) => r.json()).then(setProfile)
-      router.refresh()
+    } else {
+      toast.error(j.error)
+    }
+  }
+
+  async function handleUnequipItem(category: string) {
+    const res = await fetch('/api/shop/unequip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ category }),
+    })
+    const j = await res.json()
+    if (res.ok) {
+      toast.success('Zdjęto!')
+      fetch('/api/profile').then((r) => r.json()).then(setProfile)
     } else {
       toast.error(j.error)
     }
@@ -330,9 +347,17 @@ export default function ProfilePage() {
   }
 
   const xp = profile.xpProgress
+  const theme = getProfileTheme(profile.equippedTheme?.name)
+  const fontFamily = getFontFamily(profile.equippedFont?.name) ?? 'var(--font-sans)'
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 space-y-6">
+    <div className="min-h-screen" style={{ fontFamily } as React.CSSProperties}>
+      {/* Background layer — fixed so it covers the full viewport while scrolling */}
+      {theme.animatedBgClass
+        ? <div className={`fixed inset-0 ${theme.animatedBgClass}`} aria-hidden="true" />
+        : <div className="fixed inset-0" style={theme.backgroundStyle} aria-hidden="true" />
+      }
+    <div className="mx-auto max-w-3xl px-4 py-8 space-y-6 relative z-[1]">
 
       {/* ── BANNER + AVATAR ── */}
       <div className="relative mb-14">
@@ -341,9 +366,9 @@ export default function ProfilePage() {
           {profile.bannerUrl ? (
             <Image src={profile.bannerUrl} alt="" fill className="object-cover" unoptimized />
           ) : (
-            <div className="absolute inset-0 bg-gradient-to-r from-indigo-900/80 via-slate-900 to-violet-900/60" />
+            <div className="absolute inset-0" style={{ background: theme.bannerGradient }} />
           )}
-          <div className="absolute inset-0 bg-gradient-to-r from-indigo-950/70 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/50 to-transparent" />
 
           {profile.bannerUnlocked ? (
             <>
@@ -368,26 +393,27 @@ export default function ProfilePage() {
           )}
 
           {/* Username in banner */}
-          <div className="absolute bottom-4 left-36 right-4">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-bold text-white drop-shadow">{profile.username}</h1>
+          <div className="absolute bottom-4 left-[132px] right-3 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-white drop-shadow truncate">{profile.username}</h1>
               {(profile.isAdmin || profile.isModerator) && (
                 <span className={`text-xs font-bold px-1.5 py-0.5 rounded-md ${profile.isAdmin ? 'bg-rose-600 text-white' : 'bg-indigo-600 text-white'}`}>
                   {profile.isAdmin ? 'ADMIN' : 'MOD'}
                 </span>
+
               )}
               {profile.equippedTitle && (
-                <TitleBadge name={profile.equippedTitle.name} effect={profile.equippedTitle.titleEffect} size="md" />
+                <TitleBadge name={profile.equippedTitle.name} icon={profile.equippedTitle.icon} effect={profile.equippedTitle.titleEffect} size="md" />
               )}
             </div>
-            <p className="text-slate-400 text-sm">{profile.email}</p>
+            <p className="text-slate-400 text-sm truncate">{profile.email}</p>
           </div>
         </div>
 
         {/* Avatar overlapping banner */}
         <div className="absolute -bottom-10 left-6" ref={avatarPopupRef}>
           <div className="relative group cursor-pointer" onClick={() => setShowAvatarPopup((v) => !v)}>
-            <div className="ring-4 ring-slate-950 rounded-full border-2 border-indigo-500/50">
+            <div className="rounded-full border-2" style={{ borderColor: theme.avatarRingColor, boxShadow: `0 0 0 4px ${theme.avatarOutlineRing}` }}>
               <UserAvatar
                 avatarUrl={profile.avatarUrl}
                 username={profile.username}
@@ -412,7 +438,7 @@ export default function ProfilePage() {
                 <Camera className="h-4 w-4 text-slate-400" />
                 Zmień zdjęcie profilowe
               </button>
-              {profile.inventory.some((i) => i.item.category === 'cosmetic' && i.item.name.toLowerCase().includes('animowan')) ? (
+              {profile.inventory.some((i) => i.item.category === 'unlock' && i.item.name.toLowerCase().includes('animowan')) ? (
                 <button
                   onClick={() => triggerUpload('avatarGif')}
                   className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700 transition-colors"
@@ -437,7 +463,7 @@ export default function ProfilePage() {
           <input ref={avatarGifInputRef} type="file" accept="image/gif" className="hidden" onChange={handleAvatarGifChange} />
 
           {/* Level badge — sits on top of the frame (z-20) */}
-          <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap shadow-lg pointer-events-none" style={{ zIndex: 20 }}>
+          <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap shadow-lg pointer-events-none" style={{ zIndex: 20, backgroundColor: theme.badgeBg, color: theme.badgeText }}>
             Lv. {profile.level}
           </div>
         </div>
@@ -475,12 +501,14 @@ export default function ProfilePage() {
       )}
 
       {/* ── XP BAR ── */}
-      <div className="bg-slate-900 rounded-xl p-4 border border-slate-800/40">
+      <div className="rounded-xl p-4 border" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
         <div className="flex justify-between text-sm mb-2">
           <span className="text-slate-400 font-medium">Poziom {profile.level}</span>
           <span className="text-slate-400 tabular-nums">{xp.current} / {xp.needed} XP</span>
         </div>
-        <Progress value={xp.pct} className="h-2" />
+        <div style={{ '--color-primary': theme.xpColor } as React.CSSProperties}>
+          <Progress value={xp.pct} className="h-2" />
+        </div>
         <p className="text-xs text-slate-500 mt-1.5">
           Do poziomu {profile.level + 1}: {xp.needed - xp.current} XP
         </p>
@@ -494,7 +522,7 @@ export default function ProfilePage() {
           { icon: TrendingUp, label: 'Łączny wynik', value: profile.totalScore.toLocaleString(), color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
           { icon: Star, label: 'Łączne XP', value: profile.experience.toLocaleString(), color: 'text-violet-400', bg: 'bg-violet-500/10' },
         ].map(({ icon: Icon, label, value, color, bg }) => (
-          <div key={label} className="bg-slate-900 rounded-xl p-4 border border-slate-800/40 flex flex-col items-center text-center gap-2">
+          <div key={label} className="rounded-xl p-4 border flex flex-col items-center text-center gap-2" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
             <div className={`w-10 h-10 ${bg} rounded-xl flex items-center justify-center`}>
               <Icon className={`h-5 w-5 ${color}`} />
             </div>
@@ -506,14 +534,14 @@ export default function ProfilePage() {
 
       {/* ── COINS + GEMS ── */}
       <div className="grid grid-cols-2 gap-3">
-        <div className="bg-slate-900 rounded-xl p-4 border border-slate-800/40 flex items-center gap-3">
+        <div className="rounded-xl p-4 border flex items-center gap-3" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
           <Image src="/icons/Coins_money.png" alt="coins" width={36} height={36} className="w-9 h-9 object-contain" />
           <div>
             <p className="font-bold text-amber-400 text-xl tabular-nums">{profile.coins.toLocaleString()}</p>
             <p className="text-xs text-slate-500">Monety</p>
           </div>
         </div>
-        <div className="bg-slate-900 rounded-xl p-4 border border-slate-800/40 flex items-center gap-3">
+        <div className="rounded-xl p-4 border flex items-center gap-3" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
           <Image src="/icons/Diamond_Gems.png" alt="gems" width={36} height={36} className="w-9 h-9 object-contain" />
           <div>
             <p className="font-bold text-cyan-400 text-xl tabular-nums">{profile.gems}</p>
@@ -524,15 +552,15 @@ export default function ProfilePage() {
 
       {/* ── TWOJE PRZEDMIOTY ── */}
       {profile.inventory.length > 0 && (
-        <div className="bg-slate-900 rounded-xl p-5 border border-slate-800/40 space-y-4">
+        <div className="rounded-xl p-5 border space-y-4" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
           <div className="flex items-center gap-2">
             <Star className="h-4 w-4 text-violet-400" />
             <h2 className="font-semibold text-slate-100">Twoje przedmioty</h2>
           </div>
 
-          {/* Cosmetics: frames, themes, titles */}
-          {(['avatar_frame', 'profile_theme', 'title'] as const).map((cat) => {
-            const catLabel: Record<string, string> = { avatar_frame: 'Ramki avatara', profile_theme: 'Motywy profilu', title: 'Tytuły' }
+          {/* Cosmetics: frames, themes, titles, fonts */}
+          {(['avatar_frame', 'profile_theme', 'title', 'font'] as const).map((cat) => {
+            const catLabel: Record<string, string> = { avatar_frame: 'Ramki avatara', profile_theme: 'Motywy profilu', title: 'Tytuły', font: 'Czcionki' }
             const catItems = profile.inventory.filter((i) => i.item.category === cat)
             if (catItems.length === 0) return null
             return (
@@ -540,26 +568,34 @@ export default function ProfilePage() {
                 <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{catLabel[cat]}</p>
                 <div className="flex flex-wrap gap-2">
                   {catItems.map((inv) => (
-                    <div key={inv.itemId} className="flex items-center gap-2 bg-slate-800 rounded-xl px-3 py-2">
+                    <div key={inv.itemId} className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ backgroundColor: theme.innerBg }}>
                       <div className="w-8 h-8 bg-slate-700 rounded-lg flex items-center justify-center overflow-hidden shrink-0">
-                        {inv.item.imageUrl ? (
+                        {cat === 'font' ? (
+                          <span className="text-sm font-bold text-slate-100" style={{ fontFamily: FONT_FAMILIES[inv.item.name] }}>Aa</span>
+                        ) : inv.item.imageUrl ? (
                           <Image src={inv.item.imageUrl} alt={inv.item.name} width={32} height={32} className="object-contain" unoptimized />
                         ) : (
                           <span className="text-lg">{inv.item.icon}</span>
                         )}
                       </div>
                       <span className="text-xs font-medium text-slate-200">{inv.item.name}</span>
-                      <button
-                        disabled={inv.isEquipped}
-                        onClick={() => handleEquipItem(inv.itemId)}
-                        className={`text-xs font-semibold px-2 py-1 rounded-lg transition-all ${
-                          inv.isEquipped
-                            ? 'bg-violet-600/30 text-violet-400 cursor-default'
-                            : 'bg-violet-600 hover:bg-violet-500 text-white'
-                        }`}
-                      >
-                        {inv.isEquipped ? '★ Założone' : 'Załóż'}
-                      </button>
+                      {inv.isEquipped ? (
+                        <button
+                          onClick={() => handleUnequipItem(cat)}
+                          title="Kliknij aby zdjąć"
+                          className="text-xs font-semibold px-2 py-1 rounded-lg transition-all bg-violet-600/30 hover:bg-slate-700 text-violet-400 hover:text-slate-400"
+                        >
+                          ★ Założone
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => handleEquipItem(inv.itemId)}
+                          className="text-xs font-semibold px-2 py-1 rounded-lg transition-all hover:opacity-85"
+                          style={{ backgroundColor: theme.accentBg, color: theme.accentText }}
+                        >
+                          Załóż
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -573,7 +609,7 @@ export default function ProfilePage() {
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Konsumable</p>
               <div className="flex flex-wrap gap-2">
                 {profile.inventory.filter((i) => i.item.itemType === 'consumable' || i.item.category === 'boost').map((inv) => (
-                  <div key={inv.itemId} className="flex items-center gap-2 bg-slate-800 rounded-xl px-3 py-2">
+                  <div key={inv.itemId} className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ backgroundColor: theme.innerBg }}>
                     <div className="w-8 h-8 bg-slate-700 rounded-lg flex items-center justify-center overflow-hidden shrink-0">
                       {inv.item.imageUrl ? (
                         <Image src={inv.item.imageUrl} alt={inv.item.name} width={32} height={32} className="object-contain" unoptimized />
@@ -600,7 +636,7 @@ export default function ProfilePage() {
       )}
 
       {/* ── WISHLIST ── */}
-      <div className="bg-slate-900 rounded-xl p-5 border border-slate-800/40 space-y-4">
+      <div className="rounded-xl p-5 border space-y-4" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Gift className="h-4 w-4 text-emerald-400" />
@@ -623,7 +659,7 @@ export default function ProfilePage() {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {wishlist.map((item) => (
-              <div key={item.id} className="bg-slate-800 rounded-xl p-3 flex flex-col gap-2 relative group">
+              <div key={item.id} className="rounded-xl p-3 flex flex-col gap-2 relative group" style={{ backgroundColor: theme.innerBg }}>
                 <button
                   onClick={() => removeWishlistItem(item.id)}
                   className="absolute top-2 right-2 text-slate-600 hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-all"
@@ -694,7 +730,7 @@ export default function ProfilePage() {
       )}
 
       {/* ── FRIENDS ── */}
-      <div className="bg-slate-900 rounded-xl p-5 border border-slate-800/40 space-y-4">
+      <div className="rounded-xl p-5 border space-y-4" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
         <div className="flex items-center gap-2">
           <UserCheck className="h-4 w-4 text-indigo-400" />
           <h2 className="font-semibold text-slate-100">Znajomi</h2>
@@ -706,7 +742,7 @@ export default function ProfilePage() {
           <div className="space-y-2">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Zaproszenia</p>
             {pendingIncoming.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 bg-slate-800/60 rounded-xl px-3 py-2">
+              <div key={p.id} className="flex items-center gap-3 rounded-xl px-3 py-2" style={{ backgroundColor: theme.innerBg }}>
                 <div className="w-8 h-8 rounded-full bg-slate-700 overflow-hidden shrink-0">
                   {p.avatarUrl ? (
                     <Image src={p.avatarUrl} alt={p.username} width={32} height={32} className="object-cover" unoptimized />
@@ -746,16 +782,22 @@ export default function ProfilePage() {
               <Link
                 key={f.id}
                 href={`/profile/${f.username}`}
-                className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 rounded-xl px-3 py-2 transition-colors"
+                className="flex items-center gap-2 rounded-xl px-3 py-2 transition-colors hover:opacity-80"
+                style={{ backgroundColor: theme.innerBg }}
               >
-                <div className="w-7 h-7 rounded-full bg-slate-700 overflow-hidden shrink-0">
-                  {f.avatarUrl ? (
-                    <Image src={f.avatarUrl} alt={f.username} width={28} height={28} className="object-cover" unoptimized />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-300 text-xs font-black">
-                      {f.username[0].toUpperCase()}
-                    </div>
-                  )}
+                <div className="relative w-7 h-7 shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-slate-700 overflow-hidden">
+                    {f.avatarUrl ? (
+                      <Image src={f.avatarUrl} alt={f.username} width={28} height={28} className="object-cover" unoptimized />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-slate-300 text-xs font-black">
+                        {f.username[0].toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+                  <span
+                    className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-slate-900 ${f.isOnline ? 'bg-emerald-500' : 'bg-slate-500'}`}
+                  />
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-slate-200 leading-none">{f.username}</p>
@@ -768,7 +810,7 @@ export default function ProfilePage() {
       </div>
 
       {/* ── BIO + SOCIAL ── */}
-      <div className="bg-slate-900 rounded-xl p-5 border border-slate-800/40 space-y-4">
+      <div className="rounded-xl p-5 border space-y-4" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-slate-100">Informacje</h2>
           <button
@@ -778,7 +820,7 @@ export default function ProfilePage() {
             {editOpen ? (
               <><ChevronUp className="h-3 w-3" /> Zwiń</>
             ) : (
-              <><ChevronDown className="h-3 w-3" /> Edytuj</>
+              <><Pencil className="h-3 w-3" /> Edytuj</>
             )}
           </button>
         </div>
@@ -849,7 +891,8 @@ export default function ProfilePage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-4 py-2 rounded-lg text-sm transition-all disabled:opacity-60"
+                className="flex items-center gap-2 font-semibold px-4 py-2 rounded-lg text-sm transition-all disabled:opacity-60 hover:opacity-85"
+                style={{ backgroundColor: theme.accentBg, color: theme.accentText }}
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 Zapisz
@@ -867,7 +910,7 @@ export default function ProfilePage() {
       </div>
 
       {/* ── CHANGE PASSWORD (collapsible) ── */}
-      <div className="bg-slate-900 rounded-xl border border-slate-800/40 overflow-hidden">
+      <div className="rounded-xl border overflow-hidden" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
         <button
           onClick={() => setPwOpen(!pwOpen)}
           className="w-full flex items-center justify-between px-5 py-4 text-sm font-medium text-slate-300 hover:bg-slate-800/50 transition-colors"
@@ -923,6 +966,7 @@ export default function ProfilePage() {
         </button>
       </div>
 
+    </div>
     </div>
   )
 }

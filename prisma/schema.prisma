@@ -37,7 +37,10 @@ model User {
   equippedFrameId  Int?
   equippedThemeId  Int?
   equippedTitleId  Int?
+  equippedFontId   Int?
+  lastActiveAt     DateTime?
   bannerUnlocked   Boolean         @default(false)
+  totalPlaytimeMs  BigInt          @default(0)
   sessions       GameSession[]
   inventory      UserInventory[]
   claimedRewards ClaimedReward[]
@@ -54,6 +57,7 @@ model User {
   friendRequestsReceived Friendship[] @relation("FriendAddressee")
   wishlist               WishlistItem[]
   dailyFreeClaims        DailyFreeClaim[]
+  quests                 UserQuest[]
 }
 
 model Panorama {
@@ -74,6 +78,14 @@ model Panorama {
   reviewedAt   DateTime?
   createdAt    DateTime    @default(now())
   rounds       GameRound[]
+}
+
+// Temporary sessions for unauthenticated guest games — no user FK, no rewards
+model GuestSession {
+  id          Int      @id @default(autoincrement())
+  panoramaIds String   @default("[]")
+  roundCount  Int      @default(0)
+  createdAt   DateTime @default(now())
 }
 
 model GameSession {
@@ -131,10 +143,18 @@ model ShopItem {
   rotationActive   Boolean         @default(true)
   isLimitedEdition Boolean         @default(false)
   limitedUntil     DateTime?
-  requiresItemId   Int?
+  requiresItemId      Int?
+  requiredLevel       Int             @default(0)
+  levelRewards        LevelReward[]
+  requiredGamesPlayed Int             @default(0)
+  requiredTotalScore  Int             @default(0)
+  requiredDailyStreak    Int             @default(0)
+  requiredAccountAgeDays Int             @default(0)
   particleColor    String?
   particleImageUrl String?
   titleEffect      String?
+  lastRotatedAt    DateTime?
+  lastSaleAt       DateTime?
   createdAt        DateTime        @default(now())
   inventory        UserInventory[]
   wishlistedBy     WishlistItem[]
@@ -163,6 +183,8 @@ model LevelReward {
   requiredLevel Int
   rewardType    String
   rewardValue   Int
+  rewardItemId  Int?
+  rewardItem    ShopItem?       @relation(fields: [rewardItemId], references: [id])
   isActive      Boolean         @default(true)
   createdAt     DateTime        @default(now())
   claimed       ClaimedReward[]
@@ -251,6 +273,64 @@ model DailyFreeClaim {
   itemId    Int
   item      ShopItem @relation(fields: [itemId], references: [id])
   claimedAt DateTime @default(now())
+}
+
+model Season {
+  id        Int      @id @default(autoincrement())
+  number    Int      @unique
+  startedAt DateTime @default(now())
+  endedAt   DateTime?
+  entries   SeasonLeaderboardEntry[]
+}
+
+model SeasonLeaderboardEntry {
+  id          Int      @id @default(autoincrement())
+  seasonId    Int
+  season      Season   @relation(fields: [seasonId], references: [id])
+  userId      Int
+  username    String
+  avatarUrl   String?
+  level       Int
+  totalScore  Int
+  gamesPlayed Int
+  wins        Int
+  rank        Int
+  createdAt   DateTime @default(now())
+
+  @@unique([seasonId, userId])
+  @@index([seasonId, rank])
+}
+
+model Quest {
+  id               Int         @id @default(autoincrement())
+  title            String
+  description      String
+  type             String      // "daily" | "weekly" | "permanent"
+  difficulty       String      @default("easy")  // "easy" | "medium" | "hard"
+  requirementType  String      // "play_games" | "score_total" | "win_games" | "reach_level" | "daily_streak"
+  requirementValue Int
+  rewardXp         Int         @default(0)
+  rewardCoins      Int         @default(0)
+  rewardGems       Int         @default(0)
+  isActive         Boolean     @default(true)
+  createdAt        DateTime    @default(now())
+  userQuests       UserQuest[]
+}
+
+model UserQuest {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id])
+  questId     Int
+  quest       Quest     @relation(fields: [questId], references: [id])
+  progress    Int       @default(0)
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  claimedAt   DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, questId, expiresAt])
 }
 
 model ContactThread {

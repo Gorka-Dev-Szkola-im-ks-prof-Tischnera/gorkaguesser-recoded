@@ -14,7 +14,7 @@ export async function GET() {
   try {
     const users = await prisma.user.findMany({
       orderBy: { createdAt: 'desc' },
-      select: { id: true, username: true, email: true, isAdmin: true, isModerator: true, createdAt: true, gamesPlayed: true },
+      select: { id: true, username: true, email: true, isAdmin: true, isModerator: true, createdAt: true, gamesPlayed: true, coins: true, gems: true },
     })
     return NextResponse.json(users)
   } catch {

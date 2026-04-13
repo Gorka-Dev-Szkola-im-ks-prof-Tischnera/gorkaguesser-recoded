@@ -11,14 +11,18 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
+    const userId = parseInt(session.user.id)
+    // Touch lastActiveAt (fire-and-forget, don't await)
+    prisma.user.update({ where: { id: userId }, data: { lastActiveAt: new Date() } }).catch(() => {})
     const user = await prisma.user.findUnique({
-      where: { id: parseInt(session.user.id) },
+      where: { id: userId },
       select: {
         id: true, username: true, email: true, bio: true, instagram: true, discord: true,
+        lastActiveAt: true,
         avatarUrl: true, bannerUrl: true, coins: true, gems: true, totalScore: true, level: true,
         experience: true, gamesPlayed: true, wins: true, versusWins: true,
         isAdmin: true, isModerator: true, createdAt: true,
-        equippedFrameId: true, equippedThemeId: true, equippedTitleId: true, bannerUnlocked: true,
+        equippedFrameId: true, equippedThemeId: true, equippedTitleId: true, equippedFontId: true, bannerUnlocked: true,
         inventory: {
           include: { item: { select: { id: true, name: true, icon: true, imageUrl: true, category: true, itemType: true } } },
           orderBy: { purchasedAt: 'desc' },
@@ -28,7 +32,7 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
     // Resolve equipped cosmetics
-    const equippedIds = [user.equippedFrameId, user.equippedThemeId, user.equippedTitleId].filter(Boolean) as number[]
+    const equippedIds = [user.equippedFrameId, user.equippedThemeId, user.equippedTitleId, user.equippedFontId].filter(Boolean) as number[]
     const equippedItems = equippedIds.length
       ? await prisma.shopItem.findMany({ where: { id: { in: equippedIds } }, select: { id: true, name: true, icon: true, imageUrl: true, category: true, particleColor: true, particleImageUrl: true, titleEffect: true } })
       : []
@@ -40,6 +44,7 @@ export async function GET() {
       equippedFrame: user.equippedFrameId ? equippedMap.get(user.equippedFrameId) ?? null : null,
       equippedTheme: user.equippedThemeId ? equippedMap.get(user.equippedThemeId) ?? null : null,
       equippedTitle: user.equippedTitleId ? equippedMap.get(user.equippedTitleId) ?? null : null,
+      equippedFont: user.equippedFontId ? equippedMap.get(user.equippedFontId) ?? null : null,
     })
   } catch {
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })

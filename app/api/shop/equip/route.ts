@@ -5,10 +5,11 @@ import { prisma } from '@/lib/prisma'
 
 const schema = z.object({ itemId: z.number().int().positive() })
 
-const CATEGORY_TO_FIELD: Record<string, 'equippedFrameId' | 'equippedThemeId' | 'equippedTitleId'> = {
+const CATEGORY_TO_FIELD: Record<string, 'equippedFrameId' | 'equippedThemeId' | 'equippedTitleId' | 'equippedFontId'> = {
   avatar_frame: 'equippedFrameId',
   profile_theme: 'equippedThemeId',
   title: 'equippedTitleId',
+  font: 'equippedFontId',
 }
 
 export async function POST(request: Request) {
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
 
     const updatedUser = await prisma.user.findUnique({
       where: { id: userId },
-      select: { equippedFrameId: true, equippedThemeId: true, equippedTitleId: true },
+      select: { equippedFrameId: true, equippedThemeId: true, equippedTitleId: true, equippedFontId: true },
     })
 
     return NextResponse.json({ success: true, ...updatedUser })
