@@ -105,7 +105,7 @@ export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmi
           <SearchBar variant="navbar" />
 
           {/* Avatar → profile */}
-          <Link href="/profile" className="ring-2 ring-slate-700 hover:ring-indigo-500/60 transition-all rounded-full">
+          <Link href="/profile" className={`transition-all rounded-full ${frameEffect ? '' : 'ring-2 ring-slate-700 hover:ring-indigo-500/60'}`}>
             <UserAvatar avatarUrl={avatarUrl} username={username} size={32} frameEffect={frameEffect} />
           </Link>
 

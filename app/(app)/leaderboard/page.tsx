@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Trophy, ChevronLeft, ChevronRight, Calendar } from 'lucide-react'
 import { UserAvatar } from '@/components/UserAvatar'
+import TitleBadge from '@/components/TitleBadge'
 import { getProfileTheme } from '@/lib/profileThemes'
 import { getFontFamily } from '@/lib/shopFonts'
 
@@ -24,6 +25,9 @@ interface Entry {
   isModerator: boolean
   themeName?: string | null
   fontName?: string | null
+  titleName?: string | null
+  titleIcon?: string | null
+  titleEffect?: string | null
 }
 
 interface SeasonMeta {
@@ -199,7 +203,7 @@ export default function LeaderboardPage() {
                     className={`bg-gradient-to-b ${c.bg} border ${c.border} rounded-2xl p-4 flex flex-col items-center gap-2 ${c.pt}`}
                   >
                     <span className="text-4xl">{c.medal}</span>
-                    <div className={`rounded-full ring-2 ${c.ring} ring-offset-2 ring-offset-slate-950`}>
+                    <div className={`rounded-full overflow-visible ${user.frameEffect ? '' : `ring-2 ${c.ring} ring-offset-2 ring-offset-slate-950`}`}>
                       <Avatar user={user} size={52} />
                     </div>
                     <Link href={`/profile/${user.username}`} className="font-bold text-sm truncate max-w-full px-1 transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.username}</Link>
@@ -225,13 +229,19 @@ export default function LeaderboardPage() {
                     }`}
                     style={{ gridTemplateColumns: '32px 32px 1fr auto' }}
                   >
-                    {/* Theme row tint — fades from theme color on right to transparent on left */}
+                    {/* Theme row background — full pattern fades from right (visible) to transparent left */}
                     {user.themeName && (() => {
                       const theme = getProfileTheme(user.themeName)
                       return (
                         <div
                           className="absolute inset-0 pointer-events-none"
-                          style={{ background: `linear-gradient(to left, ${theme.accentBg}55 0%, transparent 60%)`, zIndex: 0 }}
+                          style={{
+                            ...theme.backgroundStyle,
+                            WebkitMaskImage: 'linear-gradient(to left, #fff 0%, transparent 65%)',
+                            maskImage: 'linear-gradient(to left, #fff 0%, transparent 65%)',
+                            opacity: 0.85,
+                            zIndex: 0,
+                          }}
                         />
                       )
                     })()}
@@ -242,6 +252,7 @@ export default function LeaderboardPage() {
                     <div className="relative min-w-0">
                       <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
                         <Link href={`/profile/${user.username}`} className="font-semibold truncate text-sm transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.username}</Link>
+                        {user.titleName && <TitleBadge name={user.titleName} icon={user.titleIcon} effect={user.titleEffect} size="sm" />}
                         {user.isAdmin && <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded px-1 py-0.5 leading-none">ADMIN</span>}
                         {user.isModerator && <span className="text-[10px] font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded px-1 py-0.5 leading-none">MOD</span>}
                       </div>

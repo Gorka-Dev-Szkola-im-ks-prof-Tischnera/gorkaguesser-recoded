@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { ROUNDS_PER_GAME } from '@/lib/constants'
+import { ROUNDS_PER_GAME, type Building } from '@/lib/constants'
+import { type GameSettings } from '@/lib/gameSettings'
 
 export interface RoundResult {
   roundNumber: number
@@ -9,10 +10,12 @@ export interface RoundResult {
   correctX: number
   correctY: number
   correctFloor: number
+  correctBuilding: Building
   correctName: string
   guessedX: number
   guessedY: number
   guessedFloor: number
+  guessedBuilding: Building
 }
 
 export interface PanoramaInfo {
@@ -37,8 +40,8 @@ interface GameStore {
   levelsGained: number
   roundStartTime: number | null
 
-  startGame: () => Promise<void>
-  submitGuess: (guessedX: number, guessedY: number, guessedFloor: number) => Promise<void>
+  startGame: (settings?: GameSettings) => Promise<void>
+  submitGuess: (guessedX: number, guessedY: number, guessedFloor: number, guessedBuilding?: Building) => Promise<void>
   advanceRound: () => void
   finishGame: () => Promise<void>
   reset: () => void
@@ -62,10 +65,19 @@ const initialState = {
 export const useGameStore = create<GameStore>((set, get) => ({
   ...initialState,
 
-  startGame: async () => {
+  startGame: async (settings) => {
     set({ phase: 'loading' })
     try {
-      const res = await fetch('/api/game/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'solo' }) })
+      const res = await fetch('/api/game/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'solo',
+          rounds: settings?.rounds ?? ROUNDS_PER_GAME,
+          gamemode: settings?.gamemode ?? 'standard',
+          modifiers: settings?.modifiers ?? [],
+        }),
+      })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
       set({
@@ -83,7 +95,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     }
   },
 
-  submitGuess: async (guessedX, guessedY, guessedFloor) => {
+  submitGuess: async (guessedX, guessedY, guessedFloor, guessedBuilding = 'WF-1') => {
     const { sessionId, currentRound, roundStartTime } = get()
     if (!sessionId) return
     const timeTakenMs = roundStartTime ? Date.now() - roundStartTime : undefined
@@ -91,7 +103,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const res = await fetch('/api/game/guess', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, roundNumber: currentRound, guessedX, guessedY, guessedFloor, timeTakenMs }),
+      body: JSON.stringify({ sessionId, roundNumber: currentRound, guessedX, guessedY, guessedFloor, guessedBuilding, timeTakenMs }),
     })
     const data = await res.json()
     if (!res.ok) return
@@ -104,10 +116,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
       correctX: data.correctX,
       correctY: data.correctY,
       correctFloor: data.correctFloor,
+      correctBuilding: (data.correctBuilding ?? 'WF-1') as Building,
       correctName: data.correctName,
       guessedX,
       guessedY,
       guessedFloor,
+      guessedBuilding,
     }
 
     set((s) => ({

@@ -81,10 +81,12 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
         correctX: data.correctX,
         correctY: data.correctY,
         correctFloor: data.correctFloor,
+        correctBuilding: (data.correctBuilding ?? 'WF-1') as import('@/lib/constants').Building,
         correctName: data.correctName,
         guessedX,
         guessedY,
         guessedFloor,
+        guessedBuilding: 'WF-1' as import('@/lib/constants').Building,
       }
 
       set((s) => ({

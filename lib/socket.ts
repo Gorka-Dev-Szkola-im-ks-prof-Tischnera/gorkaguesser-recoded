@@ -17,7 +17,7 @@ interface ServerToClientEvents {
 }
 
 interface ClientToServerEvents {
-  create_room: (data: { username: string }, cb: (roomCode: string) => void) => void
+  create_room: (data: { username: string; name?: string; maxPlayers?: number; isPrivate?: boolean; gamemode?: string; rounds?: number; timePerRound?: number }, cb: (roomCode: string) => void) => void
   join_room: (data: { roomCode: string; username: string }, cb: (ok: boolean, error?: string) => void) => void
   set_ready: (ready: boolean) => void
   submit_guess: (data: { guessedX: number; guessedY: number; guessedFloor: number }) => void
@@ -94,9 +94,10 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
     io.on('connection', (socket) => {
       let currentRoomCode: string | null = null
 
-      socket.on('create_room', async (data, cb) => {
+      socket.on('create_room', async (data: { username: string; name?: string; maxPlayers?: number; isPrivate?: boolean; gamemode?: string; rounds?: number; timePerRound?: number }, cb) => {
+        const totalRounds = data.rounds ?? ROUNDS_PER_GAME
         const panoramas = await prisma.panorama.findMany({ where: { isActive: true } })
-        const selected = panoramas.sort(() => Math.random() - 0.5).slice(0, ROUNDS_PER_GAME)
+        const selected = panoramas.sort(() => Math.random() - 0.5).slice(0, totalRounds)
         const code = generateRoomCode()
 
         rooms.set(code, {
@@ -106,6 +107,24 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
           currentRound: 0,
           panoramaIds: selected.map((p) => p.id),
         })
+
+        // Persist room to DB for room browser
+        try {
+          await prisma.room.create({
+            data: {
+              code,
+              name: data.name ?? `Pokój ${data.username}`,
+              hostId: 0, // anonymous/socket-only
+              maxPlayers: data.maxPlayers ?? 4,
+              currentPlayers: 1,
+              isPrivate: data.isPrivate ?? false,
+              status: 'waiting',
+              gamemode: data.gamemode ?? 'standard',
+              rounds: totalRounds,
+              timePerRound: data.timePerRound ?? 60,
+            },
+          })
+        } catch {}
 
         currentRoomCode = code
         socket.join(code)
@@ -122,6 +141,8 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         room.players.set(socket.id, { socketId: socket.id, username: data.username, ready: false, score: 0 })
         currentRoomCode = data.roomCode
         socket.join(data.roomCode)
+        // Update DB player count
+        try { await prisma.room.update({ where: { code: data.roomCode }, data: { currentPlayers: room.players.size } }) } catch {}
         cb(true)
         io!.to(data.roomCode).emit('room_updated', getRoomState(room))
       })
@@ -180,6 +201,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
 function startRound(room: NonNullable<ReturnType<typeof rooms.get>>, code: string) {
   room.currentRound++
   room.status = 'playing'
+  prisma.room.update({ where: { code }, data: { status: 'playing' } }).catch(() => {})
 
   // Reset guesses
   room.players.forEach((p) => { p.guess = undefined })
@@ -227,7 +249,11 @@ async function resolveRound(room: NonNullable<ReturnType<typeof rooms.get>>, cod
       coinsEarned: coinsFromScore(p.score),
     }))
     io!.to(code).emit('game_finished', final)
-    setTimeout(() => rooms.delete(code), 60_000)
+    prisma.room.update({ where: { code }, data: { status: 'finished' } }).catch(() => {})
+    setTimeout(() => {
+      rooms.delete(code)
+      prisma.room.deleteMany({ where: { code, status: 'finished' } }).catch(() => {})
+    }, 60_000)
   } else {
     // Next round after 5s
     setTimeout(() => startRound(room, code), 5000)
@@ -239,6 +265,11 @@ function cleanupPlayer(socketId: string, code: string | null) {
   const room = rooms.get(code)
   if (!room) return
   room.players.delete(socketId)
-  if (room.players.size === 0) rooms.delete(code)
-  else io?.to(code).emit('room_updated', getRoomState(room))
+  if (room.players.size === 0) {
+    rooms.delete(code)
+    prisma.room.deleteMany({ where: { code } }).catch(() => {})
+  } else {
+    prisma.room.update({ where: { code }, data: { currentPlayers: room.players.size } }).catch(() => {})
+    io?.to(code).emit('room_updated', getRoomState(room))
+  }
 }

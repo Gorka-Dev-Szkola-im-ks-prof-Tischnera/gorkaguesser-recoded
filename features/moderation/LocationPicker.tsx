@@ -14,11 +14,11 @@ interface Props {
   onChange: (x: number, y: number, floor: Floor) => void
 }
 
-const FLOOR_IMAGES: Record<Floor, string> = {
+const FLOOR_IMAGES: Partial<Record<Floor, string>> = {
   1: '/maps/gg_floor_1.png',
   2: '/maps/gg_floor_2.png',
   3: '/maps/gg_floor_3.png',
-  4: '/maps/floor_4.png',
+  4: '/maps/gg_floor_4.png',
 }
 
 export default function LocationPicker({ value, onChange }: Props) {

@@ -24,8 +24,12 @@ model User {
   experience     Int             @default(0)
   gamesPlayed    Int             @default(0)
   wins           Int             @default(0)
-  versusWins     Int             @default(0)
-  isAdmin        Boolean         @default(false)
+  versusWins       Int             @default(0)
+  versusWinStreak  Int             @default(0)
+  versusBestStreak Int             @default(0)
+  trophies         Int             @default(0)
+  trophyTier       String          @default("Bronze")
+  isAdmin          Boolean         @default(false)
   isModerator    Boolean         @default(false)
   warnCount      Int             @default(0)
   isBanned       Boolean         @default(false)
@@ -64,6 +68,7 @@ model Panorama {
   id           Int         @id @default(autoincrement())
   name         String
   floor        Int
+  building     String      @default("WF-1")
   x            Float
   y            Float
   panoramaPath String
@@ -93,6 +98,8 @@ model GameSession {
   userId      Int
   user        User        @relation(fields: [userId], references: [id])
   mode        String      @default("solo")
+  gamemode    String      @default("standard")
+  modifiers   String      @default("[]")
   status      String      @default("active")
   totalScore  Int         @default(0)
   coinsEarned Int         @default(0)
@@ -357,4 +364,22 @@ model ContactMessage {
   body      String
   isAdmin   Boolean       @default(false)
   createdAt DateTime      @default(now())
+}
+
+model Room {
+  id             Int      @id @default(autoincrement())
+  code           String   @unique
+  name           String
+  hostId         Int
+  maxPlayers     Int      @default(4)
+  currentPlayers Int      @default(1)
+  isPrivate      Boolean  @default(false)
+  password       String?
+  status         String   @default("waiting")   // waiting | playing | finished
+  gamemode       String   @default("standard")   // standard | health_loss | best_score
+  rounds         Int      @default(5)
+  timePerRound   Int      @default(60)
+  modifiers      String   @default("[]")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }
