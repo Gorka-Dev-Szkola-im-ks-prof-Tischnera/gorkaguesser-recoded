@@ -109,7 +109,7 @@ export async function GET(request: Request) {
     let callerEntry: (typeof users)[0] | null = null
     if (callerId && callerUser) {
       const allAbove = await prisma.user.count({
-        where: { [sort]: { gt: (callerUser as Record<string, number>)[sort] } },
+        where: { [sort]: { gt: (callerUser as unknown as Record<string, number>)[sort] } },
       })
       callerRank = allAbove + 1
       callerEntry = users.find((u) => u.id === callerId) ?? null
