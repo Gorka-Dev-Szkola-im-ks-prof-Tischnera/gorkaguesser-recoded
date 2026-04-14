@@ -1,0 +1,23 @@
+FROM node:22-slim
+
+RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy only what's needed for npm ci so this layer is cached
+COPY package*.json prisma.config.ts tsconfig.json ./
+COPY prisma ./prisma
+
+# Install all deps (including devDeps for prisma CLI + tsx)
+# postinstall runs "prisma generate" automatically
+RUN npm ci
+
+# Copy the rest of the source and build
+COPY . .
+RUN npm run build
+
+ENV NODE_ENV=production
+EXPOSE 3000
+
+# On each start: apply any pending migrations, then launch the server
+CMD ["npm", "run", "start"]
