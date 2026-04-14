@@ -96,6 +96,7 @@ export async function GET(request: Request) {
           equippedFrameId: true,
           equippedThemeId: true,
           equippedFontId: true,
+          equippedTitleId: true,
         },
       }),
       callerId
@@ -119,9 +120,10 @@ export async function GET(request: Request) {
       ...users.map((u) => u.equippedFrameId),
       ...users.map((u) => u.equippedThemeId),
       ...users.map((u) => u.equippedFontId),
+      ...users.map((u) => u.equippedTitleId),
     ].filter(Boolean) as number[])]
     const cosmItems = cosmId.length
-      ? await prisma.shopItem.findMany({ where: { id: { in: cosmId } }, select: { id: true, name: true, imageUrl: true, frameEffect: true } })
+      ? await prisma.shopItem.findMany({ where: { id: { in: cosmId } }, select: { id: true, name: true, icon: true, imageUrl: true, frameEffect: true, titleEffect: true } })
       : []
     const cosmMap = new Map(cosmItems.map((c) => [c.id, c]))
 
@@ -132,6 +134,9 @@ export async function GET(request: Request) {
         frameEffect: u.equippedFrameId ? cosmMap.get(u.equippedFrameId)?.frameEffect ?? null : null,
         themeName: u.equippedThemeId ? cosmMap.get(u.equippedThemeId)?.name ?? null : null,
         fontName: u.equippedFontId ? cosmMap.get(u.equippedFontId)?.name ?? null : null,
+        titleName: u.equippedTitleId ? cosmMap.get(u.equippedTitleId)?.name ?? null : null,
+        titleIcon: u.equippedTitleId ? cosmMap.get(u.equippedTitleId)?.icon ?? null : null,
+        titleEffect: u.equippedTitleId ? cosmMap.get(u.equippedTitleId)?.titleEffect ?? null : null,
       })),
       total,
       page,

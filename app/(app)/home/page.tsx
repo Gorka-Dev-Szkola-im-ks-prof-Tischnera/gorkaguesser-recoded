@@ -3,10 +3,10 @@ import { prisma } from '@/lib/prisma'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { MapPin, Swords, Trophy, ShoppingBag, Gift, Settings, ArrowRight, Gamepad2, Plus } from 'lucide-react'
-import { SearchBar } from '@/components/SearchBar'
+import { MapPin, Swords, Trophy, ShoppingBag, Gift, Settings, ArrowRight, Plus } from 'lucide-react'
 import { xpProgress } from '@/lib/levelUtils'
 import Footer from '@/components/Footer'
+import HomeHero from '@/components/HomeHero'
 
 export default async function HomePage() {
   const session = await auth()
@@ -58,26 +58,7 @@ export default async function HomePage() {
             <p className="text-slate-300 text-lg">
               Zgadnij gdzie w szkole zostało zrobione to zdjęcie.
             </p>
-            <div className="flex flex-wrap gap-3 pt-1 items-center">
-              <Link
-                href="/game"
-                className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-6 py-2.5 rounded-xl transition-all duration-200 shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 hover:-translate-y-0.5"
-              >
-                <Gamepad2 className="h-4 w-4" />
-                Zagraj teraz
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/versus"
-                className="inline-flex items-center gap-2 bg-slate-800/80 hover:bg-slate-700 text-slate-200 font-semibold px-6 py-2.5 rounded-xl transition-all duration-200 border border-slate-700 hover:border-slate-600 backdrop-blur-sm"
-              >
-                <Swords className="h-4 w-4 text-violet-400" />
-                Versus
-              </Link>
-              <div className="w-48">
-                <SearchBar variant="inline" />
-              </div>
-            </div>
+            <HomeHero username={user.username} rank={rank} />
           </div>
 
           {/* XP ring (desktop) */}

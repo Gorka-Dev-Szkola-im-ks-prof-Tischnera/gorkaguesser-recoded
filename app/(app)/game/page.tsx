@@ -1,25 +1,77 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import { useGameStore } from '@/features/game/useGameStore'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
 import RoundResult from '@/features/game/RoundResult'
 import GameSummary from '@/features/game/GameSummary'
-import type { Floor } from '@/lib/constants'
-import { Map, Loader2, X } from 'lucide-react'
+import SoloSettingsModal from '@/components/SoloSettingsModal'
+import { LeaveWarningModal, useLeaveWarning } from '@/features/game/LeaveWarningModal'
+import type { Floor, Building } from '@/lib/constants'
+import type { GameSettings } from '@/lib/gameSettings'
+import { Map, Loader2, X, Timer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 
 export default function GamePage() {
   const store = useGameStore()
+  const { data: session } = useSession()
   const [showMap, setShowMap] = useState(false)
+  const [showSettings, setShowSettings] = useState(true)
+  const [userCoins, setUserCoins] = useState(0)
+  const [activeSettings, setActiveSettings] = useState<GameSettings | null>(null)
+  const [timeLeft, setTimeLeft] = useState<number | null>(null)
+  const router = useRouter()
 
+  const isPlaying = store.phase === 'playing' || store.phase === 'round-result'
+  const { showModal: showLeaveModal, requestLeave, handleCancel: handleLeaveCancel, handleConfirm: handleLeaveConfirm } = useLeaveWarning(
+    isPlaying,
+    () => { store.reset(); router.push('/home') }
+  )
+
+  // Fetch user coin balance for settings modal
   useEffect(() => {
-    if (store.phase === 'idle') {
-      store.startGame()
+    if (!session) return
+    fetch('/api/profile').then((r) => r.json()).then((d) => setUserCoins(d.coins ?? 0))
+  }, [session])
+
+  // Round countdown timer
+  useEffect(() => {
+    if (!activeSettings || activeSettings.timePerRound === 0 || store.phase !== 'playing') {
+      setTimeLeft(null)
+      return
     }
+    setTimeLeft(activeSettings.timePerRound)
+    const interval = setInterval(() => {
+      setTimeLeft((t) => {
+        if (t === null || t <= 1) {
+          clearInterval(interval)
+          return 0
+        }
+        return t - 1
+      })
+    }, 1000)
+    return () => clearInterval(interval)
+  }, [store.phase, store.currentRound, activeSettings])
+
+  // M key toggles map
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        setShowMap((s) => !s)
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
   }, [])
+
+  function handleStart(settings: GameSettings) {
+    setActiveSettings(settings)
+    setShowSettings(false)
+    store.startGame(settings)
+  }
 
   if (store.phase === 'finished') {
     return (
@@ -29,8 +81,21 @@ export default function GamePage() {
         xpEarned={store.xpEarned}
         levelsGained={store.levelsGained}
         rounds={store.rounds}
-        onPlayAgain={() => { store.reset(); store.startGame() }}
+        onPlayAgain={() => { store.reset(); setShowSettings(true) }}
       />
+    )
+  }
+
+  // Settings modal (before game starts)
+  if (showSettings) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <SoloSettingsModal
+          userCoins={userCoins}
+          onStart={handleStart}
+          onClose={() => router.push('/home')}
+        />
+      </div>
     )
   }
 
@@ -48,8 +113,8 @@ export default function GamePage() {
   const currentResult = store.rounds.find((r) => r.roundNumber === store.currentRound) ?? null
   const hasGuessed = store.phase === 'round-result'
 
-  function handleGuess(x: number, y: number, floor: Floor) {
-    store.submitGuess(x, y, floor)
+  function handleGuess(x: number, y: number, floor: Floor, building: Building) {
+    store.submitGuess(x, y, floor, building)
     setShowMap(true)
   }
 
@@ -62,23 +127,36 @@ export default function GamePage() {
     }
   }
 
+  const mods = activeSettings?.modifiers ?? []
+
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-slate-950">
+    <div className="fixed inset-0 overflow-hidden bg-slate-950 z-[100]">
+      <LeaveWarningModal isOpen={showLeaveModal} onCancel={handleLeaveCancel} onLeave={handleLeaveConfirm} />
+
       {/* Panorama — full screen */}
       <div className="absolute inset-0">
-        <PanoramaViewer panoramaPath={store.currentPanorama.panoramaPath} className="h-full w-full" />
+        <PanoramaViewer
+          panoramaPath={store.currentPanorama.panoramaPath}
+          className="h-full w-full"
+          modifiers={mods}
+          gamemode={activeSettings?.gamemode ?? 'standard'}
+        />
       </div>
 
       {/* Top HUD */}
       <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/70 to-transparent">
-        <Link href="/home">
-          <Button variant="ghost" size="sm" className="text-white hover:bg-white/20">
-            <X className="h-4 w-4" />
-          </Button>
-        </Link>
+        <Button variant="ghost" size="sm" className="text-white hover:bg-white/20" onClick={requestLeave}>
+          <X className="h-4 w-4" />
+        </Button>
         <div className="flex items-center gap-4 text-white text-sm font-medium">
           <span>Runda {store.currentRound}/{store.totalRounds}</span>
           <span className="text-indigo-300 font-bold">{store.totalScore} pkt</span>
+          {timeLeft !== null && (
+            <div className={`flex items-center gap-1 font-mono font-bold tabular-nums ${timeLeft <= 10 ? 'text-rose-400' : 'text-slate-300'}`}>
+              <Timer className="h-3.5 w-3.5" />
+              {timeLeft}s
+            </div>
+          )}
         </div>
         <Button
           variant="ghost"
@@ -94,15 +172,14 @@ export default function GamePage() {
       {/* Map panel — desktop: bottom-right overlay; mobile: full overlay */}
       {showMap && (
         <div className="absolute bottom-0 right-0 z-20
-          sm:bottom-4 sm:right-4 sm:w-80 sm:h-80 sm:rounded-lg
-          w-full h-full sm:border sm:border-slate-700">
+          sm:bottom-4 sm:right-4 sm:w-[340px] sm:rounded-xl
+          w-full h-full sm:h-auto sm:border sm:border-slate-700">
           <FloorPlanMap
             onGuess={handleGuess}
             hasGuessed={hasGuessed}
             result={currentResult}
             className="h-full"
           />
-          {/* Mobile close map */}
           <button
             className="absolute top-2 right-2 sm:hidden z-30 rounded-full bg-slate-800 p-1.5 text-slate-300"
             onClick={() => setShowMap(false)}
@@ -112,11 +189,12 @@ export default function GamePage() {
         </div>
       )}
 
-      {/* Mobile map toggle FAB */}
+      {/* Map toggle FAB — bottom-right corner, all screen sizes (M key also works) */}
       {!showMap && !hasGuessed && (
         <button
           onClick={() => setShowMap(true)}
-          className="absolute bottom-6 right-6 z-20 sm:hidden rounded-full bg-indigo-600 p-4 shadow-lg text-white"
+          title="Otwórz mapę (M)"
+          className="absolute bottom-6 right-6 z-20 rounded-full bg-indigo-600 p-4 shadow-xl text-white hover:bg-indigo-500 transition-colors"
         >
           <Map className="h-5 w-5" />
         </button>

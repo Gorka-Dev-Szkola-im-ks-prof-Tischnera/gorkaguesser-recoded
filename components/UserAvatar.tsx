@@ -128,7 +128,7 @@ export function UserAvatar({
         <div
           className="absolute pointer-events-none"
           style={{
-            inset: -(rw + 1),
+            inset: -rw,
             borderRadius: '50%',
             padding: rw,
             background: RING_BG[frameEffect!],

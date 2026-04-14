@@ -98,6 +98,7 @@ export async function POST(request: Request) {
       correctX: panorama.x,
       correctY: panorama.y,
       correctFloor: panorama.floor,
+      correctBuilding: panorama.building,
       correctName: panorama.name,
       isLastRound,
       nextPanorama,

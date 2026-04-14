@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { coinsFromScore, xpFromCoins } from '@/lib/scoreUtils'
 import { handleLevelUp } from '@/lib/levelUtils'
+import { calcXpBoost, calcCoinsBoost, type ModifierKey } from '@/lib/gameSettings'
 
 const schema = z.object({
   sessionId: z.number().int().positive(),
@@ -34,8 +35,16 @@ export async function POST(request: Request) {
     }
 
     const totalScore = gameSession.rounds.reduce((sum, r) => sum + r.score, 0)
-    const coinsEarned = coinsFromScore(totalScore)
-    const xpEarned = xpFromCoins(coinsEarned)
+
+    // Apply modifier boosts
+    const mods: ModifierKey[] = (() => { try { return JSON.parse(gameSession.modifiers) } catch { return [] } })()
+    const xpMultiplier  = 1 + calcXpBoost(mods)
+    const coinsMultiplier = 1 + calcCoinsBoost(mods)
+
+    const baseCoins = coinsFromScore(totalScore)
+    const coinsEarned = Math.round(baseCoins * coinsMultiplier)
+    const baseXp = xpFromCoins(baseCoins)
+    const xpEarned = Math.round(baseXp * xpMultiplier)
 
     const user = await prisma.user.findUnique({ where: { id: userId } })
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })

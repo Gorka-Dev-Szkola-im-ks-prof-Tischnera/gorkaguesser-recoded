@@ -1,182 +1,335 @@
 'use client'
 
-import { useRef, useState, useCallback } from 'react'
-import { FLOORS, type Floor } from '@/lib/constants'
+import { useRef, useState, useCallback, useEffect } from 'react'
+import { ChevronDown, ChevronUp, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
+import { FLOOR_MAP_IMAGES, BUILDING_LABELS, floorLabel, type Floor, type Building } from '@/lib/constants'
 import type { RoundResult } from './useGameStore'
 
 interface Props {
-  onGuess: (x: number, y: number, floor: Floor) => void
+  onGuess: (x: number, y: number, floor: Floor, building: Building) => void
   hasGuessed: boolean
   result?: RoundResult | null
   className?: string
 }
 
-const FLOOR_IMAGES: Record<Floor, string> = {
-  1: '/maps/gg_floor_1.png',
-  2: '/maps/gg_floor_2.png',
-  3: '/maps/gg_floor_3.png',
-  4: '/maps/floor_4.png',
+// ── Animated SVG pin components ───────────────────────────────────────────────
+
+function GuessPinSVG() {
+  return (
+    <svg width="28" height="38" viewBox="0 0 28 38" fill="none"
+      style={{ filter: 'drop-shadow(0 2px 5px rgba(0,0,0,0.6))' }}
+    >
+      <style>{`
+        @keyframes pinBounce {
+          0%   { transform: translateY(-10px) scale(1.2); opacity:0.8 }
+          60%  { transform: translateY(2px)   scale(0.95); opacity:1 }
+          100% { transform: translateY(0)     scale(1);    opacity:1 }
+        }
+        .pin-anim { animation: pinBounce 0.35s ease-out both }
+      `}</style>
+      <g className="pin-anim">
+        <path d="M14 0C6.268 0 0 6.268 0 14c0 9.625 12.6 22.75 13.15 23.325a1.2 1.2 0 001.7 0C15.4 36.75 28 23.625 28 14 28 6.268 21.732 0 14 0z" fill="#e11d48" />
+        <circle cx="14" cy="14" r="5" fill="white" opacity="0.9" />
+      </g>
+    </svg>
+  )
 }
+
+function CorrectPinSVG() {
+  return (
+    <svg width="28" height="38" viewBox="0 0 28 38" fill="none"
+      style={{ filter: 'drop-shadow(0 2px 6px rgba(99,102,241,0.6))' }}
+    >
+      <path d="M14 0C6.268 0 0 6.268 0 14c0 9.625 12.6 22.75 13.15 23.325a1.2 1.2 0 001.7 0C15.4 36.75 28 23.625 28 14 28 6.268 21.732 0 14 0z" fill="#6366f1" />
+      <path d="M9 14l3.5 3.5L19 10" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function PulsingRing() {
+  return (
+    <div className="absolute pointer-events-none" style={{ top: '-6px', left: '-6px', width: '40px', height: '40px' }}>
+      <div style={{
+        position: 'absolute', inset: 0, borderRadius: '50%',
+        border: '2px solid #e11d48',
+        animation: 'pinPulse 1.6s ease-out infinite',
+      }} />
+      <style>{`
+        @keyframes pinPulse { 0% { transform:scale(0.8); opacity:0.8 } 100% { transform:scale(2.2); opacity:0 } }
+      `}</style>
+    </div>
+  )
+}
+
+// ── Main map component ────────────────────────────────────────────────────────
 
 export default function FloorPlanMap({ onGuess, hasGuessed, result, className = '' }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const imgRef = useRef<HTMLImageElement>(null)
+
   const [selectedFloor, setSelectedFloor] = useState<Floor>(1)
-  const [guessPin, setGuessPin] = useState<{ x: number; y: number } | null>(null)
+  const [selectedBuilding, setSelectedBuilding] = useState<Building>('WF-1')
+  // guessPin stores natural image pixel coordinates
+  const [guessPin, setGuessPin] = useState<{ x: number; y: number; seq: number } | null>(null)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
-  const [isDragging, setIsDragging] = useState(false)
-  const dragStart = useRef({ x: 0, y: 0, panX: 0, panY: 0 })
-  const mouseDownPos = useRef({ x: 0, y: 0 })
-  const [availableFloors, setAvailableFloors] = useState<Set<Floor>>(new Set([1]))
+  const [minimized, setMinimized] = useState(() =>
+    typeof window !== 'undefined' && localStorage.getItem('mapMinimized') === '1'
+  )
+  // Track availability of floor images
+  const [loadedFloors, setLoadedFloors] = useState<Set<string>>(new Set())
 
-  const handleImageLoad = (floor: Floor) => setAvailableFloors((prev) => new Set([...prev, floor]))
-  const handleImageError = (floor: Floor) => setAvailableFloors((prev) => { const s = new Set(prev); s.delete(floor); return s })
+  // Drag tracking (distinguish click from pan)
+  const dragRef = useRef({ active: false, startX: 0, startY: 0, panX: 0, panY: 0 })
+  const movedRef = useRef(false)
 
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    mouseDownPos.current = { x: e.clientX, y: e.clientY }
-    dragStart.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y }
-    setIsDragging(true)
+  const toggleMinimize = () => {
+    const next = !minimized
+    setMinimized(next)
+    localStorage.setItem('mapMinimized', next ? '1' : '0')
+  }
+
+  // ── Pointer handlers ───────────────────────────────────────────────────────
+
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+    if (e.button !== 0) return
+    dragRef.current = { active: true, startX: e.clientX, startY: e.clientY, panX: pan.x, panY: pan.y }
+    movedRef.current = false
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   }, [pan])
 
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    if (!isDragging) return
-    const dx = e.clientX - dragStart.current.x
-    const dy = e.clientY - dragStart.current.y
-    setPan({ x: dragStart.current.panX + dx, y: dragStart.current.panY + dy })
-  }, [isDragging])
+  const handlePointerMove = useCallback((e: React.PointerEvent) => {
+    if (!dragRef.current.active) return
+    const dx = e.clientX - dragRef.current.startX
+    const dy = e.clientY - dragRef.current.startY
+    if (!movedRef.current && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) movedRef.current = true
+    if (movedRef.current) {
+      setPan({ x: dragRef.current.panX + dx, y: dragRef.current.panY + dy })
+    }
+  }, [])
 
-  const handleMouseUp = useCallback((e: React.MouseEvent) => {
-    setIsDragging(false)
-    const movedX = Math.abs(e.clientX - mouseDownPos.current.x)
-    const movedY = Math.abs(e.clientY - mouseDownPos.current.y)
-    if (movedX > 5 || movedY > 5 || hasGuessed) return
+  const handlePointerUp = useCallback((e: React.PointerEvent) => {
+    if (!dragRef.current.active) return
+    dragRef.current.active = false
+    if (movedRef.current || hasGuessed) return
 
-    const rect = containerRef.current?.getBoundingClientRect()
-    if (!rect) return
-    const x = (e.clientX - rect.left - pan.x) / zoom
-    const y = (e.clientY - rect.top - pan.y) / zoom
-    setGuessPin({ x, y })
+    // It was a real click — convert to natural image pixel coordinates
+    const container = containerRef.current
+    const img = imgRef.current
+    if (!container || !img) return
+
+    const rect = container.getBoundingClientRect()
+    const clickX = e.clientX - rect.left
+    const clickY = e.clientY - rect.top
+
+    // Convert screen click → natural image pixels
+    // Screen position = naturalPx * zoom + pan
+    // → naturalPx = (screenPos - pan) / zoom
+    const naturalX = (clickX - pan.x) / zoom
+    const naturalY = (clickY - pan.y) / zoom
+
+    // Clamp to image bounds
+    const nw = img.naturalWidth || 800
+    const nh = img.naturalHeight || 600
+    if (naturalX < 0 || naturalX > nw || naturalY < 0 || naturalY > nh) return
+
+    setGuessPin({ x: naturalX, y: naturalY, seq: Date.now() })
   }, [hasGuessed, pan, zoom])
 
-  const handleWheel = useCallback((e: React.WheelEvent) => {
+  // ── Wheel zoom (zoom toward cursor) ───────────────────────────────────────
+
+  const handleWheel = useCallback((e: WheelEvent) => {
     e.preventDefault()
-    const rect = containerRef.current?.getBoundingClientRect()
-    if (!rect) return
+    const container = containerRef.current
+    if (!container) return
+    const rect = container.getBoundingClientRect()
     const mouseX = e.clientX - rect.left
     const mouseY = e.clientY - rect.top
-    const mapX = (mouseX - pan.x) / zoom
-    const mapY = (mouseY - pan.y) / zoom
-    const delta = e.deltaY > 0 ? -0.1 : 0.1
-    const newZoom = Math.max(0.5, Math.min(4, zoom + delta))
-    setPan({ x: mouseX - mapX * newZoom, y: mouseY - mapY * newZoom })
+    const factor = e.deltaY > 0 ? 0.85 : 1.18
+    const newZoom = Math.max(0.3, Math.min(5, zoom * factor))
+    // Keep the point under cursor fixed
+    const newPanX = mouseX - (mouseX - pan.x) * (newZoom / zoom)
+    const newPanY = mouseY - (mouseY - pan.y) * (newZoom / zoom)
     setZoom(newZoom)
-  }, [pan, zoom])
+    setPan({ x: newPanX, y: newPanY })
+  }, [zoom, pan])
+
+  // Passive false needed for preventDefault on wheel
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    el.addEventListener('wheel', handleWheel, { passive: false })
+    return () => el.removeEventListener('wheel', handleWheel)
+  }, [handleWheel])
+
+  // ── Zoom buttons ───────────────────────────────────────────────────────────
+
+  function zoomAt(factor: number) {
+    const container = containerRef.current
+    if (!container) return
+    const rect = container.getBoundingClientRect()
+    const cx = rect.width / 2
+    const cy = rect.height / 2
+    const newZoom = Math.max(0.3, Math.min(5, zoom * factor))
+    setPan(p => ({
+      x: cx - (cx - p.x) * (newZoom / zoom),
+      y: cy - (cy - p.y) * (newZoom / zoom),
+    }))
+    setZoom(newZoom)
+  }
+
+  function resetView() {
+    setZoom(1)
+    setPan({ x: 0, y: 0 })
+  }
+
+  // ── Pin screen coords (natural px → screen px relative to container) ───────
+
+  function pinToScreen(nx: number, ny: number) {
+    return { x: nx * zoom + pan.x, y: ny * zoom + pan.y }
+  }
+
+  // ── Current floor data ─────────────────────────────────────────────────────
+
+  const floorImages = FLOOR_MAP_IMAGES[selectedBuilding]
+  const availableFloorNums = (Object.keys(floorImages) as unknown as Floor[])
+    .filter(f => floorImages[f] !== undefined)
+  const imgSrc = floorImages[selectedFloor]
+  const floorKey = `${selectedBuilding}-${selectedFloor}`
+
+  const guessPinScreen = guessPin ? pinToScreen(guessPin.x, guessPin.y) : null
+  const correctPinScreen = result && result.correctFloor === selectedFloor && (result.correctBuilding ?? 'WF-1') === selectedBuilding
+    ? pinToScreen(result.correctX, result.correctY)
+    : null
+  const showGuessPin = guessPin && (
+    !hasGuessed || result?.guessedFloor === selectedFloor
+  )
 
   return (
-    <div className={`flex flex-col bg-slate-900 rounded-lg overflow-hidden ${className}`}>
-      {/* Floor tabs */}
-      <div className="flex border-b border-slate-700">
-        {FLOORS.map((floor) => (
-          <button
-            key={floor}
-            onClick={() => setSelectedFloor(floor)}
-            disabled={!availableFloors.has(floor)}
-            className={`flex-1 py-2 text-sm font-medium transition-colors disabled:opacity-30 disabled:cursor-not-allowed
-              ${selectedFloor === floor ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'}`}
-          >
-            P{floor}
+    <div className={`flex flex-col bg-slate-900 rounded-xl overflow-hidden border border-slate-700/50 select-none ${className}`}>
+
+      {/* Header row */}
+      <div className="flex items-center gap-1 px-2 py-1.5 border-b border-slate-700/60 bg-slate-800/60 shrink-0">
+        {/* Building tabs */}
+        {(['WF-1', 'WF-2'] as Building[]).map((b) => (
+          <button key={b} onClick={() => { setSelectedBuilding(b); setSelectedFloor(1) }}
+            className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors ${selectedBuilding === b ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'}`}>
+            {BUILDING_LABELS[b]}
           </button>
         ))}
+        <div className="w-px h-4 bg-slate-600 mx-1 shrink-0" />
+        {/* Floor pills */}
+        {availableFloorNums.map((floor) => (
+          <button key={floor}
+            onClick={() => setSelectedFloor(floor as Floor)}
+            disabled={!loadedFloors.has(`${selectedBuilding}-${floor}`) && !imgSrc}
+            className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors disabled:opacity-30 ${selectedFloor === floor ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'}`}>
+            {floorLabel(selectedBuilding, floor as Floor)}
+          </button>
+        ))}
+        <div className="flex-1" />
+        {/* Minimize */}
+        <button onClick={toggleMinimize}
+          className="p-1 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors"
+          title={minimized ? 'Rozwiń' : 'Minimalizuj'}>
+          {minimized ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+        </button>
       </div>
 
-      {/* Map canvas */}
-      <div
-        ref={containerRef}
-        className="relative flex-1 overflow-hidden cursor-crosshair select-none"
-        style={{ minHeight: '240px' }}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={() => setIsDragging(false)}
-        onWheel={handleWheel}
-      >
-        {FLOORS.map((floor) => (
-          <div
-            key={floor}
-            className="absolute inset-0"
-            style={{ display: floor === selectedFloor ? 'block' : 'none' }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+      {/* Collapsible body */}
+      <div style={{ maxHeight: minimized ? 0 : 500, overflow: 'hidden', transition: 'max-height 0.2s ease' }}>
+        {/* Map canvas */}
+        <div
+          ref={containerRef}
+          className="relative overflow-hidden"
+          style={{ minHeight: 220, height: 280, cursor: hasGuessed ? 'default' : 'crosshair', touchAction: 'none' }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+        >
+          {/* Floor image */}
+          {imgSrc && (
+            /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={FLOOR_IMAGES[floor]}
-              alt={`Piętro ${floor}`}
-              className="absolute top-0 left-0 max-w-none"
-              style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: '0 0', imageRendering: 'crisp-edges' }}
+              ref={imgRef}
+              key={floorKey}
+              src={imgSrc}
+              alt={`${BUILDING_LABELS[selectedBuilding]} ${floorLabel(selectedBuilding, selectedFloor)}`}
               draggable={false}
-              onLoad={() => handleImageLoad(floor)}
-              onError={() => handleImageError(floor)}
+              className="absolute top-0 left-0 pointer-events-none"
+              style={{
+                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                transformOrigin: '0 0',
+                imageRendering: 'crisp-edges',
+                maxWidth: 'none',
+                transition: 'none',
+              }}
+              onLoad={() => setLoadedFloors(s => new Set([...s, floorKey]))}
             />
-          </div>
-        ))}
+          )}
 
-        {/* Player guess pin */}
-        {guessPin && selectedFloor === (result?.guessedFloor ?? selectedFloor) && (
-          <div
-            className="absolute pointer-events-none z-10"
-            style={{
-              left: guessPin.x * zoom + pan.x,
-              top: guessPin.y * zoom + pan.y,
-              transform: 'translate(-50%, -100%)',
-            }}
-          >
-            <div className="text-2xl drop-shadow-lg">📍</div>
-          </div>
-        )}
+          {/* Guess pin */}
+          {showGuessPin && guessPinScreen && (
+            <div
+              className="absolute pointer-events-none"
+              style={{ left: guessPinScreen.x, top: guessPinScreen.y, transform: 'translate(-50%, -100%)', zIndex: 20 }}
+            >
+              <PulsingRing />
+              <GuessPinSVG key={guessPin!.seq} />
+            </div>
+          )}
 
-        {/* Correct location pin (after guess) */}
-        {result && selectedFloor === result.correctFloor && (
-          <div
-            className="absolute pointer-events-none z-10"
-            style={{
-              left: result.correctX * zoom + pan.x,
-              top: result.correctY * zoom + pan.y,
-              transform: 'translate(-50%, -100%)',
-            }}
-          >
-            <div className="text-2xl drop-shadow-lg">🎯</div>
-          </div>
-        )}
+          {/* Correct answer pin */}
+          {correctPinScreen && (
+            <div
+              className="absolute pointer-events-none"
+              style={{ left: correctPinScreen.x, top: correctPinScreen.y, transform: 'translate(-50%, -100%)', zIndex: 21 }}
+            >
+              <CorrectPinSVG />
+            </div>
+          )}
 
-        {/* Line between pins */}
-        {result && guessPin && result.correctFloor === result.guessedFloor && selectedFloor === result.correctFloor && (
-          <svg className="absolute inset-0 pointer-events-none z-5 w-full h-full">
-            <line
-              x1={guessPin.x * zoom + pan.x}
-              y1={guessPin.y * zoom + pan.y}
-              x2={result.correctX * zoom + pan.x}
-              y2={result.correctY * zoom + pan.y}
-              stroke="#f59e0b"
-              strokeWidth="2"
-              strokeDasharray="6,4"
-            />
-          </svg>
+          {/* Dashed distance line */}
+          {result && guessPin && result.correctFloor === selectedFloor && result.guessedFloor === selectedFloor && guessPinScreen && correctPinScreen && (
+            <svg className="absolute inset-0 pointer-events-none" width="100%" height="100%" style={{ zIndex: 15 }}>
+              <line
+                x1={guessPinScreen.x} y1={guessPinScreen.y}
+                x2={correctPinScreen.x} y2={correctPinScreen.y}
+                stroke="#f59e0b" strokeWidth="2" strokeDasharray="6,4"
+              />
+            </svg>
+          )}
+
+          {/* Zoom controls */}
+          <div className="absolute bottom-2 right-2 flex flex-col gap-1 z-30 pointer-events-auto">
+            <button onClick={(e) => { e.stopPropagation(); zoomAt(1.3) }}
+              className="w-7 h-7 bg-slate-800/90 border border-slate-700 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
+              <ZoomIn className="h-3.5 w-3.5" />
+            </button>
+            <button onClick={(e) => { e.stopPropagation(); zoomAt(0.77) }}
+              className="w-7 h-7 bg-slate-800/90 border border-slate-700 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
+              <ZoomOut className="h-3.5 w-3.5" />
+            </button>
+            <button onClick={(e) => { e.stopPropagation(); resetView() }}
+              className="w-7 h-7 bg-slate-800/90 border border-slate-700 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
+              <Maximize2 className="h-3 w-3" />
+            </button>
+          </div>
+        </div>
+
+        {/* Confirm button */}
+        {!hasGuessed && (
+          <div className="px-2.5 py-2 border-t border-slate-700/60 shrink-0">
+            <button
+              disabled={!guessPin}
+              onClick={() => guessPin && onGuess(guessPin.x, guessPin.y, selectedFloor, selectedBuilding)}
+              className="w-full py-2 rounded-lg font-semibold text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed enabled:bg-indigo-600 enabled:hover:bg-indigo-500 enabled:text-white"
+            >
+              {guessPin ? 'Zatwierdź zgadywankę' : 'Kliknij na mapie'}
+            </button>
+          </div>
         )}
       </div>
-
-      {/* Confirm button */}
-      {!hasGuessed && (
-        <div className="p-3 border-t border-slate-700">
-          <button
-            disabled={!guessPin}
-            onClick={() => guessPin && onGuess(guessPin.x, guessPin.y, selectedFloor)}
-            className="w-full py-2 rounded-lg font-semibold text-sm transition-colors
-              disabled:opacity-40 disabled:cursor-not-allowed
-              enabled:bg-indigo-600 enabled:hover:bg-indigo-500 enabled:text-white"
-          >
-            {guessPin ? 'Zatwierdź zgadywankę' : 'Kliknij na mapie'}
-          </button>
-        </div>
-      )}
     </div>
   )
 }
