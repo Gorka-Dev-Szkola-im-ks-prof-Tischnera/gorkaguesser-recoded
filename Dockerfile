@@ -14,6 +14,9 @@ RUN npm ci
 
 # Copy the rest of the source and build
 COPY . .
+# Dummy URL so lib/prisma.ts can initialize during next build.
+# Overridden at runtime by Railway's real DATABASE_URL env var.
+ENV DATABASE_URL="postgresql://build:placeholder@localhost/build"
 RUN npm run build
 
 ENV NODE_ENV=production
