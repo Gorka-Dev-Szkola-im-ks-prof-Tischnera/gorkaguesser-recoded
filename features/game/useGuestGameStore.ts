@@ -70,7 +70,10 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionId, roundNumber: currentRound, guessedX, guessedY, guessedFloor }),
       })
-      if (!res.ok) return
+      if (!res.ok) {
+        set({ phase: 'round-result' })
+        throw new Error('Guess submission failed')
+      }
       const data = await res.json()
 
       const result: RoundResult = {
@@ -97,8 +100,9 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
       if (data.isLastRound) {
         set({ phase: 'finished' })
       }
-    } catch {
-      // guess failed silently — user can retry
+    } catch (err) {
+      console.error('[guest guess]', err)
+      set({ phase: 'playing' })
     }
   },
 

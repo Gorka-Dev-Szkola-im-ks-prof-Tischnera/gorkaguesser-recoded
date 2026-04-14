@@ -5,13 +5,13 @@ import { prisma } from '@/lib/prisma'
 
 async function requireAdmin() {
   const session = await auth()
-  if (!session?.user.isAdmin) return null
+  if (!session?.user?.isAdmin) return null
   return session
 }
 
 const bodySchema = z.object({
-  coins: z.number().int().optional(),
-  gems: z.number().int().optional(),
+  coins: z.number().int().min(-100000).max(100000).optional(),
+  gems: z.number().int().min(-100000).max(100000).optional(),
 }).refine((d) => (d.coins ?? 0) !== 0 || (d.gems ?? 0) !== 0, {
   message: 'Podaj przynajmniej jedną wartość',
 })

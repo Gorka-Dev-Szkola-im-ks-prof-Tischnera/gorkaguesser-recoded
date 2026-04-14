@@ -1,6 +1,7 @@
 import type { Server as HTTPServer } from 'http'
 import type { Socket as NetSocket } from 'net'
 import type { NextApiResponse } from 'next'
+import { randomBytes } from 'crypto'
 import { Server as SocketIOServer } from 'socket.io'
 import { prisma } from './prisma'
 import { calculateRoundScore, coinsFromScore, xpFromCoins } from './scoreUtils'
@@ -66,7 +67,16 @@ const rooms = new Map<string, {
 }>()
 
 function generateRoomCode(): string {
-  return Math.random().toString(36).substring(2, 8).toUpperCase()
+  return randomBytes(3).toString('hex').toUpperCase()
+}
+
+function fisherYates<T>(arr: T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
 }
 
 function getRoomState(room: NonNullable<ReturnType<typeof rooms.get>>): RoomState {
@@ -96,7 +106,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
 
       socket.on('create_room', async (data, cb) => {
         const panoramas = await prisma.panorama.findMany({ where: { isActive: true } })
-        const selected = panoramas.sort(() => Math.random() - 0.5).slice(0, ROUNDS_PER_GAME)
+        const selected = fisherYates(panoramas).slice(0, ROUNDS_PER_GAME)
         const code = generateRoomCode()
 
         rooms.set(code, {
@@ -165,8 +175,13 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         const room = rooms.get(currentRoomCode)
         const player = room?.players.get(socket.id)
         if (!player) return
-        // Basic filter
-        const safe = text.slice(0, 200).replace(/[<>]/g, '')
+        // HTML entity encode to prevent XSS — & must be first to avoid double-encoding
+        const safe = text.slice(0, 200)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#x27;')
         io!.to(currentRoomCode).emit('chat_message', { username: player.username, text: safe, timestamp: Date.now() })
       })
 

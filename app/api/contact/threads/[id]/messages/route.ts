@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
@@ -22,13 +23,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: 'Wątek jest zamknięty' }, { status: 409 })
     }
 
-    const { body } = await request.json()
-    if (!body?.trim()) return NextResponse.json({ error: 'Brak treści' }, { status: 400 })
+    let body: string
+    try {
+      ;({ body } = z.object({ body: z.string().min(1).max(5000).trim() }).parse(await request.json()))
+    } catch {
+      return NextResponse.json({ error: 'Brak treści (max 5000 znaków)' }, { status: 400 })
+    }
 
     const isStaff = !!(user?.isAdmin || user?.isModerator)
 
     const message = await prisma.contactMessage.create({
-      data: { threadId, authorId: userId, body: body.trim(), isAdmin: isStaff },
+      data: { threadId, authorId: userId, body, isAdmin: isStaff },
       include: { author: { select: { id: true, username: true, avatarUrl: true, isAdmin: true } } },
     })
 
