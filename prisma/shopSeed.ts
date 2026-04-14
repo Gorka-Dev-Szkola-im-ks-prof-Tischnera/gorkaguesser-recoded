@@ -5,13 +5,10 @@
  */
 
 import { PrismaClient } from '../lib/generated/prisma/client'
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
-import path from 'path'
+import { PrismaPg } from '@prisma/adapter-pg'
 
-const dbUrl = process.env.DATABASE_URL ?? 'file:./prisma/gorkaguesser.db'
-const resolvedUrl = dbUrl.startsWith('file:.') ? `file:${path.resolve(process.cwd(), dbUrl.replace('file:', ''))}` : dbUrl
-const adapter = new PrismaBetterSqlite3({ url: resolvedUrl })
-const prisma = new PrismaClient({ adapter } as ConstructorParameters<typeof PrismaClient>[0])
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! })
+const prisma = new PrismaClient({ adapter })
 
 const items = [
   // ── Features / Unlocks ────────────────────────────────────────────────────
