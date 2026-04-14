@@ -48,4 +48,3 @@ next-env.d.ts
 
 # User-uploaded content
 /public/avatars/
-/public/banners/
