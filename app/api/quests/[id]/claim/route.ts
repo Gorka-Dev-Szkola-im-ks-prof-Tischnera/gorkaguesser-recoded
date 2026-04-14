@@ -26,21 +26,31 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
   const { newLevel, newXP, levelsGained } = handleLevelUp(user.level, user.experience, quest.rewardXp)
 
-  await prisma.$transaction([
-    prisma.userQuest.update({
-      where: { id: userQuestId },
-      data: { claimedAt: new Date() },
-    }),
-    prisma.user.update({
-      where: { id: userId },
-      data: {
-        level: newLevel,
-        experience: newXP,
-        coins: { increment: quest.rewardCoins },
-        gems: { increment: quest.rewardGems },
-      },
-    }),
-  ])
+  try {
+    await prisma.$transaction([
+      // claimedAt: null in where ensures atomicity — a concurrent request that already
+      // set claimedAt will cause Prisma to throw P2025 (RecordNotFound) here.
+      prisma.userQuest.update({
+        where: { id: userQuestId, claimedAt: null },
+        data: { claimedAt: new Date() },
+      }),
+      prisma.user.update({
+        where: { id: userId },
+        data: {
+          level: newLevel,
+          experience: newXP,
+          coins: { increment: quest.rewardCoins },
+          gems: { increment: quest.rewardGems },
+        },
+      }),
+    ])
+  } catch (err) {
+    if (err instanceof Error && (err as { code?: string }).code === 'P2025') {
+      return NextResponse.json({ error: 'Nagroda już odebrana' }, { status: 409 })
+    }
+    console.error('[quest claim]', err instanceof Error ? err.message : err)
+    return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
+  }
 
   return NextResponse.json({
     xpEarned: quest.rewardXp,

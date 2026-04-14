@@ -74,7 +74,10 @@ export async function GET(request: Request) {
     }
 
     // ── Live leaderboard ──────────────────────────────────────────
-    const [total, users] = await Promise.all([
+    const callerId = session ? parseInt(session.user.id) : null
+
+    // Fetch caller's sort value in parallel with main queries to avoid a nested await
+    const [total, users, callerUser] = await Promise.all([
       prisma.user.count(),
       prisma.user.findMany({
         orderBy: { [sort]: 'desc' },
@@ -96,15 +99,17 @@ export async function GET(request: Request) {
           equippedTitleId: true,
         },
       }),
+      callerId
+        ? prisma.user.findUnique({ where: { id: callerId }, select: { [sort]: true } })
+        : Promise.resolve(null),
     ])
 
     // Caller rank
     let callerRank: number | null = null
     let callerEntry: (typeof users)[0] | null = null
-    if (session) {
-      const callerId = parseInt(session.user.id)
+    if (callerId && callerUser) {
       const allAbove = await prisma.user.count({
-        where: { [sort]: { gt: (await prisma.user.findUnique({ where: { id: callerId }, select: { [sort]: true } }))![sort] } },
+        where: { [sort]: { gt: (callerUser as unknown as Record<string, number>)[sort] } },
       })
       callerRank = allAbove + 1
       callerEntry = users.find((u) => u.id === callerId) ?? null

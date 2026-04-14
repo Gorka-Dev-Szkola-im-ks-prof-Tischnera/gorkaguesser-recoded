@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { MAX_AVATAR_SIZE_BYTES, ALLOWED_IMAGE_TYPES } from '@/lib/constants'
-import { writeFile, mkdir } from 'fs/promises'
-import path from 'path'
+import sharp from 'sharp'
+import { uploadFile } from '@/lib/storage'
 
 export async function POST(request: Request) {
   const session = await auth()
@@ -36,20 +36,24 @@ export async function POST(request: Request) {
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
 
-    const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
-    const filename = `avatar-${session.user.id}-${Date.now()}.${ext}`
-    const uploadsDir = path.join(process.cwd(), 'public', 'avatars')
-    await mkdir(uploadsDir, { recursive: true })
-    await writeFile(path.join(uploadsDir, filename), buffer)
+    // Validate actual image bytes — sharp throws if the file is not a real image
+    try {
+      await sharp(buffer).metadata()
+    } catch {
+      return NextResponse.json({ error: 'Nieprawidłowy plik obrazu' }, { status: 400 })
+    }
 
-    const avatarUrl = `/avatars/${filename}`
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
+    const key = `avatars/avatar-${session.user.id}-${Date.now()}.${ext}`
+    const avatarUrl = await uploadFile(key, buffer, file.type)
     await prisma.user.update({
       where: { id: parseInt(session.user.id) },
       data: { avatarUrl },
     })
 
     return NextResponse.json({ avatarUrl })
-  } catch {
+  } catch (err) {
+    console.error('[avatar upload]', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }

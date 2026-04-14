@@ -2,10 +2,14 @@
   "name": "gorkaguesser_recoded",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "dev": "tsx watch --env-file=.env.local --ignore .next --ignore prisma/gorkaguesser.db server.ts",
     "build": "next build",
-    "start": "cross-env NODE_ENV=production tsx server.ts",
+    "start": "prisma migrate resolve --rolled-back 20260325183030_init || true && prisma migrate deploy && cross-env NODE_ENV=production tsx server.ts",
+    "postinstall": "prisma generate",
     "lint": "eslint",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:shop": "tsx prisma/shopSeed.ts",
@@ -17,14 +21,15 @@
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.1",
+    "@aws-sdk/client-s3": "^3.840.0",
+    "@prisma/adapter-pg": "^7.5.0",
     "@base-ui/react": "^1.3.0",
     "@photo-sphere-viewer/core": "^5.14.1",
-    "@prisma/adapter-better-sqlite3": "^7.5.0",
     "@prisma/client": "^7.5.0",
     "@t3-oss/env-nextjs": "^0.13.11",
     "bcryptjs": "^3.0.3",
-    "better-sqlite3": "^12.8.0",
     "class-variance-authority": "^0.7.1",
+    "pg": "^8.14.1",
     "clsx": "^2.1.1",
     "framer-motion": "^12.38.0",
     "lucide-react": "^1.7.0",
@@ -50,8 +55,8 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/bcryptjs": "^2.4.6",
-    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^20",
+    "@types/pg": "^8.11.14",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/socket.io": "^3.0.1",

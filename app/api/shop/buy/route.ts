@@ -97,7 +97,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, itemName: item.name })
   } catch (err) {
-    console.error('[shop buy]', err)
+    console.error('[shop buy]', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }
