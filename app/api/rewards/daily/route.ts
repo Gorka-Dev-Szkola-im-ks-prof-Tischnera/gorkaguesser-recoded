@@ -94,8 +94,17 @@ export async function POST() {
   const totalCoins = Math.round(BASE_COINS * (1 + bonusPct / 100))
   const gemsAwarded = computeGems(newStreak)
 
-  await prisma.user.update({
-    where: { id: parseInt(session.user.id) },
+  // Use updateMany with a WHERE guard to prevent the race condition where two concurrent
+  // requests both pass the lastClaimedDay === today check and both grant the reward.
+  const todayStart = new Date(today + 'T00:00:00.000Z')
+  const result = await prisma.user.updateMany({
+    where: {
+      id: parseInt(session.user.id),
+      OR: [
+        { lastDailyClaimedAt: null },
+        { lastDailyClaimedAt: { lt: todayStart } },
+      ],
+    },
     data: {
       coins: { increment: totalCoins },
       ...(gemsAwarded > 0 ? { gems: { increment: gemsAwarded } } : {}),
@@ -103,6 +112,10 @@ export async function POST() {
       dailyStreak: newStreak,
     },
   })
+
+  if (result.count === 0) {
+    return NextResponse.json({ error: 'Nagroda już odebrana. Wróć jutro!' }, { status: 409 })
+  }
 
   return NextResponse.json({ coinsAwarded: totalCoins, gemsAwarded, newStreak, bonusPct })
 }

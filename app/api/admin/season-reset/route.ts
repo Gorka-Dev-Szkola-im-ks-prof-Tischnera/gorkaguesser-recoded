@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
@@ -12,8 +13,17 @@ export async function POST(request: Request) {
   })
   if (!user?.isAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-  const body = await request.json().catch(() => ({}))
-  const snapshotTop = Math.min(500, Math.max(10, (body.snapshotTop as number) ?? 100))
+  const bodySchema = z.object({
+    snapshotTop: z.number().int().min(10).max(500).optional(),
+    confirm: z.literal(true),
+  })
+  let body: z.infer<typeof bodySchema>
+  try {
+    body = bodySchema.parse(await request.json())
+  } catch {
+    return NextResponse.json({ error: 'confirm: true wymagane w body' }, { status: 400 })
+  }
+  const snapshotTop = body.snapshotTop ?? 100
 
   try {
     // Find or bootstrap current season
@@ -65,7 +75,8 @@ export async function POST(request: Request) {
         data: { level: 1, experience: 0, totalScore: 0, gamesPlayed: 0, wins: 0 },
       }),
 
-      // Clear battle pass claimed rewards so they can be re-earned
+      // DANGER: clears all claimed rewards for all users so they can be re-earned next season.
+      // Requires confirm:true in request body to prevent accidental calls.
       prisma.claimedReward.deleteMany({}),
     ])
 
@@ -75,7 +86,8 @@ export async function POST(request: Request) {
       newSeason: nextNumber,
       snapshotCount: topUsers.length,
     })
-  } catch {
+  } catch (err) {
+    console.error('[season reset]', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }

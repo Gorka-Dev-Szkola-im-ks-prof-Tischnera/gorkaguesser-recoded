@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/notifications'
@@ -10,8 +11,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   const { id } = await params
-  const { reason } = await req.json()
-  if (!reason?.trim()) return NextResponse.json({ error: 'Podaj powód' }, { status: 400 })
+  let reason: string
+  try {
+    ;({ reason } = z.object({ reason: z.string().min(1, 'Podaj powód').max(500) }).parse(await req.json()))
+  } catch {
+    return NextResponse.json({ error: 'Podaj powód (max 500 znaków)' }, { status: 400 })
+  }
 
   const userId = parseInt(id)
   const updated = await prisma.user.update({

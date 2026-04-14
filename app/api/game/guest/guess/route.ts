@@ -22,7 +22,14 @@ export async function POST(request: Request) {
     const guestSession = await prisma.guestSession.findUnique({ where: { id: sessionId } })
     if (!guestSession) return NextResponse.json({ error: 'Session not found' }, { status: 404 })
 
-    const panoramaIds: number[] = JSON.parse(guestSession.panoramaIds)
+    let panoramaIds: number[]
+    try {
+      const parsed = JSON.parse(guestSession.panoramaIds)
+      if (!Array.isArray(parsed)) throw new Error('not an array')
+      panoramaIds = parsed
+    } catch {
+      return NextResponse.json({ error: 'Invalid session data' }, { status: 400 })
+    }
     const panoramaId = panoramaIds[roundNumber - 1]
     if (!panoramaId) return NextResponse.json({ error: 'Invalid round number' }, { status: 400 })
 

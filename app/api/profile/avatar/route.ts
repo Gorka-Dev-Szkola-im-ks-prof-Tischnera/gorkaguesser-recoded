@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { MAX_AVATAR_SIZE_BYTES, ALLOWED_IMAGE_TYPES } from '@/lib/constants'
 import { writeFile, mkdir } from 'fs/promises'
 import path from 'path'
+import sharp from 'sharp'
 
 export async function POST(request: Request) {
   const session = await auth()
@@ -36,6 +37,13 @@ export async function POST(request: Request) {
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
 
+    // Validate actual image bytes — sharp throws if the file is not a real image
+    try {
+      await sharp(buffer).metadata()
+    } catch {
+      return NextResponse.json({ error: 'Nieprawidłowy plik obrazu' }, { status: 400 })
+    }
+
     const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
     const filename = `avatar-${session.user.id}-${Date.now()}.${ext}`
     const uploadsDir = path.join(process.cwd(), 'public', 'avatars')
@@ -49,7 +57,8 @@ export async function POST(request: Request) {
     })
 
     return NextResponse.json({ avatarUrl })
-  } catch {
+  } catch (err) {
+    console.error('[avatar upload]', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }

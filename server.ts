@@ -15,7 +15,7 @@ app.prepare().then(() => {
 
   getSocketIO(httpServer)
 
-  httpServer.listen(port, '0.0.0.0', () => {
+  httpServer.listen(port, dev ? '0.0.0.0' : '127.0.0.1', () => {
     console.log(`> Ready on http://localhost:${port} [${dev ? 'development' : 'production'}]`)
   })
 })

@@ -4,6 +4,15 @@ import { prisma } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
 
+function fisherYates<T>(arr: T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
 function todayString() {
   return new Date().toISOString().slice(0, 10)
 }
@@ -30,7 +39,7 @@ async function getOrCreateDailyState(permanentIds: number[], rotatableItems: Arr
 
   const rotatedInIds = [...permanentIds]
   for (const ids of byCategory.values()) {
-    const shuffled = [...ids].sort(() => Math.random() - 0.5)
+    const shuffled = fisherYates(ids)
     const count = Math.max(1, Math.round(shuffled.length * 0.4))
     rotatedInIds.push(...shuffled.slice(0, count))
   }
@@ -38,7 +47,7 @@ async function getOrCreateDailyState(permanentIds: number[], rotatableItems: Arr
   // Sale: 10–25% of rotated items
   const saleRatio = 0.10 + Math.random() * 0.15
   const saleCount = Math.max(0, Math.round(rotatedInIds.length * saleRatio))
-  const saleItemIds = [...rotatedInIds].sort(() => Math.random() - 0.5).slice(0, saleCount)
+  const saleItemIds = fisherYates(rotatedInIds).slice(0, saleCount)
 
   const now = new Date()
   const [state] = await Promise.all([
@@ -93,9 +102,10 @@ export async function GET() {
     const claimedSet = new Set(claimedToday.map((c) => c.itemId))
 
     const today = todayString()
+    const dayOfMonth = new Date().getDate()
     const salePercentMap = new Map(
       saleItemIds.map((id) => {
-        const hash = ((id * 17 + parseInt(today.replace(/-/g, ''))) % 26)
+        const hash = ((id * 17 + dayOfMonth) % 26)
         return [id, 5 + hash] // 5–30%
       })
     )

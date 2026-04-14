@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma'
 const schema = z.object({
   username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/, 'Tylko litery, cyfry i _'),
   email: z.email('Nieprawidłowy email'),
-  password: z.string().min(6, 'Hasło musi mieć min. 6 znaków'),
+  password: z.string().min(8, 'Hasło musi mieć min. 8 znaków'),
 })
 
 export async function POST(request: Request) {
