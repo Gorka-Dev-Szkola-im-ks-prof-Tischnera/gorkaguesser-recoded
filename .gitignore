@@ -46,5 +46,5 @@ next-env.d.ts
 /prisma/*.db
 /prisma/*.db-journal
 
-# User-uploaded content
+# User-uploaded content (now stored in Cloudflare R2, not local filesystem)
 /public/avatars/
