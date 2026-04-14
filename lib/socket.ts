@@ -18,7 +18,7 @@ interface ServerToClientEvents {
 }
 
 interface ClientToServerEvents {
-  create_room: (data: { username: string }, cb: (roomCode: string) => void) => void
+  create_room: (data: { username: string; name?: string; maxPlayers?: number; isPrivate?: boolean; gamemode?: string; rounds?: number; timePerRound?: number }, cb: (roomCode: string) => void) => void
   join_room: (data: { roomCode: string; username: string }, cb: (ok: boolean, error?: string) => void) => void
   set_ready: (ready: boolean) => void
   submit_guess: (data: { guessedX: number; guessedY: number; guessedFloor: number }) => void
@@ -105,8 +105,9 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       let currentRoomCode: string | null = null
 
       socket.on('create_room', async (data, cb) => {
+        const totalRounds = Math.min(Math.max(1, data.rounds ?? ROUNDS_PER_GAME), 20)
         const panoramas = await prisma.panorama.findMany({ where: { isActive: true } })
-        const selected = fisherYates(panoramas).slice(0, ROUNDS_PER_GAME)
+        const selected = fisherYates(panoramas).slice(0, totalRounds)
         const code = generateRoomCode()
 
         rooms.set(code, {
