@@ -8,6 +8,12 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-sans' })
 export const metadata: Metadata = {
   title: 'GórkaGuesser',
   description: 'Zgadnij gdzie w szkole zostało zrobione to zdjęcie!',
+  icons: {
+    icon: [
+      { url: '/logo/fav_icon.png', type: 'image/png' },
+    ],
+    apple: '/logo/fav_icon.png',
+  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

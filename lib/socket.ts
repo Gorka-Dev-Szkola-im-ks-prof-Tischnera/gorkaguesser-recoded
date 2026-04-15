@@ -15,6 +15,8 @@ interface ServerToClientEvents {
   game_finished: (results: PlayerFinalResult[]) => void
   chat_message: (msg: { username: string; text: string; timestamp: number }) => void
   error: (msg: string) => void
+  kicked: () => void
+  player_muted: (username: string) => void
 }
 
 interface ClientToServerEvents {
@@ -24,6 +26,8 @@ interface ClientToServerEvents {
   submit_guess: (data: { guessedX: number; guessedY: number; guessedFloor: number }) => void
   send_chat: (text: string) => void
   leave_room: () => void
+  kick_player: (targetUsername: string) => void
+  mute_player: (targetUsername: string) => void
 }
 
 interface PlayerState {
@@ -37,6 +41,7 @@ interface PlayerState {
 
 interface RoomState {
   code: string
+  hostUsername: string
   players: Omit<PlayerState, 'guess'>[]
   status: 'lobby' | 'playing' | 'results'
   currentRound: number
@@ -59,6 +64,8 @@ interface PlayerFinalResult {
 
 const rooms = new Map<string, {
   code: string
+  hostSocketId: string
+  mutedUsernames: Set<string>
   players: Map<string, PlayerState>
   status: 'lobby' | 'playing' | 'results'
   currentRound: number
@@ -80,8 +87,10 @@ function fisherYates<T>(arr: T[]): T[] {
 }
 
 function getRoomState(room: NonNullable<ReturnType<typeof rooms.get>>): RoomState {
+  const hostPlayer = room.players.get(room.hostSocketId)
   return {
     code: room.code,
+    hostUsername: hostPlayer?.username ?? '',
     players: Array.from(room.players.values()).map(({ guess, ...p }) => p),
     status: room.status,
     currentRound: room.currentRound,
@@ -112,6 +121,8 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
 
         rooms.set(code, {
           code,
+          hostSocketId: socket.id,
+          mutedUsernames: new Set(),
           players: new Map([[socket.id, { socketId: socket.id, username: data.username, ready: false, score: 0 }]]),
           status: 'lobby',
           currentRound: 0,
@@ -196,6 +207,8 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         const room = rooms.get(currentRoomCode)
         const player = room?.players.get(socket.id)
         if (!player) return
+        // Block muted players
+        if (room!.mutedUsernames.has(player.username)) return
         // HTML entity encode to prevent XSS — & must be first to avoid double-encoding
         const safe = text.slice(0, 200)
           .replace(/&/g, '&amp;')
@@ -204,6 +217,40 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#x27;')
         io!.to(currentRoomCode).emit('chat_message', { username: player.username, text: safe, timestamp: Date.now() })
+      })
+
+      socket.on('kick_player', (targetUsername) => {
+        if (!currentRoomCode) return
+        const room = rooms.get(currentRoomCode)
+        if (!room) return
+        // Only host can kick
+        if (room.hostSocketId !== socket.id) return
+        const targetEntry = Array.from(room.players.entries()).find(([, p]) => p.username === targetUsername)
+        if (!targetEntry) return
+        const [targetSocketId] = targetEntry
+        const targetSocket = io!.sockets.sockets.get(targetSocketId)
+        if (targetSocket) {
+          targetSocket.emit('kicked')
+          targetSocket.leave(currentRoomCode)
+        }
+        room.players.delete(targetSocketId)
+        if (room.players.size === 0) {
+          rooms.delete(currentRoomCode)
+          prisma.room.deleteMany({ where: { code: currentRoomCode } }).catch(() => {})
+        } else {
+          prisma.room.update({ where: { code: currentRoomCode }, data: { currentPlayers: room.players.size } }).catch(() => {})
+          io!.to(currentRoomCode).emit('room_updated', getRoomState(room))
+        }
+      })
+
+      socket.on('mute_player', (targetUsername) => {
+        if (!currentRoomCode) return
+        const room = rooms.get(currentRoomCode)
+        if (!room) return
+        // Only host or moderator can mute — host check is sufficient here
+        if (room.hostSocketId !== socket.id) return
+        room.mutedUsernames.add(targetUsername)
+        io!.to(currentRoomCode).emit('player_muted', targetUsername)
       })
 
       socket.on('leave_room', () => cleanupPlayer(socket.id, currentRoomCode))
@@ -284,6 +331,10 @@ function cleanupPlayer(socketId: string, code: string | null) {
     rooms.delete(code)
     prisma.room.deleteMany({ where: { code } }).catch(() => {})
   } else {
+    // Transfer host if the host left
+    if (room.hostSocketId === socketId) {
+      room.hostSocketId = room.players.keys().next().value ?? socketId
+    }
     prisma.room.update({ where: { code }, data: { currentPlayers: room.players.size } }).catch(() => {})
     io?.to(code).emit('room_updated', getRoomState(room))
   }

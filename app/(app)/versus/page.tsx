@@ -10,7 +10,7 @@ import type { Floor, Building } from '@/lib/constants'
 import {
   Swords, Users, Loader2, Check, X, Send, Map, Copy, LogIn,
   Lock, Unlock, Globe, ChevronRight, Trophy, ArrowLeft, Crown,
-  MessageSquare, RefreshCw
+  MessageSquare, RefreshCw, Hash, AlertCircle, Shield, Mute2, Clock
 } from 'lucide-react'
 import Link from 'next/link'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -18,7 +18,7 @@ import { UserAvatar } from '@/components/UserAvatar'
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 interface Player { socketId: string; username: string; avatarUrl?: string | null; ready: boolean; score: number }
-interface RoomState { code: string; players: Player[]; status: 'lobby' | 'playing' | 'results'; currentRound: number; totalRounds: number }
+interface RoomState { code: string; players: Player[]; status: 'lobby' | 'playing' | 'results'; currentRound: number; totalRounds: number; hostUsername: string }
 interface PlayerRoundResult { username: string; score: number; distance: number | null; wrongFloor: boolean; totalScore: number }
 interface ChatMsg { username: string; text: string; timestamp: number; isSystem?: boolean }
 type Phase = 'browser' | 'lobby' | 'playing' | 'round-results' | 'finished'
@@ -26,7 +26,6 @@ type Phase = 'browser' | 'lobby' | 'playing' | 'round-results' | 'finished'
 // ── Starfield ─────────────────────────────────────────────────────────────────
 
 function Starfield() {
-  // 3 layers of stars generated deterministically
   const layers = [
     { count: 200, size: 1,   opacity: 0.6, speed: '80s' },
     { count: 80,  size: 1.5, opacity: 0.5, speed: '120s' },
@@ -86,7 +85,6 @@ function RoomRow({ room, onJoin }: { room: RoomInfo; onJoin: (code: string) => v
         </div>
         <p className="text-xs text-slate-500 mt-0.5">{room.gamemode === 'health_loss' ? 'Utrata HP' : room.gamemode === 'best_score' ? 'Najlepszy wynik' : 'Standard'}</p>
       </div>
-      {/* Avatar stack */}
       <div className="flex -space-x-1.5">
         {room.players.slice(0, 4).map((p, i) => (
           <div key={i} className="ring-2 ring-slate-900 rounded-full shrink-0">
@@ -195,6 +193,60 @@ function CreateRoomModal({ onClose, onCreate }: CreateRoomModalProps) {
   )
 }
 
+// ── Ban Modal ────────────────────────────────────────────────────────────────
+
+interface BanModalProps {
+  targetUsername: string
+  onConfirm: (days: number | null, reason: string) => void
+  onCancel: () => void
+}
+
+function BanModal({ targetUsername, onConfirm, onCancel }: BanModalProps) {
+  const [days, setDays] = useState<number | null>(1)
+  const [reason, setReason] = useState('')
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+      <div className="bg-slate-900 border border-rose-500/30 rounded-2xl w-full max-w-sm shadow-2xl">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-rose-500/20">
+          <h2 className="font-bold text-lg text-rose-400">Zablokuj gracza</h2>
+          <button onClick={onCancel} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="px-5 py-4 space-y-4">
+          <p className="text-sm text-slate-300">Blokowanie <span className="font-bold text-rose-300">{targetUsername}</span></p>
+          <div>
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Czas blokady</label>
+            <div className="flex gap-2 mt-2 flex-wrap">
+              {[1, 3, 7, 30].map((d) => (
+                <button key={d} onClick={() => setDays(d)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${days === d ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
+                  {d} dni
+                </button>
+              ))}
+              <button onClick={() => setDays(null)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${days === null ? 'bg-rose-700 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
+                Permanentnie
+              </button>
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Powód</label>
+            <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="Podaj powód blokady…" className="mt-2 w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-rose-500/60 resize-none" rows={3} />
+          </div>
+        </div>
+        <div className="px-5 pb-4 flex gap-2">
+          <button onClick={onCancel} className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-sm transition-colors">
+            Anuluj
+          </button>
+          <button onClick={() => { onConfirm(days, reason); onCancel() }} disabled={!reason.trim()} className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm transition-colors">
+            Zablokuj
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Chat Panel ────────────────────────────────────────────────────────────────
 
 function ChatPanel({ messages, onSend, username }: { messages: ChatMsg[]; onSend: (text: string) => void; username: string }) {
@@ -224,7 +276,7 @@ function ChatPanel({ messages, onSend, username }: { messages: ChatMsg[]; onSend
 
   return (
     <div className="flex flex-col h-full bg-slate-900/80 border-l border-slate-800/60">
-      <div className="px-4 py-3 border-b border-slate-800/60 flex items-center gap-2">
+      <div className="px-4 py-3 border-b border-slate-800/60 flex items-center gap-2 shrink-0">
         <MessageSquare className="h-4 w-4 text-slate-500" />
         <span className="text-sm font-semibold text-slate-300">Czat</span>
       </div>
@@ -237,7 +289,7 @@ function ChatPanel({ messages, onSend, username }: { messages: ChatMsg[]; onSend
               {!g.isOwn && <span className="text-[10px] text-slate-500 ml-1">{g.sender}</span>}
               {g.msgs.map((m, mi) => (
                 <div key={mi}
-                  className={`max-w-[80%] px-3 py-1.5 text-sm leading-relaxed ${
+                  className={`max-w-xs px-3 py-2 text-sm leading-relaxed break-words ${
                     g.isOwn
                       ? `bg-indigo-600 text-white rounded-2xl ${mi === g.msgs.length - 1 ? 'rounded-br-sm' : ''}`
                       : `bg-slate-800 text-slate-200 rounded-2xl ${mi === g.msgs.length - 1 ? 'rounded-bl-sm' : ''}`
@@ -251,7 +303,7 @@ function ChatPanel({ messages, onSend, username }: { messages: ChatMsg[]; onSend
         ))}
         <div ref={endRef} />
       </div>
-      <div className="px-3 py-2.5 border-t border-slate-800/60 flex gap-2">
+      <div className="px-3 py-2.5 border-t border-slate-800/60 flex gap-2 shrink-0">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -286,7 +338,7 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: { results: Podi
   }, [])
 
   const top3 = sorted.slice(0, 3)
-  const PODIUM_ORDER = [top3[1], top3[0], top3[2]] // 2nd, 1st, 3rd
+  const PODIUM_ORDER = [top3[1], top3[0], top3[2]]
   const PODIUM_STYLES = [
     { pt: 'pt-8', medal: '🥈', bg: 'from-slate-500/15', border: 'border-slate-700/40', text: 'text-slate-400' },
     { pt: 'pt-0', medal: '🥇', bg: 'from-amber-500/20', border: 'border-amber-500/30', text: 'text-amber-400' },
@@ -363,15 +415,21 @@ export default function VersusPage() {
   const [copied, setCopied] = useState(false)
   const [availableRooms, setAvailableRooms] = useState<RoomInfo[]>([])
   const [loadingRooms, setLoadingRooms] = useState(false)
+  const [banModalTarget, setBanModalTarget] = useState<string | null>(null)
+  const [localMutes, setLocalMutes] = useState<Set<string>>(new Set())
+  const [roomCodeExpanded, setRoomCodeExpanded] = useState(false)
+  const roomCodeInputRef = useRef<HTMLInputElement>(null)
 
   const username = session?.user?.name ?? 'Gracz'
+  const isAdmin = session?.user?.isAdmin
+  const isModerator = session?.user?.isModerator
   const myEntry = room?.players.find((p) => p.username === username)
+  const isHost = room?.hostUsername === username
 
   // Auto-join from URL
   useEffect(() => {
     const joinCode = searchParams.get('join')
     if (joinCode) {
-      // Will join once socket is connected
       const timer = setTimeout(() => {
         joinRoom(joinCode.toUpperCase())
       }, 800)
@@ -403,6 +461,15 @@ export default function VersusPage() {
     })
     socket.on('chat_message', (msg) => setChat((c) => [...c.slice(-99), msg]))
     socket.on('error', (msg) => setError(msg))
+    socket.on('kicked', () => {
+      setPhase('browser')
+      setRoom(null)
+      setRoomCode('')
+      setError('Zostałeś wyrzucony z pokoju')
+    })
+    socket.on('player_muted', (username) => {
+      setChat((c) => [...c, { username: 'System', text: `${username} został wyciszony`, timestamp: Date.now(), isSystem: true }])
+    })
 
     return () => { socket.disconnect() }
   }, [])
@@ -414,6 +481,17 @@ export default function VersusPage() {
     const interval = setInterval(fetchRooms, 5000)
     return () => clearInterval(interval)
   }, [phase])
+
+  // Close room code input on click-outside
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (roomCodeInputRef.current && !roomCodeInputRef.current.contains(e.target as Node)) {
+        setRoomCodeExpanded(false)
+      }
+    }
+    if (roomCodeExpanded) document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [roomCodeExpanded])
 
   async function fetchRooms() {
     setLoadingRooms(true)
@@ -467,6 +545,42 @@ export default function VersusPage() {
     setChat([])
   }
 
+  function handleKickPlayer(targetUsername: string) {
+    socketRef.current?.emit('kick_player', targetUsername)
+  }
+
+  function handleMutePlayer(targetUsername: string) {
+    socketRef.current?.emit('mute_player', targetUsername)
+    setChat((c) => [...c, { username: 'System', text: `${targetUsername} został wyciszony`, timestamp: Date.now(), isSystem: true }])
+  }
+
+  function handleLocalMutePlayer(targetUsername: string) {
+    setLocalMutes((mutes) => {
+      const newMutes = new Set(mutes)
+      if (newMutes.has(targetUsername)) {
+        newMutes.delete(targetUsername)
+      } else {
+        newMutes.add(targetUsername)
+      }
+      return newMutes
+    })
+  }
+
+  async function handleBanPlayer(days: number | null, reason: string) {
+    if (!banModalTarget) return
+    try {
+      const res = await fetch(`/api/moderate/users/${banModalTarget}/ban`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason })
+      })
+      if (res.ok) {
+        setChat((c) => [...c, { username: 'System', text: `${banModalTarget} został zablokowany`, timestamp: Date.now(), isSystem: true }])
+      }
+    } catch {}
+    setBanModalTarget(null)
+  }
+
   // ── Browser (room list) ──────────────────────────────────────────────────────
 
   if (phase === 'browser') return (
@@ -474,8 +588,7 @@ export default function VersusPage() {
       <Starfield />
       {showCreateModal && <CreateRoomModal onClose={() => setShowCreateModal(false)} onCreate={createRoom} />}
 
-      <div className="relative z-10 mx-auto max-w-2xl px-4 py-8 space-y-6">
-
+      <div className="relative z-10 max-w-6xl mx-0 px-4 py-8 space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -504,28 +617,64 @@ export default function VersusPage() {
           </div>
         )}
 
-        {/* Room list */}
-        <div className="bg-slate-900/80 backdrop-blur border border-slate-800/60 rounded-2xl overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800/60">
-            <span className="text-sm font-semibold text-slate-300">Aktywne pokoje</span>
-            <button onClick={fetchRooms} className={`p-1 rounded-lg text-slate-500 hover:text-slate-300 transition-colors ${loadingRooms ? 'animate-spin' : ''}`}>
-              <RefreshCw className="h-4 w-4" />
-            </button>
-          </div>
-          {availableRooms.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-12 text-slate-500">
-              <Swords className="h-8 w-8 opacity-30" />
-              <p className="text-sm">Brak pokoi — stwórz swój!</p>
+        {/* Two-column layout: rooms left, join right */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Room browser */}
+          <div className="lg:col-span-2">
+            <div className="bg-slate-900/80 backdrop-blur border border-slate-800/60 rounded-2xl overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800/60">
+                <span className="text-sm font-semibold text-slate-300">Aktywne pokoje</span>
+                <button onClick={fetchRooms} className={`p-1 rounded-lg text-slate-500 hover:text-slate-300 transition-colors ${loadingRooms ? 'animate-spin' : ''}`}>
+                  <RefreshCw className="h-4 w-4" />
+                </button>
+              </div>
+              {availableRooms.length === 0 ? (
+                <div className="flex flex-col items-center gap-3 py-12 text-slate-500">
+                  <Swords className="h-8 w-8 opacity-30" />
+                  <p className="text-sm">Brak pokoi — stwórz swój!</p>
+                </div>
+              ) : (
+                availableRooms.map((r) => <RoomRow key={r.code} room={r} onJoin={joinRoom} />)
+              )}
             </div>
-          ) : (
-            availableRooms.map((r) => <RoomRow key={r.code} room={r} onJoin={joinRoom} />)
-          )}
-        </div>
+          </div>
 
-        <Link href="/home" className="flex items-center gap-2 text-slate-500 hover:text-slate-300 text-sm transition-colors w-fit">
-          <ArrowLeft className="h-4 w-4" />
-          Wróć do głównej
-        </Link>
+          {/* Join panel */}
+          <div className="space-y-4">
+            <div className="bg-slate-900/80 backdrop-blur border border-slate-800/60 rounded-2xl p-5 space-y-4">
+              <h3 className="font-bold text-sm text-slate-200">Dołącz do pokoju</h3>
+              <div className="relative">
+                {!roomCodeExpanded ? (
+                  <button
+                    onClick={() => { setRoomCodeExpanded(true); setTimeout(() => roomCodeInputRef.current?.focus(), 0) }}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 transition-colors"
+                  >
+                    <Hash className="h-4 w-4" />
+                    <span className="text-xs">Kod pokoju</span>
+                  </button>
+                ) : (
+                  <input
+                    ref={roomCodeInputRef}
+                    type="text"
+                    placeholder="XXX"
+                    maxLength={6}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && e.currentTarget.value) joinRoom(e.currentTarget.value.toUpperCase())
+                      if (e.key === 'Escape') setRoomCodeExpanded(false)
+                    }}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-indigo-500/60 text-center font-mono font-bold tracking-wider"
+                  />
+                )
+                }
+              </div>
+            </div>
+
+            <Link href="/home" className="flex items-center justify-center gap-2 text-slate-500 hover:text-slate-300 text-sm transition-colors py-2">
+              <ArrowLeft className="h-4 w-4" />
+              Wróć do głównej
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -535,63 +684,112 @@ export default function VersusPage() {
   if (phase === 'lobby') return (
     <div className="relative min-h-screen bg-[#030712]">
       <Starfield />
-      <div className="relative z-10 mx-auto max-w-lg px-4 py-8 space-y-5">
-        <div className="flex items-center gap-3">
+      <div className="relative z-10 max-w-6xl mx-0 px-4 py-8">
+        {/* Header */}
+        <div className="flex items-center gap-3 mb-6">
           <button onClick={leaveRoom} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors">
             <ArrowLeft className="h-4 w-4" />
           </button>
           <h2 className="text-xl font-bold flex-1">Poczekalnia</h2>
-          {/* Room code */}
+          {/* Room code display */}
           <div className="flex items-center gap-2 bg-slate-800/80 border border-slate-700/60 rounded-xl px-3 py-1.5">
-            <span className="font-mono font-bold text-slate-200 tracking-widest">{roomCode}</span>
+            <span className="font-mono font-bold text-slate-200 tracking-widest text-sm">{roomCode}</span>
             <button onClick={copyCode} className="text-slate-400 hover:text-slate-200 transition-colors">
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
             </button>
           </div>
         </div>
 
-        {error && <p className="text-rose-400 text-sm px-1">{error}</p>}
+        {error && <p className="text-rose-400 text-sm px-1 mb-4">{error}</p>}
 
-        {/* Player list */}
-        <div className="bg-slate-900/80 border border-slate-800/60 rounded-2xl overflow-hidden backdrop-blur">
-          {room?.players.map((p) => (
-            <div key={p.socketId} className="flex items-center gap-3 px-4 py-3 border-b border-slate-800/50 last:border-0">
-              <UserAvatar username={p.username} avatarUrl={p.avatarUrl} size={36} />
-              <div className="flex-1 min-w-0">
-                <p className={`font-semibold text-sm truncate ${p.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
-                  {p.username}
-                  {p.username === username && <span className="ml-1.5 text-[10px] text-slate-500 font-normal">(ty)</span>}
-                </p>
+        {/* Two-column layout: players left, chat right */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Players grid */}
+          <div className="lg:col-span-2 space-y-4">
+            <div className="bg-slate-900/80 border border-slate-800/60 rounded-2xl overflow-hidden backdrop-blur">
+              <div className="px-4 py-3 border-b border-slate-800/60 flex items-center justify-between">
+                <span className="text-sm font-semibold text-slate-300">Gracze ({room?.players.length ?? 0}/{room?.players.length ?? 0})</span>
               </div>
-              <div className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${p.ready ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-700/60 text-slate-500'}`}>
-                {p.ready ? <><Check className="h-3 w-3" /> Gotowy</> : 'Czeka…'}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-4">
+                {room?.players.map((p) => (
+                  <div key={p.socketId} className="bg-slate-800/60 border border-slate-700/40 rounded-xl p-3 flex items-start gap-3">
+                    <div className="relative">
+                      <UserAvatar username={p.username} avatarUrl={p.avatarUrl} size={40} />
+                      {p.username === room?.hostUsername && (
+                        <div className="absolute -top-1 -right-1 bg-amber-500 rounded-full p-1">
+                          <Crown className="h-3 w-3 text-white" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className={`font-semibold text-sm truncate ${p.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
+                          {p.username}
+                        </p>
+                        {p.username === username && <span className="text-[10px] text-slate-500">(ty)</span>}
+                      </div>
+                      <div className={`flex items-center gap-1.5 text-xs font-semibold px-2 py-0.5 rounded-full mt-1 w-fit ${p.ready ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-700/60 text-slate-500'}`}>
+                        {p.ready ? <Check className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                        {p.ready ? 'Gotowy' : 'Czeka…'}
+                      </div>
+                    </div>
+                    {/* Action buttons */}
+                    {isHost && p.username !== username && (
+                      <div className="flex gap-1.5">
+                        <button onClick={() => handleKickPlayer(p.username)} className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10 transition-colors" title="Wyrzuć">
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                        <button onClick={() => handleMutePlayer(p.username)} className="p-1.5 rounded-lg text-amber-400 hover:bg-amber-500/10 transition-colors" title="Wycisz (globalnie)">
+                          <Mute2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+                    {(isAdmin || isModerator) && p.username !== username && (
+                      <button onClick={() => setBanModalTarget(p.username)} className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors" title="Zablokuj">
+                        <AlertCircle className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {p.username !== username && (
+                      <button onClick={() => handleLocalMutePlayer(p.username)} className={`p-1.5 rounded-lg transition-colors ${localMutes.has(p.username) ? 'text-slate-600 bg-slate-700/40' : 'text-slate-500 hover:text-slate-300'}`} title={localMutes.has(p.username) ? 'Wyciszony lokalnie' : 'Wycisz (dla ciebie)'}>
+                        <Mute2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
-          ))}
-        </div>
 
-        {room && room.players.length < 2 && (
-          <p className="text-slate-500 text-sm text-center">Potrzeba min. 2 graczy do rozpoczęcia</p>
-        )}
+            {room && room.players.length < 2 && (
+              <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-sm">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                Potrzeba min. 2 graczy do rozpoczęcia
+              </div>
+            )}
 
-        {/* Ready toggle */}
-        {!myEntry?.ready ? (
-          <button onClick={() => handleReady(true)} className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-colors flex items-center justify-center gap-2">
-            <Check className="h-4 w-4" />
-            Jestem gotowy
-          </button>
-        ) : (
-          <button onClick={() => handleReady(false)} className="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition-colors border border-slate-700 flex items-center justify-center gap-2">
-            <X className="h-4 w-4" />
-            Anuluj gotowość
-          </button>
-        )}
+            {/* Ready toggle */}
+            {!myEntry?.ready ? (
+              <button onClick={() => handleReady(true)} className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-colors flex items-center justify-center gap-2">
+                <Check className="h-4 w-4" />
+                Jestem gotowy
+              </button>
+            ) : (
+              <button onClick={() => handleReady(false)} className="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition-colors border border-slate-700 flex items-center justify-center gap-2">
+                <X className="h-4 w-4" />
+                Anuluj gotowość
+              </button>
+            )}
+          </div>
 
-        {/* Chat preview in lobby */}
-        <div className="bg-slate-900/80 border border-slate-800/60 rounded-2xl overflow-hidden backdrop-blur" style={{ height: 300 }}>
-          <ChatPanel messages={chat} onSend={sendChat} username={username} />
+          {/* Chat */}
+          <div className="bg-slate-900/80 border border-slate-800/60 rounded-2xl overflow-hidden backdrop-blur flex flex-col" style={{ height: 500 }}>
+            <ChatPanel messages={chat.filter(m => !localMutes.has(m.username))} onSend={sendChat} username={username} />
+          </div>
         </div>
       </div>
+
+      {banModalTarget && (
+        <BanModal targetUsername={banModalTarget} onConfirm={handleBanPlayer} onCancel={() => setBanModalTarget(null)} />
+      )}
     </div>
   )
 
@@ -668,7 +866,7 @@ export default function VersusPage() {
       {/* Chat sidebar */}
       {showChat && (
         <div className="absolute top-0 right-0 bottom-0 z-20 w-72 flex flex-col">
-          <ChatPanel messages={chat} onSend={sendChat} username={username} />
+          <ChatPanel messages={chat.filter(m => !localMutes.has(m.username))} onSend={sendChat} username={username} />
           <button onClick={() => setShowChat(false)} className="absolute top-3 right-3 p-1 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors z-10">
             <X className="h-4 w-4" />
           </button>

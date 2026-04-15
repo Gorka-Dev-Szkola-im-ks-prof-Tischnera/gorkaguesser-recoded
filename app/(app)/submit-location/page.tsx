@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { MapPin, Upload, CheckCircle2, Loader2, Smartphone, ChevronDown, ChevronUp, StickyNote } from 'lucide-react'
-import FloorPlanMap from '@/features/game/FloorPlanMap'
+import LocationPicker from '@/features/moderation/LocationPicker'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import type { Floor } from '@/lib/constants'
 import Link from 'next/link'
@@ -37,6 +37,7 @@ export default function SubmitLocationPage() {
   const [name, setName] = useState('')
   const [notes, setNotes] = useState('')
   const [pin, setPin] = useState<{ x: number; y: number; floor: Floor } | null>(null)
+  const [pickerValue, setPickerValue] = useState<{ x: number; y: number; floor: Floor }>({ x: 100, y: 100, floor: 1 })
   const [submitting, setSubmitting] = useState(false)
   const [done, setDone] = useState(false)
   const [tutorialOpen, setTutorialOpen] = useState(true)
@@ -48,7 +49,8 @@ export default function SubmitLocationPage() {
     setPreviewUrl(URL.createObjectURL(file))
   }
 
-  function handleGuess(x: number, y: number, floor: Floor) {
+  function handlePickerChange(x: number, y: number, floor: Floor) {
+    setPickerValue({ x, y, floor })
     setPin({ x, y, floor })
   }
 
@@ -89,6 +91,7 @@ export default function SubmitLocationPage() {
     setName('')
     setNotes('')
     setPin(null)
+    setPickerValue({ x: 100, y: 100, floor: 1 })
     setDone(false)
     if (fileRef.current) fileRef.current.value = ''
   }
@@ -217,13 +220,15 @@ export default function SubmitLocationPage() {
             <span className="w-6 h-6 bg-indigo-600 rounded-full text-xs font-bold text-white flex items-center justify-center">2</span>
             <h2 className="font-semibold text-slate-200">Lokalizacja na mapie</h2>
           </div>
-          <p className="text-slate-500 text-xs">Kliknij na rzucie piętra w miejscu gdzie zrobiono zdjęcie.</p>
-          <FloorPlanMap onGuess={handleGuess} hasGuessed={!!pin} className="h-64" />
-          {pin && (
-            <p className="text-emerald-400 text-xs">
-              Zaznaczono: Piętro {pin.floor}, x: {Math.round(pin.x)}, y: {Math.round(pin.y)}
-              <button type="button" onClick={() => setPin(null)} className="ml-2 text-slate-500 hover:text-rose-400 underline text-xs">zmień</button>
+          <p className="text-slate-500 text-xs">Kliknij na rzucie piętra w miejscu, gdzie zrobiono zdjęcie. Możesz przesuwać mapę i zoomować.</p>
+          <LocationPicker value={pickerValue} onChange={handlePickerChange} />
+          {pin ? (
+            <p className="text-emerald-400 text-xs flex items-center gap-2">
+              ✓ Zaznaczono: Piętro {pin.floor}, x: {Math.round(pin.x)}, y: {Math.round(pin.y)}
+              <button type="button" onClick={() => setPin(null)} className="text-slate-500 hover:text-rose-400 underline">zmień</button>
             </p>
+          ) : (
+            <p className="text-amber-400 text-xs">Kliknij na mapie powyżej, aby ustawić lokalizację</p>
           )}
         </div>
 

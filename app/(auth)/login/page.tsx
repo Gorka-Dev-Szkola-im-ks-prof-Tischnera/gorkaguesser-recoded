@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { toast } from 'sonner'
-import { Eye, EyeOff, Loader2, MapPin, Swords, Trophy, User, Lock, Sparkles, UserX, XCircle } from 'lucide-react'
+import { Eye, EyeOff, Loader2, MapPin, Swords, Trophy, User, Lock, Sparkles, UserX, XCircle, ArrowLeft } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 const FEATURES = [
@@ -20,6 +20,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [guestModal, setGuestModal] = useState(false)
+  const [privacyModal, setPrivacyModal] = useState(false)
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -214,7 +215,7 @@ export default function LoginPage() {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: 0.32 }}
-              className="pt-1"
+              className="pt-1 space-y-2"
             >
               <button
                 type="submit"
@@ -227,6 +228,11 @@ export default function LoginPage() {
                 <><Lock className="h-4 w-4" /> Zaloguj się</>
               )}
               </button>
+              <div className="text-right">
+                <Link href="/forgot-password" className="text-xs text-slate-500 hover:text-indigo-400 transition-colors">
+                  Zapomniałem hasła
+                </Link>
+              </div>
             </motion.div>
           </form>
 
@@ -257,8 +263,8 @@ export default function LoginPage() {
             </Link>
           </motion.p>
           <div className="flex gap-4 text-xs text-slate-600 justify-center">
-            <Link href="/terms" target="_blank" rel="noreferrer" className="hover:text-slate-400 transition-colors">Warunki korzystania</Link>
-            <Link href="/privacy" target="_blank" rel="noreferrer" className="hover:text-slate-400 transition-colors">Polityka prywatności</Link>
+            <Link href="/terms" className="hover:text-slate-400 transition-colors">Warunki korzystania</Link>
+            <button onClick={() => setPrivacyModal(true)} className="hover:text-slate-400 transition-colors">Polityka prywatności</button>
           </div>
         </motion.div>
       </div>
@@ -317,6 +323,67 @@ export default function LoginPage() {
                 >
                   ← Powrót
                 </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Privacy policy modal */}
+      <AnimatePresence>
+        {privacyModal && (
+          <motion.div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm px-4"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setPrivacyModal(false)}
+          >
+            <motion.div
+              className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 max-h-[80vh] overflow-y-auto space-y-5"
+              initial={{ scale: 0.95, opacity: 0, y: 8 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.95, opacity: 0, y: 8 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-slate-50 font-bold text-lg">Polityka prywatności</h2>
+                <button onClick={() => setPrivacyModal(false)} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-800 transition-colors">
+                  <XCircle className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-slate-500 text-xs">Ostatnia aktualizacja: marzec 2026</p>
+              <div className="space-y-5 text-slate-300 text-sm leading-relaxed">
+                <section className="space-y-2">
+                  <h3 className="text-indigo-400 font-semibold">1. Jakie dane zbieramy</h3>
+                  <ul className="list-disc pl-5 space-y-1 text-slate-400">
+                    <li><strong className="text-slate-200">Konto:</strong> nazwa użytkownika, adres e-mail, hasło (zaszyfrowane).</li>
+                    <li><strong className="text-slate-200">Aktywność:</strong> wyniki rund, punkty, monety, gemy, poziom.</li>
+                    <li><strong className="text-slate-200">Treści:</strong> zdjęcia panoramiczne przesłane przez użytkownika.</li>
+                    <li><strong className="text-slate-200">Avatar:</strong> opcjonalne zdjęcie profilowe.</li>
+                  </ul>
+                </section>
+                <section className="space-y-2">
+                  <h3 className="text-indigo-400 font-semibold">2. Jak używamy danych</h3>
+                  <ul className="list-disc pl-5 space-y-1 text-slate-400">
+                    <li>Do obsługi konta i uwierzytelnienia.</li>
+                    <li>Do wyświetlania tabeli wyników i statystyk gry.</li>
+                    <li>Do moderacji przesłanych treści.</li>
+                  </ul>
+                </section>
+                <section className="space-y-2">
+                  <h3 className="text-indigo-400 font-semibold">3. Udostępnianie danych</h3>
+                  <p className="text-slate-400">Dane nie są udostępniane podmiotom trzecim. Nazwa użytkownika i statystyki są widoczne publicznie w tabeli wyników.</p>
+                </section>
+                <section className="space-y-2">
+                  <h3 className="text-indigo-400 font-semibold">4. Pliki cookie</h3>
+                  <p className="text-slate-400">Używamy wyłącznie sesyjnych plików cookie niezbędnych do logowania. Brak ciasteczek śledzących.</p>
+                </section>
+                <section className="space-y-2">
+                  <h3 className="text-indigo-400 font-semibold">5. Usunięcie danych</h3>
+                  <p className="text-slate-400">Aby usunąć konto, skontaktuj się z administratorem serwisu.</p>
+                </section>
               </div>
             </motion.div>
           </motion.div>

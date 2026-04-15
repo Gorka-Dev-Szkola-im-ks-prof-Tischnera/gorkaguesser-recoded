@@ -38,6 +38,12 @@ model User {
   dailyStreak    Int             @default(0)
   lastWeeklyClaimedAt DateTime?
   createdAt      DateTime        @default(now())
+  passwordResetToken   String?
+  passwordResetExpires DateTime?
+  pendingEmail         String?
+  emailChangeToken     String?
+  emailChangeExpires   DateTime?
+  mutedUntil           DateTime?
   equippedFrameId  Int?
   equippedThemeId  Int?
   equippedTitleId  Int?

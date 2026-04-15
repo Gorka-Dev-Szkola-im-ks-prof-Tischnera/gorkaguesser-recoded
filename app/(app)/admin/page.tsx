@@ -4,6 +4,8 @@ import { useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
 import { toast } from 'sonner'
 import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet } from 'lucide-react'
+import LocationPicker from '@/features/moderation/LocationPicker'
+import type { Floor } from '@/lib/constants'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -27,9 +29,9 @@ export default function AdminPage() {
   const [grantGems, setGrantGems] = useState('')
   const [granting, setGranting] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [coords, setCoords] = useState<{ x: number; y: number } | null>(null)
+  const [pickerValue, setPickerValue] = useState<{ x: number; y: number; floor: Floor }>({ x: 100, y: 100, floor: 1 })
+  const [pickerSet, setPickerSet] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
-  const coordImageRef = useRef<HTMLImageElement>(null)
 
   // Cosmetics
   const [cosmetics, setCosmetics] = useState<AdminCosmetic[]>([])
@@ -103,14 +105,12 @@ export default function AdminPage() {
     if (!file) return
     const url = URL.createObjectURL(file)
     setPreviewUrl(url)
-    setCoords(null)
+    setPickerSet(false)
   }
 
-  function handleMapCoordClick(e: React.MouseEvent<HTMLImageElement>) {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = Math.round(e.clientX - rect.left)
-    const y = Math.round(e.clientY - rect.top)
-    setCoords({ x, y })
+  function handlePickerChange(x: number, y: number, floor: Floor) {
+    setPickerValue({ x, y, floor })
+    setPickerSet(true)
   }
 
   async function handleUpload(e: React.FormEvent<HTMLFormElement>) {
@@ -118,12 +118,13 @@ export default function AdminPage() {
     const data = new FormData(e.currentTarget)
     const file = fileRef.current?.files?.[0]
     if (!file) { toast.error('Wybierz plik'); return }
+    if (!pickerSet) { toast.error('Kliknij na mapie, aby ustawić lokalizację'); return }
 
     const meta = {
       name: data.get('name') as string,
-      floor: parseInt(data.get('floor') as string),
-      x: coords?.x ?? parseFloat(data.get('x') as string),
-      y: coords?.y ?? parseFloat(data.get('y') as string),
+      floor: pickerValue.floor,
+      x: pickerValue.x,
+      y: pickerValue.y,
     }
 
     const fd = new FormData()
@@ -138,7 +139,9 @@ export default function AdminPage() {
         toast.success('Panorama dodana!')
         setPanoramas((prev) => [j, ...prev])
         e.currentTarget.reset()
-        setPreviewUrl(null); setCoords(null)
+        setPreviewUrl(null)
+        setPickerSet(false)
+        setPickerValue({ x: 100, y: 100, floor: 1 })
       } else toast.error(j.error)
     } finally { setUploading(false) }
   }
@@ -275,37 +278,13 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* Coordinate picker — click on the floor plan to set x/y */}
+                {/* Coordinate picker — pan, zoom, click to set location */}
                 <div className="space-y-1.5">
-                  <Label>Lokalizacja na mapie (kliknij na rzucie piętra)</Label>
-                  <div className="relative border border-slate-700 rounded overflow-hidden" style={{ maxHeight: 300 }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      ref={coordImageRef}
-                      src="/maps/gg_floor_1.png"
-                      alt="Plan piętra"
-                      className="w-full cursor-crosshair"
-                      onClick={handleMapCoordClick}
-                      draggable={false}
-                    />
-                    {coords && (
-                      <div className="absolute pointer-events-none text-2xl" style={{ left: coords.x, top: coords.y, transform: 'translate(-50%,-100%)' }}>📍</div>
-                    )}
-                  </div>
-                  {coords
-                    ? <p className="text-emerald-400 text-sm">x: {coords.x}, y: {coords.y}</p>
-                    : <p className="text-slate-400 text-sm">Lub wpisz ręcznie poniżej</p>}
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="x">X</Label>
-                    <Input id="x" name="x" type="number" value={coords?.x ?? ''} onChange={(e) => setCoords((c) => ({ x: parseInt(e.target.value)||0, y: c?.y??0 }))} placeholder="0" className="bg-slate-800 border-slate-700" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="y">Y</Label>
-                    <Input id="y" name="y" type="number" value={coords?.y ?? ''} onChange={(e) => setCoords((c) => ({ x: c?.x??0, y: parseInt(e.target.value)||0 }))} placeholder="0" className="bg-slate-800 border-slate-700" />
-                  </div>
+                  <Label>Lokalizacja na mapie <span className="text-slate-500 font-normal">(przeciągnij = pan, scroll = zoom, klik = pin)</span></Label>
+                  <LocationPicker value={pickerValue} onChange={handlePickerChange} />
+                  {pickerSet
+                    ? <p className="text-emerald-400 text-sm">✓ Piętro {pickerValue.floor}, x: {Math.round(pickerValue.x)}, y: {Math.round(pickerValue.y)}</p>
+                    : <p className="text-amber-400 text-sm">Kliknij na mapie powyżej, aby ustawić lokalizację</p>}
                 </div>
 
                 <Button type="submit" disabled={uploading} className="gap-2 bg-indigo-600 hover:bg-indigo-500">
