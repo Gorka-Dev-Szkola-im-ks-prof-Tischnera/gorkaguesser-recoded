@@ -11,6 +11,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   experimental: {
     serverComponentsHmrCache: true,
+    serverActions: {
+      bodySizeLimit: '50mb',
+    },
   },
   turbopack: {
     root: __dirname,
