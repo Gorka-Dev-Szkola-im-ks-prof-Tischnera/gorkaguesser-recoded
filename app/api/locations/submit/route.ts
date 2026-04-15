@@ -2,8 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { writeFile, mkdir } from 'fs/promises'
-import path from 'path'
+import { uploadPanorama } from '@/lib/r2'
 
 const metaSchema = z.object({
   name: z.string().min(1).max(100),
@@ -31,15 +30,13 @@ export async function POST(request: Request) {
     const buffer = Buffer.from(bytes)
     const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
     const filename = `panorama-${Date.now()}.${ext}`
-    const dir = path.join(process.cwd(), 'public', 'panoramas')
-    await mkdir(dir, { recursive: true })
-    await writeFile(path.join(dir, filename), buffer)
+    const panoramaPath = await uploadPanorama(buffer, filename, file.type || 'image/jpeg')
 
     const { notes, ...rest } = meta.data
     const panorama = await prisma.panorama.create({
       data: {
         ...rest,
-        panoramaPath: `/panoramas/${filename}`,
+        panoramaPath,
         status: 'pending',
         isActive: false,
         uploadedById: parseInt(session.user.id),
