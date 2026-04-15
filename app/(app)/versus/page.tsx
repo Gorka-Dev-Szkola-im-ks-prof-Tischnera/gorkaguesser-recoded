@@ -8,9 +8,9 @@ import PanoramaViewer from '@/features/game/PanoramaViewer'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
 import type { Floor, Building } from '@/lib/constants'
 import {
-  Swords, Users, Loader2, Check, X, Send, Map, Copy, LogIn,
-  Lock, Unlock, Globe, ChevronRight, Trophy, ArrowLeft, Crown,
-  MessageSquare, RefreshCw, Hash, AlertCircle, Shield, Mute2, Clock
+  Swords, Users, Check, X, Send, Map, Copy,
+  Lock, Globe, ArrowLeft, Crown,
+  MessageSquare, RefreshCw, Hash, AlertCircle, VolumeX, Clock
 } from 'lucide-react'
 import Link from 'next/link'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -740,7 +740,7 @@ export default function VersusPage() {
                           <X className="h-3.5 w-3.5" />
                         </button>
                         <button onClick={() => handleMutePlayer(p.username)} className="p-1.5 rounded-lg text-amber-400 hover:bg-amber-500/10 transition-colors" title="Wycisz (globalnie)">
-                          <Mute2 className="h-3.5 w-3.5" />
+                          <VolumeX className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     )}
@@ -751,7 +751,7 @@ export default function VersusPage() {
                     )}
                     {p.username !== username && (
                       <button onClick={() => handleLocalMutePlayer(p.username)} className={`p-1.5 rounded-lg transition-colors ${localMutes.has(p.username) ? 'text-slate-600 bg-slate-700/40' : 'text-slate-500 hover:text-slate-300'}`} title={localMutes.has(p.username) ? 'Wyciszony lokalnie' : 'Wycisz (dla ciebie)'}>
-                        <Mute2 className="h-3.5 w-3.5" />
+                        <VolumeX className="h-3.5 w-3.5" />
                       </button>
                     )}
                   </div>
