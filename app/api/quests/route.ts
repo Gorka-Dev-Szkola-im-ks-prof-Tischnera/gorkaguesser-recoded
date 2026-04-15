@@ -33,25 +33,18 @@ export async function GET() {
       : quest.type === 'weekly' ? weeklyExpiresAt
       : null
 
-    // Build the unique key condition
-    const whereUnique = expiresAt
-      ? { userId_questId_expiresAt: { userId, questId: quest.id, expiresAt } }
-      : { userId_questId_expiresAt: { userId, questId: quest.id, expiresAt: null as unknown as Date } }
-
-    let userQuest = await prisma.userQuest.findUnique({ where: whereUnique as never })
-
-    if (!userQuest) {
-      // For permanent quests, check if already exists with null expiresAt
-      if (quest.type === 'permanent') {
-        userQuest = await prisma.userQuest.findFirst({
+    let userQuest = expiresAt
+      ? await prisma.userQuest.findUnique({
+          where: { userId_questId_expiresAt: { userId, questId: quest.id, expiresAt } },
+        })
+      : await prisma.userQuest.findFirst({
           where: { userId, questId: quest.id, expiresAt: null },
         })
-      }
-      if (!userQuest) {
-        userQuest = await prisma.userQuest.create({
-          data: { userId, questId: quest.id, expiresAt },
-        })
-      }
+
+    if (!userQuest) {
+      userQuest = await prisma.userQuest.create({
+        data: { userId, questId: quest.id, expiresAt },
+      })
     }
 
     results.push({
