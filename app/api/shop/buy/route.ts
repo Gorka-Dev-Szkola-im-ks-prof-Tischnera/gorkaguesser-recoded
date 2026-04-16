@@ -81,22 +81,35 @@ export async function POST(request: Request) {
     }
 
     if (isConsumable && existingInv) {
-      await prisma.$transaction([
-        prisma.user.update({ where: { id: userId }, data: { [deductField]: { decrement: effectivePrice } } }),
-        prisma.userInventory.update({ where: { userId_itemId: { userId, itemId } }, data: { quantity: { increment: 1 } } }),
-        prisma.wishlistItem.deleteMany({ where: { userId, itemId } }),
-      ])
+      const updated = await prisma.$transaction(async (tx) => {
+        const u = await tx.user.updateMany({
+          where: { id: userId, [deductField]: { gte: effectivePrice } },
+          data: { [deductField]: { decrement: effectivePrice } },
+        })
+        if (u.count === 0) throw new Error('insufficient_balance')
+        await tx.userInventory.update({ where: { userId_itemId: { userId, itemId } }, data: { quantity: { increment: 1 } } })
+        await tx.wishlistItem.deleteMany({ where: { userId, itemId } })
+        return true
+      })
+      void updated
     } else {
       const extraData = item.itemType === 'unlock' ? { bannerUnlocked: true } : {}
-      await prisma.$transaction([
-        prisma.user.update({ where: { id: userId }, data: { [deductField]: { decrement: effectivePrice }, ...extraData } }),
-        prisma.userInventory.create({ data: { userId, itemId } }),
-        prisma.wishlistItem.deleteMany({ where: { userId, itemId } }),
-      ])
+      await prisma.$transaction(async (tx) => {
+        const u = await tx.user.updateMany({
+          where: { id: userId, [deductField]: { gte: effectivePrice } },
+          data: { [deductField]: { decrement: effectivePrice }, ...extraData },
+        })
+        if (u.count === 0) throw new Error('insufficient_balance')
+        await tx.userInventory.create({ data: { userId, itemId } })
+        await tx.wishlistItem.deleteMany({ where: { userId, itemId } })
+      })
     }
 
     return NextResponse.json({ success: true, itemName: item.name })
   } catch (err) {
+    if (err instanceof Error && err.message === 'insufficient_balance') {
+      return NextResponse.json({ error: 'Niewystarczające środki' }, { status: 402 })
+    }
     console.error('[shop buy]', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }

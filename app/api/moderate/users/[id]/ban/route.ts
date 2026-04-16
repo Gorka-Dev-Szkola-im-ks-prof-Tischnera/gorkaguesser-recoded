@@ -6,7 +6,7 @@ import { createNotification } from '@/lib/notifications'
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth()
-  if (!session?.user.isAdmin && !session?.user.isModerator) {
+  if (!session?.user?.id || (!session.user.isAdmin && !session.user.isModerator)) {
     return NextResponse.json({ error: 'Brak dostępu' }, { status: 403 })
   }
 
