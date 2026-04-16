@@ -18,6 +18,8 @@ export async function uploadPanorama(buffer: Buffer, filename: string, contentTy
     Key: `panoramas/${filename}`,
     Body: buffer,
     ContentType: contentType,
+    // no-transform prevents Cloudflare Polish from recompressing the panorama
+    CacheControl: 'public, max-age=31536000, no-transform',
   }))
   return `${PUBLIC_URL}/panoramas/${filename}`
 }

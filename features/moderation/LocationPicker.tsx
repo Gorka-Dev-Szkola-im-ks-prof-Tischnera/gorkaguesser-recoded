@@ -63,8 +63,8 @@ export default function LocationPicker({ value, onChange }: Props) {
     const mouseY = e.clientY - rect.top
     const mapX = (mouseX - pan.x) / zoom
     const mapY = (mouseY - pan.y) / zoom
-    const delta = e.deltaY > 0 ? -0.1 : 0.1
-    const newZoom = Math.max(0.5, Math.min(4, zoom + delta))
+    const factor = e.deltaY > 0 ? 0.85 : 1.18
+    const newZoom = Math.max(0.08, Math.min(4, zoom * factor))
     setPan({ x: mouseX - mapX * newZoom, y: mouseY - mapY * newZoom })
     setZoom(newZoom)
   }, [pan, zoom])

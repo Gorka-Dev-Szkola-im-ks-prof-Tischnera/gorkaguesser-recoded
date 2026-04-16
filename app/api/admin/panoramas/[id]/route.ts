@@ -11,7 +11,7 @@ async function requireAdmin() {
 
 const updateSchema = z.object({
   name: z.string().min(1).max(100).optional(),
-  floor: z.number().int().min(1).max(4).optional(),
+  floor: z.number().int().min(1).max(5).optional(),
   x: z.number().finite().optional(),
   y: z.number().finite().optional(),
   isActive: z.boolean().optional(),
