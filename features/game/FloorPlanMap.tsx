@@ -81,6 +81,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
   )
   // Track availability of floor images
   const [loadedFloors, setLoadedFloors] = useState<Set<string>>(new Set())
+  const [errorFloors, setErrorFloors] = useState<Set<string>>(new Set())
 
   // Drag tracking (distinguish click from pan)
   const dragRef = useRef({ active: false, startX: 0, startY: 0, panX: 0, panY: 0 })
@@ -195,10 +196,12 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
   // ── Current floor data ─────────────────────────────────────────────────────
 
   const floorImages = FLOOR_MAP_IMAGES[selectedBuilding]
-  const availableFloorNums = (Object.keys(floorImages) as unknown as Floor[])
+  // Object.keys returns strings — parse to numbers so comparisons work correctly
+  const availableFloorNums = (Object.keys(floorImages).map(Number) as Floor[])
     .filter(f => floorImages[f] !== undefined)
   const imgSrc = floorImages[selectedFloor]
   const floorKey = `${selectedBuilding}-${selectedFloor}`
+  const currentFloorError = errorFloors.has(floorKey)
 
   const guessPinScreen = guessPin ? pinToScreen(guessPin.x, guessPin.y) : null
   const correctPinScreen = result && result.correctFloor === selectedFloor && (result.correctBuilding ?? 'WF-1') === selectedBuilding
@@ -225,14 +228,21 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
         })}
         <div className="w-px h-4 bg-slate-600 mx-1 shrink-0" />
         {/* Floor pills */}
-        {availableFloorNums.map((floor) => (
-          <button key={floor}
-            onClick={() => setSelectedFloor(floor as Floor)}
-            disabled={!loadedFloors.has(`${selectedBuilding}-${floor}`) && !imgSrc}
-            className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors disabled:opacity-30 ${selectedFloor === floor ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'}`}>
-            {floorLabel(selectedBuilding, floor as Floor)}
-          </button>
-        ))}
+        {availableFloorNums.map((floor) => {
+          const fkey = `${selectedBuilding}-${floor}`
+          const hasError = errorFloors.has(fkey)
+          const isActive = selectedFloor === floor
+          return (
+            <button key={floor}
+              onClick={() => setSelectedFloor(floor)}
+              className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors relative ${isActive ? 'bg-slate-600 text-white' : hasError ? 'text-slate-600 hover:text-slate-400 hover:bg-slate-700/50' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'}`}
+              title={hasError ? 'Mapa niedostępna' : undefined}
+            >
+              {floorLabel(selectedBuilding, floor)}
+              {hasError && <span className="ml-0.5 text-[9px] text-rose-500">!</span>}
+            </button>
+          )
+        })}
         <div className="flex-1" />
         {/* Minimize */}
         <button onClick={toggleMinimize}
@@ -254,7 +264,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
           onPointerUp={handlePointerUp}
         >
           {/* Floor image */}
-          {imgSrc && (
+          {imgSrc && !currentFloorError && (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
               ref={imgRef}
@@ -271,7 +281,19 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
                 transition: 'none',
               }}
               onLoad={() => setLoadedFloors(s => new Set([...s, floorKey]))}
+              onError={() => setErrorFloors(s => new Set([...s, floorKey]))}
             />
+          )}
+
+          {/* Missing map placeholder */}
+          {currentFloorError && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-500 select-none pointer-events-none">
+              <svg className="h-8 w-8 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+              </svg>
+              <p className="text-xs font-medium">Mapa niedostępna</p>
+              <p className="text-[10px] text-slate-600">Będzie w następnej aktualizacji</p>
+            </div>
           )}
 
           {/* Guess pin */}
