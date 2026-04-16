@@ -6,8 +6,11 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { toast } from 'sonner'
-import { Eye, EyeOff, Loader2, MapPin, Swords, Trophy, User, Lock, Sparkles, UserX, XCircle, ArrowLeft } from 'lucide-react'
+import { Eye, EyeOff, Loader2, MapPin, Swords, Trophy, User, Lock, Sparkles, UserX, XCircle, ChevronDown, ChevronUp, Info } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+
+// ── Remove this constant (set to false) to hide the beta notice when no longer needed ──
+const SHOW_BETA_NOTICE = true
 
 const FEATURES = [
   { icon: MapPin, label: '5 rund' },
@@ -21,6 +24,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [guestModal, setGuestModal] = useState(false)
   const [privacyModal, setPrivacyModal] = useState(false)
+  const [betaExpanded, setBetaExpanded] = useState(false)
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -262,10 +266,46 @@ export default function LoginPage() {
               Zarejestruj się
             </Link>
           </motion.p>
-          <div className="flex gap-4 text-xs text-slate-600 justify-center">
+          <div className="flex gap-4 text-xs text-slate-600 justify-center mb-2">
             <Link href="/terms" className="hover:text-slate-400 transition-colors">Warunki korzystania</Link>
             <button onClick={() => setPrivacyModal(true)} className="hover:text-slate-400 transition-colors">Polityka prywatności</button>
           </div>
+
+          {/* ── BETA NOTICE — remove by setting SHOW_BETA_NOTICE = false ── */}
+          {SHOW_BETA_NOTICE && (
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.5 }}
+              className="mt-2"
+            >
+              <button
+                onClick={() => setBetaExpanded((v) => !v)}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-violet-500/10 border border-violet-500/25 text-violet-400 text-xs font-medium hover:bg-violet-500/15 transition-colors"
+              >
+                <Info className="h-3.5 w-3.5 shrink-0" />
+                <span className="flex-1 text-left">Jesteś w Otwartej Becie</span>
+                {betaExpanded ? <ChevronUp className="h-3.5 w-3.5 shrink-0" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0" />}
+              </button>
+              <AnimatePresence>
+                {betaExpanded && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="px-3 pt-2 pb-3 text-xs text-slate-400 space-y-2 leading-relaxed border border-t-0 border-violet-500/20 rounded-b-lg bg-violet-500/5">
+                      <p>Jeszcze nie ma Discorda i nie wszystko działa w 100%.</p>
+                      <p>Pełne wydanie zostanie ogłoszone w szkole — prawdopodobnie w tym samym miejscu, gdzie znalazłeś naklejkę lub plakat!</p>
+                      <p className="text-violet-400/80">Dziękujemy za odwiedziny! Twój feedback jest dla nas bardzo ważny — napisz do nas w zakładce <span className="font-semibold">Kontakt</span>. 🙌</p>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          )}
         </motion.div>
       </div>
 
