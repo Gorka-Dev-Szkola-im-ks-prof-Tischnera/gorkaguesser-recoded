@@ -3,8 +3,9 @@
 import { useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
 import { toast } from 'sonner'
-import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet } from 'lucide-react'
+import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet, Save } from 'lucide-react'
 import LocationPicker from '@/features/moderation/LocationPicker'
+import PanoramaViewer from '@/features/game/PanoramaViewer'
 import type { Floor } from '@/lib/constants'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -32,6 +33,41 @@ export default function AdminPage() {
   const [pickerValue, setPickerValue] = useState<{ x: number; y: number; floor: Floor }>({ x: 100, y: 100, floor: 1 })
   const [pickerSet, setPickerSet] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+
+  // Edit existing panorama
+  const [editPanorama, setEditPanorama] = useState<Panorama | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editPickerValue, setEditPickerValue] = useState<{ x: number; y: number; floor: Floor }>({ x: 0.5, y: 0.5, floor: 1 })
+  const [editSaving, setEditSaving] = useState(false)
+
+  function openEdit(p: Panorama) {
+    setEditPanorama(p)
+    setEditName(p.name)
+    setEditPickerValue({ x: p.x, y: p.y, floor: p.floor as Floor })
+  }
+
+  async function handleEditSave() {
+    if (!editPanorama) return
+    setEditSaving(true)
+    try {
+      const res = await fetch(`/api/admin/panoramas/${editPanorama.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: editName, floor: editPickerValue.floor, x: editPickerValue.x, y: editPickerValue.y }),
+      })
+      if (res.ok) {
+        const updated = await res.json()
+        setPanoramas((prev) => prev.map((p) => p.id === updated.id ? { ...p, ...updated } : p))
+        toast.success('Zapisano')
+        setEditPanorama(null)
+      } else {
+        const j = await res.json()
+        toast.error(j.error ?? 'Błąd zapisu')
+      }
+    } finally {
+      setEditSaving(false)
+    }
+  }
 
   // Cosmetics
   const [cosmetics, setCosmetics] = useState<AdminCosmetic[]>([])
@@ -249,6 +285,9 @@ export default function AdminPage() {
                 <Badge variant={p.isActive ? 'default' : 'secondary'} className="flex-shrink-0">
                   {p.isActive ? 'Aktywna' : 'Nieaktywna'}
                 </Badge>
+                <Button variant="ghost" size="sm" onClick={() => openEdit(p)} className="flex-shrink-0 text-slate-400 hover:text-slate-200">
+                  <Pencil className="h-4 w-4" />
+                </Button>
                 <Button variant="ghost" size="sm" onClick={() => toggleActive(p)} className="flex-shrink-0">
                   {p.isActive ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </Button>
@@ -726,6 +765,49 @@ export default function AdminPage() {
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit panorama modal */}
+      {editPanorama && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex flex-col">
+          <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-800 bg-slate-900 shrink-0">
+            <button onClick={() => setEditPanorama(null)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors">
+              <X className="h-4 w-4" />
+            </button>
+            <h2 className="font-bold text-slate-200 flex-1">Edytuj: {editPanorama.name}</h2>
+            <button
+              onClick={handleEditSave}
+              disabled={editSaving}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold text-sm transition-colors"
+            >
+              {editSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              Zapisz
+            </button>
+          </div>
+          <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
+            {/* Panorama preview */}
+            <div className="flex-1 relative min-h-48">
+              <PanoramaViewer panoramaPath={editPanorama.panoramaPath} className="h-full w-full" />
+            </div>
+            {/* Edit controls */}
+            <div className="w-full lg:w-80 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col gap-4 p-4 overflow-y-auto shrink-0">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Nazwa lokacji</label>
+                <input
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  maxLength={100}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/60"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Lokalizacja na mapie</label>
+                <LocationPicker value={editPickerValue} onChange={(x, y, floor) => setEditPickerValue({ x, y, floor })} />
+                <p className="text-emerald-400 text-xs">Piętro {editPickerValue.floor} · x: {Math.round(editPickerValue.x)} · y: {Math.round(editPickerValue.y)}</p>
+              </div>
+            </div>
           </div>
         </div>
       )}
