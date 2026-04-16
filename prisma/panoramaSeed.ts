@@ -4,9 +4,9 @@ import { PrismaPg } from '@prisma/adapter-pg'
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! })
 const prisma = new PrismaClient({ adapter })
 
-// Approximate coordinates based on typical school building layout (WF-1)
-// x/y are 0–1 fractions of the floor plan image
-// Floor 1 = ground floor, Floor 2 = first floor, etc.
+// 89 pre-placed panoramas served from /public/panoramas/
+// Coordinates are placeholders (floor:1, x:0.5, y:0.5) — admin sets real values via the edit UI.
+// isActive defaults to false so admins can configure before enabling.
 const PANORAMAS: Array<{
   name: string
   floor: number
@@ -14,48 +14,17 @@ const PANORAMAS: Array<{
   x: number
   y: number
   panoramaPath: string
-}> = [
-  {
-    name: 'Korytarz główny (1)',
+}> = Array.from({ length: 89 }, (_, i) => {
+  const n = String(i + 1).padStart(2, '0')
+  return {
+    name: `Panorama ${n}`,
     floor: 1,
     building: 'WF-1',
     x: 0.5,
-    y: 0.4,
-    panoramaPath: '/panoramas/korytaz_1.jpg',
-  },
-  {
-    name: 'Korytarz główny (2)',
-    floor: 1,
-    building: 'WF-1',
-    x: 0.6,
-    y: 0.4,
-    panoramaPath: '/panoramas/korytaz_2.jpg',
-  },
-  {
-    name: 'Szatnia (1)',
-    floor: 1,
-    building: 'WF-1',
-    x: 0.2,
-    y: 0.7,
-    panoramaPath: '/panoramas/szatnia_1.png',
-  },
-  {
-    name: 'Szatnia (2)',
-    floor: 1,
-    building: 'WF-1',
-    x: 0.25,
-    y: 0.7,
-    panoramaPath: '/panoramas/szatnia_2.jpg',
-  },
-  {
-    name: 'Szatnia (3)',
-    floor: 1,
-    building: 'WF-1',
-    x: 0.3,
-    y: 0.7,
-    panoramaPath: '/panoramas/szatnia_3.jpg',
-  },
-]
+    y: 0.5,
+    panoramaPath: `/panoramas/pano_${n}.jpg`,
+  }
+})
 
 async function main() {
   console.log('🌱 Seeding panoramas...')
@@ -68,18 +37,7 @@ async function main() {
     })
 
     if (existing) {
-      await prisma.panorama.update({
-        where: { id: existing.id },
-        data: {
-          name: p.name,
-          floor: p.floor,
-          building: p.building,
-          x: p.x,
-          y: p.y,
-          isActive: true,
-          status: 'approved',
-        },
-      })
+      // Don't overwrite name/floor/x/y if admin has already configured them
       updated++
     } else {
       await prisma.panorama.create({
@@ -90,7 +48,7 @@ async function main() {
           x: p.x,
           y: p.y,
           panoramaPath: p.panoramaPath,
-          isActive: true,
+          isActive: false,
           status: 'approved',
         },
       })
@@ -98,7 +56,7 @@ async function main() {
     }
   }
 
-  console.log(`✅ Panoramas: Created ${created}, Updated ${updated}`)
+  console.log(`✅ Panoramas: Created ${created}, skipped ${updated} already-configured`)
 }
 
 main()
