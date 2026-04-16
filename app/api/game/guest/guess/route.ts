@@ -8,7 +8,7 @@ const schema = z.object({
   roundNumber: z.number().int().min(1).max(10),
   guessedX: z.number().finite(),
   guessedY: z.number().finite(),
-  guessedFloor: z.number().int().min(1).max(4),
+  guessedFloor: z.number().int().min(1).max(5),
 })
 
 export async function POST(request: Request) {

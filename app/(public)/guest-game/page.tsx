@@ -63,11 +63,12 @@ export default function GuestGamePage() {
   }
 
   function handleNext() {
-    if (store.phase === 'round-result') {
-      if (store.currentRound < store.totalRounds) {
-        store.advanceRound()
-        setShowMap(false)
-      }
+    if (store.phase !== 'round-result') return
+    if (store.currentRound >= store.totalRounds) {
+      store.finishGame()
+    } else {
+      store.advanceRound()
+      setShowMap(false)
     }
   }
 
