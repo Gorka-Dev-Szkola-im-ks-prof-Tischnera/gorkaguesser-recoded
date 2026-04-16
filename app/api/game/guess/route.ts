@@ -9,8 +9,9 @@ const schema = z.object({
   roundNumber: z.number().int().min(1).max(10),
   guessedX: z.number().finite(),
   guessedY: z.number().finite(),
-  guessedFloor: z.number().int().min(1).max(4),
+  guessedFloor: z.number().int().min(1).max(5),
   timeTakenMs: z.number().int().nonnegative().optional(),
+  skipped: z.boolean().optional(),
 })
 
 export async function POST(request: Request) {
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
     const parsed = schema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
-    const { sessionId, roundNumber, guessedX, guessedY, guessedFloor, timeTakenMs } = parsed.data
+    const { sessionId, roundNumber, guessedX, guessedY, guessedFloor, timeTakenMs, skipped } = parsed.data
 
     // Load game session and verify ownership
     const gameSession = await prisma.gameSession.findUnique({
@@ -53,15 +54,14 @@ export async function POST(request: Request) {
     const panorama = await prisma.panorama.findUnique({ where: { id: panoramaId } })
     if (!panorama) return NextResponse.json({ error: 'Panorama not found' }, { status: 404 })
 
-    // Compute score server-side
-    const { score, distance, wrongFloor } = calculateRoundScore(
-      guessedFloor,
-      guessedX,
-      guessedY,
-      panorama.floor,
-      panorama.x,
-      panorama.y,
-    )
+    let score = 0, distance: number | null = null, wrongFloor = false
+
+    if (!skipped) {
+      const result = calculateRoundScore(guessedFloor, guessedX, guessedY, panorama.floor, panorama.x, panorama.y)
+      score = result.score
+      distance = result.distance === Infinity ? null : result.distance
+      wrongFloor = result.wrongFloor
+    }
 
     // Persist round
     await prisma.gameRound.create({
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
         guessedY,
         guessedFloor,
         score,
-        distance: distance === Infinity ? null : distance,
+        distance,
         wrongFloor,
         timeTakenMs: timeTakenMs ?? null,
       },
@@ -93,8 +93,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       score,
-      distance: distance === Infinity ? null : Math.round(distance),
+      distance: distance !== null ? Math.round(distance) : null,
       wrongFloor,
+      skipped: skipped ?? false,
       correctX: panorama.x,
       correctY: panorama.y,
       correctFloor: panorama.floor,

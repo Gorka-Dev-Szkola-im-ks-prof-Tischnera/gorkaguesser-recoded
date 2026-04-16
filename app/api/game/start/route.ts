@@ -47,7 +47,8 @@ export async function POST(request: Request) {
       await prisma.user.update({ where: { id: userId }, data: { coins: { decrement: coinCost } } })
     }
 
-    const panoramas = await prisma.panorama.findMany({ where: { isActive: true } })
+    const panoramas = (await prisma.panorama.findMany({ where: { isActive: true } }))
+      .filter(p => !(p.x === 0 && p.y === 0))
     if (panoramas.length === 0) {
       if (coinCost > 0) {
         await prisma.user.update({ where: { id: userId }, data: { coins: { increment: coinCost } } })

@@ -4,10 +4,10 @@ import { ROUNDS_PER_GAME } from '@/lib/constants'
 
 export async function GET() {
   try {
-    const all = await prisma.panorama.findMany({
+    const all = (await prisma.panorama.findMany({
       where: { isActive: true },
-      select: { id: true },
-    })
+      select: { id: true, x: true, y: true },
+    })).filter(p => !(p.x === 0 && p.y === 0))
     if (!all.length) return NextResponse.json({ error: 'No panoramas available' }, { status: 503 })
 
     // Fisher-Yates shuffle
