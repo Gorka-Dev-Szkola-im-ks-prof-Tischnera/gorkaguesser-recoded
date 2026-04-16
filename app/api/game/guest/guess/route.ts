@@ -9,6 +9,7 @@ const schema = z.object({
   guessedX: z.number().finite(),
   guessedY: z.number().finite(),
   guessedFloor: z.number().int().min(1).max(5),
+  skipped: z.boolean().optional(),
 })
 
 export async function POST(request: Request) {
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
     const parsed = schema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
-    const { sessionId, roundNumber, guessedX, guessedY, guessedFloor } = parsed.data
+    const { sessionId, roundNumber, guessedX, guessedY, guessedFloor, skipped } = parsed.data
 
     const guestSession = await prisma.guestSession.findUnique({ where: { id: sessionId } })
     if (!guestSession) return NextResponse.json({ error: 'Session not found' }, { status: 404 })
@@ -37,10 +38,13 @@ export async function POST(request: Request) {
     const panorama = await prisma.panorama.findUnique({ where: { id: panoramaId } })
     if (!panorama) return NextResponse.json({ error: 'Panorama not found' }, { status: 404 })
 
-    const { score, distance, wrongFloor } = calculateRoundScore(
-      guessedFloor, guessedX, guessedY,
-      panorama.floor, panorama.x, panorama.y,
-    )
+    let score = 0, wrongFloor = false
+    let distance: number | null = null
+    if (!skipped) {
+      const r = calculateRoundScore(guessedFloor, guessedX, guessedY, panorama.floor, panorama.x, panorama.y)
+      score = r.score; wrongFloor = r.wrongFloor
+      distance = r.distance === Infinity ? null : r.distance
+    }
 
     const isLastRound = roundNumber === panoramaIds.length
 
@@ -55,7 +59,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       score,
-      distance: distance === Infinity ? null : Math.round(distance),
+      distance: distance !== null ? Math.round(distance) : null,
       wrongFloor,
       correctX: panorama.x,
       correctY: panorama.y,

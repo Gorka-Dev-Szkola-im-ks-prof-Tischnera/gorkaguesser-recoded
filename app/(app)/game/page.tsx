@@ -56,6 +56,14 @@ export default function GamePage() {
     return () => clearInterval(interval)
   }, [store.phase, store.currentRound, activeSettings])
 
+  // Auto-submit with 0 score when timer expires
+  useEffect(() => {
+    if (timeLeft === 0 && store.phase === 'playing') {
+      store.submitGuess(0, 0, 1, 'WF-1', true)
+      setShowMap(true)
+    }
+  }, [timeLeft])
+
   // M key toggles map
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -119,11 +127,12 @@ export default function GamePage() {
   }
 
   function handleNext() {
-    if (store.phase === 'round-result') {
-      if (store.currentRound < store.totalRounds) {
-        store.advanceRound()
-        setShowMap(false)
-      }
+    if (store.phase !== 'round-result') return
+    if (store.currentRound >= store.totalRounds) {
+      store.finishGame()
+    } else {
+      store.advanceRound()
+      setShowMap(false)
     }
   }
 

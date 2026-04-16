@@ -590,11 +590,11 @@ export default function VersusPage() {
   // ── Browser (room list) ──────────────────────────────────────────────────────
 
   if (phase === 'browser') return (
-    <div className="relative min-h-screen bg-[#030712] overflow-hidden">
+    <div className="relative bg-[#030712] overflow-hidden" style={{ height: 'calc(100dvh - 3.5rem)' }}>
       <ArenaGridBG />
       {showCreateModal && <CreateRoomModal onClose={() => setShowCreateModal(false)} onCreate={createRoom} />}
 
-      <div className="relative z-10 flex flex-col h-screen">
+      <div className="relative z-10 flex flex-col h-full">
         {/* Header */}
         <div className="border-b border-slate-800/40 bg-slate-950/60 backdrop-blur-sm px-6 py-4 shrink-0">
           <div className="flex items-center justify-between gap-4">
@@ -715,9 +715,9 @@ export default function VersusPage() {
   // ── Lobby ────────────────────────────────────────────────────────────────────
 
   if (phase === 'lobby') return (
-    <div className="relative min-h-screen bg-[#030712]">
+    <div className="relative bg-[#030712]" style={{ height: 'calc(100dvh - 3.5rem)' }}>
       <ArenaGridBG />
-      <div className="relative z-10 flex flex-col h-screen">
+      <div className="relative z-10 flex flex-col h-full">
         {/* Header */}
         <div className="border-b border-slate-800/40 bg-slate-950/60 backdrop-blur-sm px-6 py-3 shrink-0">
           <div className="flex items-center justify-between gap-4">
@@ -847,7 +847,7 @@ export default function VersusPage() {
   // ── Round results ────────────────────────────────────────────────────────────
 
   if (phase === 'round-results') return (
-    <div className="relative min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-6 px-4">
+    <div className="relative bg-slate-950 flex flex-col items-center justify-center gap-6 px-4" style={{ height: 'calc(100dvh - 3.5rem)' }}>
       <h2 className="text-2xl font-bold">Wyniki rundy {roundNumber}</h2>
       <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
         {roundResults.sort((a, b) => b.score - a.score).map((r, i) => (
@@ -868,7 +868,7 @@ export default function VersusPage() {
   // ── Playing ──────────────────────────────────────────────────────────────────
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-slate-950">
+    <div className="fixed inset-0 z-[100] overflow-hidden bg-slate-950">
       {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.panoramaPath} className="h-full w-full" />}
 
       <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/70 to-transparent">

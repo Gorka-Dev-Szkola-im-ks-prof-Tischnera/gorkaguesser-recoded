@@ -41,7 +41,7 @@ interface GameStore {
   roundStartTime: number | null
 
   startGame: (settings?: GameSettings) => Promise<void>
-  submitGuess: (guessedX: number, guessedY: number, guessedFloor: number, guessedBuilding?: Building) => Promise<void>
+  submitGuess: (guessedX: number, guessedY: number, guessedFloor: number, guessedBuilding?: Building, skipped?: boolean) => Promise<void>
   advanceRound: () => void
   finishGame: () => Promise<void>
   reset: () => void
@@ -95,7 +95,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     }
   },
 
-  submitGuess: async (guessedX, guessedY, guessedFloor, guessedBuilding = 'WF-1') => {
+  submitGuess: async (guessedX, guessedY, guessedFloor, guessedBuilding = 'WF-1', skipped = false) => {
     const { sessionId, currentRound, roundStartTime } = get()
     if (!sessionId) return
     const timeTakenMs = roundStartTime ? Date.now() - roundStartTime : undefined
@@ -103,7 +103,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const res = await fetch('/api/game/guess', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, roundNumber: currentRound, guessedX, guessedY, guessedFloor, guessedBuilding, timeTakenMs }),
+      body: JSON.stringify({ sessionId, roundNumber: currentRound, guessedX, guessedY, guessedFloor, guessedBuilding, timeTakenMs, skipped }),
     })
     const data = await res.json()
     if (!res.ok) return
@@ -124,16 +124,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
       guessedBuilding,
     }
 
+    // Always stop at round-result so the user sees their score.
+    // The page's handleNext calls finishGame() on the last round.
     set((s) => ({
       rounds: [...s.rounds, result],
       totalScore: s.totalScore + data.score,
       phase: 'round-result',
       currentPanorama: data.isLastRound ? s.currentPanorama : (data.nextPanorama ?? s.currentPanorama),
     }))
-
-    if (data.isLastRound) {
-      await get().finishGame()
-    }
   },
 
   advanceRound: () => {
