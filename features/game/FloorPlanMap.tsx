@@ -61,6 +61,9 @@ function PulsingRing() {
   )
 }
 
+// ── Temporarily disabled buildings (remove from this array when ready) ──────
+const DISABLED_BUILDINGS: Building[] = ['WF-2']
+
 // ── Main map component ────────────────────────────────────────────────────────
 
 export default function FloorPlanMap({ onGuess, hasGuessed, result, className = '' }: Props) {
@@ -210,13 +213,16 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
 
       {/* Header row */}
       <div className="flex items-center gap-1 px-2 py-1.5 border-b border-slate-700/60 bg-slate-800/60 shrink-0">
-        {/* Building tabs */}
-        {(['WF-1', 'WF-2'] as Building[]).map((b) => (
-          <button key={b} onClick={() => { setSelectedBuilding(b); setSelectedFloor(1) }}
-            className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors ${selectedBuilding === b ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'}`}>
-            {BUILDING_LABELS[b]}
-          </button>
-        ))}
+        {/* Building tabs — disabled buildings are hidden until next update */}
+        {(['WF-1', 'WF-2'] as Building[]).map((b) => {
+          if (DISABLED_BUILDINGS.includes(b)) return null
+          return (
+            <button key={b} onClick={() => { setSelectedBuilding(b); setSelectedFloor(1) }}
+              className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors ${selectedBuilding === b ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'}`}>
+              {BUILDING_LABELS[b]}
+            </button>
+          )
+        })}
         <div className="w-px h-4 bg-slate-600 mx-1 shrink-0" />
         {/* Floor pills */}
         {availableFloorNums.map((floor) => (

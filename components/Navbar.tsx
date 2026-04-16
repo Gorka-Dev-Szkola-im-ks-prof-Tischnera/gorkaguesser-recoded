@@ -39,7 +39,7 @@ export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmi
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 h-14 gap-4">
 
         {/* Logo */}
-        <Link href="/home" className="flex items-center gap-2 hover:opacity-80 transition-opacity shrink-0">
+        <Link href="/home" className="flex items-center gap-2 hover:opacity-80 transition-opacity shrink-0 group">
           <Image
             src="/logo/GG_Logo_Notxt_nobg.png"
             alt="GórkaGuesser"
@@ -47,7 +47,12 @@ export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmi
             height={28}
             className="h-7 w-7 object-contain"
           />
-          <span className="font-bold text-lg text-indigo-400 hidden sm:inline">GórkaGuesser</span>
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-lg text-indigo-400 hidden sm:inline">GórkaGuesser</span>
+            <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-violet-500/30 border border-violet-500/50 text-violet-300 shrink-0">
+              BETA
+            </span>
+          </div>
         </Link>
 
         {/* Center nav (desktop only) */}

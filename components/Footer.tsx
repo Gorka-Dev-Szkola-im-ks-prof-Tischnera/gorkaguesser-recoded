@@ -11,7 +11,8 @@ const NAV_LINKS = [
 ]
 
 const INFO_LINKS = [
-  { href: '/contact', label: 'Kontakt' },
+  { href: '/changelog', label: 'Changelog' },
+  { href: '/contact', label: 'Zgłoś błąd' },
   { href: '/regulamin', label: 'Regulamin' },
   { href: '/terms', label: 'Warunki korzystania' },
   { href: '/privacy', label: 'Polityka prywatności' },
@@ -107,8 +108,8 @@ export default function Footer() {
 
       {/* Bottom bar */}
       <div className="border-t border-slate-800">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <Image
               src="/logo/GG_Logo_Notxt_nobg.png"
               alt="GórkaGuesser"
@@ -117,8 +118,12 @@ export default function Footer() {
               className="object-contain opacity-50"
             />
             <p className="text-xs text-slate-600">
-              © {new Date().getFullYear()} GórkaGuesser. Wszelkie prawa zastrzeżone.
+              © {new Date().getFullYear()} GórkaGuesser v0.1.0
             </p>
+            <div className="w-px h-3 bg-slate-700/40" />
+            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-500/30 text-violet-300">
+              OTWARTA BETA
+            </span>
           </div>
           <p className="text-xs text-slate-700">
             Zbudowane z ❤️ dla Szkoły Górki

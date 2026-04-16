@@ -7,6 +7,7 @@ import { MapPin, Swords, Trophy, ShoppingBag, Gift, Settings, ArrowRight, Plus }
 import { xpProgress } from '@/lib/levelUtils'
 import Footer from '@/components/Footer'
 import HomeHero from '@/components/HomeHero'
+import PatchNotesModal from '@/components/PatchNotesModal'
 
 export default async function HomePage() {
   const session = await auth()
@@ -35,6 +36,7 @@ export default async function HomePage() {
 
   return (
     <>
+    <PatchNotesModal />
     <div className="min-h-screen">
 
       {/* ── HERO ── */}
