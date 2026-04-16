@@ -24,6 +24,19 @@ const nextConfig: NextConfig = {
         source: '/(.*)',
         headers: securityHeaders,
       },
+      {
+        // Prevent Cloudflare Polish / any CDN from recompressing panorama images
+        source: '/panoramas/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, no-transform' },
+        ],
+      },
+      {
+        source: '/maps/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, no-transform' },
+        ],
+      },
     ]
   },
 }
