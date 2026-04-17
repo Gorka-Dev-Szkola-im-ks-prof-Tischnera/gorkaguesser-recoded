@@ -97,19 +97,6 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
     setZoom(scale)
   }, [])
 
-  // Re-center when switching floors (if already loaded)
-  useEffect(() => {
-    if (loadedFloors.has(floorKey)) initView()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [floorKey])
-
-  // Jump to correct floor/building when result arrives
-  useEffect(() => {
-    if (!result) return
-    setSelectedBuilding((result.correctBuilding ?? 'WF-1') as Building)
-    setSelectedFloor(result.correctFloor as Floor)
-  }, [result])
-
   const toggleMinimize = () => {
     const next = !minimized
     setMinimized(next)
@@ -222,6 +209,19 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
   const imgSrc = floorImages[selectedFloor]
   const floorKey = `${selectedBuilding}-${selectedFloor}`
   const currentFloorError = errorFloors.has(floorKey)
+
+  // Re-center when switching floors (if already loaded)
+  useEffect(() => {
+    if (loadedFloors.has(floorKey)) initView()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [floorKey])
+
+  // Jump to correct floor/building when result arrives
+  useEffect(() => {
+    if (!result) return
+    setSelectedBuilding((result.correctBuilding ?? 'WF-1') as Building)
+    setSelectedFloor(result.correctFloor as Floor)
+  }, [result])
 
   const guessPinScreen = guessPin ? pinToScreen(guessPin.x, guessPin.y) : null
   const correctPinScreen = result && result.correctFloor === selectedFloor && (result.correctBuilding ?? 'WF-1') === selectedBuilding
