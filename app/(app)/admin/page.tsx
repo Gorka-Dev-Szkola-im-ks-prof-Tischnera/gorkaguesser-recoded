@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
 import { toast } from 'sonner'
-import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet, Save } from 'lucide-react'
+import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet, Save, ShieldOff, UserPen } from 'lucide-react'
 import LocationPicker from '@/features/moderation/LocationPicker'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import type { Floor } from '@/lib/constants'
@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 interface Panorama { id: number; name: string; floor: number; x: number; y: number; panoramaPath: string; isActive: boolean; createdAt: string }
 interface Stats { totalUsers: number; totalGames: number; totalPanoramas: number; hardestPanoramas: { panoramaId: number; name: string; avgScore: number; guesses: number }[] }
-interface AdminUser { id: number; username: string; email: string; isAdmin: boolean; isModerator: boolean; createdAt: string; gamesPlayed: number; coins: number; gems: number }
+interface AdminUser { id: number; username: string; email: string; isAdmin: boolean; isModerator: boolean; isBanned: boolean; banReason: string | null; createdAt: string; gamesPlayed: number; coins: number; gems: number }
 interface AdminCosmetic { id: number; name: string; description: string; icon: string; imageUrl: string | null; category: string; itemType: string; rarity: string; isPermanent: boolean; price: number; currency: string; onSale: boolean; salePercent: number; saleEndsAt: string | null; isActive: boolean; isDailyFree: boolean; requiresItemId: number | null; particleColor: string | null; particleImageUrl: string | null; titleEffect: string | null }
 
 export default function AdminPage() {
@@ -75,6 +75,11 @@ export default function AdminPage() {
   const [editingCosmetic, setEditingCosmetic] = useState<AdminCosmetic | null>(null)
   const [saleTarget, setSaleTarget] = useState<AdminCosmetic | null>(null)
   const [savingCosmetic, setSavingCosmetic] = useState(false)
+  const [unbanTarget, setUnbanTarget] = useState<AdminUser | null>(null)
+  const [unbanning, setUnbanning] = useState(false)
+  const [renameTarget, setRenameTarget] = useState<AdminUser | null>(null)
+  const [renameValue, setRenameValue] = useState('')
+  const [renaming, setRenaming] = useState(false)
   const [resettingShop, setResettingShop] = useState(false)
   const [resettingSeason, setResettingSeason] = useState(false)
   const [lastSeasonReset, setLastSeasonReset] = useState<{ closedSeason: number; newSeason: number; snapshotCount: number } | null>(null)
@@ -133,6 +138,48 @@ export default function AdminPage() {
       }
     } finally {
       setGranting(false)
+    }
+  }
+
+  async function handleUnban() {
+    if (!unbanTarget) return
+    setUnbanning(true)
+    try {
+      const res = await fetch(`/api/moderate/users/${unbanTarget.id}/unban`, { method: 'POST' })
+      if (res.ok) {
+        setUsers((prev) => prev.map((u) => u.id === unbanTarget.id ? { ...u, isBanned: false, banReason: null } : u))
+        toast.success(`Odbanowano ${unbanTarget.username}`)
+        setUnbanTarget(null)
+      } else {
+        const j = await res.json()
+        toast.error(j.error ?? 'Błąd')
+      }
+    } finally {
+      setUnbanning(false)
+    }
+  }
+
+  async function handleRename(e: React.FormEvent) {
+    e.preventDefault()
+    if (!renameTarget) return
+    setRenaming(true)
+    try {
+      const res = await fetch(`/api/admin/users/${renameTarget.id}/rename`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: renameValue }),
+      })
+      const j = await res.json()
+      if (res.ok) {
+        setUsers((prev) => prev.map((u) => u.id === renameTarget.id ? { ...u, username: j.username } : u))
+        toast.success(`Zmieniono nick na ${j.username}`)
+        setRenameTarget(null)
+        setRenameValue('')
+      } else {
+        toast.error(j.error ?? 'Błąd')
+      }
+    } finally {
+      setRenaming(false)
     }
   }
 
@@ -373,9 +420,53 @@ export default function AdminPage() {
           )}
         </TabsContent>
         <TabsContent value="users" className="space-y-3 mt-4">
+          {/* Modals */}
+          {unbanTarget && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+                <h2 className="font-bold text-lg">Odbanuj użytkownika</h2>
+                <p className="text-slate-400 text-sm">Czy na pewno chcesz odbanować <span className="text-white font-semibold">{unbanTarget.username}</span>?</p>
+                {unbanTarget.banReason && <p className="text-xs text-rose-400 bg-rose-500/10 rounded-lg px-3 py-2">Powód bana: {unbanTarget.banReason}</p>}
+                <div className="flex gap-3">
+                  <Button variant="outline" onClick={() => setUnbanTarget(null)} className="flex-1 border-slate-700">Anuluj</Button>
+                  <Button onClick={handleUnban} disabled={unbanning} className="flex-1 bg-emerald-600 hover:bg-emerald-500">
+                    {unbanning ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Odbanuj'}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {renameTarget && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+                <h2 className="font-bold text-lg">Zmień nick</h2>
+                <p className="text-slate-400 text-sm">Aktualny nick: <span className="text-white font-semibold">{renameTarget.username}</span></p>
+                <form onSubmit={handleRename} className="space-y-3">
+                  <Input
+                    value={renameValue}
+                    onChange={(e) => setRenameValue(e.target.value)}
+                    placeholder="Nowy nick (3-20 znaków)"
+                    minLength={3}
+                    maxLength={20}
+                    pattern="[a-zA-Z0-9_]+"
+                    required
+                    className="bg-slate-800 border-slate-700"
+                  />
+                  <div className="flex gap-3">
+                    <Button type="button" variant="outline" onClick={() => { setRenameTarget(null); setRenameValue('') }} className="flex-1 border-slate-700">Anuluj</Button>
+                    <Button type="submit" disabled={renaming} className="flex-1 bg-indigo-600 hover:bg-indigo-500">
+                      {renaming ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Zapisz'}
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
           {users.map((u) => (
-            <div key={u.id} className="bg-slate-900 border border-slate-800/60 rounded-xl p-3 flex items-center gap-3 flex-wrap">
-              <div className="w-9 h-9 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-sm font-bold text-indigo-300 shrink-0">
+            <div key={u.id} className={`border rounded-xl p-3 flex items-center gap-3 flex-wrap ${u.isBanned ? 'bg-rose-950/20 border-rose-800/40' : 'bg-slate-900 border-slate-800/60'}`}>
+              <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${u.isBanned ? 'bg-rose-500/20 border border-rose-500/30 text-rose-300' : 'bg-indigo-500/20 border border-indigo-500/30 text-indigo-300'}`}>
                 {u.username[0].toUpperCase()}
               </div>
               <div className="flex-1 min-w-0">
@@ -383,14 +474,36 @@ export default function AdminPage() {
                   <span className="font-medium text-slate-200 truncate">{u.username}</span>
                   {u.isAdmin && <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded px-1 py-0.5">ADMIN</span>}
                   {u.isModerator && <span className="text-[10px] font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded px-1 py-0.5">MOD</span>}
+                  {u.isBanned && <span className="text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded px-1 py-0.5">ZBANOWANY</span>}
                 </div>
                 <div className="flex items-center gap-3 mt-0.5 flex-wrap">
                   <p className="text-slate-500 text-xs truncate">{u.email} · {u.gamesPlayed} gier</p>
                   <span className="text-xs text-amber-400 font-semibold tabular-nums">{u.coins?.toLocaleString() ?? 0} 🪙</span>
                   <span className="text-xs text-cyan-400 font-semibold tabular-nums">{u.gems ?? 0} 💎</span>
+                  {u.isBanned && u.banReason && <span className="text-xs text-rose-500 truncate">Powód: {u.banReason}</span>}
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                {u.isBanned && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setUnbanTarget(u)}
+                    className="text-xs border-emerald-700/50 text-emerald-400 hover:text-emerald-300 hover:border-emerald-500/50"
+                  >
+                    <ShieldOff className="h-3 w-3 mr-1" />
+                    Odbanuj
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => { setRenameTarget(u); setRenameValue(u.username) }}
+                  className="text-xs border-slate-700 text-slate-300 hover:text-white hover:border-slate-500"
+                >
+                  <UserPen className="h-3 w-3 mr-1" />
+                  Nick
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"
