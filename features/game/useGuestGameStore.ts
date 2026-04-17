@@ -18,6 +18,7 @@ interface GuestGameStore {
   currentPanorama: GuestPanoramaInfo | null
   phase: GamePhase
   roundStartTime: number | null
+  loadError: string | null
 
   startGame: () => Promise<void>
   submitGuess: (guessedX: number, guessedY: number, guessedFloor: number) => Promise<void>
@@ -35,16 +36,20 @@ const initialState = {
   currentPanorama: null,
   phase: 'idle' as GamePhase,
   roundStartTime: null,
+  loadError: null as string | null,
 }
 
 export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
   ...initialState,
 
   startGame: async () => {
-    set({ phase: 'loading' })
+    set({ phase: 'loading', loadError: null })
     try {
       const res = await fetch('/api/game/guest/start')
-      if (!res.ok) throw new Error('Failed to start game')
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        throw new Error(body.error ?? `HTTP ${res.status}`)
+      }
       const { sessionId, totalRounds, firstPanorama } = await res.json()
       set({
         sessionId,
@@ -55,9 +60,10 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
         totalScore: 0,
         currentRound: 1,
         roundStartTime: Date.now(),
+        loadError: null,
       })
-    } catch {
-      set({ phase: 'idle' })
+    } catch (err) {
+      set({ phase: 'idle', loadError: err instanceof Error ? err.message : 'Błąd serwera' })
     }
   },
 

@@ -43,6 +43,23 @@ export default function GuestGamePage() {
     )
   }
 
+  if (store.loadError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <p className="text-rose-400 font-semibold">Nie można załadować gry</p>
+          <p className="text-slate-500 text-sm">{store.loadError}</p>
+          <Button onClick={() => store.startGame()} className="bg-indigo-600 hover:bg-indigo-500">
+            Spróbuj ponownie
+          </Button>
+          <Link href="/" className="text-slate-500 text-sm hover:text-slate-300">
+            Wróć do strony głównej
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
   if (store.phase === 'loading' || store.phase === 'idle' || !store.currentPanorama) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-950">
@@ -73,7 +90,7 @@ export default function GuestGamePage() {
   }
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-slate-950">
+    <div className="fixed inset-0 overflow-hidden bg-slate-950">
       {/* Panorama — full screen */}
       <div className="absolute inset-0">
         <PanoramaViewer panoramaPath={store.currentPanorama.panoramaPath} className="h-full w-full" />

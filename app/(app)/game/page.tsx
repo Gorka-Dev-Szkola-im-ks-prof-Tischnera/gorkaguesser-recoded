@@ -11,7 +11,7 @@ import SoloSettingsModal from '@/components/SoloSettingsModal'
 import { LeaveWarningModal, useLeaveWarning } from '@/features/game/LeaveWarningModal'
 import type { Floor, Building } from '@/lib/constants'
 import type { GameSettings } from '@/lib/gameSettings'
-import { Map, Loader2, X, Timer } from 'lucide-react'
+import { Map, Loader2, X, Timer, Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useRouter } from 'next/navigation'
 
@@ -23,6 +23,7 @@ export default function GamePage() {
   const [userCoins, setUserCoins] = useState(0)
   const [activeSettings, setActiveSettings] = useState<GameSettings | null>(null)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
+  const [showOriginal, setShowOriginal] = useState(false)
   const router = useRouter()
 
   const isPlaying = store.phase === 'playing' || store.phase === 'round-result'
@@ -128,6 +129,7 @@ export default function GamePage() {
 
   function handleNext() {
     if (store.phase !== 'round-result') return
+    setShowOriginal(false)
     if (store.currentRound >= store.totalRounds) {
       store.finishGame()
     } else {
@@ -147,7 +149,7 @@ export default function GamePage() {
         <PanoramaViewer
           panoramaPath={store.currentPanorama.panoramaPath}
           className="h-full w-full"
-          modifiers={mods}
+          modifiers={hasGuessed && showOriginal ? [] : mods}
           gamemode={activeSettings?.gamemode ?? 'standard'}
         />
       </div>
@@ -167,15 +169,28 @@ export default function GamePage() {
             </div>
           )}
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setShowMap(!showMap)}
-          className="text-white hover:bg-white/20 gap-1.5"
-        >
-          <Map className="h-4 w-4" />
-          <span className="hidden sm:inline">Mapa</span>
-        </Button>
+        <div className="flex items-center gap-1">
+          {hasGuessed && mods.length > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowOriginal((v) => !v)}
+              className="text-white hover:bg-white/20"
+              title={showOriginal ? 'Pokaż z modyfikatorami' : 'Pokaż oryginał'}
+            >
+              {showOriginal ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowMap(!showMap)}
+            className="text-white hover:bg-white/20 gap-1.5"
+          >
+            <Map className="h-4 w-4" />
+            <span className="hidden sm:inline">Mapa</span>
+          </Button>
+        </div>
       </div>
 
       {/* Map panel — desktop: bottom-right overlay; mobile: full overlay */}

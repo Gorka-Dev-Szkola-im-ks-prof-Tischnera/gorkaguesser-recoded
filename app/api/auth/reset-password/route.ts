@@ -8,8 +8,8 @@ export async function POST(req: NextRequest) {
     if (!token || !password) {
       return NextResponse.json({ error: 'Brakujące dane' }, { status: 400 })
     }
-    if (password.length < 6) {
-      return NextResponse.json({ error: 'Hasło musi mieć co najmniej 6 znaków' }, { status: 400 })
+    if (password.length < 8) {
+      return NextResponse.json({ error: 'Hasło musi mieć co najmniej 8 znaków' }, { status: 400 })
     }
 
     const user = await prisma.user.findFirst({
