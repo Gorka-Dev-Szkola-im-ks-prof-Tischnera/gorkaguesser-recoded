@@ -81,8 +81,8 @@ export default function SoloSettingsModal({ userCoins, onStart, onClose }: Props
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-slate-900 border border-slate-700/60 rounded-2xl w-full max-w-lg flex flex-col max-h-[90vh] overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4">
+      <div className="bg-slate-900 border border-slate-700/60 rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg flex flex-col max-h-[92dvh] overflow-hidden shadow-2xl">
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-700/60">
@@ -198,7 +198,7 @@ export default function SoloSettingsModal({ userCoins, onStart, onClose }: Props
         </div>
 
         {/* Sticky footer */}
-        <div className="border-t border-slate-700/60 px-5 py-4 space-y-3">
+        <div className="border-t border-slate-700/60 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3">
           {/* Boosts */}
           {settings.modifiers.length > 0 && (
             <div className="flex items-center gap-3 text-xs">
