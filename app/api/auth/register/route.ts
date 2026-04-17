@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
+import { containsProfanity } from '@/lib/profanity'
 
 const schema = z.object({
   username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/, 'Tylko litery, cyfry i _'),
@@ -18,6 +19,10 @@ export async function POST(request: Request) {
     }
 
     const { username, email, password } = parsed.data
+
+    if (containsProfanity(username)) {
+      return NextResponse.json({ error: 'Niedozwolona nazwa użytkownika' }, { status: 400 })
+    }
 
     const exists = await prisma.user.findFirst({
       where: { OR: [{ username }, { email }] },
