@@ -87,6 +87,29 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
   const dragRef = useRef({ active: false, startX: 0, startY: 0, panX: 0, panY: 0 })
   const movedRef = useRef(false)
 
+  // Fit image inside container, centered
+  const initView = useCallback(() => {
+    const c = containerRef.current
+    const img = imgRef.current
+    if (!c || !img || !img.naturalWidth) return
+    const scale = Math.min(c.clientWidth / img.naturalWidth, c.clientHeight / img.naturalHeight, 1)
+    setPan({ x: (c.clientWidth - img.naturalWidth * scale) / 2, y: (c.clientHeight - img.naturalHeight * scale) / 2 })
+    setZoom(scale)
+  }, [])
+
+  // Re-center when switching floors (if already loaded)
+  useEffect(() => {
+    if (loadedFloors.has(floorKey)) initView()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [floorKey])
+
+  // Jump to correct floor/building when result arrives
+  useEffect(() => {
+    if (!result) return
+    setSelectedBuilding((result.correctBuilding ?? 'WF-1') as Building)
+    setSelectedFloor(result.correctFloor as Floor)
+  }, [result])
+
   const toggleMinimize = () => {
     const next = !minimized
     setMinimized(next)
@@ -182,10 +205,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
     setZoom(newZoom)
   }
 
-  function resetView() {
-    setZoom(1)
-    setPan({ x: 0, y: 0 })
-  }
+  function resetView() { initView() }
 
   // ── Pin screen coords (natural px → screen px relative to container) ───────
 
@@ -280,7 +300,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
                 maxWidth: 'none',
                 transition: 'none',
               }}
-              onLoad={() => setLoadedFloors(s => new Set([...s, floorKey]))}
+              onLoad={() => { setLoadedFloors(s => new Set([...s, floorKey])); initView() }}
               onError={() => setErrorFloors(s => new Set([...s, floorKey]))}
             />
           )}

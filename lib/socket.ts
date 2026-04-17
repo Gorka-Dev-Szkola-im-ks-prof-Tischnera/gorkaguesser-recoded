@@ -209,13 +209,8 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         if (!player) return
         // Block muted players
         if (room!.mutedUsernames.has(player.username)) return
-        // HTML entity encode to prevent XSS — & must be first to avoid double-encoding
-        const safe = text.slice(0, 200)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#x27;')
+        const safe = text.trim().slice(0, 200)
+        if (!safe) return
         io!.to(currentRoomCode).emit('chat_message', { username: player.username, text: safe, timestamp: Date.now() })
       })
 

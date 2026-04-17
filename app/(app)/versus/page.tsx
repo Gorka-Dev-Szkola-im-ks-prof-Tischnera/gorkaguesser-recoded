@@ -350,9 +350,9 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: { results: Podi
   const top3 = sorted.slice(0, 3)
   const PODIUM_ORDER = [top3[1], top3[0], top3[2]]
   const PODIUM_STYLES = [
-    { pt: 'pt-8', medal: '🥈', bg: 'from-slate-500/15', border: 'border-slate-700/40', text: 'text-slate-400' },
-    { pt: 'pt-0', medal: '🥇', bg: 'from-amber-500/20', border: 'border-amber-500/30', text: 'text-amber-400' },
-    { pt: 'pt-14', medal: '🥉', bg: 'from-amber-700/15', border: 'border-amber-700/30', text: 'text-amber-700' },
+    { pt: 'pt-7',  medal: '🥈', bg: 'from-slate-500/15', border: 'border-slate-700/40', text: 'text-slate-400' },
+    { pt: 'pt-14', medal: '🥇', bg: 'from-amber-500/20', border: 'border-amber-500/30', text: 'text-amber-400' },
+    { pt: 'pt-0',  medal: '🥉', bg: 'from-amber-700/15', border: 'border-amber-700/30', text: 'text-amber-700' },
   ]
 
   return (
