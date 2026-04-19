@@ -115,7 +115,7 @@ function PlayerLobbyCard({
     >
       {/* Avatar */}
       <div className="relative">
-        <div className="ring-2 rounded-full" style={{ ringColor: player.ready ? 'rgba(16,185,129,0.5)' : 'rgba(99,102,241,0.3)' }}>
+        <div className="rounded-full" style={{ outline: `2px solid ${player.ready ? 'rgba(16,185,129,0.5)' : 'rgba(99,102,241,0.3)'}`, outlineOffset: '2px' }}>
           <UserAvatar username={player.username} avatarUrl={player.avatarUrl} size={64} />
         </div>
         {/* Status dot */}
