@@ -77,6 +77,19 @@ function generateRoomCode(): string {
   return randomBytes(3).toString('hex').toUpperCase()
 }
 
+// Strip characters that could cause XSS or spoofing, and clamp length
+function sanitizeUsername(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/[<>"'&]/g, '')
+    .trim()
+    .slice(0, 32) || 'Gracz'
+}
+
+// Validate that a guess coordinate is a finite number within map bounds
+function isValidCoord(v: unknown): v is number {
+  return typeof v === 'number' && isFinite(v) && v >= 0 && v <= 5000
+}
+
 function fisherYates<T>(arr: T[]): T[] {
   const a = [...arr]
   for (let i = a.length - 1; i > 0; i--) {
@@ -123,7 +136,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
           code,
           hostSocketId: socket.id,
           mutedUsernames: new Set(),
-          players: new Map([[socket.id, { socketId: socket.id, username: data.username, ready: false, score: 0 }]]),
+          players: new Map([[socket.id, { socketId: socket.id, username: sanitizeUsername(data.username), ready: false, score: 0 }]]),
           status: 'lobby',
           currentRound: 0,
           panoramaIds: selected.map((p) => p.id),
@@ -159,7 +172,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         if (room.status !== 'lobby') return cb(false, 'Gra już trwa')
         if (room.players.size >= 10) return cb(false, 'Pokój pełny')
 
-        room.players.set(socket.id, { socketId: socket.id, username: data.username, ready: false, score: 0 })
+        room.players.set(socket.id, { socketId: socket.id, username: sanitizeUsername(data.username), ready: false, score: 0 })
         currentRoomCode = data.roomCode
         socket.join(data.roomCode)
         // Update DB player count
@@ -191,6 +204,10 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         if (!room || room.status !== 'playing') return
         const player = room.players.get(socket.id)
         if (!player || player.guess) return
+
+        // Server-side bounds: coordinates are natural image pixels (0–5000), floor is 1–5
+        if (!isValidCoord(guessedX) || !isValidCoord(guessedY)) return
+        if (typeof guessedFloor !== 'number' || !Number.isInteger(guessedFloor) || guessedFloor < 1 || guessedFloor > 5) return
 
         player.guess = { x: guessedX, y: guessedY, floor: guessedFloor, submittedAt: Date.now() }
 

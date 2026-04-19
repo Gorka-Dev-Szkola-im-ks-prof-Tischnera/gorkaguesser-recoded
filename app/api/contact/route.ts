@@ -14,6 +14,14 @@ export async function POST(request: Request) {
 
     const userId = session?.user?.id ? parseInt(session.user.id) : null
 
+    // Validate guest email format if provided
+    if (!userId && email?.trim()) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+      if (!emailRegex.test(email.trim())) {
+        return NextResponse.json({ error: 'Nieprawidłowy format adresu e-mail' }, { status: 400 })
+      }
+    }
+
     const thread = await prisma.contactThread.create({
       data: {
         userId,

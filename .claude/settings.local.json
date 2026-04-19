@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git *)",
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(d.get\\('dependencies', {}\\).get\\('next', 'not found'\\)\\)\")",
+      "Bash(npx next *)",
+      "Bash(node -e \"require\\('next/package.json'\\)\")",
+      "Bash(node *)",
+      "Bash(xargs -I {} dirname {})",
+      "Bash(xargs -I {} ls {}/..)",
+      "Bash(where next *)",
+      "Bash(npx tsc *)",
+      "Bash(/c/Users/Admin/website/gorka/gorkaguesser_recoded/node_modules/.bin/tsc --noEmit)",
+      "Bash(xargs grep *)"
+    ]
+  }
+}

@@ -43,14 +43,26 @@ export async function POST() {
     return NextResponse.json({ error: 'Nagroda już odebrana. Wróć za tydzień.' }, { status: 409 })
   }
 
-  await prisma.user.update({
-    where: { id: parseInt(session.user.id) },
+  // Use updateMany with a WHERE guard so concurrent requests cannot both grant the reward
+  const cooldownStart = new Date(Date.now() - COOLDOWN_MS)
+  const result = await prisma.user.updateMany({
+    where: {
+      id: parseInt(session.user.id),
+      OR: [
+        { lastWeeklyClaimedAt: null },
+        { lastWeeklyClaimedAt: { lt: cooldownStart } },
+      ],
+    },
     data: {
       coins: { increment: WEEKLY_COINS },
       gems: { increment: WEEKLY_GEMS },
       lastWeeklyClaimedAt: new Date(),
     },
   })
+
+  if (result.count === 0) {
+    return NextResponse.json({ error: 'Nagroda już odebrana. Wróć za tydzień.' }, { status: 409 })
+  }
 
   return NextResponse.json({ coinsAwarded: WEEKLY_COINS, gemsAwarded: WEEKLY_GEMS })
 }

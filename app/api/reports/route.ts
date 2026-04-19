@@ -54,6 +54,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Nie możesz zgłosić siebie' }, { status: 400 })
   }
 
+  const reportedUser = await prisma.user.findUnique({ where: { id: reportedId }, select: { id: true } })
+  if (!reportedUser) {
+    return NextResponse.json({ error: 'Użytkownik nie istnieje' }, { status: 404 })
+  }
+
   const existing = await prisma.report.findFirst({
     where: { reporterId, reportedId, status: 'pending' },
   })
