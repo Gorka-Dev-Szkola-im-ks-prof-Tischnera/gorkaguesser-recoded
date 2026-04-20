@@ -887,7 +887,7 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: {
               Twoje nagrody
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-0 divide-x" style={{ divideColor: 'rgba(99,102,241,0.15)' }}>
+          <div className="grid grid-cols-3 gap-0 divide-x divide-indigo-900/40">
             <div className="flex flex-col items-center py-3 px-2">
               <Coins className="h-4 w-4 text-amber-400 mb-1" />
               <span className="text-lg font-black text-amber-300">+{myEntry.coinsEarned}</span>
