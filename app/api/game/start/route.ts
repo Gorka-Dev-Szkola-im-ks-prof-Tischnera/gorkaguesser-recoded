@@ -3,7 +3,6 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { ROUNDS_PER_GAME } from '@/lib/constants'
-import { calcModifierCost } from '@/lib/gameSettings'
 
 const VALID_MODIFIERS = ['pixelated','grayscale','fog_of_war','cropped_view','zoomed_in','mirror','inverted'] as const
 
@@ -37,22 +36,9 @@ export async function POST(request: Request) {
     const { mode, rounds, gamemode, modifiers } = parsed.data
     const userId = parseInt(session.user.id)
 
-    // Deduct modifier coin cost upfront
-    const coinCost = calcModifierCost(modifiers as any[], rounds)
-    if (coinCost > 0) {
-      const user = await prisma.user.findUnique({ where: { id: userId }, select: { coins: true } })
-      if (!user || user.coins < coinCost) {
-        return NextResponse.json({ error: 'Za mało monet' }, { status: 402 })
-      }
-      await prisma.user.update({ where: { id: userId }, data: { coins: { decrement: coinCost } } })
-    }
-
     const panoramas = (await prisma.panorama.findMany({ where: { isActive: true } }))
       .filter(p => !(p.x === 0 && p.y === 0))
     if (panoramas.length === 0) {
-      if (coinCost > 0) {
-        await prisma.user.update({ where: { id: userId }, data: { coins: { increment: coinCost } } })
-      }
       return NextResponse.json({ error: 'Brak dostępnych panoram' }, { status: 422 })
     }
 
@@ -75,7 +61,6 @@ export async function POST(request: Request) {
     return NextResponse.json({
       sessionId: gameSession.id,
       totalRounds: selected.length,
-      coinCostDeducted: coinCost,
       firstPanorama: {
         id: selected[0].id,
         panoramaPath: selected[0].panoramaPath,

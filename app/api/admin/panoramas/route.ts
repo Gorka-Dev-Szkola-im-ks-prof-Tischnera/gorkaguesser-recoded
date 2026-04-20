@@ -6,13 +6,17 @@ import { uploadPanorama } from '@/lib/r2'
 
 async function requireAdminOrMod() {
   const session = await auth()
-  if (!session?.user.isAdmin && !session?.user.isModerator) return null
+  if (!session?.user?.id) return null
+  const user = await prisma.user.findUnique({ where: { id: parseInt(session.user.id) }, select: { isAdmin: true, isModerator: true } })
+  if (!user?.isAdmin && !user?.isModerator) return null
   return session
 }
 
 async function requireAdmin() {
   const session = await auth()
-  if (!session?.user.isAdmin) return null
+  if (!session?.user?.id) return null
+  const user = await prisma.user.findUnique({ where: { id: parseInt(session.user.id) }, select: { isAdmin: true } })
+  if (!user?.isAdmin) return null
   return session
 }
 
@@ -29,7 +33,7 @@ export async function GET() {
 
 const createSchema = z.object({
   name: z.string().min(1).max(100),
-  floor: z.number().int().min(1).max(4),
+  floor: z.number().int().min(1).max(5),
   x: z.number().finite(),
   y: z.number().finite(),
 })

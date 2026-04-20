@@ -21,7 +21,10 @@
       "Bash(dir \"D:/GitHub/gorkaguesser-recoded/node_modules/\")",
       "Bash(grep -v \"^$\")",
       "Bash(node_modules/.bin/tsc --noEmit)",
-      "Bash(npm run *)"
+      "Bash(npm run *)",
+      "Bash(grep -E \"\\\\.\\(ts|tsx\\)$\")",
+      "Bash(grep -n \"Stwórz pokój\\\\|Stwórz$\" /d/GitHub/gorkaguesser-recoded/app/\\\\\\(app\\\\\\)/versus/page.tsx)",
+      "Bash(dir \"D:\\\\\\\\GitHub\\\\\\\\gorkaguesser-recoded\\\\\\\\node_modules\\\\\\\\.bin\")"
     ]
   }
 }

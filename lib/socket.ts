@@ -5,6 +5,25 @@ import { prisma } from './prisma'
 import { calculateRoundScore, coinsFromScore, xpFromCoins } from './scoreUtils'
 import { handleLevelUp } from './levelUtils'
 import { ROUNDS_PER_GAME } from './constants'
+import { calcXpBoost, calcCoinsBoost, calcGemsBoost, MODIFIERS, type ModifierKey } from './gameSettings'
+
+// ── Constants ──────────────────────────────────────────────────────────────────
+
+const VALID_GAMEMODES = ['standard', 'health_loss', 'best_score'] as const
+const VALID_MODIFIERS = new Set(Object.keys(MODIFIERS))
+
+function sanitizeChat(raw: unknown): string {
+  return String(raw ?? '').replace(/[<>&"'`]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c] ?? c)).trim().slice(0, 200)
+}
+
+function sanitizeGamemode(raw: unknown): RoomSettings['gamemode'] {
+  return (VALID_GAMEMODES as readonly string[]).includes(String(raw)) ? raw as RoomSettings['gamemode'] : 'standard'
+}
+
+function sanitizeModifiers(raw: unknown): ModifierKey[] {
+  if (!Array.isArray(raw)) return []
+  return (raw as unknown[]).filter((m): m is ModifierKey => typeof m === 'string' && VALID_MODIFIERS.has(m))
+}
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -16,16 +35,19 @@ interface ServerToClientEvents {
     totalRounds: number
     gamemode: string
     timePerRound: number
+    modifiers: ModifierKey[]
   }) => void
-  round_results: (results: PlayerRoundResult[]) => void
+  round_results: (data: { results: PlayerRoundResult[]; panorama: { floor: number; x: number; y: number } }) => void
   game_finished: (results: PlayerFinalResult[]) => void
   chat_message: (msg: { username: string; text: string; timestamp: number }) => void
   error: (msg: string) => void
   kicked: () => void
+  you_were_muted: () => void
   player_muted: (username: string) => void
   player_eliminated: (username: string) => void
   lobby_countdown: (data: { endsAt: number }) => void
   lobby_countdown_cancelled: () => void
+  settings_suggestion: (data: { fromUsername: string; settings: Partial<Pick<RoomSettings, 'gamemode' | 'rounds' | 'timePerRound' | 'modifiers'>> }) => void
   'quickMatch:queueCount': (count: number) => void
   'quickMatch:found': (data: { roomCode: string }) => void
 }
@@ -40,6 +62,7 @@ interface ClientToServerEvents {
       gamemode?: string
       rounds?: number
       timePerRound?: number
+      modifiers?: string[]
     },
     cb: (roomCode: string) => void
   ) => void
@@ -50,6 +73,8 @@ interface ClientToServerEvents {
   leave_room: () => void
   kick_player: (targetUsername: string) => void
   mute_player: (targetUsername: string) => void
+  change_settings: (data: Partial<Omit<RoomSettings, 'modifiers'>> & { modifiers?: ModifierKey[] }) => void
+  suggest_settings: (data: { gamemode?: string; rounds?: number; timePerRound?: number; modifiers?: string[] }) => void
   'quickMatch:join': (data: { username: string }) => void
   'quickMatch:cancel': () => void
 }
@@ -74,6 +99,7 @@ interface RoomSettings {
   maxPlayers: number
   rounds: number
   timePerRound: number
+  modifiers: ModifierKey[]
 }
 
 interface RoomData {
@@ -109,6 +135,9 @@ interface PlayerRoundResult {
   totalScore: number
   hp: number
   eliminated: boolean
+  guessX?: number
+  guessY?: number
+  guessFloor?: number
 }
 
 interface PlayerFinalResult {
@@ -166,12 +195,13 @@ function xpMultiplierForPlayers(playerCount: number): number {
   return 1 + Math.max(0, playerCount - 1) * 0.1
 }
 
-function gemsFromScore(totalScore: number, gamemode: string, timePerRound: number): number {
+function gemsFromScore(totalScore: number, settings: RoomSettings): number {
   let base = Math.floor(totalScore / 500)
-  if (gamemode === 'health_loss' || gamemode === 'best_score') base = Math.ceil(base * 1.5)
-  if (timePerRound > 0 && timePerRound <= 30) base = Math.ceil(base * 1.5)
-  else if (timePerRound > 0 && timePerRound <= 60) base = Math.ceil(base * 1.2)
-  return Math.max(0, base)
+  if (settings.gamemode === 'health_loss' || settings.gamemode === 'best_score') base = Math.ceil(base * 1.5)
+  if (settings.timePerRound > 0 && settings.timePerRound <= 30) base = Math.ceil(base * 1.5)
+  else if (settings.timePerRound > 0 && settings.timePerRound <= 60) base = Math.ceil(base * 1.2)
+  const gemsMult = 1 + calcGemsBoost(settings.modifiers)
+  return Math.max(0, Math.ceil(base * gemsMult))
 }
 
 // ── Socket.IO ─────────────────────────────────────────────────────────────────
@@ -204,10 +234,11 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       const code = generateRoomCode()
 
       const settings: RoomSettings = {
-        gamemode: (data.gamemode as RoomSettings['gamemode']) ?? 'standard',
+        gamemode: sanitizeGamemode(data.gamemode),
         maxPlayers: Math.min(Math.max(2, data.maxPlayers ?? 4), 16),
         rounds: totalRounds,
         timePerRound: Math.max(0, data.timePerRound ?? 60),
+        modifiers: sanitizeModifiers(data.modifiers),
       }
 
       rooms.set(code, {
@@ -367,7 +398,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       if (socket.data.chatTimestamps.length >= 3) return
       socket.data.chatTimestamps.push(now)
 
-      const safe = text.trim().slice(0, 200)
+      const safe = sanitizeChat(text)
       if (!safe) return
       io!.to(code).emit('chat_message', { username: player.username, text: safe, timestamp: now })
     })
@@ -409,7 +440,67 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       const room = rooms.get(code)
       if (!room || room.hostSocketId !== socket.id) return
       room.mutedUsernames.add(targetUsername)
+      // Notify the muted player directly so they can show an indicator
+      const mutedEntry = Array.from(room.players.values()).find((p) => p.username === targetUsername)
+      const mutedSocket = mutedEntry ? io!.sockets.sockets.get(mutedEntry.socketId) : null
+      mutedSocket?.emit('you_were_muted')
       io!.to(code).emit('player_muted', targetUsername)
+    })
+
+    // ── Change Settings (host only, lobby only) ───────────────────────────────
+
+    socket.on('change_settings', async (data) => {
+      const code = socket.data.roomCode
+      if (!code) return
+      const room = rooms.get(code)
+      if (!room || room.status !== 'lobby' || room.hostSocketId !== socket.id) return
+
+      if (data.gamemode) room.settings.gamemode = sanitizeGamemode(data.gamemode)
+      if (data.maxPlayers) room.settings.maxPlayers = Math.min(Math.max(2, data.maxPlayers), 16)
+      if (data.timePerRound !== undefined) room.settings.timePerRound = Math.max(0, data.timePerRound)
+      if (data.modifiers) room.settings.modifiers = sanitizeModifiers(data.modifiers)
+
+      // Re-pick panoramas if round count changed
+      if (data.rounds !== undefined) {
+        const newRounds = Math.min(Math.max(1, data.rounds), 20)
+        room.settings.rounds = newRounds
+        try {
+          const panos = await prisma.panorama.findMany({ where: { isActive: true } })
+          room.panoramaIds = fisherYates(panos).slice(0, newRounds).map((p) => p.id)
+        } catch {}
+      }
+
+      // Reset ready states when host changes settings
+      room.players.forEach((p) => { p.ready = false })
+      const hadCountdown = !!room.countdownTimer
+      if (room.countdownTimer) { clearTimeout(room.countdownTimer); room.countdownTimer = undefined; room.countdownEndsAt = undefined }
+
+      io!.to(code).emit('room_updated', getRoomState(room))
+      if (hadCountdown) io!.to(code).emit('lobby_countdown_cancelled')
+    })
+
+    // ── Suggest Settings (non-host → host) ───────────────────────────────────
+
+    socket.on('suggest_settings', (data) => {
+      const code = socket.data.roomCode
+      if (!code) return
+      const room = rooms.get(code)
+      if (!room || room.status !== 'lobby') return
+      const player = room.players.get(socket.id)
+      if (!player || room.hostSocketId === socket.id) return // host doesn't suggest to themselves
+
+      const suggestion: Parameters<ServerToClientEvents['settings_suggestion']>[0] = {
+        fromUsername: player.username,
+        settings: {
+          ...(data.gamemode ? { gamemode: sanitizeGamemode(data.gamemode) } : {}),
+          ...(data.rounds !== undefined ? { rounds: Math.min(Math.max(1, data.rounds), 20) } : {}),
+          ...(data.timePerRound !== undefined ? { timePerRound: Math.max(0, data.timePerRound) } : {}),
+          ...(data.modifiers ? { modifiers: sanitizeModifiers(data.modifiers) } : {}),
+        },
+      }
+
+      const hostSocket = io!.sockets.sockets.get(room.hostSocketId)
+      hostSocket?.emit('settings_suggestion', suggestion)
     })
 
     // ── Quick Match ───────────────────────────────────────────────────────────
@@ -429,7 +520,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         const code = generateRoomCode()
         const panoramas = await prisma.panorama.findMany({ where: { isActive: true } })
         const selected = fisherYates(panoramas).slice(0, 5)
-        const settings: RoomSettings = { gamemode: 'standard', maxPlayers: 2, rounds: 5, timePerRound: 60 }
+        const settings: RoomSettings = { gamemode: 'standard', maxPlayers: 2, rounds: 5, timePerRound: 60, modifiers: [] }
 
         rooms.set(code, {
           code,
@@ -498,12 +589,21 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
 
 // ── Round Management ───────────────────────────────────────────────────────────
 
-function startRound(room: RoomData, code: string) {
+async function startRound(room: RoomData, code: string) {
   room.currentRound++
   room.status = 'playing'
   prisma.room.update({ where: { code }, data: { status: 'playing' } }).catch(() => {})
 
   room.players.forEach((p) => { p.guess = undefined })
+
+  const isEliminationMode = room.settings.gamemode === 'health_loss' || room.settings.gamemode === 'best_score'
+
+  // For elimination modes that ran out of pre-selected panoramas, pick a new random one
+  if (room.currentRound > room.panoramaIds.length && isEliminationMode) {
+    const all = await prisma.panorama.findMany({ where: { isActive: true } })
+    const pano = all[Math.floor(Math.random() * all.length)]
+    if (pano) room.panoramaIds.push(pano.id)
+  }
 
   const panoramaId = room.panoramaIds[room.currentRound - 1]
   prisma.panorama.findUnique({ where: { id: panoramaId } }).then((panorama) => {
@@ -511,9 +611,10 @@ function startRound(room: RoomData, code: string) {
     io!.to(code).emit('game_started', {
       panorama: { id: panorama.id, panoramaPath: panorama.panoramaPath },
       roundNumber: room.currentRound,
-      totalRounds: room.panoramaIds.length,
+      totalRounds: isEliminationMode ? 0 : room.panoramaIds.length,
       gamemode: room.settings.gamemode,
       timePerRound: room.settings.timePerRound,
+      modifiers: room.settings.modifiers,
     })
   })
 
@@ -567,6 +668,7 @@ async function resolveRound(room: RoomData, code: string) {
     results.push({
       username: player.username, score, distance, wrongFloor,
       totalScore: player.score, hp: player.hp, eliminated: player.eliminated,
+      guessX: player.guess?.x, guessY: player.guess?.y, guessFloor: player.guess?.floor,
     })
   })
 
@@ -592,11 +694,15 @@ async function resolveRound(room: RoomData, code: string) {
     }
   })
 
-  io!.to(code).emit('round_results', results)
+  io!.to(code).emit('round_results', {
+    results,
+    panorama: { floor: panorama.floor, x: panorama.x, y: panorama.y },
+  })
   room.status = 'results'
 
   const stillActive = Array.from(room.players.values()).filter((p) => !p.eliminated)
-  const gameOver = room.currentRound >= room.panoramaIds.length || stillActive.length <= 1
+  const isEliminationMode = room.settings.gamemode === 'health_loss' || room.settings.gamemode === 'best_score'
+  const gameOver = stillActive.length <= 1 || (!isEliminationMode && room.currentRound >= room.panoramaIds.length)
 
   if (gameOver) {
     await finishGame(room, code)
@@ -607,18 +713,19 @@ async function resolveRound(room: RoomData, code: string) {
 
 async function finishGame(room: RoomData, code: string) {
   const playerCount = room.players.size
-  const multiplier = xpMultiplierForPlayers(playerCount)
+  const xpMult = xpMultiplierForPlayers(playerCount) * (1 + calcXpBoost(room.settings.modifiers))
+  const coinsMult = 1 + calcCoinsBoost(room.settings.modifiers)
   const sorted = Array.from(room.players.values()).sort((a, b) => b.score - a.score)
 
   const final: PlayerFinalResult[] = sorted.map((p, i) => {
-    const coins = coinsFromScore(p.score)
-    const xpEarned = Math.round(xpFromCoins(coins) * multiplier)
-    const gemsEarned = gemsFromScore(p.score, room.settings.gamemode, room.settings.timePerRound)
-    return { username: p.username, totalScore: p.score, coinsEarned: coins, gemsEarned, xpEarned, rank: i + 1 }
+    const baseCoins = coinsFromScore(p.score)
+    const coinsEarned = Math.round(baseCoins * coinsMult)
+    const xpEarned = Math.round(xpFromCoins(baseCoins) * xpMult)
+    const gemsEarned = gemsFromScore(p.score, room.settings)
+    return { username: p.username, totalScore: p.score, coinsEarned, gemsEarned, xpEarned, rank: i + 1 }
   })
 
   io!.to(code).emit('game_finished', final)
-  prisma.room.update({ where: { code }, data: { status: 'finished' } }).catch(() => {})
 
   // Award economy to authenticated users
   for (const entry of final) {
@@ -643,10 +750,24 @@ async function finishGame(room: RoomData, code: string) {
     } catch {}
   }
 
-  setTimeout(() => {
-    rooms.delete(code)
-    prisma.room.deleteMany({ where: { code, status: 'finished' } }).catch(() => {})
-  }, 60_000)
+  // Reset room to lobby for play-again — players can start another game without re-joining
+  room.players.forEach((p) => {
+    p.ready = false
+    p.score = 0
+    p.hp = 2000
+    p.eliminated = false
+    p.guess = undefined
+  })
+  room.currentRound = 0
+  room.status = 'lobby'
+
+  try {
+    const panos = await prisma.panorama.findMany({ where: { isActive: true } })
+    room.panoramaIds = fisherYates(panos).slice(0, room.settings.rounds).map((p) => p.id)
+  } catch {}
+
+  prisma.room.update({ where: { code }, data: { status: 'waiting', currentPlayers: room.players.size } }).catch(() => {})
+  io!.to(code).emit('room_updated', getRoomState(room))
 }
 
 // ── Player Cleanup ─────────────────────────────────────────────────────────────

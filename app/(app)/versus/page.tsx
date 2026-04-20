@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { useSession } from 'next-auth/react'
 import { useSearchParams } from 'next/navigation'
@@ -12,10 +12,22 @@ import {
   Lock, Globe, ArrowLeft, Crown, MessageSquare,
   RefreshCw, Hash, AlertCircle, VolumeX, Clock, Plus, Zap,
   LogOut, MoreVertical, Target, Heart, Trophy, Gem, Coins,
-  Star, ShieldAlert, UserX, Gift,
+  Star, ShieldAlert, UserX, Gift, Settings,
+  Grid2x2, Contrast, CloudFog, Crop, ZoomIn, FlipHorizontal, SunMoon,
 } from 'lucide-react'
 import Link from 'next/link'
 import { UserAvatar } from '@/components/UserAvatar'
+import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
+
+const MODIFIER_ICONS: Record<string, React.ReactNode> = {
+  Grid2x2:        <Grid2x2 className="h-3.5 w-3.5" />,
+  Contrast:       <Contrast className="h-3.5 w-3.5" />,
+  CloudFog:       <CloudFog className="h-3.5 w-3.5" />,
+  Crop:           <Crop className="h-3.5 w-3.5" />,
+  ZoomIn:         <ZoomIn className="h-3.5 w-3.5" />,
+  FlipHorizontal: <FlipHorizontal className="h-3.5 w-3.5" />,
+  SunMoon:        <SunMoon className="h-3.5 w-3.5" />,
+}
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -34,6 +46,7 @@ interface RoomSettings {
   maxPlayers: number
   rounds: number
   timePerRound: number
+  modifiers: ModifierKey[]
 }
 
 interface RoomState {
@@ -55,6 +68,9 @@ interface PlayerRoundResult {
   totalScore: number
   hp: number
   eliminated: boolean
+  guessX?: number
+  guessY?: number
+  guessFloor?: number
 }
 
 interface PodiumEntry {
@@ -87,6 +103,152 @@ function formatTime(s: number) {
   const m = Math.floor(s / 60)
   const sec = s % 60
   return m > 0 ? `${m}:${sec.toString().padStart(2, '0')}` : `${sec}s`
+}
+
+// ── Post-round read-only map with all guess pins ──────────────────────────────
+
+const PLAYER_COLORS = ['#e11d48', '#3b82f6', '#f59e0b', '#10b981', '#a855f7', '#06b6d4', '#f97316', '#84cc16']
+
+function RoundResultsMap({
+  results,
+  panorama,
+}: {
+  results: PlayerRoundResult[]
+  panorama: { floor: number; x: number; y: number }
+}) {
+  const containerRef = React.useRef<HTMLDivElement>(null)
+  const imgRef = React.useRef<HTMLImageElement>(null)
+  const [activeFloor, setActiveFloor] = React.useState<Floor>(panorama.floor as Floor)
+  const [zoom, setZoom] = React.useState(1)
+  const [pan, setPan] = React.useState({ x: 0, y: 0 })
+
+  const initView = React.useCallback(() => {
+    const c = containerRef.current
+    const img = imgRef.current
+    if (!c || !img || !img.naturalWidth) return
+    const scale = Math.min(c.clientWidth / img.naturalWidth, c.clientHeight / img.naturalHeight, 1)
+    setPan({ x: (c.clientWidth - img.naturalWidth * scale) / 2, y: (c.clientHeight - img.naturalHeight * scale) / 2 })
+    setZoom(scale)
+  }, [])
+
+  const dragRef = React.useRef({ active: false, startX: 0, startY: 0, panX: 0, panY: 0 })
+  const movedRef = React.useRef(false)
+
+  function toScreen(nx: number, ny: number) {
+    return { x: nx * zoom + pan.x, y: ny * zoom + pan.y }
+  }
+
+  const imgSrc = `/maps/gg_floor_${activeFloor}.png`
+  const correctScreen = toScreen(panorama.x, panorama.y)
+
+  const guessesOnFloor = results.filter((r) => r.guessFloor === activeFloor && r.guessX !== undefined && r.guessY !== undefined)
+
+  return (
+    <div className="w-full rounded-2xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+      {/* Floor tabs */}
+      <div className="flex border-b border-slate-700/60">
+        {[1, 2, 3, 4, 5].map((f) => (
+          <button
+            key={f}
+            onClick={() => setActiveFloor(f as Floor)}
+            className={`flex-1 py-2 text-xs font-semibold transition-colors ${activeFloor === f ? 'bg-indigo-600/30 text-indigo-300' : 'text-slate-500 hover:text-slate-300'}`}
+          >
+            P{f}
+            {f === panorama.floor && <span className="ml-1 text-[9px] text-indigo-400">★</span>}
+          </button>
+        ))}
+      </div>
+
+      {/* Map */}
+      <div
+        ref={containerRef}
+        className="relative overflow-hidden"
+        style={{ height: 220 }}
+        onPointerDown={(e) => {
+          dragRef.current = { active: true, startX: e.clientX, startY: e.clientY, panX: pan.x, panY: pan.y }
+          movedRef.current = false
+          ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          if (!dragRef.current.active) return
+          const dx = e.clientX - dragRef.current.startX
+          const dy = e.clientY - dragRef.current.startY
+          if (!movedRef.current && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) movedRef.current = true
+          if (movedRef.current) setPan({ x: dragRef.current.panX + dx, y: dragRef.current.panY + dy })
+        }}
+        onPointerUp={() => { dragRef.current.active = false }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          ref={imgRef}
+          key={activeFloor}
+          src={imgSrc}
+          alt={`Piętro ${activeFloor}`}
+          draggable={false}
+          className="absolute top-0 left-0 pointer-events-none"
+          style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: '0 0', imageRendering: 'crisp-edges', maxWidth: 'none' }}
+          onLoad={initView}
+        />
+
+        {/* SVG lines from each guess to correct location */}
+        {activeFloor === panorama.floor && (
+          <svg className="absolute inset-0 pointer-events-none" width="100%" height="100%" style={{ zIndex: 10 }}>
+            {guessesOnFloor.map((r, i) => {
+              const gs = toScreen(r.guessX!, r.guessY!)
+              return (
+                <line key={r.username}
+                  x1={gs.x} y1={gs.y} x2={correctScreen.x} y2={correctScreen.y}
+                  stroke={PLAYER_COLORS[i % PLAYER_COLORS.length]} strokeWidth="1.5" strokeDasharray="5,3" opacity="0.6"
+                />
+              )
+            })}
+          </svg>
+        )}
+
+        {/* Correct location pin */}
+        {activeFloor === panorama.floor && (
+          <div className="absolute pointer-events-none" style={{ left: correctScreen.x, top: correctScreen.y, transform: 'translate(-50%, -100%)', zIndex: 22 }}>
+            <svg width="22" height="30" viewBox="0 0 28 38" fill="none" style={{ filter: 'drop-shadow(0 2px 6px rgba(99,102,241,0.7))' }}>
+              <path d="M14 0C6.268 0 0 6.268 0 14c0 9.625 12.6 22.75 13.15 23.325a1.2 1.2 0 001.7 0C15.4 36.75 28 23.625 28 14 28 6.268 21.732 0 14 0z" fill="#6366f1" />
+              <path d="M9 14l3.5 3.5L19 10" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+        )}
+
+        {/* Player guess pins */}
+        {guessesOnFloor.map((r, i) => {
+          const gs = toScreen(r.guessX!, r.guessY!)
+          const color = PLAYER_COLORS[i % PLAYER_COLORS.length]
+          return (
+            <div key={r.username} className="absolute pointer-events-none" style={{ left: gs.x, top: gs.y, transform: 'translate(-50%, -100%)', zIndex: 20 }}>
+              <svg width="18" height="24" viewBox="0 0 28 38" fill="none" style={{ filter: `drop-shadow(0 2px 4px ${color}80)` }}>
+                <path d="M14 0C6.268 0 0 6.268 0 14c0 9.625 12.6 22.75 13.15 23.325a1.2 1.2 0 001.7 0C15.4 36.75 28 23.625 28 14 28 6.268 21.732 0 14 0z" fill={color} />
+                <circle cx="14" cy="14" r="5" fill="white" opacity="0.9" />
+              </svg>
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-full mb-0.5 whitespace-nowrap text-[9px] font-bold px-1 py-0.5 rounded"
+                style={{ background: color, color: 'white' }}>
+                {r.username}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Legend */}
+      <div className="px-3 py-2 border-t border-slate-700/40 flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-1.5 text-xs text-slate-400">
+          <svg width="10" height="14" viewBox="0 0 28 38" fill="none"><path d="M14 0C6.268 0 0 6.268 0 14c0 9.625 12.6 22.75 13.15 23.325a1.2 1.2 0 001.7 0C15.4 36.75 28 23.625 28 14 28 6.268 21.732 0 14 0z" fill="#6366f1" /></svg>
+          Odpowiedź
+        </div>
+        {results.filter((r) => r.guessX !== undefined).map((r, i) => (
+          <div key={r.username} className="flex items-center gap-1.5 text-xs text-slate-400">
+            <svg width="10" height="14" viewBox="0 0 28 38" fill="none"><path d="M14 0C6.268 0 0 6.268 0 14c0 9.625 12.6 22.75 13.15 23.325a1.2 1.2 0 001.7 0C15.4 36.75 28 23.625 28 14 28 6.268 21.732 0 14 0z" fill={PLAYER_COLORS[i % PLAYER_COLORS.length]} /></svg>
+            {r.username}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 // ── Decorative Background ─────────────────────────────────────────────────────
@@ -471,16 +633,23 @@ function RoomCard({ room, onJoin }: { room: RoomInfo; onJoin: (code: string) => 
 
 interface CreateRoomModalProps {
   onClose: () => void
-  onCreate: (opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; rounds: number; timePerRound: number }) => void
+  onCreate: (opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; rounds: number; timePerRound: number; modifiers: ModifierKey[] }) => void
+  submitLabel?: string
+  title?: string
 }
 
-function CreateRoomModal({ onClose, onCreate }: CreateRoomModalProps) {
+function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', title = 'Stwórz pokój' }: CreateRoomModalProps) {
   const [name, setName] = useState('')
   const [maxPlayers, setMaxPlayers] = useState(4)
   const [isPrivate, setIsPrivate] = useState(false)
   const [gamemode, setGamemode] = useState<keyof typeof GAMEMODE_META>('standard')
   const [rounds, setRounds] = useState(5)
   const [time, setTime] = useState(60)
+  const [modifiers, setModifiers] = useState<ModifierKey[]>([])
+
+  function toggleModifier(key: ModifierKey) {
+    setModifiers((prev) => prev.includes(key) ? prev.filter((m) => m !== key) : [...prev, key])
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
@@ -490,7 +659,7 @@ function CreateRoomModal({ onClose, onCreate }: CreateRoomModalProps) {
         style={{ background: '#0f0f1a', border: '1px solid rgba(255,255,255,0.08)' }}
       >
         <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-          <h2 className="font-bold text-lg text-slate-100">Stwórz pokój</h2>
+          <h2 className="font-bold text-lg text-slate-100">{title}</h2>
           <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center">
             <X className="h-4 w-4" />
           </button>
@@ -568,6 +737,35 @@ function CreateRoomModal({ onClose, onCreate }: CreateRoomModalProps) {
             <p className="text-xs text-slate-600 mt-1.5 text-center">{GAMEMODE_META[gamemode].desc}</p>
           </div>
 
+          {/* Modifiers */}
+          <div>
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 block">Modyfikatory</label>
+            <div className="grid grid-cols-2 gap-2">
+              {(Object.entries(MODIFIERS) as [ModifierKey, typeof MODIFIERS[ModifierKey]][]).map(([key, conf]) => {
+                const active = modifiers.includes(key)
+                return (
+                  <button
+                    key={key}
+                    onClick={() => toggleModifier(key)}
+                    className="flex flex-col gap-1 p-2.5 rounded-xl text-left transition-all"
+                    style={{
+                      background: active ? 'rgba(99,102,241,0.15)' : 'rgba(255,255,255,0.04)',
+                      border: active ? '1px solid rgba(99,102,241,0.5)' : '1px solid rgba(255,255,255,0.07)',
+                    }}
+                  >
+                    <div className="flex items-center gap-1.5" style={{ color: active ? '#818cf8' : '#94a3b8' }}>
+                      {MODIFIER_ICONS[conf.icon]}
+                      <span className="text-xs font-semibold">{conf.label}</span>
+                    </div>
+                    <span className="text-[10px]" style={{ color: active ? '#6366f1' : '#475569' }}>
+                      +{Math.round(conf.xpBoost * 100)}% XP · +{Math.round(conf.gemsBoost * 100)}% 💎
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
           {/* Private toggle */}
           <label className="flex items-center gap-3 cursor-pointer">
             <div
@@ -585,10 +783,10 @@ function CreateRoomModal({ onClose, onCreate }: CreateRoomModalProps) {
         </div>
         <div className="px-5 pb-5">
           <button
-            onClick={() => onCreate({ name: name || 'Pokój', maxPlayers, isPrivate, gamemode, rounds, timePerRound: time })}
+            onClick={() => onCreate({ name: name || 'Pokój', maxPlayers, isPrivate, gamemode, rounds, timePerRound: time, modifiers })}
             className="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm transition-colors min-h-[44px]"
           >
-            Stwórz pokój
+            {submitLabel}
           </button>
         </div>
       </div>
@@ -993,6 +1191,7 @@ export default function VersusPage() {
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const [roundResults, setRoundResults] = useState<PlayerRoundResult[]>([])
+  const [roundPanorama, setRoundPanorama] = useState<{ floor: number; x: number; y: number } | null>(null)
   const [finalResults, setFinalResults] = useState<PodiumEntry[]>([])
   const [chat, setChat] = useState<ChatMsg[]>([])
   const [showMap, setShowMap] = useState(false)
@@ -1009,6 +1208,10 @@ export default function VersusPage() {
   const [openMenuFor, setOpenMenuFor] = useState<string | null>(null)
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false)
   const [lobbyCountdownEndsAt, setLobbyCountdownEndsAt] = useState<number | null>(null)
+  const [showSettingsModal, setShowSettingsModal] = useState(false)
+  const [activeModifiers, setActiveModifiers] = useState<ModifierKey[]>([])
+  const [isMutedByHost, setIsMutedByHost] = useState(false)
+  const [settingsSuggestion, setSettingsSuggestion] = useState<{ fromUsername: string; settings: Partial<Pick<RoomSettings, 'gamemode' | 'rounds' | 'timePerRound' | 'modifiers'>> } | null>(null)
   const roomCodeInputRef = useRef<HTMLInputElement>(null)
 
   const username = session?.user?.name ?? 'Gracz'
@@ -1079,12 +1282,13 @@ export default function VersusPage() {
       if (r.countdownEndsAt) setLobbyCountdownEndsAt(r.countdownEndsAt)
     })
 
-    socket.on('game_started', ({ panorama, roundNumber: rn, totalRounds: tr, gamemode: gm, timePerRound: tpr }) => {
+    socket.on('game_started', ({ panorama, roundNumber: rn, totalRounds: tr, gamemode: gm, timePerRound: tpr, modifiers: mods }) => {
       setCurrentPanorama(panorama)
       setRoundNumber(rn)
       setTotalRounds(tr)
       setGamemode(gm)
       setTimePerRound(tpr)
+      setActiveModifiers(mods ?? [])
       setPhase('playing')
       setHasGuessed(false)
       setShowMap(false)
@@ -1092,8 +1296,9 @@ export default function VersusPage() {
       setLobbyCountdownEndsAt(null)
     })
 
-    socket.on('round_results', (results) => {
+    socket.on('round_results', ({ results, panorama }) => {
       setRoundResults(results)
+      setRoundPanorama(panorama)
       setPhase('round-results')
     })
 
@@ -1121,6 +1326,8 @@ export default function VersusPage() {
       setChat((c) => [...c, { username: 'System', text: `${u} został wyeliminowany!`, timestamp: Date.now(), isSystem: true }])
     })
 
+    socket.on('you_were_muted', () => setIsMutedByHost(true))
+    socket.on('settings_suggestion', (data) => setSettingsSuggestion(data))
     socket.on('lobby_countdown', ({ endsAt }) => setLobbyCountdownEndsAt(endsAt))
     socket.on('lobby_countdown_cancelled', () => setLobbyCountdownEndsAt(null))
 
@@ -1151,7 +1358,7 @@ export default function VersusPage() {
     setLoadingRooms(false)
   }
 
-  function createRoom(opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; rounds: number; timePerRound: number }) {
+  function createRoom(opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; rounds: number; timePerRound: number; modifiers: ModifierKey[] }) {
     socketRef.current?.emit('create_room', { username, ...opts }, (code: string) => {
       setRoomCode(code)
       setPhase('lobby')
@@ -1194,6 +1401,8 @@ export default function VersusPage() {
     setChat([])
     setLobbyCountdownEndsAt(null)
     setShowLeaveConfirm(false)
+    setIsMutedByHost(false)
+    setSettingsSuggestion(null)
   }
 
   function handleKickPlayer(targetUsername: string) {
@@ -1225,6 +1434,17 @@ export default function VersusPage() {
       setChat((c) => [...c, { username: 'System', text: `${banModalTarget} został zablokowany`, timestamp: Date.now(), isSystem: true }])
     } catch {}
     setBanModalTarget(null)
+  }
+
+  function handleSuggestSettings(opts: { gamemode: string; rounds: number; timePerRound: number; modifiers: ModifierKey[] }) {
+    socketRef.current?.emit('suggest_settings', opts)
+  }
+
+  function handleAcceptSuggestion() {
+    if (!settingsSuggestion?.settings) return
+    const { gamemode, rounds, timePerRound, modifiers } = settingsSuggestion.settings
+    socketRef.current?.emit('change_settings', { gamemode, rounds, timePerRound, modifiers })
+    setSettingsSuggestion(null)
   }
 
   function handleQuickMatch() {
@@ -1434,6 +1654,27 @@ export default function VersusPage() {
             onCancel={() => setBanModalTarget(null)}
           />
         )}
+        {showSettingsModal && (
+          <CreateRoomModal
+            onClose={() => setShowSettingsModal(false)}
+            title={isHost ? 'Ustawienia pokoju' : 'Zaproponuj ustawienia'}
+            submitLabel={isHost ? 'Zapisz' : 'Zaproponuj hostowi'}
+            onCreate={(opts) => {
+              if (isHost) {
+                socketRef.current?.emit('change_settings', {
+                  gamemode: opts.gamemode as RoomSettings['gamemode'],
+                  maxPlayers: opts.maxPlayers,
+                  rounds: opts.rounds,
+                  timePerRound: opts.timePerRound,
+                  modifiers: opts.modifiers,
+                })
+              } else {
+                handleSuggestSettings(opts)
+              }
+              setShowSettingsModal(false)
+            }}
+          />
+        )}
 
         <div className="relative z-10 flex flex-col h-full">
           {/* Top bar */}
@@ -1469,6 +1710,14 @@ export default function VersusPage() {
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
                 </button>
               </div>
+              {/* Settings (host edits, non-host suggests) */}
+              <button
+                onClick={() => setShowSettingsModal(true)}
+                className="p-2 rounded-lg transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-slate-300 hover:bg-slate-800"
+                title={isHost ? 'Ustawienia' : 'Zaproponuj ustawienia'}
+              >
+                <Settings className="h-4 w-4" />
+              </button>
               {/* Chat toggle */}
               <button
                 onClick={() => setShowChat(!showChat)}
@@ -1502,10 +1751,38 @@ export default function VersusPage() {
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-semibold text-indigo-300">
                       {players.length} graczy • <span className="text-indigo-400">+{xpBonus}% XP bonus</span>
+                      {room?.settings?.modifiers?.length ? <span className="text-cyan-400"> • +{Math.round(room.settings.modifiers.reduce((s, m) => s + MODIFIERS[m].gemsBoost, 0) * 100)}% 💎</span> : null}
                     </p>
                     <p className="text-[10px] text-slate-500">Zaproś znajomych — zarabiaj więcej gemów!</p>
                   </div>
                   <Gem className="h-4 w-4 text-cyan-400 shrink-0" />
+                </div>
+              )}
+
+              {/* Muted indicator */}
+              {isMutedByHost && (
+                <div className="flex items-center gap-2 rounded-xl px-4 py-3" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)' }}>
+                  <VolumeX className="h-4 w-4 text-rose-400 shrink-0" />
+                  <p className="text-xs text-rose-400 font-semibold">Zostałeś wyciszony przez hosta. Twoje wiadomości nie są widoczne dla innych.</p>
+                </div>
+              )}
+
+              {/* Settings suggestion (host sees incoming request) */}
+              {settingsSuggestion && isHost && (
+                <div className="rounded-xl px-4 py-3 space-y-2" style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.3)' }}>
+                  <p className="text-xs font-semibold text-amber-400">
+                    💡 <span className="font-bold">{settingsSuggestion.fromUsername}</span> proponuje zmianę ustawień:
+                  </p>
+                  <div className="text-[11px] text-amber-300/80 space-y-0.5">
+                    {settingsSuggestion.settings.gamemode && <p>Tryb: <span className="font-semibold">{GAMEMODE_META[settingsSuggestion.settings.gamemode as keyof typeof GAMEMODE_META]?.label ?? settingsSuggestion.settings.gamemode}</span></p>}
+                    {settingsSuggestion.settings.rounds && <p>Rundy: <span className="font-semibold">{settingsSuggestion.settings.rounds}</span></p>}
+                    {settingsSuggestion.settings.timePerRound !== undefined && <p>Czas: <span className="font-semibold">{settingsSuggestion.settings.timePerRound > 0 ? `${settingsSuggestion.settings.timePerRound}s` : '∞'}</span></p>}
+                    {settingsSuggestion.settings.modifiers?.length ? <p>Modyfikatory: <span className="font-semibold">{settingsSuggestion.settings.modifiers.map((m) => MODIFIERS[m]?.label).join(', ')}</span></p> : null}
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <button onClick={handleAcceptSuggestion} className="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold hover:bg-amber-500/30 transition-colors">Zastosuj</button>
+                    <button onClick={() => setSettingsSuggestion(null)} className="px-3 py-1.5 rounded-lg text-slate-500 text-xs hover:text-slate-300 transition-colors">Odrzuć</button>
+                  </div>
                 </div>
               )}
 
@@ -1670,17 +1947,18 @@ export default function VersusPage() {
   // ── Round Results ──────────────────────────────────────────────────────────
 
   if (phase === 'round-results') return (
-    <div className="relative flex flex-col items-center justify-center gap-5 px-4" style={{ height: 'calc(100dvh - 3.5rem)', background: '#030712' }}>
+    <div className="relative overflow-y-auto px-4 py-6" style={{ minHeight: 'calc(100dvh - 3.5rem)', background: '#030712' }}>
       <ArenaGridBG />
-      <div className="relative z-10 flex flex-col items-center gap-5 w-full max-w-md">
+      <div className="relative z-10 flex flex-col items-center gap-5 w-full max-w-lg mx-auto">
         <div className="text-center">
           <h2 className="text-2xl font-black text-slate-100">Wyniki rundy {roundNumber}</h2>
           <p className="text-slate-500 text-sm mt-1">Runda {roundNumber} z {totalRounds}</p>
         </div>
 
+        {/* Leaderboard with score fly-in animation */}
         <div className="w-full rounded-2xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-          {roundResults.sort((a, b) => b.score - a.score).map((r, i) => (
-            <div key={r.username} className="px-4 py-3 last:border-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+          {[...roundResults].sort((a, b) => b.score - a.score).map((r, i) => (
+            <div key={r.username} className="px-4 py-3 last:border-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)', animation: `slideInScore 0.4s ${i * 0.08}s both ease-out` }}>
               <div className="flex items-center gap-3">
                 <span className="text-slate-500 font-black text-sm w-5 text-center shrink-0">#{i + 1}</span>
                 <UserAvatar username={r.username} size={32} />
@@ -1699,20 +1977,32 @@ export default function VersusPage() {
                     <span className="text-slate-500 text-xs">{Math.round(r.distance)}px</span>
                   )}
                 </div>
-                <span className="font-black text-sm w-14 text-right shrink-0" style={{ color: scoreColor(r.score) }}>
-                  {r.score} pkt
-                </span>
+                <div className="flex flex-col items-end shrink-0">
+                  <span className="font-black text-sm" style={{ color: scoreColor(r.score), animation: `scoreFlyIn 0.5s ${i * 0.08 + 0.1}s both` }}>
+                    +{r.score} pkt
+                  </span>
+                  <span className="text-[10px] text-slate-500 tabular-nums">{r.totalScore} łącznie</span>
+                </div>
               </div>
             </div>
           ))}
         </div>
+
+        {/* Post-round floor map with all guess pins */}
+        {roundPanorama && (
+          <RoundResultsMap results={roundResults} panorama={roundPanorama} />
+        )}
 
         <div className="flex items-center gap-2 text-slate-500 text-sm">
           <div className="w-2 h-2 rounded-full bg-indigo-500" style={{ animation: 'pulse 1.5s ease-in-out infinite' }} />
           Następna runda za chwilę…
         </div>
       </div>
-      <style>{`@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }`}</style>
+      <style>{`
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        @keyframes slideInScore { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes scoreFlyIn { 0% { opacity: 0; transform: translateX(24px) scale(1.2); } 60% { transform: translateX(-2px) scale(0.95); } 100% { opacity: 1; transform: translateX(0) scale(1); } }
+      `}</style>
     </div>
   )
 
@@ -1724,7 +2014,7 @@ export default function VersusPage() {
 
   return (
     <div className="fixed inset-0 z-[100] overflow-hidden bg-slate-950">
-      {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.panoramaPath} className="h-full w-full" />}
+      {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.panoramaPath} className="h-full w-full" modifiers={activeModifiers} />}
       {showLeaveConfirm && (
         <div className="absolute inset-0 z-50">
           <LeaveConfirmModal

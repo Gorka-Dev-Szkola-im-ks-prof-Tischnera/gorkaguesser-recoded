@@ -381,7 +381,7 @@ export default function AdminPage() {
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="floor">Piętro</Label>
-                    <Input id="floor" name="floor" type="number" min={1} max={4} defaultValue={1} required className="bg-slate-800 border-slate-700" />
+                    <Input id="floor" name="floor" type="number" min={1} max={5} defaultValue={1} required className="bg-slate-800 border-slate-700" />
                   </div>
                 </div>
 

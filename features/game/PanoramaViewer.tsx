@@ -55,12 +55,11 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
     }
   }, [panoramaPath, noMove, noZoom])
 
-  // Build CSS filter string from active modifiers
-  const cssFilter = useMemo(() => {
+  // Build CSS filter string for non-pixelation filters (grayscale/inverted)
+  const cssFilterBasic = useMemo(() => {
     const filters: string[] = []
     if (modifiers.includes('grayscale')) filters.push('grayscale(100%)')
     if (modifiers.includes('inverted')) filters.push('invert(100%)')
-    if (modifiers.includes('pixelated')) filters.push('blur(0px)')
     return filters.join(' ') || undefined
   }, [modifiers])
 
@@ -77,38 +76,30 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
   const showFog = modifiers.includes('fog_of_war')
   const showPixelate = modifiers.includes('pixelated')
 
+  // Pixelation filter applied on a wrapper div (not the WebGL container directly)
+  // so it works on mobile Safari where url(#id) filters on WebGL canvases are unreliable.
+  // The inline data-URI SVG filter avoids DOM-reference issues on mobile WebKit.
+  const pixelateUri = showPixelate
+    ? "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p' x='0%25' y='0%25' width='100%25' height='100%25'%3E%3CfeFlood x='4' y='4' height='2' width='2'/%3E%3CfeComposite width='16' height='16'/%3E%3CfeTile result='a'/%3E%3CfeComposite in='SourceGraphic' in2='a' operator='in'/%3E%3CfeMorphology operator='dilate' radius='8'/%3E%3C/filter%3E%3C/svg%3E#p\")"
+    : undefined
+
+  const wrapperFilter = [pixelateUri, cssFilterBasic].filter(Boolean).join(' ') || undefined
+
   return (
     <div className={`relative w-full h-full bg-slate-900 overflow-hidden ${className}`} style={{ minHeight: '300px' }}>
-      {/* SVG pixelation filter */}
-      {showPixelate && (
-        <svg className="absolute w-0 h-0" aria-hidden>
-          <defs>
-            <filter id="ggPixelate" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
-              <feFlood x="4" y="4" height="2" width="2" />
-              <feComposite width="16" height="16" />
-              <feTile result="a" />
-              <feComposite in="SourceGraphic" in2="a" operator="in" />
-              <feMorphology operator="dilate" radius="8" />
-            </filter>
-          </defs>
-        </svg>
-      )}
-
-      {/* Panorama container */}
+      {/* Viewer wrapper — filter applied here so it covers the GPU-composited WebGL child */}
       <div
-        ref={containerRef}
-        className="w-full h-full"
+        className="absolute inset-0"
         style={{
-          filter: showPixelate
-            ? `url(#ggPixelate)${cssFilter ? ' ' + cssFilter : ''}`
-            : cssFilter,
+          filter: wrapperFilter,
           transform: cssTransform,
           clipPath: cssClip,
-          minHeight: '300px',
         }}
-      />
+      >
+        <div ref={containerRef} className="w-full h-full" style={{ minHeight: '300px' }} />
+      </div>
 
-      {/* Fog of War overlay */}
+      {/* Fog of War overlay — sits outside the filter wrapper so it isn't pixelated */}
       {showFog && (
         <div
           className="absolute inset-0 pointer-events-none"
