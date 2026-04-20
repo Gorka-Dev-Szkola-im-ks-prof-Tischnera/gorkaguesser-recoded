@@ -7,8 +7,10 @@ export function calculateRoundScore(
   correctFloor: number,
   correctX: number,
   correctY: number,
+  validFloors?: number[],
 ): { score: number; distance: number; wrongFloor: boolean } {
-  if (guessedFloor !== correctFloor) {
+  const acceptedFloors = validFloors && validFloors.length > 0 ? validFloors : [correctFloor]
+  if (!acceptedFloors.includes(guessedFloor)) {
     return { score: 0, distance: Infinity, wrongFloor: true }
   }
   const PERFECT_RADIUS_PX = 15

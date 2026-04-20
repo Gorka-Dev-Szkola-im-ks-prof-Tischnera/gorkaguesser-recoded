@@ -15,7 +15,10 @@ const updateSchema = z.object({
   x: z.number().finite().optional(),
   y: z.number().finite().optional(),
   isActive: z.boolean().optional(),
+  validFloors: z.array(z.number().int().min(1).max(5)).optional(),
 })
+
+type UpdateData = Omit<z.infer<typeof updateSchema>, 'validFloors'> & { validFloors?: string }
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -26,9 +29,14 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const parsed = updateSchema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
 
+    const { validFloors, ...rest } = parsed.data
+    const updateData: UpdateData = { ...rest }
+    if (validFloors !== undefined) updateData.validFloors = JSON.stringify(validFloors)
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const panorama = await prisma.panorama.update({
       where: { id: parseInt(id) },
-      data: parsed.data,
+      data: updateData as any,
     })
     return NextResponse.json(panorama)
   } catch {

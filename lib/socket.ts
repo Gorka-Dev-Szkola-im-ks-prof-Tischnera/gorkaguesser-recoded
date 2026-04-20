@@ -1,6 +1,4 @@
 import type { Server as HTTPServer } from 'http'
-import type { Socket as NetSocket } from 'net'
-import type { NextApiResponse } from 'next'
 import { randomBytes } from 'crypto'
 import { Server as SocketIOServer } from 'socket.io'
 import { prisma } from './prisma'
@@ -8,19 +6,43 @@ import { calculateRoundScore, coinsFromScore, xpFromCoins } from './scoreUtils'
 import { handleLevelUp } from './levelUtils'
 import { ROUNDS_PER_GAME } from './constants'
 
+// ── Types ─────────────────────────────────────────────────────────────────────
+
 interface ServerToClientEvents {
   room_updated: (room: RoomState) => void
-  game_started: (data: { panorama: { id: number; panoramaPath: string }; roundNumber: number; totalRounds: number }) => void
+  game_started: (data: {
+    panorama: { id: number; panoramaPath: string }
+    roundNumber: number
+    totalRounds: number
+    gamemode: string
+    timePerRound: number
+  }) => void
   round_results: (results: PlayerRoundResult[]) => void
   game_finished: (results: PlayerFinalResult[]) => void
   chat_message: (msg: { username: string; text: string; timestamp: number }) => void
   error: (msg: string) => void
   kicked: () => void
   player_muted: (username: string) => void
+  player_eliminated: (username: string) => void
+  lobby_countdown: (data: { endsAt: number }) => void
+  lobby_countdown_cancelled: () => void
+  'quickMatch:queueCount': (count: number) => void
+  'quickMatch:found': (data: { roomCode: string }) => void
 }
 
 interface ClientToServerEvents {
-  create_room: (data: { username: string; name?: string; maxPlayers?: number; isPrivate?: boolean; gamemode?: string; rounds?: number; timePerRound?: number }, cb: (roomCode: string) => void) => void
+  create_room: (
+    data: {
+      username: string
+      name?: string
+      maxPlayers?: number
+      isPrivate?: boolean
+      gamemode?: string
+      rounds?: number
+      timePerRound?: number
+    },
+    cb: (roomCode: string) => void
+  ) => void
   join_room: (data: { roomCode: string; username: string }, cb: (ok: boolean, error?: string) => void) => void
   set_ready: (ready: boolean) => void
   submit_guess: (data: { guessedX: number; guessedY: number; guessedFloor: number }) => void
@@ -28,15 +50,44 @@ interface ClientToServerEvents {
   leave_room: () => void
   kick_player: (targetUsername: string) => void
   mute_player: (targetUsername: string) => void
+  'quickMatch:join': (data: { username: string }) => void
+  'quickMatch:cancel': () => void
+}
+
+interface SocketData {
+  roomCode?: string
+  chatTimestamps?: number[]
 }
 
 interface PlayerState {
   socketId: string
-  userId?: number
   username: string
   ready: boolean
   guess?: { x: number; y: number; floor: number; submittedAt: number }
   score: number
+  hp: number
+  eliminated: boolean
+}
+
+interface RoomSettings {
+  gamemode: 'standard' | 'health_loss' | 'best_score'
+  maxPlayers: number
+  rounds: number
+  timePerRound: number
+}
+
+interface RoomData {
+  code: string
+  hostSocketId: string
+  mutedUsernames: Set<string>
+  players: Map<string, PlayerState>
+  status: 'lobby' | 'playing' | 'results'
+  currentRound: number
+  panoramaIds: number[]
+  settings: RoomSettings
+  guessTimeout?: ReturnType<typeof setTimeout>
+  countdownTimer?: ReturnType<typeof setTimeout>
+  countdownEndsAt?: number
 }
 
 interface RoomState {
@@ -46,6 +97,8 @@ interface RoomState {
   status: 'lobby' | 'playing' | 'results'
   currentRound: number
   totalRounds: number
+  settings: RoomSettings
+  countdownEndsAt?: number
 }
 
 interface PlayerRoundResult {
@@ -54,38 +107,34 @@ interface PlayerRoundResult {
   distance: number | null
   wrongFloor: boolean
   totalScore: number
+  hp: number
+  eliminated: boolean
 }
 
 interface PlayerFinalResult {
   username: string
   totalScore: number
   coinsEarned: number
+  gemsEarned: number
+  xpEarned: number
+  rank: number
 }
 
-const rooms = new Map<string, {
-  code: string
-  hostSocketId: string
-  mutedUsernames: Set<string>
-  players: Map<string, PlayerState>
-  status: 'lobby' | 'playing' | 'results'
-  currentRound: number
-  panoramaIds: number[]
-  guessTimeout?: ReturnType<typeof setTimeout>
-}>()
+// ── Global State ───────────────────────────────────────────────────────────────
+
+const rooms = new Map<string, RoomData>()
+const quickMatchQueue = new Map<string, { socketId: string; username: string }>()
+
+// ── Utilities ──────────────────────────────────────────────────────────────────
 
 function generateRoomCode(): string {
   return randomBytes(3).toString('hex').toUpperCase()
 }
 
-// Strip characters that could cause XSS or spoofing, and clamp length
 function sanitizeUsername(raw: unknown): string {
-  return String(raw ?? '')
-    .replace(/[<>"'&]/g, '')
-    .trim()
-    .slice(0, 32) || 'Gracz'
+  return String(raw ?? '').replace(/[<>"'&]/g, '').trim().slice(0, 32) || 'Gracz'
 }
 
-// Validate that a guess coordinate is a finite number within map bounds
 function isValidCoord(v: unknown): v is number {
   return typeof v === 'number' && isFinite(v) && v >= 0 && v <= 5000
 }
@@ -99,7 +148,7 @@ function fisherYates<T>(arr: T[]): T[] {
   return a
 }
 
-function getRoomState(room: NonNullable<ReturnType<typeof rooms.get>>): RoomState {
+function getRoomState(room: RoomData): RoomState {
   const hostPlayer = room.players.get(room.hostSocketId)
   return {
     code: room.code,
@@ -108,176 +157,352 @@ function getRoomState(room: NonNullable<ReturnType<typeof rooms.get>>): RoomStat
     status: room.status,
     currentRound: room.currentRound,
     totalRounds: room.panoramaIds.length,
+    settings: room.settings,
+    countdownEndsAt: room.countdownEndsAt,
   }
 }
+
+function xpMultiplierForPlayers(playerCount: number): number {
+  return 1 + Math.max(0, playerCount - 1) * 0.1
+}
+
+function gemsFromScore(totalScore: number, gamemode: string, timePerRound: number): number {
+  let base = Math.floor(totalScore / 500)
+  if (gamemode === 'health_loss' || gamemode === 'best_score') base = Math.ceil(base * 1.5)
+  if (timePerRound > 0 && timePerRound <= 30) base = Math.ceil(base * 1.5)
+  else if (timePerRound > 0 && timePerRound <= 60) base = Math.ceil(base * 1.2)
+  return Math.max(0, base)
+}
+
+// ── Socket.IO ─────────────────────────────────────────────────────────────────
 
 let io: SocketIOServer | null = null
 
 export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
   if (!server) return io
-  if (!io) {
-    io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents>(server, {
-      path: '/api/socket',
-      cors: { origin: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000', methods: ['GET', 'POST'] },
-      pingTimeout: 60000,
-      pingInterval: 25000,
+  if (io) return io
+
+  io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(server, {
+    path: '/api/socket',
+    cors: {
+      origin: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
+      methods: ['GET', 'POST'],
+    },
+    pingTimeout: 60000,
+    pingInterval: 25000,
+  })
+
+  io.on('connection', (socket) => {
+    // ── Create Room ───────────────────────────────────────────────────────────
+
+    socket.on('create_room', async (data, cb) => {
+      if (socket.data.roomCode) return
+
+      const totalRounds = Math.min(Math.max(1, data.rounds ?? ROUNDS_PER_GAME), 20)
+      const panoramas = await prisma.panorama.findMany({ where: { isActive: true } })
+      const selected = fisherYates(panoramas).slice(0, totalRounds)
+      const code = generateRoomCode()
+
+      const settings: RoomSettings = {
+        gamemode: (data.gamemode as RoomSettings['gamemode']) ?? 'standard',
+        maxPlayers: Math.min(Math.max(2, data.maxPlayers ?? 4), 16),
+        rounds: totalRounds,
+        timePerRound: Math.max(0, data.timePerRound ?? 60),
+      }
+
+      rooms.set(code, {
+        code,
+        hostSocketId: socket.id,
+        mutedUsernames: new Set(),
+        players: new Map([[
+          socket.id,
+          { socketId: socket.id, username: sanitizeUsername(data.username), ready: false, score: 0, hp: 2000, eliminated: false },
+        ]]),
+        status: 'lobby',
+        currentRound: 0,
+        panoramaIds: selected.map((p) => p.id),
+        settings,
+      })
+
+      try {
+        await prisma.room.create({
+          data: {
+            code,
+            name: data.name ?? `Pokój ${sanitizeUsername(data.username)}`,
+            hostId: 0,
+            maxPlayers: settings.maxPlayers,
+            currentPlayers: 1,
+            isPrivate: data.isPrivate ?? false,
+            status: 'waiting',
+            gamemode: settings.gamemode,
+            rounds: totalRounds,
+            timePerRound: settings.timePerRound,
+          },
+        })
+      } catch {}
+
+      socket.data.roomCode = code
+      socket.join(code)
+      cb(code)
+      io!.to(code).emit('room_updated', getRoomState(rooms.get(code)!))
     })
 
-    io.on('connection', (socket) => {
-      let currentRoomCode: string | null = null
+    // ── Join Room ─────────────────────────────────────────────────────────────
 
-      socket.on('create_room', async (data, cb) => {
-        const totalRounds = Math.min(Math.max(1, data.rounds ?? ROUNDS_PER_GAME), 20)
-        const panoramas = await prisma.panorama.findMany({ where: { isActive: true } })
-        const selected = fisherYates(panoramas).slice(0, totalRounds)
+    socket.on('join_room', async (data, cb) => {
+      // Leave any existing room first
+      if (socket.data.roomCode) {
+        cleanupPlayer(socket.id, socket.data.roomCode)
+        socket.leave(socket.data.roomCode)
+        socket.data.roomCode = undefined
+      }
+
+      const room = rooms.get(data.roomCode)
+      if (!room) return cb(false, 'Pokój nie istnieje')
+      if (room.status !== 'lobby') return cb(false, 'Gra już trwa')
+      if (room.players.size >= room.settings.maxPlayers) return cb(false, 'Pokój pełny')
+
+      room.players.set(socket.id, {
+        socketId: socket.id,
+        username: sanitizeUsername(data.username),
+        ready: false,
+        score: 0,
+        hp: 2000,
+        eliminated: false,
+      })
+
+      socket.data.roomCode = data.roomCode
+      socket.join(data.roomCode)
+
+      try {
+        await prisma.room.update({ where: { code: data.roomCode }, data: { currentPlayers: room.players.size } })
+      } catch {}
+
+      cb(true)
+      io!.to(data.roomCode).emit('room_updated', getRoomState(room))
+    })
+
+    // ── Set Ready ─────────────────────────────────────────────────────────────
+
+    socket.on('set_ready', (ready) => {
+      const code = socket.data.roomCode
+      if (!code) return
+      const room = rooms.get(code)
+      if (!room || room.status !== 'lobby') return
+      const player = room.players.get(socket.id)
+      if (!player) return
+
+      player.ready = ready
+      const players = Array.from(room.players.values())
+      const isHost = room.hostSocketId === socket.id
+
+      // Host cancels ready → cancel countdown
+      if (isHost && !ready && room.countdownTimer) {
+        clearTimeout(room.countdownTimer)
+        room.countdownTimer = undefined
+        room.countdownEndsAt = undefined
+        io!.to(code).emit('lobby_countdown_cancelled')
+      }
+
+      io!.to(code).emit('room_updated', getRoomState(room))
+
+      // All ≥2 players ready → start immediately
+      if (players.length >= 2 && players.every((p) => p.ready)) {
+        if (room.countdownTimer) { clearTimeout(room.countdownTimer); room.countdownTimer = undefined }
+        room.countdownEndsAt = undefined
+        startRound(room, code)
+        return
+      }
+
+      // Host marked ready with ≥2 players → start 60s countdown
+      if (isHost && ready && players.length >= 2 && !room.countdownTimer) {
+        const endsAt = Date.now() + 60_000
+        room.countdownEndsAt = endsAt
+        io!.to(code).emit('lobby_countdown', { endsAt })
+        io!.to(code).emit('room_updated', getRoomState(room))
+        room.countdownTimer = setTimeout(() => {
+          room.countdownTimer = undefined
+          room.countdownEndsAt = undefined
+          startRound(room, code)
+        }, 60_000)
+      }
+    })
+
+    // ── Submit Guess ──────────────────────────────────────────────────────────
+
+    socket.on('submit_guess', async ({ guessedX, guessedY, guessedFloor }) => {
+      const code = socket.data.roomCode
+      if (!code) return
+      const room = rooms.get(code)
+      if (!room || room.status !== 'playing') return
+      const player = room.players.get(socket.id)
+      if (!player || player.guess || player.eliminated) return
+
+      if (!isValidCoord(guessedX) || !isValidCoord(guessedY)) return
+      if (typeof guessedFloor !== 'number' || !Number.isInteger(guessedFloor) || guessedFloor < 1 || guessedFloor > 5) return
+
+      player.guess = { x: guessedX, y: guessedY, floor: guessedFloor, submittedAt: Date.now() }
+
+      const activePlayers = Array.from(room.players.values()).filter((p) => !p.eliminated)
+      if (activePlayers.every((p) => p.guess)) {
+        clearTimeout(room.guessTimeout)
+        await resolveRound(room, code)
+      }
+    })
+
+    // ── Chat (with anti-spam) ─────────────────────────────────────────────────
+
+    socket.on('send_chat', (text) => {
+      const code = socket.data.roomCode
+      if (!code) return
+      const room = rooms.get(code)
+      const player = room?.players.get(socket.id)
+      if (!player) return
+      if (room!.mutedUsernames.has(player.username)) return
+
+      // Rate limit: max 3 messages per 3 seconds
+      const now = Date.now()
+      if (!socket.data.chatTimestamps) socket.data.chatTimestamps = []
+      socket.data.chatTimestamps = socket.data.chatTimestamps.filter((t) => now - t < 3000)
+      if (socket.data.chatTimestamps.length >= 3) return
+      socket.data.chatTimestamps.push(now)
+
+      const safe = text.trim().slice(0, 200)
+      if (!safe) return
+      io!.to(code).emit('chat_message', { username: player.username, text: safe, timestamp: now })
+    })
+
+    // ── Kick Player ───────────────────────────────────────────────────────────
+
+    socket.on('kick_player', (targetUsername) => {
+      const code = socket.data.roomCode
+      if (!code) return
+      const room = rooms.get(code)
+      if (!room || room.hostSocketId !== socket.id) return
+
+      const targetEntry = Array.from(room.players.entries()).find(([, p]) => p.username === targetUsername)
+      if (!targetEntry) return
+      const [targetSocketId] = targetEntry
+      const targetSocket = io!.sockets.sockets.get(targetSocketId)
+
+      if (targetSocket) {
+        targetSocket.emit('kicked')
+        targetSocket.leave(code)
+        targetSocket.data.roomCode = undefined
+      }
+      room.players.delete(targetSocketId)
+
+      if (room.players.size === 0) {
+        rooms.delete(code)
+        prisma.room.deleteMany({ where: { code } }).catch(() => {})
+      } else {
+        prisma.room.update({ where: { code }, data: { currentPlayers: room.players.size } }).catch(() => {})
+        io!.to(code).emit('room_updated', getRoomState(room))
+      }
+    })
+
+    // ── Mute Player ───────────────────────────────────────────────────────────
+
+    socket.on('mute_player', (targetUsername) => {
+      const code = socket.data.roomCode
+      if (!code) return
+      const room = rooms.get(code)
+      if (!room || room.hostSocketId !== socket.id) return
+      room.mutedUsernames.add(targetUsername)
+      io!.to(code).emit('player_muted', targetUsername)
+    })
+
+    // ── Quick Match ───────────────────────────────────────────────────────────
+
+    socket.on('quickMatch:join', async ({ username }) => {
+      const sanitized = sanitizeUsername(username)
+      quickMatchQueue.set(socket.id, { socketId: socket.id, username: sanitized })
+      io!.emit('quickMatch:queueCount', quickMatchQueue.size)
+
+      if (quickMatchQueue.size >= 2) {
+        const entries = Array.from(quickMatchQueue.entries())
+        const [[id1, p1], [id2, p2]] = entries.slice(0, 2) as [[string, { socketId: string; username: string }], [string, { socketId: string; username: string }]]
+        quickMatchQueue.delete(id1)
+        quickMatchQueue.delete(id2)
+        io!.emit('quickMatch:queueCount', quickMatchQueue.size)
+
         const code = generateRoomCode()
+        const panoramas = await prisma.panorama.findMany({ where: { isActive: true } })
+        const selected = fisherYates(panoramas).slice(0, 5)
+        const settings: RoomSettings = { gamemode: 'standard', maxPlayers: 2, rounds: 5, timePerRound: 60 }
 
         rooms.set(code, {
           code,
-          hostSocketId: socket.id,
+          hostSocketId: id1,
           mutedUsernames: new Set(),
-          players: new Map([[socket.id, { socketId: socket.id, username: sanitizeUsername(data.username), ready: false, score: 0 }]]),
+          players: new Map([
+            [id1, { socketId: id1, username: p1.username, ready: false, score: 0, hp: 2000, eliminated: false }],
+            [id2, { socketId: id2, username: p2.username, ready: false, score: 0, hp: 2000, eliminated: false }],
+          ]),
           status: 'lobby',
           currentRound: 0,
           panoramaIds: selected.map((p) => p.id),
+          settings,
         })
 
-        // Persist room to DB for room browser
+        const s1 = io!.sockets.sockets.get(id1)
+        const s2 = io!.sockets.sockets.get(id2)
+        if (s1) { s1.data.roomCode = code; s1.join(code) }
+        if (s2) { s2.data.roomCode = code; s2.join(code) }
+
         try {
           await prisma.room.create({
             data: {
               code,
-              name: data.name ?? `Pokój ${data.username}`,
-              hostId: 0, // anonymous/socket-only
-              maxPlayers: data.maxPlayers ?? 4,
-              currentPlayers: 1,
-              isPrivate: data.isPrivate ?? false,
+              name: 'Szybka Gra 1v1',
+              hostId: 0,
+              maxPlayers: 2,
+              currentPlayers: 2,
+              isPrivate: true,
               status: 'waiting',
-              gamemode: data.gamemode ?? 'standard',
-              rounds: totalRounds,
-              timePerRound: data.timePerRound ?? 60,
+              gamemode: 'standard',
+              rounds: 5,
+              timePerRound: 60,
             },
           })
         } catch {}
 
-        currentRoomCode = code
-        socket.join(code)
-        cb(code)
+        s1?.emit('quickMatch:found', { roomCode: code })
+        s2?.emit('quickMatch:found', { roomCode: code })
         io!.to(code).emit('room_updated', getRoomState(rooms.get(code)!))
-      })
-
-      socket.on('join_room', async (data, cb) => {
-        const room = rooms.get(data.roomCode)
-        if (!room) return cb(false, 'Pokój nie istnieje')
-        if (room.status !== 'lobby') return cb(false, 'Gra już trwa')
-        if (room.players.size >= 10) return cb(false, 'Pokój pełny')
-
-        room.players.set(socket.id, { socketId: socket.id, username: sanitizeUsername(data.username), ready: false, score: 0 })
-        currentRoomCode = data.roomCode
-        socket.join(data.roomCode)
-        // Update DB player count
-        try { await prisma.room.update({ where: { code: data.roomCode }, data: { currentPlayers: room.players.size } }) } catch {}
-        cb(true)
-        io!.to(data.roomCode).emit('room_updated', getRoomState(room))
-      })
-
-      socket.on('set_ready', (ready) => {
-        if (!currentRoomCode) return
-        const room = rooms.get(currentRoomCode)
-        if (!room || room.status !== 'lobby') return
-        const player = room.players.get(socket.id)
-        if (!player) return
-
-        player.ready = ready
-        io!.to(currentRoomCode).emit('room_updated', getRoomState(room))
-
-        // Start game if all players (≥2) are ready
-        const players = Array.from(room.players.values())
-        if (players.length >= 2 && players.every((p) => p.ready)) {
-          startRound(room, currentRoomCode)
-        }
-      })
-
-      socket.on('submit_guess', async ({ guessedX, guessedY, guessedFloor }) => {
-        if (!currentRoomCode) return
-        const room = rooms.get(currentRoomCode)
-        if (!room || room.status !== 'playing') return
-        const player = room.players.get(socket.id)
-        if (!player || player.guess) return
-
-        // Server-side bounds: coordinates are natural image pixels (0–5000), floor is 1–5
-        if (!isValidCoord(guessedX) || !isValidCoord(guessedY)) return
-        if (typeof guessedFloor !== 'number' || !Number.isInteger(guessedFloor) || guessedFloor < 1 || guessedFloor > 5) return
-
-        player.guess = { x: guessedX, y: guessedY, floor: guessedFloor, submittedAt: Date.now() }
-
-        // Check if all players have guessed
-        const allGuessed = Array.from(room.players.values()).every((p) => p.guess)
-        if (allGuessed) {
-          clearTimeout(room.guessTimeout)
-          await resolveRound(room, currentRoomCode)
-        }
-      })
-
-      socket.on('send_chat', (text) => {
-        if (!currentRoomCode) return
-        const room = rooms.get(currentRoomCode)
-        const player = room?.players.get(socket.id)
-        if (!player) return
-        // Block muted players
-        if (room!.mutedUsernames.has(player.username)) return
-        const safe = text.trim().slice(0, 200)
-        if (!safe) return
-        io!.to(currentRoomCode).emit('chat_message', { username: player.username, text: safe, timestamp: Date.now() })
-      })
-
-      socket.on('kick_player', (targetUsername) => {
-        if (!currentRoomCode) return
-        const room = rooms.get(currentRoomCode)
-        if (!room) return
-        // Only host can kick
-        if (room.hostSocketId !== socket.id) return
-        const targetEntry = Array.from(room.players.entries()).find(([, p]) => p.username === targetUsername)
-        if (!targetEntry) return
-        const [targetSocketId] = targetEntry
-        const targetSocket = io!.sockets.sockets.get(targetSocketId)
-        if (targetSocket) {
-          targetSocket.emit('kicked')
-          targetSocket.leave(currentRoomCode)
-        }
-        room.players.delete(targetSocketId)
-        if (room.players.size === 0) {
-          rooms.delete(currentRoomCode)
-          prisma.room.deleteMany({ where: { code: currentRoomCode } }).catch(() => {})
-        } else {
-          prisma.room.update({ where: { code: currentRoomCode }, data: { currentPlayers: room.players.size } }).catch(() => {})
-          io!.to(currentRoomCode).emit('room_updated', getRoomState(room))
-        }
-      })
-
-      socket.on('mute_player', (targetUsername) => {
-        if (!currentRoomCode) return
-        const room = rooms.get(currentRoomCode)
-        if (!room) return
-        // Only host or moderator can mute — host check is sufficient here
-        if (room.hostSocketId !== socket.id) return
-        room.mutedUsernames.add(targetUsername)
-        io!.to(currentRoomCode).emit('player_muted', targetUsername)
-      })
-
-      socket.on('leave_room', () => cleanupPlayer(socket.id, currentRoomCode))
-      socket.on('disconnect', () => cleanupPlayer(socket.id, currentRoomCode))
+      }
     })
-  }
+
+    socket.on('quickMatch:cancel', () => {
+      quickMatchQueue.delete(socket.id)
+      io!.emit('quickMatch:queueCount', quickMatchQueue.size)
+    })
+
+    // ── Leave / Disconnect ────────────────────────────────────────────────────
+
+    socket.on('leave_room', () => {
+      const code = socket.data.roomCode
+      cleanupPlayer(socket.id, code ?? null)
+      socket.leave(code ?? '')
+      socket.data.roomCode = undefined
+    })
+
+    socket.on('disconnect', () => {
+      quickMatchQueue.delete(socket.id)
+      cleanupPlayer(socket.id, socket.data.roomCode ?? null)
+    })
+  })
+
   return io
 }
 
-function startRound(room: NonNullable<ReturnType<typeof rooms.get>>, code: string) {
+// ── Round Management ───────────────────────────────────────────────────────────
+
+function startRound(room: RoomData, code: string) {
   room.currentRound++
   room.status = 'playing'
   prisma.room.update({ where: { code }, data: { status: 'playing' } }).catch(() => {})
 
-  // Reset guesses
   room.players.forEach((p) => { p.guess = undefined })
 
   const panoramaId = room.panoramaIds[room.currentRound - 1]
@@ -287,63 +512,158 @@ function startRound(room: NonNullable<ReturnType<typeof rooms.get>>, code: strin
       panorama: { id: panorama.id, panoramaPath: panorama.panoramaPath },
       roundNumber: room.currentRound,
       totalRounds: room.panoramaIds.length,
+      gamemode: room.settings.gamemode,
+      timePerRound: room.settings.timePerRound,
     })
   })
 
-  // 60s timeout
-  room.guessTimeout = setTimeout(() => resolveRound(room, code), 60_000)
+  const timeoutMs = room.settings.timePerRound > 0 ? room.settings.timePerRound * 1000 : 120_000
+  room.guessTimeout = setTimeout(() => resolveRound(room, code), timeoutMs)
 }
 
-async function resolveRound(room: NonNullable<ReturnType<typeof rooms.get>>, code: string) {
+async function resolveRound(room: RoomData, code: string) {
   const panorama = await prisma.panorama.findUnique({ where: { id: room.panoramaIds[room.currentRound - 1] } })
   if (!panorama) return
 
   const results: PlayerRoundResult[] = []
-  room.players.forEach((player) => {
+  const activePlayers = Array.from(room.players.values()).filter((p) => !p.eliminated)
+
+  // HP loss: threshold = 500 * 1.1^(round-1)
+  const hpThreshold = Math.round(500 * Math.pow(1.1, room.currentRound - 1))
+
+  const roundScores = new Map<string, number>()
+
+  activePlayers.forEach((player) => {
+    let score = 0
+    let distance: number | null = null
+    let wrongFloor = false
+
     if (player.guess) {
-      const { score, distance, wrongFloor } = calculateRoundScore(
+      const panoValidFloors: number[] = (() => {
+        try { return JSON.parse((panorama as typeof panorama & { validFloors?: string }).validFloors ?? '[]') } catch { return [] }
+      })()
+      const result = calculateRoundScore(
         player.guess.floor, player.guess.x, player.guess.y,
         panorama.floor, panorama.x, panorama.y,
+        panoValidFloors.length > 0 ? panoValidFloors : undefined,
       )
-      player.score += score
-      results.push({ username: player.username, score, distance: distance === Infinity ? null : Math.round(distance), wrongFloor, totalScore: player.score })
-    } else {
-      results.push({ username: player.username, score: 0, distance: null, wrongFloor: false, totalScore: player.score })
+      score = result.score
+      distance = result.distance === Infinity ? null : Math.round(result.distance)
+      wrongFloor = result.wrongFloor
+    }
+
+    player.score += score
+    roundScores.set(player.username, score)
+
+    // HP loss mode
+    if (room.settings.gamemode === 'health_loss' && score < hpThreshold) {
+      player.hp = Math.max(0, player.hp - (hpThreshold - score))
+      if (player.hp <= 0) {
+        player.eliminated = true
+        io!.to(code).emit('player_eliminated', player.username)
+      }
+    }
+
+    results.push({
+      username: player.username, score, distance, wrongFloor,
+      totalScore: player.score, hp: player.hp, eliminated: player.eliminated,
+    })
+  })
+
+  // Best score: eliminate lowest scorer (keeping at least 1 alive)
+  if (room.settings.gamemode === 'best_score' && activePlayers.length > 1) {
+    const minScore = Math.min(...Array.from(roundScores.values()))
+    const losers = activePlayers.filter((p) => (roundScores.get(p.username) ?? 0) === minScore)
+    // Only eliminate if it won't kill everyone
+    if (losers.length < activePlayers.length) {
+      losers.forEach((p) => {
+        p.eliminated = true
+        io!.to(code).emit('player_eliminated', p.username)
+        const r = results.find((r) => r.username === p.username)
+        if (r) r.eliminated = true
+      })
+    }
+  }
+
+  // Include already-eliminated players in results list
+  room.players.forEach((player) => {
+    if (player.eliminated && !results.find((r) => r.username === player.username)) {
+      results.push({ username: player.username, score: 0, distance: null, wrongFloor: false, totalScore: player.score, hp: 0, eliminated: true })
     }
   })
 
   io!.to(code).emit('round_results', results)
   room.status = 'results'
 
-  if (room.currentRound >= room.panoramaIds.length) {
-    // Game over
-    const final: PlayerFinalResult[] = Array.from(room.players.values()).map((p) => ({
-      username: p.username,
-      totalScore: p.score,
-      coinsEarned: coinsFromScore(p.score),
-    }))
-    io!.to(code).emit('game_finished', final)
-    prisma.room.update({ where: { code }, data: { status: 'finished' } }).catch(() => {})
-    setTimeout(() => {
-      rooms.delete(code)
-      prisma.room.deleteMany({ where: { code, status: 'finished' } }).catch(() => {})
-    }, 60_000)
+  const stillActive = Array.from(room.players.values()).filter((p) => !p.eliminated)
+  const gameOver = room.currentRound >= room.panoramaIds.length || stillActive.length <= 1
+
+  if (gameOver) {
+    await finishGame(room, code)
   } else {
-    // Next round after 5s
     setTimeout(() => startRound(room, code), 5000)
   }
 }
+
+async function finishGame(room: RoomData, code: string) {
+  const playerCount = room.players.size
+  const multiplier = xpMultiplierForPlayers(playerCount)
+  const sorted = Array.from(room.players.values()).sort((a, b) => b.score - a.score)
+
+  const final: PlayerFinalResult[] = sorted.map((p, i) => {
+    const coins = coinsFromScore(p.score)
+    const xpEarned = Math.round(xpFromCoins(coins) * multiplier)
+    const gemsEarned = gemsFromScore(p.score, room.settings.gamemode, room.settings.timePerRound)
+    return { username: p.username, totalScore: p.score, coinsEarned: coins, gemsEarned, xpEarned, rank: i + 1 }
+  })
+
+  io!.to(code).emit('game_finished', final)
+  prisma.room.update({ where: { code }, data: { status: 'finished' } }).catch(() => {})
+
+  // Award economy to authenticated users
+  for (const entry of final) {
+    try {
+      const user = await prisma.user.findUnique({ where: { username: entry.username } })
+      if (!user) continue
+
+      const { newLevel, newXP } = handleLevelUp(user.level, user.experience, entry.xpEarned)
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          coins: { increment: entry.coinsEarned },
+          gems: { increment: entry.gemsEarned },
+          experience: newXP,
+          level: newLevel,
+          gamesPlayed: { increment: 1 },
+          totalScore: { increment: entry.totalScore },
+          ...(entry.rank === 1 ? { wins: { increment: 1 }, versusWins: { increment: 1 } } : {}),
+        },
+      })
+    } catch {}
+  }
+
+  setTimeout(() => {
+    rooms.delete(code)
+    prisma.room.deleteMany({ where: { code, status: 'finished' } }).catch(() => {})
+  }, 60_000)
+}
+
+// ── Player Cleanup ─────────────────────────────────────────────────────────────
 
 function cleanupPlayer(socketId: string, code: string | null) {
   if (!code) return
   const room = rooms.get(code)
   if (!room) return
+
   room.players.delete(socketId)
+
   if (room.players.size === 0) {
+    if (room.countdownTimer) clearTimeout(room.countdownTimer)
+    if (room.guessTimeout) clearTimeout(room.guessTimeout)
     rooms.delete(code)
     prisma.room.deleteMany({ where: { code } }).catch(() => {})
   } else {
-    // Transfer host if the host left
     if (room.hostSocketId === socketId) {
       room.hostSocketId = room.players.keys().next().value ?? socketId
     }

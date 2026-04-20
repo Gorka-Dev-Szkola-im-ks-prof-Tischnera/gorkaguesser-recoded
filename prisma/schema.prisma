@@ -79,6 +79,7 @@ model Panorama {
   y            Float
   panoramaPath String
   isActive     Boolean     @default(false)
+  validFloors  String      @default("[]")
   status       String      @default("pending")
   notes           String?
   rejectionReason String?

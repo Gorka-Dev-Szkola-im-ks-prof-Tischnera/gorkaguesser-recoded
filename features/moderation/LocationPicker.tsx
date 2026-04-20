@@ -19,6 +19,7 @@ const FLOOR_IMAGES: Partial<Record<Floor, string>> = {
   2: '/maps/gg_floor_2.png',
   3: '/maps/gg_floor_3.png',
   4: '/maps/gg_floor_4.png',
+  5: '/maps/gg_floor_5.png',
 }
 
 export default function LocationPicker({ value, onChange }: Props) {

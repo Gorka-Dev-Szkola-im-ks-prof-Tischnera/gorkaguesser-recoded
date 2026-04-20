@@ -11,7 +11,17 @@
       "Bash(where next *)",
       "Bash(npx tsc *)",
       "Bash(/c/Users/Admin/website/gorka/gorkaguesser_recoded/node_modules/.bin/tsc --noEmit)",
-      "Bash(xargs grep *)"
+      "Bash(xargs grep *)",
+      "Bash(xargs ls *)",
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(d.get\\('packageManager','none'\\)\\)\")",
+      "Bash(xargs cat *)",
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(d.get\\('version','?'\\)\\)\")",
+      "Bash(python3 *)",
+      "Bash(dir \"D:\\\\GitHub\\\\gorkaguesser-recoded\\\\node_modules\\\\lucide-react\")",
+      "Bash(dir \"D:/GitHub/gorkaguesser-recoded/node_modules/\")",
+      "Bash(grep -v \"^$\")",
+      "Bash(node_modules/.bin/tsc --noEmit)",
+      "Bash(npm run *)"
     ]
   }
 }

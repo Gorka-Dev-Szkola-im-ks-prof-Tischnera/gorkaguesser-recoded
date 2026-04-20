@@ -11,20 +11,85 @@ import {
   Swords, Users, Check, X, Send, Map, Copy,
   Lock, Globe, ArrowLeft, Crown, MessageSquare,
   RefreshCw, Hash, AlertCircle, VolumeX, Clock, Plus, Zap,
-  LogOut
+  LogOut, MoreVertical, Target, Heart, Trophy, Gem, Coins,
+  Star, ShieldAlert, UserX, Gift,
 } from 'lucide-react'
 import Link from 'next/link'
 import { UserAvatar } from '@/components/UserAvatar'
 
-// ── Types ─────────────────────────────────────────────────────────────────────
+// ── Types ──────────────────────────────────────────────────────────────────────
 
-interface Player { socketId: string; username: string; avatarUrl?: string | null; ready: boolean; score: number }
-interface RoomState { code: string; players: Player[]; status: 'lobby' | 'playing' | 'results'; currentRound: number; totalRounds: number; hostUsername: string }
-interface PlayerRoundResult { username: string; score: number; distance: number | null; wrongFloor: boolean; totalScore: number }
-interface ChatMsg { username: string; text: string; timestamp: number; isSystem?: boolean }
+interface Player {
+  socketId: string
+  username: string
+  avatarUrl?: string | null
+  ready: boolean
+  score: number
+  hp: number
+  eliminated: boolean
+}
+
+interface RoomSettings {
+  gamemode: 'standard' | 'health_loss' | 'best_score'
+  maxPlayers: number
+  rounds: number
+  timePerRound: number
+}
+
+interface RoomState {
+  code: string
+  players: Player[]
+  status: 'lobby' | 'playing' | 'results'
+  currentRound: number
+  totalRounds: number
+  hostUsername: string
+  settings: RoomSettings
+  countdownEndsAt?: number
+}
+
+interface PlayerRoundResult {
+  username: string
+  score: number
+  distance: number | null
+  wrongFloor: boolean
+  totalScore: number
+  hp: number
+  eliminated: boolean
+}
+
+interface PodiumEntry {
+  username: string
+  totalScore: number
+  coinsEarned: number
+  gemsEarned: number
+  xpEarned: number
+  rank: number
+}
+
+interface ChatMsg {
+  username: string
+  text: string
+  timestamp: number
+  isSystem?: boolean
+}
+
 type Phase = 'browser' | 'quick-match' | 'lobby' | 'playing' | 'round-results' | 'finished'
 
-// ── Decorative Background Grid ────────────────────────────────────────────────
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function scoreColor(score: number) {
+  if (score >= 400) return '#10b981'
+  if (score >= 200) return '#f59e0b'
+  return '#ef4444'
+}
+
+function formatTime(s: number) {
+  const m = Math.floor(s / 60)
+  const sec = s % 60
+  return m > 0 ? `${m}:${sec.toString().padStart(2, '0')}` : `${sec}s`
+}
+
+// ── Decorative Background ─────────────────────────────────────────────────────
 
 function ArenaGridBG() {
   return (
@@ -32,8 +97,8 @@ function ArenaGridBG() {
       className="fixed inset-0 pointer-events-none"
       style={{
         backgroundImage: `
-          linear-gradient(0deg, transparent calc(100% - 1px), rgba(99, 102, 241, 0.06) calc(100% - 1px)),
-          linear-gradient(90deg, transparent calc(100% - 1px), rgba(99, 102, 241, 0.06) calc(100% - 1px))
+          linear-gradient(0deg, transparent calc(100% - 1px), rgba(99,102,241,0.06) calc(100% - 1px)),
+          linear-gradient(90deg, transparent calc(100% - 1px), rgba(99,102,241,0.06) calc(100% - 1px))
         `,
         backgroundSize: '64px 64px',
         opacity: 0.7,
@@ -42,14 +107,14 @@ function ArenaGridBG() {
   )
 }
 
-// ── VS Divider ─────────────────────────────────────────────────────────────────
+// ── VS Divider ────────────────────────────────────────────────────────────────
 
 function VsDivider() {
   return (
     <div className="flex flex-col items-center gap-2 shrink-0 select-none">
       <div className="w-px flex-1 bg-gradient-to-b from-transparent via-indigo-500/40 to-transparent" />
       <div
-        className="w-10 h-10 rounded-full flex items-center justify-center font-black text-sm z-10"
+        className="w-10 h-10 rounded-full flex items-center justify-center font-black text-sm"
         style={{
           background: 'radial-gradient(circle, rgba(99,102,241,0.25) 0%, rgba(99,102,241,0.05) 100%)',
           border: '1px solid rgba(99,102,241,0.5)',
@@ -64,33 +129,123 @@ function VsDivider() {
   )
 }
 
-// ── Player Lobby Card ──────────────────────────────────────────────────────────
+// ── HP Bar ────────────────────────────────────────────────────────────────────
+
+function HpBar({ hp, max = 2000 }: { hp: number; max?: number }) {
+  const pct = Math.max(0, Math.min(100, (hp / max) * 100))
+  const color = pct > 50 ? '#10b981' : pct > 25 ? '#f59e0b' : '#ef4444'
+  return (
+    <div className="w-full">
+      <div className="flex justify-between items-center mb-0.5">
+        <span className="text-[9px] text-slate-500 font-mono">HP</span>
+        <span className="text-[9px] font-bold" style={{ color }}>{hp}</span>
+      </div>
+      <div className="w-full h-1 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
+        <div
+          className="h-full rounded-full transition-all duration-500"
+          style={{ width: `${pct}%`, background: color }}
+        />
+      </div>
+    </div>
+  )
+}
+
+// ── Context Menu ──────────────────────────────────────────────────────────────
+
+interface ContextMenuProps {
+  isHost: boolean
+  isAdminOrMod: boolean
+  isMuted: boolean
+  onKick?: () => void
+  onGlobalMute?: () => void
+  onLocalMute: () => void
+  onBan?: () => void
+  onClose: () => void
+}
+
+function ContextMenu({ isHost, isAdminOrMod, isMuted, onKick, onGlobalMute, onLocalMute, onBan, onClose }: ContextMenuProps) {
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [onClose])
+
+  return (
+    <div
+      ref={ref}
+      className="absolute top-8 right-0 z-50 rounded-xl shadow-2xl overflow-hidden min-w-[160px]"
+      style={{ background: '#1a1a2e', border: '1px solid rgba(255,255,255,0.1)' }}
+    >
+      {isHost && onKick && (
+        <button
+          onClick={() => { onKick(); onClose() }}
+          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-rose-400 hover:bg-rose-500/10 transition-colors text-sm"
+        >
+          <UserX className="h-3.5 w-3.5" />
+          Wyrzuć
+        </button>
+      )}
+      {isHost && onGlobalMute && (
+        <button
+          onClick={() => { onGlobalMute(); onClose() }}
+          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-amber-400 hover:bg-amber-500/10 transition-colors text-sm"
+        >
+          <VolumeX className="h-3.5 w-3.5" />
+          Wycisz (globalnie)
+        </button>
+      )}
+      {isAdminOrMod && onBan && (
+        <button
+          onClick={() => { onBan(); onClose() }}
+          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-rose-500 hover:bg-rose-500/10 transition-colors text-sm"
+        >
+          <ShieldAlert className="h-3.5 w-3.5" />
+          Ban
+        </button>
+      )}
+      <button
+        onClick={() => { onLocalMute(); onClose() }}
+        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-slate-400 hover:bg-slate-700/50 transition-colors text-sm"
+      >
+        <VolumeX className="h-3.5 w-3.5" />
+        {isMuted ? 'Odcisz dla siebie' : 'Wycisz dla siebie'}
+      </button>
+    </div>
+  )
+}
+
+// ── Player Lobby Card ─────────────────────────────────────────────────────────
 
 interface PlayerLobbyCardProps {
   player: Player | null
   isCurrentUser: boolean
-  canKick: boolean
-  canBan: boolean
+  isHost: boolean
+  isAdminOrMod: boolean
   isMuted: boolean
+  showHp: boolean
+  openMenuFor: string | null
+  setOpenMenuFor: (u: string | null) => void
   onKick?: () => void
-  onMute?: () => void
+  onGlobalMute?: () => void
   onLocalMute?: () => void
   onBan?: () => void
   emptyLabel?: string
 }
 
 function PlayerLobbyCard({
-  player, isCurrentUser, canKick, canBan, isMuted,
-  onKick, onMute, onLocalMute, onBan, emptyLabel = 'Czeka na gracza…',
+  player, isCurrentUser, isHost, isAdminOrMod, isMuted, showHp,
+  openMenuFor, setOpenMenuFor, onKick, onGlobalMute, onLocalMute, onBan,
+  emptyLabel = 'Czeka na gracza…',
 }: PlayerLobbyCardProps) {
   if (!player) {
     return (
       <div
         className="flex flex-col items-center justify-center gap-3 rounded-2xl p-8 h-48"
-        style={{
-          background: 'rgba(255,255,255,0.02)',
-          border: '1px dashed rgba(255,255,255,0.08)',
-        }}
+        style={{ background: 'rgba(255,255,255,0.02)', border: '1px dashed rgba(255,255,255,0.08)' }}
       >
         <div className="w-14 h-14 rounded-full flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.04)' }}>
           <Users className="h-6 w-6 text-slate-600" />
@@ -100,41 +255,83 @@ function PlayerLobbyCard({
     )
   }
 
-  const statusDot = player.ready
+  const statusDot = player.eliminated
+    ? { color: '#ef4444', label: 'Wyeliminowany' }
+    : player.ready
     ? { color: '#10b981', label: 'Gotowy' }
     : { color: '#f59e0b', label: 'Czeka…' }
 
+  const menuOpen = openMenuFor === player.username
+  const canShowMenu = !isCurrentUser && (isHost || isAdminOrMod || !!onLocalMute)
+
   return (
     <div
-      className="flex flex-col items-center gap-4 rounded-2xl p-6 transition-all duration-200 relative"
+      className="flex flex-col items-center gap-3 rounded-2xl p-5 transition-all duration-200 relative"
       style={{
-        background: 'rgba(255,255,255,0.04)',
-        border: `1px solid ${player.ready ? 'rgba(16,185,129,0.35)' : 'rgba(99,102,241,0.25)'}`,
-        boxShadow: player.ready ? '0 0 20px rgba(16,185,129,0.07)' : '0 0 20px rgba(99,102,241,0.05)',
+        background: player.eliminated
+          ? 'rgba(239,68,68,0.05)'
+          : player.ready
+          ? 'rgba(16,185,129,0.05)'
+          : 'rgba(255,255,255,0.04)',
+        border: player.eliminated
+          ? '1px solid rgba(239,68,68,0.25)'
+          : `1px solid ${player.ready ? 'rgba(16,185,129,0.35)' : 'rgba(99,102,241,0.25)'}`,
+        opacity: player.eliminated ? 0.7 : 1,
       }}
     >
+      {/* 3-dot menu */}
+      {canShowMenu && (
+        <div className="absolute top-3 right-3">
+          <button
+            onClick={() => setOpenMenuFor(menuOpen ? null : player.username)}
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-700 transition-colors"
+          >
+            <MoreVertical className="h-3.5 w-3.5" />
+          </button>
+          {menuOpen && (
+            <ContextMenu
+              isHost={isHost}
+              isAdminOrMod={isAdminOrMod}
+              isMuted={isMuted}
+              onKick={onKick}
+              onGlobalMute={onGlobalMute}
+              onLocalMute={onLocalMute ?? (() => {})}
+              onBan={onBan}
+              onClose={() => setOpenMenuFor(null)}
+            />
+          )}
+        </div>
+      )}
+
       {/* Avatar */}
       <div className="relative">
-        <div className="rounded-full" style={{ outline: `2px solid ${player.ready ? 'rgba(16,185,129,0.5)' : 'rgba(99,102,241,0.3)'}`, outlineOffset: '2px' }}>
+        <div
+          className="rounded-full"
+          style={{ outline: `2px solid ${player.eliminated ? 'rgba(239,68,68,0.4)' : player.ready ? 'rgba(16,185,129,0.5)' : 'rgba(99,102,241,0.3)'}`, outlineOffset: '2px' }}
+        >
           <UserAvatar username={player.username} avatarUrl={player.avatarUrl} size={64} />
         </div>
-        {/* Status dot */}
         <span
           className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-slate-950"
           style={{ background: statusDot.color }}
         />
+        {player.eliminated && (
+          <div className="absolute inset-0 rounded-full flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
+            <X className="h-6 w-6 text-red-400" />
+          </div>
+        )}
       </div>
 
-      {/* Name + self label */}
-      <div className="text-center">
+      {/* Name */}
+      <div className="text-center w-full">
         <div className="flex items-center gap-1.5 justify-center">
-          <span className={`font-bold text-base ${isCurrentUser ? 'text-indigo-400' : 'text-slate-100'}`}>
+          <span className={`font-bold text-base truncate max-w-[120px] ${isCurrentUser ? 'text-indigo-400' : 'text-slate-100'}`}>
             {player.username}
           </span>
-          {isCurrentUser && <span className="text-[9px] text-slate-600 font-medium">(ty)</span>}
+          {isCurrentUser && <span className="text-[9px] text-slate-600 font-medium shrink-0">(ty)</span>}
         </div>
-        <div className="flex items-center gap-1.5 justify-center mt-1.5">
-          <span className="w-1.5 h-1.5 rounded-full" style={{ background: statusDot.color }} />
+        <div className="flex items-center gap-1.5 justify-center mt-1">
+          <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: statusDot.color }} />
           <span className="text-xs font-semibold" style={{ color: statusDot.color }}>{statusDot.label}</span>
         </div>
       </div>
@@ -145,61 +342,62 @@ function PlayerLobbyCard({
         <span className="text-xs text-slate-600 ml-1">pkt</span>
       </div>
 
-      {/* Host/mod actions */}
-      {(canKick || canBan) && !isCurrentUser && (
-        <div className="flex gap-1.5 pt-2 border-t w-full" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
-          {canKick && (
-            <button
-              onClick={onKick}
-              className="flex-1 py-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10 transition-colors text-xs font-medium flex items-center justify-center gap-1"
-              title="Wyrzuć"
-            >
-              <X className="h-3.5 w-3.5" />
-              Wyrzuć
-            </button>
-          )}
-          {onMute && (
-            <button
-              onClick={onMute}
-              className="flex-1 py-1.5 rounded-lg text-amber-400 hover:bg-amber-500/10 transition-colors text-xs font-medium flex items-center justify-center gap-1"
-              title="Wycisz (globalnie)"
-            >
-              <VolumeX className="h-3.5 w-3.5" />
-              Wycisz
-            </button>
-          )}
-          {canBan && (
-            <button
-              onClick={onBan}
-              className="flex-1 py-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors text-xs font-medium flex items-center justify-center gap-1"
-              title="Zablokuj"
-            >
-              <AlertCircle className="h-3.5 w-3.5" />
-              Ban
-            </button>
-          )}
-        </div>
-      )}
-      {onLocalMute && !isCurrentUser && (
-        <button
-          onClick={onLocalMute}
-          className={`w-full py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1 ${isMuted ? 'text-slate-600' : 'text-slate-500 hover:text-slate-300'}`}
-          style={{ background: isMuted ? 'rgba(255,255,255,0.03)' : undefined }}
-        >
-          <VolumeX className="h-3 w-3" />
-          {isMuted ? 'Wyciszony (lokalnie)' : 'Wycisz dla siebie'}
-        </button>
-      )}
+      {/* HP bar (health_loss mode) */}
+      {showHp && !player.eliminated && <div className="w-full px-1"><HpBar hp={player.hp} /></div>}
     </div>
   )
 }
 
-// ── Room Browser Card ─────────────────────────────────────────────────────────
+// ── Slider ────────────────────────────────────────────────────────────────────
+
+function SettingSlider({
+  label, min, max, value, step = 1, onChange, format,
+}: {
+  label: string
+  min: number
+  max: number
+  value: number
+  step?: number
+  onChange: (v: number) => void
+  format?: (v: number) => string
+}) {
+  const pct = ((value - min) / (max - min)) * 100
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-1.5">
+        <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{label}</label>
+        <span className="text-sm font-black text-indigo-300">{format ? format(value) : value}</span>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="slider-thumb w-full h-1.5 rounded-full appearance-none cursor-pointer outline-none"
+        style={{
+          background: `linear-gradient(to right, #6366f1 ${pct}%, rgba(255,255,255,0.1) ${pct}%)`,
+        }}
+      />
+    </div>
+  )
+}
+
+// ── Game Mode Button ──────────────────────────────────────────────────────────
+
+const GAMEMODE_META = {
+  standard: { label: 'Standard', icon: Target, desc: 'Klasyczne punkty', color: '#818cf8' },
+  health_loss: { label: 'Utrata HP', icon: Heart, desc: 'Strać HP za błędy', color: '#f87171' },
+  best_score: { label: 'Najlepszy wynik', icon: Trophy, desc: 'Eliminacja po rundzie', color: '#fbbf24' },
+} as const
+
+// ── Room Card ─────────────────────────────────────────────────────────────────
 
 interface RoomInfo {
   code: string
   name: string
-  hostUsername: string
+  hostUsername?: string
   maxPlayers: number
   currentPlayers: number
   isPrivate: boolean
@@ -212,37 +410,34 @@ function RoomCard({ room, onJoin }: { room: RoomInfo; onJoin: (code: string) => 
   const waiting = room.status === 'waiting'
   const playing = room.status === 'playing'
   const isFull = room.currentPlayers >= room.maxPlayers
-
-  const statusLabel = waiting ? 'Czeka' : playing ? 'W grze' : 'Skończona'
-  const statusClass = waiting
-    ? 'text-emerald-400 bg-emerald-400/10 border border-emerald-400/20'
-    : playing
-    ? 'text-amber-400 bg-amber-400/10 border border-amber-400/20'
-    : 'text-slate-500 bg-slate-700/40 border border-slate-700/40'
+  const meta = GAMEMODE_META[room.gamemode as keyof typeof GAMEMODE_META] ?? GAMEMODE_META.standard
+  const Icon = meta.icon
 
   return (
     <div
-      className="rounded-xl p-4 mb-2 transition-all duration-150 hover:scale-[1.01] cursor-pointer group"
-      style={{
-        background: 'rgba(255,255,255,0.03)',
-        border: '1px solid rgba(255,255,255,0.07)',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-      }}
+      className="rounded-xl p-4 mb-2 transition-all duration-150 hover:scale-[1.01] cursor-pointer"
+      style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}
     >
       <div className="flex items-start justify-between mb-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
             {room.isPrivate
               ? <Lock className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-              : <Globe className="h-3.5 w-3.5 text-slate-600 shrink-0" />
-            }
+              : <Globe className="h-3.5 w-3.5 text-slate-600 shrink-0" />}
             <span className="font-bold text-sm text-slate-100 truncate">{room.name || `Pokój ${room.code}`}</span>
           </div>
-          <p className="text-xs text-slate-500">
-            {room.gamemode === 'health_loss' ? 'Utrata HP' : room.gamemode === 'best_score' ? 'Najlepszy wynik' : 'Standard'}
-          </p>
+          <div className="flex items-center gap-1.5">
+            <Icon className="h-3 w-3 shrink-0" style={{ color: meta.color }} />
+            <span className="text-xs text-slate-500">{meta.label}</span>
+          </div>
         </div>
-        <span className={`text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${statusClass}`}>{statusLabel}</span>
+        <span className={`text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${
+          waiting ? 'text-emerald-400 bg-emerald-400/10 border border-emerald-400/20'
+          : playing ? 'text-amber-400 bg-amber-400/10 border border-amber-400/20'
+          : 'text-slate-500 bg-slate-700/40 border border-slate-700/40'
+        }`}>
+          {waiting ? 'Czeka' : playing ? 'W grze' : 'Skończona'}
+        </span>
       </div>
       <div className="flex items-center justify-between">
         <div className="flex -space-x-2">
@@ -252,7 +447,7 @@ function RoomCard({ room, onJoin }: { room: RoomInfo; onJoin: (code: string) => 
             </div>
           ))}
           {room.currentPlayers > 5 && (
-            <div className="w-7 h-7 rounded-full bg-slate-700 ring-2 ring-slate-950 flex items-center justify-center flex-shrink-0">
+            <div className="w-7 h-7 rounded-full bg-slate-700 ring-2 ring-slate-950 flex items-center justify-center shrink-0">
               <span className="text-[8px] font-bold text-slate-400">+{room.currentPlayers - 5}</span>
             </div>
           )}
@@ -262,7 +457,7 @@ function RoomCard({ room, onJoin }: { room: RoomInfo; onJoin: (code: string) => 
           <button
             disabled={isFull || !waiting}
             onClick={() => onJoin(room.code)}
-            className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-30 disabled:cursor-not-allowed"
+            className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-30 disabled:cursor-not-allowed min-h-[36px]"
           >
             Dołącz
           </button>
@@ -283,23 +478,25 @@ function CreateRoomModal({ onClose, onCreate }: CreateRoomModalProps) {
   const [name, setName] = useState('')
   const [maxPlayers, setMaxPlayers] = useState(4)
   const [isPrivate, setIsPrivate] = useState(false)
-  const [gamemode, setGamemode] = useState('standard')
+  const [gamemode, setGamemode] = useState<keyof typeof GAMEMODE_META>('standard')
   const [rounds, setRounds] = useState(5)
   const [time, setTime] = useState(60)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
+      <style>{`.slider-thumb::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;border:2px solid rgba(255,255,255,0.2);}.slider-thumb::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;border:2px solid rgba(255,255,255,0.2);border:none;}`}</style>
       <div
-        className="w-full max-w-md shadow-2xl rounded-2xl"
+        className="w-full sm:max-w-md shadow-2xl rounded-t-2xl sm:rounded-2xl"
         style={{ background: '#0f0f1a', border: '1px solid rgba(255,255,255,0.08)' }}
       >
         <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
           <h2 className="font-bold text-lg text-slate-100">Stwórz pokój</h2>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors">
+          <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="px-5 py-4 space-y-4">
+        <div className="px-5 py-4 space-y-5 max-h-[75vh] overflow-y-auto">
+          {/* Room name */}
           <div>
             <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Nazwa pokoju</label>
             <input
@@ -307,71 +504,75 @@ function CreateRoomModal({ onClose, onCreate }: CreateRoomModalProps) {
               onChange={(e) => setName(e.target.value)}
               maxLength={32}
               placeholder="Pokój gracza"
-              className="mt-1.5 w-full rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/60"
+              className="mt-1.5 w-full rounded-xl px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/60"
               style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}
             />
           </div>
+
+          {/* Max players slider */}
+          <SettingSlider
+            label="Gracze"
+            min={2}
+            max={16}
+            value={maxPlayers}
+            onChange={setMaxPlayers}
+            format={(v) => `${v} graczy`}
+          />
+
+          {/* Rounds slider */}
+          <SettingSlider
+            label="Rundy"
+            min={3}
+            max={10}
+            value={rounds}
+            onChange={setRounds}
+            format={(v) => `${v} rund`}
+          />
+
+          {/* Time slider */}
+          <SettingSlider
+            label="Czas na rundę"
+            min={15}
+            max={180}
+            step={15}
+            value={time}
+            onChange={setTime}
+            format={(v) => v >= 60 ? `${v / 60}min` : `${v}s`}
+          />
+
+          {/* Game mode */}
           <div>
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Gracze</label>
-            <div className="flex gap-1.5 mt-1.5">
-              {[2, 3, 4, 5, 6, 8].map((n) => (
-                <button
-                  key={n}
-                  onClick={() => setMaxPlayers(n)}
-                  className={`flex-1 py-1.5 rounded-lg text-sm font-semibold transition-colors ${maxPlayers === n ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-700'}`}
-                  style={maxPlayers !== n ? { background: 'rgba(255,255,255,0.05)' } : {}}
-                >{n}</button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Tryb gry</label>
-            <div className="flex gap-2 mt-1.5">
-              {[['standard', 'Standard'], ['health_loss', 'Utrata HP'], ['best_score', 'Najlepszy wynik']].map(([k, l]) => (
-                <button
-                  key={k}
-                  onClick={() => setGamemode(k)}
-                  className={`flex-1 py-2 rounded-xl text-xs font-semibold transition-colors ${gamemode === k ? 'text-violet-300' : 'text-slate-400 hover:bg-slate-800'}`}
-                  style={{
-                    background: gamemode === k ? 'rgba(99,102,241,0.15)' : 'rgba(255,255,255,0.04)',
-                    border: gamemode === k ? '1px solid rgba(99,102,241,0.5)' : '1px solid rgba(255,255,255,0.07)',
-                  }}
-                >{l}</button>
-              ))}
-            </div>
-          </div>
-          <div className="flex gap-4">
-            <div className="flex-1">
-              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Rundy</label>
-              <div className="flex gap-1.5 mt-1.5">
-                {[3, 5, 7].map((r) => (
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 block">Tryb gry</label>
+            <div className="grid grid-cols-3 gap-2">
+              {(Object.entries(GAMEMODE_META) as [keyof typeof GAMEMODE_META, typeof GAMEMODE_META[keyof typeof GAMEMODE_META]][]).map(([k, meta]) => {
+                const Icon = meta.icon
+                const active = gamemode === k
+                return (
                   <button
-                    key={r}
-                    onClick={() => setRounds(r)}
-                    className={`flex-1 py-1.5 rounded-lg text-sm font-semibold transition-colors ${rounds === r ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-700'}`}
-                    style={rounds !== r ? { background: 'rgba(255,255,255,0.05)' } : {}}
-                  >{r}</button>
-                ))}
-              </div>
+                    key={k}
+                    onClick={() => setGamemode(k)}
+                    className="flex flex-col items-center gap-2 py-3 px-2 rounded-xl transition-all"
+                    style={{
+                      background: active ? `${meta.color}15` : 'rgba(255,255,255,0.04)',
+                      border: active ? `1px solid ${meta.color}60` : '1px solid rgba(255,255,255,0.07)',
+                    }}
+                  >
+                    <Icon className="h-5 w-5" style={{ color: active ? meta.color : '#64748b' }} />
+                    <span className="text-[10px] font-semibold text-center leading-tight" style={{ color: active ? meta.color : '#64748b' }}>
+                      {meta.label}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
-            <div className="flex-1">
-              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Czas</label>
-              <div className="flex gap-1.5 mt-1.5">
-                {[30, 60, 120].map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => setTime(t)}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors ${time === t ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-700'}`}
-                    style={time !== t ? { background: 'rgba(255,255,255,0.05)' } : {}}
-                  >{t < 60 ? `${t}s` : `${t / 60}min`}</button>
-                ))}
-              </div>
-            </div>
+            <p className="text-xs text-slate-600 mt-1.5 text-center">{GAMEMODE_META[gamemode].desc}</p>
           </div>
+
+          {/* Private toggle */}
           <label className="flex items-center gap-3 cursor-pointer">
             <div
               onClick={() => setIsPrivate(!isPrivate)}
-              className="w-9 h-5 rounded-full transition-colors relative cursor-pointer"
+              className="w-9 h-5 rounded-full transition-colors relative cursor-pointer shrink-0"
               style={{ background: isPrivate ? '#4f46e5' : 'rgba(255,255,255,0.1)' }}
             >
               <div
@@ -385,7 +586,7 @@ function CreateRoomModal({ onClose, onCreate }: CreateRoomModalProps) {
         <div className="px-5 pb-5">
           <button
             onClick={() => onCreate({ name: name || 'Pokój', maxPlayers, isPrivate, gamemode, rounds, timePerRound: time })}
-            className="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm transition-colors"
+            className="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm transition-colors min-h-[44px]"
           >
             Stwórz pokój
           </button>
@@ -412,7 +613,7 @@ function BanModal({ targetUsername, onConfirm, onCancel }: BanModalProps) {
       <div className="w-full max-w-sm shadow-2xl rounded-2xl" style={{ background: '#0f0f1a', border: '1px solid rgba(239,68,68,0.2)' }}>
         <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid rgba(239,68,68,0.12)' }}>
           <h2 className="font-bold text-lg text-rose-400">Zablokuj gracza</h2>
-          <button onClick={onCancel} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors">
+          <button onClick={onCancel} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -425,13 +626,13 @@ function BanModal({ targetUsername, onConfirm, onCancel }: BanModalProps) {
                 <button
                   key={d}
                   onClick={() => setDays(d)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${days === d ? 'bg-rose-600 text-white' : 'text-slate-400'}`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors min-h-[36px] ${days === d ? 'bg-rose-600 text-white' : 'text-slate-400'}`}
                   style={days !== d ? { background: 'rgba(255,255,255,0.05)' } : {}}
                 >{d} dni</button>
               ))}
               <button
                 onClick={() => setDays(null)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${days === null ? 'bg-rose-700 text-white' : 'text-slate-400'}`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors min-h-[36px] ${days === null ? 'bg-rose-700 text-white' : 'text-slate-400'}`}
                 style={days !== null ? { background: 'rgba(255,255,255,0.05)' } : {}}
               >Permanentnie</button>
             </div>
@@ -450,16 +651,37 @@ function BanModal({ targetUsername, onConfirm, onCancel }: BanModalProps) {
           </div>
         </div>
         <div className="px-5 pb-4 flex gap-2">
-          <button
-            onClick={onCancel}
-            className="flex-1 py-2 rounded-xl text-slate-300 font-semibold text-sm transition-colors hover:bg-slate-700"
-            style={{ background: 'rgba(255,255,255,0.05)' }}
-          >Anuluj</button>
+          <button onClick={onCancel} className="flex-1 py-2.5 rounded-xl text-slate-300 font-semibold text-sm transition-colors hover:bg-slate-700 min-h-[44px]" style={{ background: 'rgba(255,255,255,0.05)' }}>
+            Anuluj
+          </button>
           <button
             onClick={() => { onConfirm(days, reason); onCancel() }}
             disabled={!reason.trim()}
-            className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm transition-colors"
-          >Zablokuj</button>
+            className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm transition-colors min-h-[44px]"
+          >
+            Zablokuj
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Leave Confirm Modal ───────────────────────────────────────────────────────
+
+function LeaveConfirmModal({ onLeave, onStay, message }: { onLeave: () => void; onStay: () => void; message?: string }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+      <div className="w-full max-w-sm rounded-2xl p-6" style={{ background: '#0f0f1a', border: '1px solid rgba(255,255,255,0.08)' }}>
+        <h2 className="font-bold text-lg text-slate-100 mb-2">Opuścić grę?</h2>
+        <p className="text-sm text-slate-400 mb-5">{message ?? 'Jeśli opuścisz teraz, zostaniesz rozłączony z pokojem.'}</p>
+        <div className="flex gap-2">
+          <button onClick={onStay} className="flex-1 py-2.5 rounded-xl text-slate-300 font-semibold text-sm hover:bg-slate-700 transition-colors min-h-[44px]" style={{ background: 'rgba(255,255,255,0.05)' }}>
+            Zostań
+          </button>
+          <button onClick={onLeave} className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm transition-colors min-h-[44px]">
+            Opuść
+          </button>
         </div>
       </div>
     </div>
@@ -493,7 +715,7 @@ function ChatPanel({ messages, onSend, username }: { messages: ChatMsg[]; onSend
   }
 
   return (
-    <div className="flex flex-col h-full" style={{ background: 'rgba(0,0,0,0.3)', borderLeft: '1px solid rgba(255,255,255,0.06)' }}>
+    <div className="flex flex-col h-full" style={{ background: 'rgba(0,0,0,0.35)', borderLeft: '1px solid rgba(255,255,255,0.06)' }}>
       <div className="px-4 py-3 flex items-center gap-2 shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
         <MessageSquare className="h-4 w-4 text-slate-500" />
         <span className="text-sm font-semibold text-slate-300">Czat</span>
@@ -501,14 +723,14 @@ function ChatPanel({ messages, onSend, username }: { messages: ChatMsg[]; onSend
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
         {grouped.map((g, gi) => (
           g.isSystem ? (
-            <p key={gi} className="text-center text-xs text-slate-600">{g.msgs[0].text}</p>
+            <p key={gi} className="text-center text-xs text-slate-600 italic">{g.msgs[0].text}</p>
           ) : (
             <div key={gi} className={`flex flex-col gap-0.5 ${g.isOwn ? 'items-end' : 'items-start'}`}>
               {!g.isOwn && <span className="text-[10px] text-slate-500 ml-1">{g.sender}</span>}
               {g.msgs.map((m, mi) => (
                 <div
                   key={mi}
-                  className={`max-w-xs px-3 py-2 text-sm leading-relaxed break-words ${
+                  className={`max-w-[200px] px-3 py-2 text-sm leading-relaxed break-words ${
                     g.isOwn
                       ? `bg-indigo-600 text-white rounded-2xl ${mi === g.msgs.length - 1 ? 'rounded-br-sm' : ''}`
                       : `bg-slate-800 text-slate-200 rounded-2xl ${mi === g.msgs.length - 1 ? 'rounded-bl-sm' : ''}`
@@ -529,10 +751,10 @@ function ChatPanel({ messages, onSend, username }: { messages: ChatMsg[]; onSend
           onKeyDown={(e) => e.key === 'Enter' && send()}
           placeholder="Napisz…"
           maxLength={200}
-          className="flex-1 rounded-xl px-3 py-1.5 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-indigo-500/50"
+          className="flex-1 rounded-xl px-3 py-2 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none"
           style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}
         />
-        <button onClick={send} className="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition-colors">
+        <button onClick={send} className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center">
           <Send className="h-3.5 w-3.5" />
         </button>
       </div>
@@ -540,9 +762,38 @@ function ChatPanel({ messages, onSend, username }: { messages: ChatMsg[]; onSend
   )
 }
 
-// ── Post-game Podium ──────────────────────────────────────────────────────────
+// ── Lobby Countdown ───────────────────────────────────────────────────────────
 
-interface PodiumEntry { username: string; totalScore: number; coinsEarned: number }
+function LobbyCountdown({ endsAt }: { endsAt: number }) {
+  const [secs, setSecs] = useState(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)))
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setSecs(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)))
+    }, 500)
+    return () => clearInterval(id)
+  }, [endsAt])
+
+  const pct = (secs / 60) * 100
+  const color = secs > 20 ? '#10b981' : secs > 10 ? '#f59e0b' : '#ef4444'
+
+  return (
+    <div className="rounded-xl p-3 flex items-center gap-3" style={{ background: `${color}10`, border: `1px solid ${color}40` }}>
+      <Clock className="h-4 w-4 shrink-0" style={{ color }} />
+      <div className="flex-1 min-w-0">
+        <div className="flex justify-between items-center mb-1">
+          <span className="text-xs font-semibold" style={{ color }}>Gra zaczyna się za…</span>
+          <span className="text-sm font-black" style={{ color }}>{secs}s</span>
+        </div>
+        <div className="w-full h-1 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
+          <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: color }} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Post-game Podium ──────────────────────────────────────────────────────────
 
 function GamePodium({ results, onPlayAgain, onLeave, username }: {
   results: PodiumEntry[]
@@ -562,6 +813,7 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: {
     return () => timers.forEach(clearTimeout)
   }, [])
 
+  const myEntry = sorted.find((r) => r.username === username)
   const top3 = sorted.slice(0, 3)
   const podiumOrder = [top3[1], top3[0], top3[2]]
   const podiumMedals = ['🥈', '🥇', '🥉']
@@ -572,13 +824,24 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: {
     { border: 'rgba(251,191,36,0.3)', bg: 'rgba(251,191,36,0.07)' },
     { border: 'rgba(180,120,60,0.2)', bg: 'rgba(180,120,60,0.06)' },
   ]
+  const xpMultiplier = sorted.length > 1 ? 1 + (sorted.length - 1) * 0.1 : 1
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center gap-8 px-4">
-      <div>
-        <h1 className="text-3xl font-black text-slate-100 text-center">Koniec gry!</h1>
-        <p className="text-slate-500 text-center text-sm mt-1">Wyniki końcowe</p>
+    <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center gap-6 px-4 overflow-y-auto py-8">
+      <div className="text-center">
+        <h1 className="text-3xl font-black text-slate-100">Koniec gry!</h1>
+        <p className="text-slate-500 text-sm mt-1">Wyniki końcowe</p>
+        {sorted.length > 1 && (
+          <div className="flex items-center justify-center gap-1.5 mt-2">
+            <Users className="h-3.5 w-3.5 text-indigo-400" />
+            <span className="text-xs text-indigo-400 font-semibold">
+              {sorted.length} graczy • {xpMultiplier.toFixed(1)}x XP bonus
+            </span>
+          </div>
+        )}
       </div>
+
+      {/* Podium */}
       <div className="grid grid-cols-3 gap-3 items-end w-full max-w-sm">
         {podiumOrder.map((player, pi) => {
           const rank = podiumRanks[pi]
@@ -588,12 +851,7 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: {
             <div
               key={pi}
               className={`flex flex-col items-center gap-2 rounded-2xl p-4 ${podiumHeights[pi]} transition-all duration-500`}
-              style={{
-                background: s.bg,
-                border: `1px solid ${s.border}`,
-                opacity: rank <= visible ? 1 : 0,
-                transform: rank <= visible ? 'translateY(0)' : 'translateY(20px)',
-              }}
+              style={{ background: s.bg, border: `1px solid ${s.border}`, opacity: rank <= visible ? 1 : 0, transform: rank <= visible ? 'translateY(0)' : 'translateY(20px)' }}
             >
               <span className="text-3xl">{podiumMedals[pi]}</span>
               <UserAvatar username={player.username} size={48} />
@@ -605,10 +863,12 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: {
           )
         })}
       </div>
+
+      {/* Rest of results */}
       {sorted.length > 3 && (
         <div className="w-full max-w-sm rounded-2xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
           {sorted.slice(3).map((p, i) => (
-            <div key={p.username} className="flex items-center gap-3 px-4 py-2.5 last:border-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+            <div key={p.username} className="flex items-center gap-3 px-4 py-2.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
               <span className="text-slate-500 text-sm font-bold w-6 text-center">#{i + 4}</span>
               <UserAvatar username={p.username} size={28} />
               <span className={`flex-1 text-sm font-semibold ${p.username === username ? 'text-indigo-400' : 'text-slate-300'}`}>{p.username}</span>
@@ -617,10 +877,45 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: {
           ))}
         </div>
       )}
+
+      {/* My rewards */}
+      {myEntry && (
+        <div className="w-full max-w-sm rounded-2xl overflow-hidden" style={{ background: 'rgba(99,102,241,0.07)', border: '1px solid rgba(99,102,241,0.25)' }}>
+          <div className="px-4 py-2.5" style={{ borderBottom: '1px solid rgba(99,102,241,0.15)' }}>
+            <span className="text-xs font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+              <Gift className="h-3.5 w-3.5" />
+              Twoje nagrody
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-0 divide-x" style={{ divideColor: 'rgba(99,102,241,0.15)' }}>
+            <div className="flex flex-col items-center py-3 px-2">
+              <Coins className="h-4 w-4 text-amber-400 mb-1" />
+              <span className="text-lg font-black text-amber-300">+{myEntry.coinsEarned}</span>
+              <span className="text-[10px] text-slate-500">monety</span>
+            </div>
+            <div className="flex flex-col items-center py-3 px-2" style={{ borderLeft: '1px solid rgba(99,102,241,0.15)' }}>
+              <Gem className="h-4 w-4 text-cyan-400 mb-1" />
+              <span className="text-lg font-black text-cyan-300">+{myEntry.gemsEarned}</span>
+              <span className="text-[10px] text-slate-500">gemy</span>
+            </div>
+            <div className="flex flex-col items-center py-3 px-2" style={{ borderLeft: '1px solid rgba(99,102,241,0.15)' }}>
+              <Star className="h-4 w-4 text-violet-400 mb-1" />
+              <span className="text-lg font-black text-violet-300">+{myEntry.xpEarned}</span>
+              <span className="text-[10px] text-slate-500">XP</span>
+            </div>
+          </div>
+          {xpMultiplier > 1 && (
+            <div className="px-4 py-2 text-center" style={{ borderTop: '1px solid rgba(99,102,241,0.15)' }}>
+              <span className="text-[10px] text-indigo-400 font-medium">✨ Bonus za grę wieloosobową: ×{xpMultiplier.toFixed(1)} XP</span>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="flex gap-3">
         <button
           onClick={onLeave}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-slate-300 font-semibold text-sm hover:bg-slate-800 transition-colors"
+          className="flex items-center gap-2 px-5 py-3 rounded-xl text-slate-300 font-semibold text-sm hover:bg-slate-800 transition-colors min-h-[44px]"
           style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
         >
           <ArrowLeft className="h-4 w-4" />
@@ -628,7 +923,7 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: {
         </button>
         <button
           onClick={onPlayAgain}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm transition-colors"
+          className="flex items-center gap-2 px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm transition-colors min-h-[44px]"
         >
           <RefreshCw className="h-4 w-4" />
           Zagraj ponownie
@@ -642,57 +937,34 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: {
 
 function QuickMatchPanel({ queueCount, onCancel }: { queueCount: number; onCancel: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-sm p-4">
+      <style>{`
+        @keyframes pulse-border {
+          0%, 100% { box-shadow: 0 0 20px rgba(99,102,241,0.1); border-color: rgba(99,102,241,0.3); }
+          50% { box-shadow: 0 0 40px rgba(99,102,241,0.25); border-color: rgba(99,102,241,0.6); }
+        }
+        @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      `}</style>
       <div
         className="w-full max-w-sm rounded-2xl p-8 flex flex-col items-center gap-6"
-        style={{
-          background: '#0f0f1a',
-          border: '1px solid rgba(99,102,241,0.4)',
-          boxShadow: '0 0 40px rgba(99,102,241,0.15)',
-          animation: 'pulse-border 2s ease-in-out infinite',
-        }}
+        style={{ background: '#0f0f1a', border: '1px solid rgba(99,102,241,0.4)', animation: 'pulse-border 2s ease-in-out infinite' }}
       >
-        <style>{`
-          @keyframes pulse-border {
-            0%, 100% { box-shadow: 0 0 20px rgba(99,102,241,0.1); border-color: rgba(99,102,241,0.3); }
-            50% { box-shadow: 0 0 40px rgba(99,102,241,0.25); border-color: rgba(99,102,241,0.6); }
-          }
-          @keyframes spin-slow {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
-          }
-        `}</style>
-
         <div className="flex flex-col items-center gap-3">
-          <div
-            className="w-16 h-16 rounded-full flex items-center justify-center"
-            style={{
-              background: 'rgba(99,102,241,0.1)',
-              border: '2px solid rgba(99,102,241,0.3)',
-            }}
-          >
-            <Zap
-              className="h-7 w-7 text-indigo-400"
-              style={{ animation: 'spin-slow 3s linear infinite' }}
-            />
+          <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ background: 'rgba(99,102,241,0.1)', border: '2px solid rgba(99,102,241,0.3)' }}>
+            <Zap className="h-7 w-7 text-indigo-400" style={{ animation: 'spin-slow 3s linear infinite' }} />
           </div>
           <div className="text-center">
             <h2 className="text-lg font-bold text-slate-100">Szukam przeciwnika…</h2>
             <p className="text-slate-500 text-sm mt-1">Szybka Gra 1v1 • 5 rund</p>
           </div>
         </div>
-
-        <div
-          className="flex items-center gap-3 px-5 py-3 rounded-xl w-full justify-center"
-          style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.15)' }}
-        >
+        <div className="flex items-center gap-3 px-5 py-3 rounded-xl w-full justify-center" style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.15)' }}>
           <span className="text-indigo-400 text-sm font-semibold">Graczy w kolejce:</span>
           <span className="text-indigo-300 font-black text-lg">{queueCount}</span>
         </div>
-
         <button
           onClick={onCancel}
-          className="w-full py-2.5 rounded-xl font-semibold text-sm text-slate-300 hover:text-slate-100 transition-colors"
+          className="w-full py-3 rounded-xl font-semibold text-sm text-slate-300 hover:text-slate-100 transition-colors min-h-[44px]"
           style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
         >
           Anuluj
@@ -716,6 +988,10 @@ export default function VersusPage() {
   const [currentPanorama, setCurrentPanorama] = useState<{ id: number; panoramaPath: string } | null>(null)
   const [roundNumber, setRoundNumber] = useState(1)
   const [totalRounds, setTotalRounds] = useState(5)
+  const [gamemode, setGamemode] = useState<string>('standard')
+  const [timePerRound, setTimePerRound] = useState(0)
+  const [timeLeft, setTimeLeft] = useState<number | null>(null)
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const [roundResults, setRoundResults] = useState<PlayerRoundResult[]>([])
   const [finalResults, setFinalResults] = useState<PodiumEntry[]>([])
   const [chat, setChat] = useState<ChatMsg[]>([])
@@ -730,6 +1006,9 @@ export default function VersusPage() {
   const [localMutes, setLocalMutes] = useState<Set<string>>(new Set())
   const [roomCodeExpanded, setRoomCodeExpanded] = useState(false)
   const [quickMatchQueueCount, setQuickMatchQueueCount] = useState(1)
+  const [openMenuFor, setOpenMenuFor] = useState<string | null>(null)
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false)
+  const [lobbyCountdownEndsAt, setLobbyCountdownEndsAt] = useState<number | null>(null)
   const roomCodeInputRef = useRef<HTMLInputElement>(null)
 
   const username = session?.user?.name ?? 'Gracz'
@@ -737,8 +1016,39 @@ export default function VersusPage() {
   const isModerator = session?.user?.isModerator
   const myEntry = room?.players.find((p) => p.username === username)
   const isHost = room?.hostUsername === username
+  const showHp = gamemode === 'health_loss' || room?.settings?.gamemode === 'health_loss'
 
-  // Handle room code input close on outside click
+  // Prevent browser navigation during active game
+  useEffect(() => {
+    if (phase !== 'playing' && phase !== 'lobby') return
+    function handler(e: BeforeUnloadEvent) {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [phase])
+
+  // Timer for round countdown
+  useEffect(() => {
+    if (timerRef.current) clearInterval(timerRef.current)
+    if (phase !== 'playing' || timePerRound <= 0) { setTimeLeft(null); return }
+
+    setTimeLeft(timePerRound)
+    timerRef.current = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev === null || prev <= 1) {
+          if (timerRef.current) clearInterval(timerRef.current)
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+    return () => { if (timerRef.current) clearInterval(timerRef.current) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase])
+
+  // Close room code input on outside click
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (roomCodeInputRef.current && !roomCodeInputRef.current.contains(e.target as Node)) {
@@ -756,46 +1066,69 @@ export default function VersusPage() {
       const timer = setTimeout(() => { joinRoom(joinCode.toUpperCase()) }, 800)
       return () => clearTimeout(timer)
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams])
 
-  // Socket.io setup
+  // Socket setup
   useEffect(() => {
     const socket = io({ path: '/api/socket' })
     socketRef.current = socket
 
-    socket.on('room_updated', (r) => setRoom(r))
-    socket.on('game_started', ({ panorama, roundNumber: rn, totalRounds: tr }) => {
+    socket.on('room_updated', (r) => {
+      setRoom(r)
+      if (r.countdownEndsAt) setLobbyCountdownEndsAt(r.countdownEndsAt)
+    })
+
+    socket.on('game_started', ({ panorama, roundNumber: rn, totalRounds: tr, gamemode: gm, timePerRound: tpr }) => {
       setCurrentPanorama(panorama)
       setRoundNumber(rn)
       setTotalRounds(tr)
+      setGamemode(gm)
+      setTimePerRound(tpr)
       setPhase('playing')
       setHasGuessed(false)
       setShowMap(false)
+      setShowChat(false)
+      setLobbyCountdownEndsAt(null)
     })
+
     socket.on('round_results', (results) => {
       setRoundResults(results)
       setPhase('round-results')
     })
+
     socket.on('game_finished', (results) => {
       setFinalResults(results)
       setPhase('finished')
     })
+
     socket.on('chat_message', (msg) => setChat((c) => [...c.slice(-99), msg]))
+
     socket.on('error', (msg) => setError(msg))
+
     socket.on('kicked', () => {
       setPhase('browser')
       setRoom(null)
       setRoomCode('')
       setError('Zostałeś wyrzucony z pokoju')
     })
+
     socket.on('player_muted', (u) => {
       setChat((c) => [...c, { username: 'System', text: `${u} został wyciszony`, timestamp: Date.now(), isSystem: true }])
     })
-    // Quick match events
-    socket.on('quickMatch:queueCount', (count: number) => setQuickMatchQueueCount(count))
-    socket.on('quickMatch:found', ({ roomCode: code }: { roomCode: string }) => {
+
+    socket.on('player_eliminated', (u) => {
+      setChat((c) => [...c, { username: 'System', text: `${u} został wyeliminowany!`, timestamp: Date.now(), isSystem: true }])
+    })
+
+    socket.on('lobby_countdown', ({ endsAt }) => setLobbyCountdownEndsAt(endsAt))
+    socket.on('lobby_countdown_cancelled', () => setLobbyCountdownEndsAt(null))
+
+    socket.on('quickMatch:queueCount', (count) => setQuickMatchQueueCount(count))
+    socket.on('quickMatch:found', ({ roomCode: code }) => {
       setRoomCode(code)
       setPhase('lobby')
+      setLobbyCountdownEndsAt(null)
     })
 
     return () => { socket.disconnect() }
@@ -838,7 +1171,7 @@ export default function VersusPage() {
     socketRef.current?.emit('set_ready', ready)
   }
 
-  function handleGuess(x: number, y: number, floor: Floor, building: Building) {
+  function handleGuess(x: number, y: number, floor: Floor, _building: Building) {
     socketRef.current?.emit('submit_guess', { guessedX: x, guessedY: y, guessedFloor: floor })
     setHasGuessed(true)
   }
@@ -859,6 +1192,8 @@ export default function VersusPage() {
     setRoom(null)
     setRoomCode('')
     setChat([])
+    setLobbyCountdownEndsAt(null)
+    setShowLeaveConfirm(false)
   }
 
   function handleKickPlayer(targetUsername: string) {
@@ -903,81 +1238,70 @@ export default function VersusPage() {
     setPhase('browser')
   }
 
-  // ── Browser ─────────────────────────────────────────────────────────────────
+  const xpBonus = room ? Math.round((room.players.length - 1) * 10) : 0
+
+  // ── Browser ──────────────────────────────────────────────────────────────────
 
   if (phase === 'browser' || phase === 'quick-match') return (
     <div className="relative overflow-hidden" style={{ height: 'calc(100dvh - 3.5rem)', background: '#030712' }}>
+      <style>{`.slider-thumb::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;}.slider-thumb::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;border:none;}`}</style>
       <ArenaGridBG />
       {showCreateModal && <CreateRoomModal onClose={() => setShowCreateModal(false)} onCreate={createRoom} />}
       {phase === 'quick-match' && <QuickMatchPanel queueCount={quickMatchQueueCount} onCancel={handleCancelQuickMatch} />}
 
       <div className="relative z-10 flex flex-col h-full">
         {/* Top bar */}
-        <div
-          className="px-5 py-3.5 shrink-0"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(12px)' }}
-        >
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-4 flex-1">
-              <Link
-                href="/home"
-                className="flex items-center gap-1.5 text-slate-500 hover:text-slate-300 transition-colors text-sm font-medium"
-              >
+        <div className="px-4 py-3 shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(12px)' }}>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <Link href="/home" className="flex items-center gap-1.5 text-slate-500 hover:text-slate-300 transition-colors text-sm font-medium shrink-0">
                 <ArrowLeft className="h-4 w-4" />
-                <span>Wróć</span>
+                <span className="hidden sm:inline">Wróć</span>
               </Link>
-              <div className="w-px h-5" style={{ background: 'rgba(255,255,255,0.08)' }} />
-              <div className="flex items-center gap-2.5">
-                <Swords className="h-5 w-5 text-violet-400" />
-                <div>
+              <div className="w-px h-5 shrink-0" style={{ background: 'rgba(255,255,255,0.08)' }} />
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Swords className="h-5 w-5 text-violet-400 shrink-0" />
+                <div className="min-w-0">
                   <h1 className="text-base font-black text-slate-100 tracking-tight leading-none">VERSUS ARENA</h1>
-                  <p className="text-xs text-slate-500 mt-0.5">Zmierz się z graczami online</p>
+                  <p className="text-xs text-slate-500 mt-0.5 hidden sm:block">Zmierz się z graczami online</p>
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={handleQuickMatch}
-                className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all shrink-0"
-                style={{
-                  background: 'rgba(99,102,241,0.15)',
-                  border: '1px solid rgba(99,102,241,0.4)',
-                  color: '#818cf8',
-                  boxShadow: '0 0 16px rgba(99,102,241,0.1)',
-                }}
+                className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg text-sm font-bold transition-all min-h-[40px]"
+                style={{ background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.4)', color: '#818cf8' }}
               >
                 <Zap className="h-4 w-4" />
-                Szybka Gra
+                <span className="hidden sm:inline">Szybka Gra</span>
+                <span className="sm:hidden">1v1</span>
               </button>
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm transition-all shadow-lg shrink-0"
-                style={{ boxShadow: '0 4px 16px rgba(139,92,246,0.25)' }}
+                className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm transition-all min-h-[40px]"
               >
                 <Plus className="h-4 w-4" />
-                Stwórz
+                <span className="hidden sm:inline">Stwórz</span>
               </button>
             </div>
           </div>
         </div>
 
         {error && (
-          <div className="flex items-center gap-2 px-5 py-2.5 text-rose-400 text-sm" style={{ background: 'rgba(239,68,68,0.08)', borderBottom: '1px solid rgba(239,68,68,0.2)' }}>
+          <div className="flex items-center gap-2 px-4 py-2.5 text-rose-400 text-sm shrink-0" style={{ background: 'rgba(239,68,68,0.08)', borderBottom: '1px solid rgba(239,68,68,0.2)' }}>
             <AlertCircle className="h-4 w-4 shrink-0" />
             {error}
-            <button onClick={() => setError('')} className="ml-auto"><X className="h-3.5 w-3.5" /></button>
+            <button onClick={() => setError('')} className="ml-auto p-1"><X className="h-3.5 w-3.5" /></button>
           </div>
         )}
 
         <div className="flex flex-1 overflow-hidden">
           {/* Room list */}
-          <div className="flex-1 flex flex-col px-5 py-4 overflow-hidden" style={{ borderRight: '1px solid rgba(255,255,255,0.05)' }}>
-            <div className="flex items-center justify-between mb-4 shrink-0">
+          <div className="flex-1 flex flex-col px-4 py-4 overflow-hidden">
+            <div className="flex items-center justify-between mb-3 shrink-0">
               <span className="text-sm font-bold text-slate-400">Aktywne pokoje ({availableRooms.length})</span>
-              <button
-                onClick={fetchRooms}
-                className={`p-1.5 rounded-lg text-slate-500 hover:text-slate-300 transition-colors ${loadingRooms ? 'animate-spin' : ''}`}
-              >
+              <button onClick={fetchRooms} className={`p-2 rounded-lg text-slate-500 hover:text-slate-300 transition-colors ${loadingRooms ? 'animate-spin' : ''}`}>
                 <RefreshCw className="h-4 w-4" />
               </button>
             </div>
@@ -994,9 +1318,8 @@ export default function VersusPage() {
             </div>
           </div>
 
-          {/* Right sidebar */}
-          <div className="w-64 shrink-0 flex flex-col px-4 py-4 space-y-5" style={{ borderLeft: '1px solid rgba(255,255,255,0.04)' }}>
-            {/* Quick Match CTA */}
+          {/* Right sidebar — desktop only */}
+          <div className="hidden lg:flex w-64 shrink-0 flex-col px-4 py-4 space-y-5" style={{ borderLeft: '1px solid rgba(255,255,255,0.04)' }}>
             <div>
               <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
                 <Zap className="h-3 w-3" />
@@ -1004,19 +1327,13 @@ export default function VersusPage() {
               </h3>
               <button
                 onClick={handleQuickMatch}
-                className="w-full py-3 rounded-xl font-bold text-sm transition-all flex flex-col items-center gap-1"
-                style={{
-                  background: 'rgba(99,102,241,0.1)',
-                  border: '1px solid rgba(99,102,241,0.3)',
-                  color: '#a5b4fc',
-                }}
+                className="w-full py-3 rounded-xl font-bold text-sm transition-all flex flex-col items-center gap-1 min-h-[60px]"
+                style={{ background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.3)', color: '#a5b4fc' }}
               >
                 <span className="flex items-center gap-2"><Zap className="h-4 w-4" /> Szybka Gra 1v1</span>
-                <span className="text-[10px] font-normal text-indigo-400/70">5 rund • losowe modyfikatory</span>
+                <span className="text-[10px] font-normal text-indigo-400/70">5 rund • Standard</span>
               </button>
             </div>
-
-            {/* Join by code */}
             <div>
               <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
                 <Hash className="h-3 w-3" />
@@ -1025,7 +1342,7 @@ export default function VersusPage() {
               {!roomCodeExpanded ? (
                 <button
                   onClick={() => { setRoomCodeExpanded(true); setTimeout(() => roomCodeInputRef.current?.focus(), 0) }}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-slate-400 transition-colors text-xs font-medium"
+                  className="w-full flex items-center justify-center gap-2 py-3 rounded-lg text-slate-400 transition-colors text-xs font-medium min-h-[44px]"
                   style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}
                 >
                   Wpisz kod pokoju
@@ -1040,13 +1357,11 @@ export default function VersusPage() {
                     if (e.key === 'Enter' && e.currentTarget.value) joinRoom(e.currentTarget.value.toUpperCase())
                     if (e.key === 'Escape') setRoomCodeExpanded(false)
                   }}
-                  className="w-full rounded-lg px-3 py-2 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none text-center font-mono font-bold tracking-widest"
+                  className="w-full rounded-lg px-3 py-2.5 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none text-center font-mono font-bold tracking-widest"
                   style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(99,102,241,0.4)' }}
                 />
               )}
             </div>
-
-            {/* Live stats */}
             <div>
               <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
                 <Users className="h-3 w-3" />
@@ -1065,69 +1380,155 @@ export default function VersusPage() {
             </div>
           </div>
         </div>
+
+        {/* Mobile bottom: join by code + quick match */}
+        <div className="lg:hidden shrink-0 flex gap-2 px-4 py-3" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+          <input
+            type="text"
+            placeholder="Kod pokoju (np. ABC123)"
+            maxLength={6}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && e.currentTarget.value) joinRoom(e.currentTarget.value.toUpperCase())
+            }}
+            className="flex-1 rounded-xl px-3 py-2.5 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none text-center font-mono tracking-widest min-h-[44px]"
+            style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}
+          />
+          <button
+            onClick={handleQuickMatch}
+            className="px-4 py-2.5 rounded-xl font-bold text-sm flex items-center gap-1.5 shrink-0 min-h-[44px]"
+            style={{ background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.4)', color: '#818cf8' }}
+          >
+            <Zap className="h-4 w-4" />
+            1v1
+          </button>
+        </div>
       </div>
     </div>
   )
 
-  // ── Lobby ────────────────────────────────────────────────────────────────────
+  // ── Lobby ──────────────────────────────────────────────────────────────────
 
   if (phase === 'lobby') {
     const players = room?.players ?? []
-    const isTwoPlayer = players.length <= 2
+    const isTwoPlayer = (room?.settings?.maxPlayers ?? 2) === 2
     const player1 = players[0] ?? null
     const player2 = players[1] ?? null
+    const roomGamemode = room?.settings?.gamemode ?? 'standard'
+    const modeMeta = GAMEMODE_META[roomGamemode as keyof typeof GAMEMODE_META] ?? GAMEMODE_META.standard
+    const ModeIcon = modeMeta.icon
 
     return (
       <div className="relative" style={{ height: 'calc(100dvh - 3.5rem)', background: '#030712' }}>
+        <style>{`.slider-thumb::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;}.slider-thumb::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;border:none;}`}</style>
         <ArenaGridBG />
+        {showLeaveConfirm && (
+          <LeaveConfirmModal
+            onLeave={leaveRoom}
+            onStay={() => setShowLeaveConfirm(false)}
+          />
+        )}
+        {banModalTarget && (
+          <BanModal
+            targetUsername={banModalTarget}
+            onConfirm={handleBanPlayer}
+            onCancel={() => setBanModalTarget(null)}
+          />
+        )}
+
         <div className="relative z-10 flex flex-col h-full">
           {/* Top bar */}
           <div
-            className="px-5 py-3 shrink-0 flex items-center justify-between gap-4"
+            className="px-4 py-3 shrink-0 flex items-center justify-between gap-3"
             style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(12px)' }}
           >
             <div className="flex items-center gap-3">
               <button
-                onClick={leaveRoom}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-800 transition-colors"
+                onClick={() => setShowLeaveConfirm(true)}
+                className="p-2 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-800 transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
-              <span className="text-sm font-bold text-slate-300">Poczekalnia</span>
+              <div>
+                <span className="text-sm font-bold text-slate-300">Poczekalnia</span>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <ModeIcon className="h-3 w-3 shrink-0" style={{ color: modeMeta.color }} />
+                  <span className="text-xs" style={{ color: modeMeta.color }}>{modeMeta.label}</span>
+                  {room?.settings && (
+                    <span className="text-xs text-slate-600">• {room.settings.rounds}R • {room.settings.timePerRound > 0 ? `${room.settings.timePerRound}s` : '∞'}</span>
+                  )}
+                </div>
+              </div>
             </div>
-            {/* Room code */}
-            <div
-              className="flex items-center gap-2 rounded-lg px-3 py-1.5"
-              style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
-            >
-              <Hash className="h-3.5 w-3.5 text-slate-500" />
-              <span className="font-mono font-bold text-slate-200 tracking-widest text-sm">{roomCode}</span>
-              <button onClick={copyCode} className="text-slate-400 hover:text-slate-200 transition-colors">
-                {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+
+            <div className="flex items-center gap-2">
+              {/* Room code */}
+              <div className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                <Hash className="h-3 w-3 text-slate-500" />
+                <span className="font-mono font-bold text-slate-200 tracking-widest text-xs">{roomCode}</span>
+                <button onClick={copyCode} className="text-slate-400 hover:text-slate-200 transition-colors p-0.5">
+                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+              {/* Chat toggle */}
+              <button
+                onClick={() => setShowChat(!showChat)}
+                className={`p-2 rounded-lg transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center relative ${showChat ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800'}`}
+              >
+                <MessageSquare className="h-4 w-4" />
+                {chat.filter((m) => !m.isSystem).length > 0 && !showChat && (
+                  <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-indigo-500" />
+                )}
               </button>
             </div>
-            <span className="text-xs text-slate-500 font-medium">{players.length} graczy</span>
           </div>
 
-          {error && <p className="text-rose-400 text-sm px-5 py-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>{error}</p>}
+          {error && (
+            <p className="text-rose-400 text-sm px-4 py-2 shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(239,68,68,0.05)' }}>
+              {error}
+            </p>
+          )}
 
           <div className="flex flex-1 overflow-hidden">
-            <div className="flex-1 overflow-y-auto px-5 py-5" style={{ borderRight: '1px solid rgba(255,255,255,0.05)' }}>
+            {/* Main area */}
+            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+
+              {/* XP bonus banner */}
+              {players.length >= 2 && (
+                <div
+                  className="flex items-center gap-3 rounded-xl px-4 py-3"
+                  style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.12) 0%, rgba(139,92,246,0.08) 100%)', border: '1px solid rgba(99,102,241,0.25)' }}
+                >
+                  <Gift className="h-4 w-4 text-indigo-400 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-semibold text-indigo-300">
+                      {players.length} graczy • <span className="text-indigo-400">+{xpBonus}% XP bonus</span>
+                    </p>
+                    <p className="text-[10px] text-slate-500">Zaproś znajomych — zarabiaj więcej gemów!</p>
+                  </div>
+                  <Gem className="h-4 w-4 text-cyan-400 shrink-0" />
+                </div>
+              )}
+
+              {/* Countdown */}
+              {lobbyCountdownEndsAt && <LobbyCountdown endsAt={lobbyCountdownEndsAt} />}
 
               {/* 1v1 VS layout */}
               {isTwoPlayer && (
-                <div className="flex items-stretch gap-4 mb-6" style={{ minHeight: '200px' }}>
+                <div className="flex items-stretch gap-3" style={{ minHeight: '180px' }}>
                   <div className="flex-1">
                     <PlayerLobbyCard
                       player={player1}
                       isCurrentUser={player1?.username === username}
-                      canKick={isHost && player1?.username !== username}
-                      canBan={!!(isAdmin || isModerator) && player1?.username !== username}
+                      isHost={isHost}
+                      isAdminOrMod={!!(isAdmin || isModerator)}
                       isMuted={localMutes.has(player1?.username ?? '')}
-                      onKick={player1 ? () => handleKickPlayer(player1.username) : undefined}
-                      onMute={player1 && (isHost) ? () => handleMutePlayer(player1.username) : undefined}
+                      showHp={showHp}
+                      openMenuFor={openMenuFor}
+                      setOpenMenuFor={setOpenMenuFor}
+                      onKick={player1 && isHost && player1.username !== username ? () => handleKickPlayer(player1.username) : undefined}
+                      onGlobalMute={player1 && isHost && player1.username !== username ? () => handleMutePlayer(player1.username) : undefined}
                       onLocalMute={player1 && player1.username !== username ? () => handleLocalMutePlayer(player1.username) : undefined}
-                      onBan={player1 && (isAdmin || isModerator) ? () => setBanModalTarget(player1.username) : undefined}
+                      onBan={player1 && (isAdmin || isModerator) && player1.username !== username ? () => setBanModalTarget(player1.username) : undefined}
                       emptyLabel="Czeka na pierwszego gracza…"
                     />
                   </div>
@@ -1136,82 +1537,72 @@ export default function VersusPage() {
                     <PlayerLobbyCard
                       player={player2}
                       isCurrentUser={player2?.username === username}
-                      canKick={isHost && player2?.username !== username}
-                      canBan={!!(isAdmin || isModerator) && player2?.username !== username}
+                      isHost={isHost}
+                      isAdminOrMod={!!(isAdmin || isModerator)}
                       isMuted={localMutes.has(player2?.username ?? '')}
-                      onKick={player2 ? () => handleKickPlayer(player2.username) : undefined}
-                      onMute={player2 && isHost ? () => handleMutePlayer(player2.username) : undefined}
+                      showHp={showHp}
+                      openMenuFor={openMenuFor}
+                      setOpenMenuFor={setOpenMenuFor}
+                      onKick={player2 && isHost && player2.username !== username ? () => handleKickPlayer(player2.username) : undefined}
+                      onGlobalMute={player2 && isHost && player2.username !== username ? () => handleMutePlayer(player2.username) : undefined}
                       onLocalMute={player2 && player2.username !== username ? () => handleLocalMutePlayer(player2.username) : undefined}
-                      onBan={player2 && (isAdmin || isModerator) ? () => setBanModalTarget(player2.username) : undefined}
+                      onBan={player2 && (isAdmin || isModerator) && player2.username !== username ? () => setBanModalTarget(player2.username) : undefined}
                       emptyLabel="Czeka na przeciwnika…"
                     />
                   </div>
                 </div>
               )}
 
-              {/* Multi-player grid layout */}
+              {/* Multi-player grid */}
               {!isTwoPlayer && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
-                  {players.map((p) => (
-                    <div
-                      key={p.socketId}
-                      className="flex items-center gap-3 rounded-xl p-4 transition-all"
-                      style={{
-                        background: 'rgba(255,255,255,0.03)',
-                        border: p.ready ? '1px solid rgba(16,185,129,0.3)' : '1px solid rgba(255,255,255,0.07)',
-                      }}
-                    >
-                      <div className="relative shrink-0">
-                        <UserAvatar username={p.username} avatarUrl={p.avatarUrl} size={44} />
-                        {p.username === room?.hostUsername && (
-                          <div className="absolute -top-1.5 -right-1.5 bg-amber-500 rounded-full p-1 border border-amber-600">
-                            <Crown className="h-2.5 w-2.5 text-white" />
-                          </div>
-                        )}
+                <div>
+                  {/* Player count bar */}
+                  <div className="flex flex-wrap gap-1.5 mb-3">
+                    {players.map((p) => (
+                      <div key={p.socketId} className="flex items-center gap-1.5 rounded-full px-2.5 py-1" style={{ background: p.ready ? 'rgba(16,185,129,0.12)' : 'rgba(255,255,255,0.05)', border: `1px solid ${p.ready ? 'rgba(16,185,129,0.3)' : 'rgba(255,255,255,0.08)'}` }}>
+                        <UserAvatar username={p.username} avatarUrl={p.avatarUrl} size={20} />
+                        <span className="text-xs font-medium text-slate-300 max-w-[80px] truncate">{p.username}</span>
+                        {p.username === room?.hostUsername && <Crown className="h-3 w-3 text-amber-400 shrink-0" />}
+                        {p.ready ? <Check className="h-3 w-3 text-emerald-400 shrink-0" /> : <Clock className="h-3 w-3 text-slate-600 shrink-0" />}
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className={`font-bold text-sm truncate ${p.username === username ? 'text-indigo-400' : 'text-slate-100'}`}>{p.username}</p>
-                        <div className={`flex items-center gap-1.5 text-xs font-semibold mt-0.5 ${p.ready ? 'text-emerald-400' : 'text-slate-500'}`}>
-                          {p.ready ? <Check className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
-                          {p.ready ? 'Gotowy' : 'Czeka…'}
-                        </div>
-                      </div>
-                      {(isHost || isAdmin || isModerator) && p.username !== username && (
-                        <div className="flex gap-1">
-                          {isHost && (
-                            <button onClick={() => handleKickPlayer(p.username)} className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10 transition-colors">
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                          {(isAdmin || isModerator) && (
-                            <button onClick={() => setBanModalTarget(p.username)} className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors">
-                              <AlertCircle className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {players.map((p) => (
+                      <PlayerLobbyCard
+                        key={p.socketId}
+                        player={p}
+                        isCurrentUser={p.username === username}
+                        isHost={isHost}
+                        isAdminOrMod={!!(isAdmin || isModerator)}
+                        isMuted={localMutes.has(p.username)}
+                        showHp={showHp}
+                        openMenuFor={openMenuFor}
+                        setOpenMenuFor={setOpenMenuFor}
+                        onKick={isHost && p.username !== username ? () => handleKickPlayer(p.username) : undefined}
+                        onGlobalMute={isHost && p.username !== username ? () => handleMutePlayer(p.username) : undefined}
+                        onLocalMute={p.username !== username ? () => handleLocalMutePlayer(p.username) : undefined}
+                        onBan={(isAdmin || isModerator) && p.username !== username ? () => setBanModalTarget(p.username) : undefined}
+                      />
+                    ))}
+                  </div>
                 </div>
               )}
 
-              {/* Warnings */}
+              {/* Warning: not enough players */}
               {players.length < 2 && (
-                <div
-                  className="flex items-center gap-2 px-4 py-3 rounded-xl text-amber-400 text-sm mb-4"
-                  style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)' }}
-                >
+                <div className="flex items-center gap-2 px-4 py-3 rounded-xl text-amber-400 text-sm" style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)' }}>
                   <AlertCircle className="h-4 w-4 shrink-0" />
                   Potrzeba min. 2 graczy, żeby zacząć
                 </div>
               )}
 
-              {/* Ready toggle */}
-              <div className="mt-2">
+              {/* Ready button */}
+              <div>
                 {!myEntry?.ready ? (
                   <button
                     onClick={() => handleReady(true)}
-                    className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-colors flex items-center justify-center gap-2 text-sm"
+                    className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-colors flex items-center justify-center gap-2 text-sm min-h-[48px]"
                   >
                     <Check className="h-4 w-4" />
                     Jestem gotowy
@@ -1219,39 +1610,53 @@ export default function VersusPage() {
                 ) : (
                   <button
                     onClick={() => handleReady(false)}
-                    className="w-full py-3 rounded-xl text-slate-300 font-semibold transition-colors flex items-center justify-center gap-2 text-sm"
+                    className="w-full py-3.5 rounded-xl text-slate-300 font-semibold transition-colors flex items-center justify-center gap-2 text-sm min-h-[48px]"
                     style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
                   >
                     <X className="h-4 w-4" />
                     Anuluj gotowość
                   </button>
                 )}
+                {isHost && players.length >= 2 && (
+                  <p className="text-center text-xs text-slate-600 mt-2">
+                    Jako host: zaznacz gotowość, żeby rozpocząć 60-sekundowe odliczanie
+                  </p>
+                )}
               </div>
             </div>
 
             {/* Chat sidebar */}
-            <div className="w-72 shrink-0">
-              <ChatPanel
-                messages={chat.filter((m) => !localMutes.has(m.username))}
-                onSend={sendChat}
-                username={username}
-              />
-            </div>
+            {showChat && (
+              <div className="w-72 shrink-0 hidden sm:flex flex-col">
+                <ChatPanel
+                  messages={chat.filter((m) => !localMutes.has(m.username))}
+                  onSend={sendChat}
+                  username={username}
+                />
+              </div>
+            )}
           </div>
-        </div>
 
-        {banModalTarget && (
-          <BanModal
-            targetUsername={banModalTarget}
-            onConfirm={handleBanPlayer}
-            onCancel={() => setBanModalTarget(null)}
-          />
-        )}
+          {/* Mobile chat overlay */}
+          {showChat && (
+            <div className="sm:hidden fixed inset-0 z-40 flex flex-col" style={{ background: 'rgba(3,7,18,0.96)' }}>
+              <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                <span className="font-semibold text-slate-200">Czat</span>
+                <button onClick={() => setShowChat(false)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 min-h-[40px] min-w-[40px] flex items-center justify-center">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-hidden">
+                <ChatPanel messages={chat.filter((m) => !localMutes.has(m.username))} onSend={sendChat} username={username} />
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     )
   }
 
-  // ── Finished ─────────────────────────────────────────────────────────────────
+  // ── Finished ───────────────────────────────────────────────────────────────
 
   if (phase === 'finished') return (
     <GamePodium
@@ -1262,47 +1667,48 @@ export default function VersusPage() {
     />
   )
 
-  // ── Round Results ─────────────────────────────────────────────────────────────
+  // ── Round Results ──────────────────────────────────────────────────────────
 
   if (phase === 'round-results') return (
-    <div
-      className="relative flex flex-col items-center justify-center gap-6 px-4"
-      style={{ height: 'calc(100dvh - 3.5rem)', background: '#030712' }}
-    >
+    <div className="relative flex flex-col items-center justify-center gap-5 px-4" style={{ height: 'calc(100dvh - 3.5rem)', background: '#030712' }}>
       <ArenaGridBG />
-      <div className="relative z-10 flex flex-col items-center gap-6 w-full max-w-sm">
+      <div className="relative z-10 flex flex-col items-center gap-5 w-full max-w-md">
         <div className="text-center">
           <h2 className="text-2xl font-black text-slate-100">Wyniki rundy {roundNumber}</h2>
           <p className="text-slate-500 text-sm mt-1">Runda {roundNumber} z {totalRounds}</p>
         </div>
-        <div
-          className="w-full rounded-2xl overflow-hidden"
-          style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}
-        >
+
+        <div className="w-full rounded-2xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
           {roundResults.sort((a, b) => b.score - a.score).map((r, i) => (
-            <div
-              key={r.username}
-              className="flex items-center gap-3 px-4 py-3 last:border-0"
-              style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}
-            >
-              <span className="text-slate-500 font-black text-sm w-5 text-center">#{i + 1}</span>
-              <UserAvatar username={r.username} size={28} />
-              <span className={`flex-1 text-sm font-semibold truncate ${r.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
-                {r.username}
-              </span>
-              {r.wrongFloor && <span className="text-rose-400 text-xs font-medium">Złe piętro</span>}
-              {!r.wrongFloor && r.distance !== null && (
-                <span className="text-slate-500 text-xs">{Math.round(r.distance)}px</span>
-              )}
-              <span className="font-black text-slate-100 text-sm w-14 text-right">{r.score} pkt</span>
+            <div key={r.username} className="px-4 py-3 last:border-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+              <div className="flex items-center gap-3">
+                <span className="text-slate-500 font-black text-sm w-5 text-center shrink-0">#{i + 1}</span>
+                <UserAvatar username={r.username} size={32} />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className={`text-sm font-semibold truncate ${r.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
+                      {r.username}
+                    </span>
+                    {r.eliminated && (
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-red-900/60 text-red-400 shrink-0">WYEL.</span>
+                    )}
+                  </div>
+                  {showHp && !r.eliminated && <div className="mt-1 max-w-[120px]"><HpBar hp={r.hp} /></div>}
+                  {r.wrongFloor && <span className="text-rose-400 text-xs font-medium">Złe piętro</span>}
+                  {!r.wrongFloor && r.distance !== null && !r.eliminated && (
+                    <span className="text-slate-500 text-xs">{Math.round(r.distance)}px</span>
+                  )}
+                </div>
+                <span className="font-black text-sm w-14 text-right shrink-0" style={{ color: scoreColor(r.score) }}>
+                  {r.score} pkt
+                </span>
+              </div>
             </div>
           ))}
         </div>
+
         <div className="flex items-center gap-2 text-slate-500 text-sm">
-          <div
-            className="w-2 h-2 rounded-full bg-indigo-500"
-            style={{ animation: 'pulse 1.5s ease-in-out infinite' }}
-          />
+          <div className="w-2 h-2 rounded-full bg-indigo-500" style={{ animation: 'pulse 1.5s ease-in-out infinite' }} />
           Następna runda za chwilę…
         </div>
       </div>
@@ -1310,74 +1716,96 @@ export default function VersusPage() {
     </div>
   )
 
-  // ── Playing ───────────────────────────────────────────────────────────────────
+  // ── Playing ────────────────────────────────────────────────────────────────
 
   const opponent = room?.players.find((p) => p.username !== username)
   const myScore = room?.players.find((p) => p.username === username)?.score ?? 0
+  const myHp = room?.players.find((p) => p.username === username)?.hp ?? 2000
 
   return (
     <div className="fixed inset-0 z-[100] overflow-hidden bg-slate-950">
       {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.panoramaPath} className="h-full w-full" />}
+      {showLeaveConfirm && (
+        <div className="absolute inset-0 z-50">
+          <LeaveConfirmModal
+            onLeave={leaveRoom}
+            onStay={() => setShowLeaveConfirm(false)}
+            message="Opuszczenie gry w trakcie rundy spowoduje rozłączenie z pokojem."
+          />
+        </div>
+      )}
 
       {/* Top HUD */}
       <div
-        className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-3"
-        style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.7), transparent)' }}
+        className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-3 gap-2"
+        style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.75), transparent)' }}
       >
-        {/* Round counter */}
-        <div className="flex items-center gap-2 text-white text-sm font-bold">
-          <Swords className="h-4 w-4 text-violet-400" />
-          <span>Runda {roundNumber}/{totalRounds}</span>
+        {/* Round + timer */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 text-white text-sm font-bold">
+            <Swords className="h-4 w-4 text-violet-400" />
+            <span className="hidden sm:inline">Runda </span>
+            <span>{roundNumber}/{totalRounds}</span>
+          </div>
+          {timeLeft !== null && (
+            <div
+              className="px-2.5 py-1 rounded-lg text-sm font-black"
+              style={{
+                background: timeLeft <= 10 ? 'rgba(239,68,68,0.2)' : 'rgba(0,0,0,0.4)',
+                border: timeLeft <= 10 ? '1px solid rgba(239,68,68,0.4)' : '1px solid rgba(255,255,255,0.1)',
+                color: timeLeft <= 10 ? '#f87171' : '#fff',
+                backdropFilter: 'blur(8px)',
+              }}
+            >
+              {formatTime(timeLeft)}
+            </div>
+          )}
         </div>
 
-        {/* Scores — both players */}
-        <div className="flex items-center gap-3">
-          <div
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-bold"
-            style={{ background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)' }}
-          >
-            <span className="text-indigo-400">{username}</span>
-            <span className="text-slate-400">·</span>
-            <span className="text-white">{myScore}</span>
-            {opponent && (
-              <>
-                <span className="text-slate-600">vs</span>
-                <span className="text-slate-300">{opponent.username}</span>
-                <span className="text-slate-400">·</span>
-                <span className="text-white">{opponent.score}</span>
-              </>
-            )}
-          </div>
+        {/* Score display */}
+        <div
+          className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-bold flex-1 justify-center max-w-xs"
+          style={{ background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)' }}
+        >
+          <span className="text-indigo-400 truncate max-w-[80px] sm:max-w-none">{username}</span>
+          <span className="text-white font-black">{myScore}</span>
+          {showHp && (
+            <span className="text-xs" style={{ color: myHp > 1000 ? '#10b981' : myHp > 500 ? '#f59e0b' : '#ef4444' }}>
+              ❤ {myHp}
+            </span>
+          )}
+          {opponent && !opponent.eliminated && (
+            <>
+              <span className="text-slate-600 text-xs">vs</span>
+              <span className="text-slate-300 truncate max-w-[80px] sm:max-w-none">{opponent.username}</span>
+              <span className="text-white font-black">{opponent.score}</span>
+            </>
+          )}
         </div>
 
         {/* Controls */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           {hasGuessed && (
-            <span className="text-emerald-400 text-xs font-semibold mr-2 animate-pulse">Zgadnięto!</span>
+            <span className="text-emerald-400 text-xs font-semibold hidden sm:inline mr-1">Zgadnięto!</span>
           )}
           <button
             onClick={() => setShowChat(!showChat)}
-            className="p-2 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+            className={`p-2.5 rounded-lg transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center ${showChat ? 'bg-indigo-600 text-white' : 'text-white/70 hover:text-white hover:bg-white/10'}`}
           >
             <MessageSquare className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => setShowMap(!showMap)}
-            className="p-2 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors"
-          >
-            <Map className="h-4 w-4" />
           </button>
         </div>
       </div>
 
       {/* Map panel */}
       {showMap && (
-        <div className="absolute bottom-0 right-0 z-20 sm:bottom-4 sm:right-4 sm:w-[340px] sm:rounded-xl w-full h-2/3 sm:h-auto sm:border"
+        <div
+          className="absolute bottom-0 right-0 z-20 sm:bottom-4 sm:right-4 sm:w-[340px] sm:rounded-xl w-full h-2/3 sm:h-auto sm:border"
           style={{ borderColor: 'rgba(255,255,255,0.1)' }}
         >
           <FloorPlanMap onGuess={handleGuess} hasGuessed={hasGuessed} className="h-full" />
           <button
-            className="absolute top-2 right-2 sm:hidden z-30 rounded-full p-1.5 text-slate-300"
+            className="absolute top-2 right-2 sm:hidden z-30 rounded-full p-2 text-slate-300 min-h-[40px] min-w-[40px] flex items-center justify-center"
             style={{ background: 'rgba(0,0,0,0.7)' }}
             onClick={() => setShowMap(false)}
           >
@@ -1396,7 +1824,7 @@ export default function VersusPage() {
           />
           <button
             onClick={() => setShowChat(false)}
-            className="absolute top-3 right-3 p-1 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors z-10"
+            className="absolute top-3 right-3 p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors z-10"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1406,37 +1834,30 @@ export default function VersusPage() {
       {/* Bottom bar */}
       <div
         className="absolute bottom-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-3"
-        style={{
-          background: 'rgba(0,0,0,0.5)',
-          backdropFilter: 'blur(12px)',
-          borderTop: '1px solid rgba(255,255,255,0.06)',
-        }}
+        style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(12px)', borderTop: '1px solid rgba(255,255,255,0.06)' }}
       >
-        {/* Map toggle — bottom left */}
         <button
           onClick={() => setShowMap(!showMap)}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${showMap ? 'bg-indigo-600 text-white' : 'text-white/70 hover:text-white hover:bg-white/10'}`}
+          className={`flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors min-h-[44px] ${showMap ? 'bg-indigo-600 text-white' : 'text-white/70 hover:text-white hover:bg-white/10'}`}
         >
           <Map className="h-4 w-4" />
           <span className="hidden sm:inline">Mapa</span>
         </button>
 
-        {/* Center: waiting status */}
         <div className="text-center">
           {hasGuessed ? (
             <span className="text-emerald-400 text-xs font-semibold flex items-center gap-1.5">
               <Check className="h-3.5 w-3.5" />
-              Czekam na przeciwnika…
+              Czekam na {room?.players && room.players.length > 2 ? 'innych' : 'przeciwnika'}…
             </span>
           ) : (
             <span className="text-slate-500 text-xs">Zaznacz lokalizację na mapie</span>
           )}
         </div>
 
-        {/* Leave button — right */}
         <button
-          onClick={leaveRoom}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-rose-400 hover:text-rose-300 transition-colors"
+          onClick={() => setShowLeaveConfirm(true)}
+          className="flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-medium text-rose-400 hover:text-rose-300 transition-colors min-h-[44px]"
           style={{ border: '1px solid rgba(239,68,68,0.2)' }}
         >
           <LogOut className="h-4 w-4" />

@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
-interface Panorama { id: number; name: string; floor: number; x: number; y: number; panoramaPath: string; isActive: boolean; createdAt: string }
+interface Panorama { id: number; name: string; floor: number; x: number; y: number; panoramaPath: string; isActive: boolean; createdAt: string; validFloors?: string }
 interface Stats { totalUsers: number; totalGames: number; totalPanoramas: number; hardestPanoramas: { panoramaId: number; name: string; avgScore: number; guesses: number }[] }
 interface AdminUser { id: number; username: string; email: string; isAdmin: boolean; isModerator: boolean; isBanned: boolean; banReason: string | null; createdAt: string; gamesPlayed: number; coins: number; gems: number }
 interface AdminCosmetic { id: number; name: string; description: string; icon: string; imageUrl: string | null; category: string; itemType: string; rarity: string; isPermanent: boolean; price: number; currency: string; onSale: boolean; salePercent: number; saleEndsAt: string | null; isActive: boolean; isDailyFree: boolean; requiresItemId: number | null; particleColor: string | null; particleImageUrl: string | null; titleEffect: string | null }
@@ -39,21 +39,35 @@ export default function AdminPage() {
   const [editName, setEditName] = useState('')
   const [editPickerValue, setEditPickerValue] = useState<{ x: number; y: number; floor: Floor }>({ x: 0.5, y: 0.5, floor: 1 })
   const [editSaving, setEditSaving] = useState(false)
+  const [editMultiFloor, setEditMultiFloor] = useState(false)
+  const [editValidFloors, setEditValidFloors] = useState<number[]>([])
 
   function openEdit(p: Panorama) {
     setEditPanorama(p)
     setEditName(p.name)
     setEditPickerValue({ x: p.x, y: p.y, floor: p.floor as Floor })
+    const vf = (() => { try { return JSON.parse(p.validFloors ?? '[]') } catch { return [] } })()
+    setEditMultiFloor(Array.isArray(vf) && vf.length > 1)
+    setEditValidFloors(Array.isArray(vf) && vf.length > 0 ? vf : [p.floor])
+  }
+
+  function toggleEditFloor(floor: number) {
+    setEditValidFloors((prev) =>
+      prev.includes(floor) ? prev.filter((f) => f !== floor) : [...prev, floor].sort()
+    )
   }
 
   async function handleEditSave() {
     if (!editPanorama) return
     setEditSaving(true)
     try {
+      const validFloors = editMultiFloor && editValidFloors.length > 0
+        ? editValidFloors
+        : [editPickerValue.floor]
       const res = await fetch(`/api/admin/panoramas/${editPanorama.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: editName, floor: editPickerValue.floor, x: editPickerValue.x, y: editPickerValue.y }),
+        body: JSON.stringify({ name: editName, floor: editPickerValue.floor, x: editPickerValue.x, y: editPickerValue.y, validFloors }),
       })
       if (res.ok) {
         const updated = await res.json()
@@ -917,8 +931,50 @@ export default function AdminPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Lokalizacja na mapie</label>
-                <LocationPicker value={editPickerValue} onChange={(x, y, floor) => setEditPickerValue({ x, y, floor })} />
+                <LocationPicker value={editPickerValue} onChange={(x, y, floor) => {
+                  setEditPickerValue({ x, y, floor })
+                  if (!editMultiFloor) setEditValidFloors([floor])
+                }} />
                 <p className="text-emerald-400 text-xs">Piętro {editPickerValue.floor} · x: {Math.round(editPickerValue.x)} · y: {Math.round(editPickerValue.y)}</p>
+              </div>
+              {/* Multi-floor checkbox */}
+              <div className="space-y-2">
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editMultiFloor}
+                    onChange={(e) => {
+                      setEditMultiFloor(e.target.checked)
+                      if (e.target.checked && !editValidFloors.includes(editPickerValue.floor)) {
+                        setEditValidFloors([editPickerValue.floor])
+                      }
+                    }}
+                    className="accent-indigo-500 w-4 h-4"
+                  />
+                  <span className="text-sm text-slate-300">Obowiązuje na wielu piętrach</span>
+                </label>
+                {editMultiFloor && (
+                  <div className="pl-6 space-y-1.5">
+                    <p className="text-xs text-slate-500">Wybierz piętra, na których pin jest poprawną odpowiedzią:</p>
+                    <div className="flex gap-2 flex-wrap">
+                      {[1, 2, 3, 4, 5].map((floor) => (
+                        <button
+                          key={floor}
+                          type="button"
+                          onClick={() => toggleEditFloor(floor)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                            editValidFloors.includes(floor) ? 'bg-indigo-600 text-white' : 'bg-slate-700 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          P{floor}
+                        </button>
+                      ))}
+                    </div>
+                    {editValidFloors.length > 0 && (
+                      <p className="text-xs text-indigo-400">Aktywne piętra: {editValidFloors.map((f) => `P${f}`).join(', ')}</p>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>
