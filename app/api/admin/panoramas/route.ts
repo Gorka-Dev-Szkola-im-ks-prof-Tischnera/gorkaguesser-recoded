@@ -4,6 +4,12 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { uploadPanorama } from '@/lib/r2'
 
+async function requireAdminOrMod() {
+  const session = await auth()
+  if (!session?.user.isAdmin && !session?.user.isModerator) return null
+  return session
+}
+
 async function requireAdmin() {
   const session = await auth()
   if (!session?.user.isAdmin) return null
@@ -11,7 +17,7 @@ async function requireAdmin() {
 }
 
 export async function GET() {
-  if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!(await requireAdminOrMod())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
     const panoramas = await prisma.panorama.findMany({ orderBy: { createdAt: 'desc' } })

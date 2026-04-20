@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
+import { useSession } from 'next-auth/react'
 import Image from 'next/image'
 import { toast } from 'sonner'
 import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet, Save, ShieldOff, UserPen } from 'lucide-react'
@@ -20,6 +21,8 @@ interface AdminUser { id: number; username: string; email: string; isAdmin: bool
 interface AdminCosmetic { id: number; name: string; description: string; icon: string; imageUrl: string | null; category: string; itemType: string; rarity: string; isPermanent: boolean; price: number; currency: string; onSale: boolean; salePercent: number; saleEndsAt: string | null; isActive: boolean; isDailyFree: boolean; requiresItemId: number | null; particleColor: string | null; particleImageUrl: string | null; titleEffect: string | null }
 
 export default function AdminPage() {
+  const { data: session } = useSession()
+  const isModOnly = !session?.user?.isAdmin && !!session?.user?.isModerator
   const [panoramas, setPanoramas] = useState<Panorama[]>([])
   const [stats, setStats] = useState<Stats | null>(null)
   const [users, setUsers] = useState<AdminUser[]>([])
@@ -317,19 +320,21 @@ export default function AdminPage() {
     <div className="mx-auto max-w-4xl px-4 py-8 space-y-6">
       <div className="flex items-center gap-3">
         <Settings className="h-6 w-6 text-indigo-400" />
-        <h1 className="text-2xl font-bold">Panel admina</h1>
+        <h1 className="text-2xl font-bold">{isModOnly ? 'Panel moderatora' : 'Panel admina'}</h1>
       </div>
 
       <Tabs defaultValue="panoramas">
         <TabsList className="bg-slate-800 flex-wrap h-auto gap-1">
           <TabsTrigger value="panoramas">Panoramy</TabsTrigger>
-          <TabsTrigger value="upload">Dodaj panoramę</TabsTrigger>
-          <TabsTrigger value="stats">Statystyki</TabsTrigger>
-          <TabsTrigger value="users">Użytkownicy</TabsTrigger>
-          <TabsTrigger value="cosmetics" className="flex items-center gap-1.5">
-            <Palette className="h-3.5 w-3.5" /> Kosmetyki
-          </TabsTrigger>
-          <TabsTrigger value="season">Sezon</TabsTrigger>
+          {!isModOnly && <TabsTrigger value="upload">Dodaj panoramę</TabsTrigger>}
+          {!isModOnly && <TabsTrigger value="stats">Statystyki</TabsTrigger>}
+          {!isModOnly && <TabsTrigger value="users">Użytkownicy</TabsTrigger>}
+          {!isModOnly && (
+            <TabsTrigger value="cosmetics" className="flex items-center gap-1.5">
+              <Palette className="h-3.5 w-3.5" /> Kosmetyki
+            </TabsTrigger>
+          )}
+          {!isModOnly && <TabsTrigger value="season">Sezon</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="panoramas" className="space-y-3 mt-4">
@@ -349,9 +354,11 @@ export default function AdminPage() {
                 <Button variant="ghost" size="sm" onClick={() => openEdit(p)} className="flex-shrink-0 text-slate-400 hover:text-slate-200">
                   <Pencil className="h-4 w-4" />
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => toggleActive(p)} className="flex-shrink-0">
-                  {p.isActive ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </Button>
+                {!isModOnly && (
+                  <Button variant="ghost" size="sm" onClick={() => toggleActive(p)} className="flex-shrink-0">
+                    {p.isActive ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ))}

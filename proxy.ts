@@ -43,9 +43,12 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Admin-only paths
+  // Admin-only paths (moderators may access panorama editing)
   if (ADMIN_PATHS.some((p) => pathname.startsWith(p)) && !session.user.isAdmin) {
-    return NextResponse.redirect(new URL('/', request.url))
+    const modAllowed = session.user.isModerator && (
+      pathname === '/admin' || pathname.startsWith('/api/admin/panoramas')
+    )
+    if (!modAllowed) return NextResponse.redirect(new URL('/', request.url))
   }
 
   return NextResponse.next()

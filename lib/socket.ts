@@ -363,7 +363,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       // Rate limit: max 3 messages per 3 seconds
       const now = Date.now()
       if (!socket.data.chatTimestamps) socket.data.chatTimestamps = []
-      socket.data.chatTimestamps = socket.data.chatTimestamps.filter((t) => now - t < 3000)
+      socket.data.chatTimestamps = socket.data.chatTimestamps.filter((t: number) => now - t < 3000)
       if (socket.data.chatTimestamps.length >= 3) return
       socket.data.chatTimestamps.push(now)
 
