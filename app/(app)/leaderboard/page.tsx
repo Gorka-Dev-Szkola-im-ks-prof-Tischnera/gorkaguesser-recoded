@@ -56,9 +56,9 @@ const SORT_CONFIG: { key: SortField; label: string; getValue: (e: Entry) => stri
 ]
 
 const PODIUM = [
-  { ring: 'ring-amber-400', bg: 'from-amber-500/15 to-slate-900', border: 'border-amber-500/30', text: 'text-amber-400', medal: '🥇', pt: 'pt-14' },
-  { ring: 'ring-slate-400',  bg: 'from-slate-500/10 to-slate-900', border: 'border-slate-700/40',  text: 'text-slate-400',  medal: '🥈', pt: 'pt-7' },
-  { ring: 'ring-amber-700', bg: 'from-amber-800/15 to-slate-900', border: 'border-amber-700/30', text: 'text-amber-700', medal: '🥉', pt: 'pt-0' },
+  { ring: 'ring-amber-400', bg: 'from-amber-500/15 to-slate-900', border: 'border-amber-500/30', text: 'text-amber-400', medal: '🥇', pt: 'sm:pt-14' },
+  { ring: 'ring-slate-400',  bg: 'from-slate-500/10 to-slate-900', border: 'border-slate-700/40',  text: 'text-slate-400',  medal: '🥈', pt: 'sm:pt-7' },
+  { ring: 'ring-amber-700', bg: 'from-amber-800/15 to-slate-900', border: 'border-amber-700/30', text: 'text-amber-700', medal: '🥉', pt: 'sm:pt-0' },
 ]
 
 function formatDate(iso: string) {
@@ -190,9 +190,9 @@ export default function LeaderboardPage() {
 
       {data && (
         <>
-          {/* Podium (desktop, page 1) */}
+          {/* Podium (page 1) — visible on all screens */}
           {showPodium && (
-            <div className="hidden sm:grid grid-cols-3 gap-3 items-end">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 sm:items-end">
               {([top3[1], top3[0], top3[2]] as Entry[]).map((user, podiumIdx) => {
                 if (!user) return <div key={podiumIdx} />
                 const origIdx = [1, 0, 2][podiumIdx]
@@ -200,14 +200,34 @@ export default function LeaderboardPage() {
                 return (
                   <div
                     key={user.id}
-                    className={`bg-gradient-to-b ${c.bg} border ${c.border} rounded-2xl p-4 flex flex-col items-center gap-2 ${c.pt}`}
+                    className={`relative bg-gradient-to-b ${c.bg} border ${c.border} rounded-2xl p-2 sm:p-4 flex flex-col items-center gap-1 sm:gap-2 overflow-hidden ${c.pt}`}
                   >
-                    <span className="text-4xl">{c.medal}</span>
-                    <div className={`rounded-full overflow-visible ${user.frameEffect ? '' : `ring-2 ${c.ring} ring-offset-2 ring-offset-slate-950`}`}>
-                      <Avatar user={user} size={52} />
+                    {user.themeName && (() => {
+                      const theme = getProfileTheme(user.themeName)
+                      return (
+                        <div
+                          className="absolute inset-0 pointer-events-none"
+                          style={{ ...theme.backgroundStyle, opacity: 0.4, zIndex: 0 }}
+                        />
+                      )
+                    })()}
+                    <span className="relative text-2xl sm:text-4xl">{c.medal}</span>
+                    <div className={`relative rounded-full overflow-visible ${user.frameEffect ? '' : `ring-2 ${c.ring} ring-offset-2 ring-offset-slate-950`}`}>
+                      <Avatar user={user} size={40} />
                     </div>
-                    <Link href={`/profile/${user.username}`} className="font-bold text-sm truncate max-w-full px-1 transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.username}</Link>
-                    <p className={`text-xs font-semibold ${c.text}`}>{sortConf.getValue(user)}</p>
+                    <Link href={`/profile/${user.username}`} className="relative font-bold text-xs sm:text-sm truncate max-w-full px-1 transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.username}</Link>
+                    {user.titleName && (
+                      <div className="relative">
+                        <TitleBadge name={user.titleName} icon={user.titleIcon} effect={user.titleEffect} size="sm" />
+                      </div>
+                    )}
+                    {(user.isAdmin || user.isModerator) && (
+                      <div className="relative flex gap-1 flex-wrap justify-center">
+                        {user.isAdmin && <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded px-1 py-0.5 leading-none">ADMIN</span>}
+                        {user.isModerator && <span className="text-[10px] font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded px-1 py-0.5 leading-none">MOD</span>}
+                      </div>
+                    )}
+                    <p className={`relative text-xs font-semibold ${c.text}`}>{sortConf.getValue(user)}</p>
                   </div>
                 )
               })}
