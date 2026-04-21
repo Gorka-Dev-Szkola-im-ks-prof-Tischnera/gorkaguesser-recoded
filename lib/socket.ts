@@ -527,7 +527,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         const code = generateRoomCode()
         const panoramas = await prisma.panorama.findMany({ where: { isActive: true } })
         const selected = fisherYates(panoramas).slice(0, 5)
-        const settings: RoomSettings = { gamemode: 'standard', maxPlayers: 2, rounds: 5, timePerRound: 60, modifiers: [] }
+        const settings: RoomSettings = { gamemode: 'standard', restriction: 'none', maxPlayers: 2, rounds: 5, timePerRound: 60, modifiers: [] }
 
         rooms.set(code, {
           code,
