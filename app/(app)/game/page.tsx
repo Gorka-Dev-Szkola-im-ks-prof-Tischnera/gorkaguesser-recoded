@@ -261,29 +261,29 @@ export default function GamePage() {
         gamemode={activeSettings?.gamemode ?? 'standard'}
       />
 
-      {/* TOP LEFT: Round + Timer */}
-      <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
+      {/* TOP LEFT: Round + Timer — compact on mobile */}
+      <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5">
         <div
-          className="px-3 py-2 rounded-xl flex flex-col gap-0.5"
+          className="px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl flex flex-col gap-0.5"
           style={{ background: 'rgba(0,0,0,0.72)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(10px)' }}
         >
-          <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest leading-none">Runda</span>
-          <div className="flex items-baseline gap-1 leading-none">
-            <span className="text-xl font-black text-white">{store.currentRound}</span>
-            <span className="text-slate-500 text-sm font-medium">/ {store.totalRounds}</span>
+          <span className="hidden sm:block text-[9px] font-bold text-slate-500 uppercase tracking-widest leading-none">Runda</span>
+          <div className="flex items-baseline gap-0.5 leading-none">
+            <span className="text-sm sm:text-xl font-black text-white">{store.currentRound}</span>
+            <span className="text-slate-500 text-xs sm:text-sm font-medium">/{store.totalRounds}</span>
           </div>
         </div>
         {timeLeft !== null && (
           <div
-            className="px-3 py-2 rounded-xl flex flex-col gap-0.5 transition-colors duration-300"
+            className="px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl flex flex-col gap-0.5 transition-colors duration-300"
             style={{
               background: isLowTime ? 'rgba(239,68,68,0.2)' : 'rgba(0,0,0,0.72)',
               border: `1px solid ${isLowTime ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.1)'}`,
               backdropFilter: 'blur(10px)',
             }}
           >
-            <span className="text-[9px] font-bold uppercase tracking-widest leading-none" style={{ color: isLowTime ? '#f87171' : '#64748b' }}>Czas</span>
-            <span className="text-xl font-black leading-none font-mono" style={{ color: isLowTime ? '#f87171' : '#fff' }}>{formatTime(timeLeft)}</span>
+            <span className="hidden sm:block text-[9px] font-bold uppercase tracking-widest leading-none" style={{ color: isLowTime ? '#f87171' : '#64748b' }}>Czas</span>
+            <span className="text-sm sm:text-xl font-black leading-none font-mono" style={{ color: isLowTime ? '#f87171' : '#fff' }}>{formatTime(timeLeft)}</span>
           </div>
         )}
       </div>
@@ -308,28 +308,35 @@ export default function GamePage() {
         </div>
       )}
 
-      {/* TOP RIGHT: Score pill */}
+      {/* TOP RIGHT: Score pill — compact on mobile */}
       <div className="absolute top-3 right-3 z-10">
         <div
-          className="flex items-center gap-2.5 px-3 py-2 rounded-2xl"
+          className="flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-2xl"
           style={{ background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.4)', backdropFilter: 'blur(10px)' }}
         >
-          <div className="rounded-full overflow-hidden ring-2 ring-indigo-500/50 shrink-0">
+          <div className="hidden sm:block rounded-full overflow-hidden ring-2 ring-indigo-500/50 shrink-0">
             <UserAvatar username={username} size={30} />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] text-slate-400 leading-none mb-0.5 truncate max-w-[80px]">Wynik</p>
-            <p className="text-base font-black text-white leading-none">{store.totalScore.toLocaleString('pl-PL')}</p>
+            <p className="hidden sm:block text-[10px] text-slate-400 leading-none mb-0.5 truncate max-w-[80px]">Wynik</p>
+            <p className="text-sm sm:text-base font-black text-white leading-none">{store.totalScore.toLocaleString('pl-PL')}</p>
           </div>
         </div>
       </div>
 
-      {/* BOTTOM RIGHT: Map thumbnail button */}
+      {/* BOTTOM RIGHT: Map button — compact icon on mobile, thumbnail on sm+ */}
       {!showMap && (
         <div className="absolute bottom-4 right-4 z-10">
           <button
             onClick={() => setShowMap(true)}
-            className="flex flex-col items-center gap-1.5 p-3 rounded-2xl min-w-[120px] transition-all hover:scale-105 active:scale-95"
+            className="sm:hidden w-14 h-14 rounded-2xl flex items-center justify-center transition-all active:scale-95"
+            style={{ background: 'rgba(99,102,241,0.85)', boxShadow: '0 4px 20px rgba(99,102,241,0.45)', border: '1px solid rgba(99,102,241,0.6)' }}
+          >
+            <Map className="h-6 w-6 text-white" />
+          </button>
+          <button
+            onClick={() => setShowMap(true)}
+            className="hidden sm:flex flex-col items-center gap-1.5 p-3 rounded-2xl min-w-[120px] transition-all hover:scale-105 active:scale-95"
             style={{ background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.12)', backdropFilter: 'blur(10px)' }}
           >
             <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Otwórz mapę</span>

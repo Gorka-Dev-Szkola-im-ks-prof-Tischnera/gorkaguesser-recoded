@@ -2418,29 +2418,29 @@ export default function VersusPage() {
         </div>
       )}
 
-      {/* TOP LEFT: Round + Timer */}
-      <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
+      {/* TOP LEFT: Round + Timer — compact on mobile */}
+      <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5">
         <div
-          className="px-3 py-2 rounded-xl flex flex-col gap-0.5"
+          className="px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl flex flex-col gap-0.5"
           style={{ background: 'rgba(0,0,0,0.72)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(10px)' }}
         >
-          <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest leading-none">Runda</span>
-          <div className="flex items-baseline gap-1 leading-none">
-            <span className="text-xl font-black text-white">{roundNumber}</span>
-            <span className="text-slate-500 text-sm font-medium">/ {totalRounds}</span>
+          <span className="hidden sm:block text-[9px] font-bold text-slate-500 uppercase tracking-widest leading-none">Runda</span>
+          <div className="flex items-baseline gap-0.5 leading-none">
+            <span className="text-sm sm:text-xl font-black text-white">{roundNumber}</span>
+            <span className="text-slate-500 text-xs sm:text-sm font-medium">/{totalRounds}</span>
           </div>
         </div>
         {timeLeft !== null && (
           <div
-            className="px-3 py-2 rounded-xl flex flex-col gap-0.5 transition-colors duration-300"
+            className="px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl flex flex-col gap-0.5 transition-colors duration-300"
             style={{
               background: isLowTime ? 'rgba(239,68,68,0.2)' : 'rgba(0,0,0,0.72)',
               border: `1px solid ${isLowTime ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.1)'}`,
               backdropFilter: 'blur(10px)',
             }}
           >
-            <span className="text-[9px] font-bold uppercase tracking-widest leading-none" style={{ color: isLowTime ? '#f87171' : '#64748b' }}>Czas</span>
-            <span className="text-xl font-black leading-none font-mono" style={{ color: isLowTime ? '#f87171' : '#fff' }}>
+            <span className="hidden sm:block text-[9px] font-bold uppercase tracking-widest leading-none" style={{ color: isLowTime ? '#f87171' : '#64748b' }}>Czas</span>
+            <span className="text-sm sm:text-xl font-black leading-none font-mono" style={{ color: isLowTime ? '#f87171' : '#fff' }}>
               {String(Math.floor((timeLeft) / 60)).padStart(2, '0')}:{String((timeLeft) % 60).padStart(2, '0')}
             </span>
           </div>
@@ -2467,21 +2467,21 @@ export default function VersusPage() {
         </div>
       )}
 
-      {/* TOP RIGHT: My score pill */}
-      <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
+      {/* TOP RIGHT: My score pill — compact on mobile */}
+      <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
         <div
-          className="flex items-center gap-2.5 px-3 py-2 rounded-2xl"
+          className="flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-2xl"
           style={{ background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.4)', backdropFilter: 'blur(10px)' }}
         >
-          <div className="rounded-full overflow-hidden ring-2 ring-indigo-500/50 shrink-0">
+          <div className="hidden sm:block rounded-full overflow-hidden ring-2 ring-indigo-500/50 shrink-0">
             <UserAvatar username={username} avatarUrl={myAvatarUrl} frameEffect={myFrameEffect} size={30} />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] text-slate-400 leading-none mb-0.5 truncate max-w-[80px]">Ty · {username}</p>
-            <p className="text-base font-black text-white leading-none">{myScore.toLocaleString('pl-PL')}</p>
+            <p className="hidden sm:block text-[10px] text-slate-400 leading-none mb-0.5 truncate max-w-[80px]">Ty · {username}</p>
+            <p className="text-sm sm:text-base font-black text-white leading-none">{myScore.toLocaleString('pl-PL')}</p>
           </div>
           {showHp && (
-            <div className="text-xs font-semibold shrink-0" style={{ color: myHp > 1000 ? '#10b981' : myHp > 500 ? '#f59e0b' : '#ef4444' }}>
+            <div className="hidden sm:block text-xs font-semibold shrink-0" style={{ color: myHp > 1000 ? '#10b981' : myHp > 500 ? '#f59e0b' : '#ef4444' }}>
               ❤ {myHp}
             </div>
           )}
@@ -2489,7 +2489,7 @@ export default function VersusPage() {
         {/* Chat toggle */}
         <button
           onClick={() => setShowChat(!showChat)}
-          className={`p-2.5 rounded-xl transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center relative ${showChat ? 'bg-indigo-600' : 'bg-black/60 hover:bg-black/80'}`}
+          className={`p-2 sm:p-2.5 rounded-xl transition-colors min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] flex items-center justify-center relative ${showChat ? 'bg-indigo-600' : 'bg-black/60 hover:bg-black/80'}`}
           style={{ border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(10px)' }}
         >
           <MessageSquare className="h-4 w-4 text-white" />
@@ -2536,12 +2536,21 @@ export default function VersusPage() {
         </div>
       )}
 
-      {/* BOTTOM RIGHT: Map thumbnail / open map button */}
+      {/* BOTTOM RIGHT: Map button — compact icon on mobile, thumbnail on sm+ */}
       {!showMap && (
         <div className="absolute bottom-4 right-4 z-10">
+          {/* Mobile: compact icon button */}
           <button
             onClick={() => setShowMap(true)}
-            className="flex flex-col items-center gap-1.5 p-3 rounded-2xl min-w-[120px] transition-all hover:scale-105 active:scale-95"
+            className="sm:hidden w-14 h-14 rounded-2xl flex items-center justify-center transition-all active:scale-95"
+            style={{ background: 'rgba(99,102,241,0.85)', boxShadow: '0 4px 20px rgba(99,102,241,0.45)', border: '1px solid rgba(99,102,241,0.6)' }}
+          >
+            <Map className="h-6 w-6 text-white" />
+          </button>
+          {/* Desktop: thumbnail button */}
+          <button
+            onClick={() => setShowMap(true)}
+            className="hidden sm:flex flex-col items-center gap-1.5 p-3 rounded-2xl min-w-[120px] transition-all hover:scale-105 active:scale-95"
             style={{ background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.12)', backdropFilter: 'blur(10px)' }}
           >
             <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Otwórz mapę</span>
