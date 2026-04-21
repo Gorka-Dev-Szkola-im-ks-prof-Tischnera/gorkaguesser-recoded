@@ -818,7 +818,7 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
             <span className="text-sm text-slate-300">Prywatny pokój</span>
           </label>
         </div>
-        <div className="px-5 pb-5">
+        <div className="px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <button
             onClick={() => onCreate({ name: name || 'Pokój', maxPlayers, isPrivate, gamemode, restriction, rounds, timePerRound: time, modifiers })}
             className="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm transition-colors min-h-[44px]"
