@@ -11,11 +11,12 @@ import {
   Swords, Users, Check, X, Send, Map, Copy,
   Lock, Globe, ArrowLeft, Crown, MessageSquare,
   RefreshCw, Hash, AlertCircle, VolumeX, Clock, Plus, Zap,
-  LogOut, MoreVertical, Target, Heart, Trophy, Gem, Coins,
+  LogOut, MoreVertical, Target, Heart, Trophy,
   Star, ShieldAlert, UserX, Gift, Settings,
   Grid2x2, Contrast, CloudFog, Crop, ZoomIn, FlipHorizontal, SunMoon,
 } from 'lucide-react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { UserAvatar } from '@/components/UserAvatar'
 import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
 
@@ -1087,17 +1088,17 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: {
           </div>
           <div className="grid grid-cols-3 gap-0 divide-x divide-indigo-900/40">
             <div className="flex flex-col items-center py-3 px-2">
-              <Coins className="h-4 w-4 text-amber-400 mb-1" />
+              <Image src="/icons/Coins_money.png" alt="coins" width={16} height={16} className="w-4 h-4 object-contain mb-1" />
               <span className="text-lg font-black text-amber-300">+{myEntry.coinsEarned}</span>
               <span className="text-[10px] text-slate-500">monety</span>
             </div>
             <div className="flex flex-col items-center py-3 px-2" style={{ borderLeft: '1px solid rgba(99,102,241,0.15)' }}>
-              <Gem className="h-4 w-4 text-cyan-400 mb-1" />
+              <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain mb-1" />
               <span className="text-lg font-black text-cyan-300">+{myEntry.gemsEarned}</span>
               <span className="text-[10px] text-slate-500">gemy</span>
             </div>
             <div className="flex flex-col items-center py-3 px-2" style={{ borderLeft: '1px solid rgba(99,102,241,0.15)' }}>
-              <Star className="h-4 w-4 text-violet-400 mb-1" />
+              <Image src="/icons/Level_Star.png" alt="xp" width={16} height={16} className="w-4 h-4 object-contain mb-1" />
               <span className="text-lg font-black text-violet-300">+{myEntry.xpEarned}</span>
               <span className="text-[10px] text-slate-500">XP</span>
             </div>
@@ -1755,7 +1756,7 @@ export default function VersusPage() {
                     </p>
                     <p className="text-[10px] text-slate-500">Zaproś znajomych — zarabiaj więcej gemów!</p>
                   </div>
-                  <Gem className="h-4 w-4 text-cyan-400 shrink-0" />
+                  <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain shrink-0" />
                 </div>
               )}
 

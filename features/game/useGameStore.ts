@@ -35,6 +35,7 @@ interface GameStore {
   currentPanorama: PanoramaInfo | null
   phase: GamePhase
   coinsEarned: number
+  gemsEarned: number
   xpEarned: number
   newLevel: number
   levelsGained: number
@@ -56,6 +57,7 @@ const initialState = {
   currentPanorama: null,
   phase: 'idle' as GamePhase,
   coinsEarned: 0,
+  gemsEarned: 0,
   xpEarned: 0,
   newLevel: 1,
   levelsGained: 0,
@@ -144,7 +146,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const res = await fetch('/api/game/finish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId }) })
     const data = await res.json()
     if (!res.ok) return
-    set({ phase: 'finished', coinsEarned: data.coinsEarned, xpEarned: data.xpEarned, newLevel: data.newLevel, levelsGained: data.levelsGained })
+    set({ phase: 'finished', coinsEarned: data.coinsEarned, gemsEarned: data.gemsEarned ?? 0, xpEarned: data.xpEarned, newLevel: data.newLevel, levelsGained: data.levelsGained })
   },
 
   reset: () => set(initialState),

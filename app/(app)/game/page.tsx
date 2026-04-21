@@ -93,6 +93,7 @@ export default function GamePage() {
       <GameSummary
         totalScore={store.totalScore}
         coinsEarned={store.coinsEarned}
+        gemsEarned={store.gemsEarned}
         xpEarned={store.xpEarned}
         levelsGained={store.levelsGained}
         rounds={store.rounds}

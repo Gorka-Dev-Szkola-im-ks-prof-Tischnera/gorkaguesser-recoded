@@ -3,7 +3,7 @@
 import { motion } from 'framer-motion'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Trophy, Coins, Star, RotateCcw } from 'lucide-react'
+import { Trophy, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { scoreColor } from '@/lib/scoreUtils'
@@ -13,13 +13,14 @@ import type { RoundResult } from './useGameStore'
 interface Props {
   totalScore: number
   coinsEarned: number
+  gemsEarned: number
   xpEarned: number
   levelsGained: number
   rounds: RoundResult[]
   onPlayAgain: () => void
 }
 
-export default function GameSummary({ totalScore, coinsEarned, xpEarned, levelsGained, rounds, onPlayAgain }: Props) {
+export default function GameSummary({ totalScore, coinsEarned, gemsEarned, xpEarned, levelsGained, rounds, onPlayAgain }: Props) {
   const maxScore = ROUNDS_PER_GAME * MAX_ROUND_SCORE
   const pct = Math.round((totalScore / maxScore) * 100)
 
@@ -59,10 +60,10 @@ export default function GameSummary({ totalScore, coinsEarned, xpEarned, levelsG
           </motion.div>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <Card className="border-slate-800 bg-slate-900">
             <CardContent className="p-4 text-center">
-              <p className="text-yellow-400 text-2xl font-bold">+{coinsEarned}</p>
+              <p className="text-amber-400 text-2xl font-bold">+{coinsEarned}</p>
               <div className="flex items-center justify-center gap-1 text-slate-400 text-sm">
                 <Image src="/icons/Coins_money.png" alt="coins" width={16} height={16} className="w-4 h-4 object-contain" />
                 <span>Monety</span>
@@ -71,7 +72,16 @@ export default function GameSummary({ totalScore, coinsEarned, xpEarned, levelsG
           </Card>
           <Card className="border-slate-800 bg-slate-900">
             <CardContent className="p-4 text-center">
-              <p className="text-indigo-400 text-2xl font-bold">+{xpEarned}</p>
+              <p className="text-cyan-400 text-2xl font-bold">+{gemsEarned}</p>
+              <div className="flex items-center justify-center gap-1 text-slate-400 text-sm">
+                <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain" />
+                <span>Gemy</span>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="border-slate-800 bg-slate-900">
+            <CardContent className="p-4 text-center">
+              <p className="text-violet-400 text-2xl font-bold">+{xpEarned}</p>
               <div className="flex items-center justify-center gap-1 text-slate-400 text-sm">
                 <Image src="/icons/Level_Star.png" alt="xp" width={16} height={16} className="w-4 h-4 object-contain" />
                 <span>XP</span>
