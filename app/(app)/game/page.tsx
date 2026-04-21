@@ -32,6 +32,12 @@ export default function GamePage() {
     () => { store.reset(); router.push('/home') }
   )
 
+  // If we land on the game page after a finished game, reset so the settings modal shows
+  useEffect(() => {
+    if (store.phase === 'finished') store.reset()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // Fetch user coin balance for settings modal
   useEffect(() => {
     if (!session) return
