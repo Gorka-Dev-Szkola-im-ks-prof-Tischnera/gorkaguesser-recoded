@@ -29,7 +29,7 @@ export default function GameSummary({ totalScore, coinsEarned, xpEarned, levelsG
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4 py-8">
+    <div className="min-h-screen bg-slate-950 px-4 py-8 sm:flex sm:items-center sm:justify-center">
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
