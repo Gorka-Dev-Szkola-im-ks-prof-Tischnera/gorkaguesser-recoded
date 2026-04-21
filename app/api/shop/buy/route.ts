@@ -72,7 +72,11 @@ export async function POST(request: Request) {
     }
 
     const adminSaleActive = item.onSale && (!item.saleEndsAt || new Date(item.saleEndsAt) > now)
-    const effectivePrice = adminSaleActive ? Math.round(item.price * (1 - item.salePercent / 100)) : item.price
+    const saleItemIds: number[] = dailyState ? (() => { try { return JSON.parse(dailyState.saleItemIds) } catch { return [] } })() : []
+    const dayOfMonth = now.getDate()
+    const dailySalePercent = saleItemIds.includes(itemId) ? (5 + ((itemId * 17 + dayOfMonth) % 26)) : 0
+    const effectiveSalePercent = Math.max(adminSaleActive ? item.salePercent : 0, dailySalePercent)
+    const effectivePrice = effectiveSalePercent > 0 ? Math.round(item.price * (1 - effectiveSalePercent / 100)) : item.price
 
     const deductField = item.currency === 'coins' ? 'coins' : 'gems'
     const userBalance = item.currency === 'coins' ? user.coins : user.gems
