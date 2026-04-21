@@ -27,6 +27,7 @@ export default function GuestGamePage() {
         <GameSummary
           totalScore={store.totalScore}
           coinsEarned={0}
+          gemsEarned={0}
           xpEarned={0}
           levelsGained={0}
           rounds={store.rounds}
