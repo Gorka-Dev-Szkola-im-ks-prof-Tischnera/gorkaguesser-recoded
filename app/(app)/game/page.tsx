@@ -1,19 +1,44 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useGameStore } from '@/features/game/useGameStore'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
-import RoundResult from '@/features/game/RoundResult'
 import GameSummary from '@/features/game/GameSummary'
 import SoloSettingsModal from '@/components/SoloSettingsModal'
 import { LeaveWarningModal, useLeaveWarning } from '@/features/game/LeaveWarningModal'
+import { UserAvatar } from '@/components/UserAvatar'
 import type { Floor, Building } from '@/lib/constants'
 import type { GameSettings } from '@/lib/gameSettings'
-import { Map, Loader2, X, Timer, Eye, EyeOff } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
+import {
+  Map, Loader2, X, LogOut,
+  Grid2x2, Contrast, CloudFog, Crop, ZoomIn, FlipHorizontal, SunMoon,
+} from 'lucide-react'
 import { useRouter } from 'next/navigation'
+
+const MODIFIER_ICONS: Record<string, React.ReactNode> = {
+  Grid2x2:        <Grid2x2 className="h-3.5 w-3.5" />,
+  Contrast:       <Contrast className="h-3.5 w-3.5" />,
+  CloudFog:       <CloudFog className="h-3.5 w-3.5" />,
+  Crop:           <Crop className="h-3.5 w-3.5" />,
+  ZoomIn:         <ZoomIn className="h-3.5 w-3.5" />,
+  FlipHorizontal: <FlipHorizontal className="h-3.5 w-3.5" />,
+  SunMoon:        <SunMoon className="h-3.5 w-3.5" />,
+}
+
+function formatTime(s: number) {
+  const m = Math.floor(s / 60)
+  const sec = s % 60
+  return m > 0 ? `${m}:${sec.toString().padStart(2, '0')}` : `${sec}s`
+}
+
+function scoreColor(score: number) {
+  if (score >= 400) return '#10b981'
+  if (score >= 200) return '#f59e0b'
+  return '#ef4444'
+}
 
 export default function GamePage() {
   const store = useGameStore()
@@ -23,7 +48,6 @@ export default function GamePage() {
   const [userCoins, setUserCoins] = useState(0)
   const [activeSettings, setActiveSettings] = useState<GameSettings | null>(null)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
-  const [showOriginal, setShowOriginal] = useState(false)
   const router = useRouter()
 
   const isPlaying = store.phase === 'playing' || store.phase === 'round-result'
@@ -32,13 +56,11 @@ export default function GamePage() {
     () => { store.reset(); router.push('/home') }
   )
 
-  // If we land on the game page after a finished game, reset so the settings modal shows
   useEffect(() => {
     if (store.phase === 'finished') store.reset()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Fetch user coin balance for settings modal
   useEffect(() => {
     if (!session) return
     fetch('/api/profile').then((r) => r.json()).then((d) => setUserCoins(d.coins ?? 0))
@@ -53,34 +75,31 @@ export default function GamePage() {
     setTimeLeft(activeSettings.timePerRound)
     const interval = setInterval(() => {
       setTimeLeft((t) => {
-        if (t === null || t <= 1) {
-          clearInterval(interval)
-          return 0
-        }
+        if (t === null || t <= 1) { clearInterval(interval); return 0 }
         return t - 1
       })
     }, 1000)
     return () => clearInterval(interval)
   }, [store.phase, store.currentRound, activeSettings])
 
-  // Auto-submit with 0 score when timer expires
+  // Auto-submit when timer expires
   useEffect(() => {
     if (timeLeft === 0 && store.phase === 'playing') {
       store.submitGuess(0, 0, 1, 'WF-1', true)
-      setShowMap(true)
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft])
 
   // M key toggles map
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && store.phase === 'playing') {
         setShowMap((s) => !s)
       }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [])
+  }, [store.phase])
 
   function handleStart(settings: GameSettings) {
     setActiveSettings(settings)
@@ -103,15 +122,10 @@ export default function GamePage() {
     )
   }
 
-  // Settings modal (before game starts)
   if (showSettings) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <SoloSettingsModal
-          userCoins={userCoins}
-          onStart={handleStart}
-          onClose={() => router.push('/home')}
-        />
+        <SoloSettingsModal userCoins={userCoins} onStart={handleStart} onClose={() => router.push('/home')} />
       </div>
     )
   }
@@ -129,15 +143,17 @@ export default function GamePage() {
 
   const currentResult = store.rounds.find((r) => r.roundNumber === store.currentRound) ?? null
   const hasGuessed = store.phase === 'round-result'
+  const mods: ModifierKey[] = activeSettings?.modifiers ?? []
+  const isLowTime = timeLeft !== null && timeLeft <= 10
+  const username = session?.user?.name ?? 'Gracz'
 
   function handleGuess(x: number, y: number, floor: Floor, building: Building) {
     store.submitGuess(x, y, floor, building)
-    setShowMap(true)
+    setShowMap(false)
   }
 
   function handleNext() {
     if (store.phase !== 'round-result') return
-    setShowOriginal(false)
     if (store.currentRound >= store.totalRounds) {
       store.finishGame()
     } else {
@@ -146,101 +162,259 @@ export default function GamePage() {
     }
   }
 
-  const mods = activeSettings?.modifiers ?? []
+  // ── Round Results ─────────────────────────────────────────────────────────────
+
+  if (hasGuessed && currentResult) {
+    return (
+      <div className="fixed inset-0 z-[100] flex flex-col" style={{ background: '#030712' }}>
+        <style>{`
+          @keyframes scoreFlyIn { 0% { opacity: 0; transform: translateX(24px) scale(1.2); } 60% { transform: translateX(-2px) scale(0.95); } 100% { opacity: 1; transform: translateX(0) scale(1); } }
+          @keyframes fadeInUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+          @keyframes slideInScore { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+        `}</style>
+
+        {/* Top bar */}
+        <div
+          className="shrink-0 px-4 py-2.5 flex items-center justify-between gap-3"
+          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(12px)' }}
+        >
+          <div className="flex items-center gap-2.5">
+            <span className="text-sm font-bold text-slate-300">Runda {store.currentRound}</span>
+            <span className="text-slate-600 text-sm">·</span>
+            <span className="text-sm font-bold text-slate-500">Wyniki</span>
+          </div>
+          <div className="text-xs font-bold text-slate-500">
+            {store.currentRound} / {store.totalRounds}
+          </div>
+        </div>
+
+        {/* Desktop: side by side | Mobile: stacked */}
+        <div className="flex flex-col sm:flex-row flex-1 overflow-hidden">
+
+          {/* Map panel */}
+          <div
+            className="relative flex-1 sm:flex-initial"
+            style={{ minHeight: 'min(55dvh, 360px)', borderRight: '1px solid rgba(255,255,255,0.06)' }}
+          >
+            <FloorPlanMap onGuess={() => {}} hasGuessed result={currentResult} className="h-full" />
+
+            {/* Distance badge */}
+            {!currentResult.wrongFloor && currentResult.distance !== null && (
+              <div
+                className="absolute top-3 left-3 z-10 px-3 py-2 rounded-xl"
+                style={{ background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', animation: 'fadeInUp 0.4s ease-out' }}
+              >
+                <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">Twój strzał</p>
+                <p className="text-sm font-black text-white">
+                  {Math.round(currentResult.distance)} px <span className="text-slate-500 font-normal text-xs">od celu</span>
+                </p>
+              </div>
+            )}
+            {currentResult.wrongFloor && (
+              <div
+                className="absolute top-3 left-3 z-10 px-3 py-2 rounded-xl"
+                style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.35)', animation: 'fadeInUp 0.4s ease-out' }}
+              >
+                <p className="text-xs font-bold text-rose-400">Złe piętro</p>
+              </div>
+            )}
+
+            {/* Correct location badge */}
+            <div
+              className="absolute top-3 right-3 z-10 px-3 py-2 rounded-xl"
+              style={{ background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.35)', backdropFilter: 'blur(8px)', animation: 'fadeInUp 0.4s 0.1s ease-out both' }}
+            >
+              <p className="text-[9px] font-bold text-emerald-500 uppercase tracking-widest mb-0.5">Prawidłowa lokalizacja</p>
+              <p className="text-xs font-bold text-emerald-300">{currentResult.correctName}</p>
+              <p className="text-[10px] text-emerald-600">Piętro {currentResult.correctFloor}</p>
+            </div>
+          </div>
+
+          {/* Score panel */}
+          <div className="sm:w-80 xl:w-96 shrink-0 flex flex-col overflow-hidden">
+            <div
+              className="px-4 py-3 shrink-0 flex items-center justify-between"
+              style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+            >
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Twój wynik</span>
+              <span className="text-xs text-slate-600">{username}</span>
+            </div>
+            <div className="flex-1 flex flex-col items-center justify-center p-6 gap-5">
+              {/* Round score */}
+              <div className="text-center" style={{ animation: 'scoreFlyIn 0.45s ease-out both' }}>
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Zdobyte punkty</p>
+                <p className="text-6xl font-black tabular-nums" style={{ color: scoreColor(currentResult.score) }}>
+                  +{currentResult.score}
+                </p>
+              </div>
+
+              <div className="w-full h-px" style={{ background: 'rgba(255,255,255,0.06)' }} />
+
+              {/* Total score */}
+              <div className="text-center" style={{ animation: 'slideInScore 0.35s 0.15s both ease-out' }}>
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Łączny wynik</p>
+                <p className="text-3xl font-black text-white tabular-nums">{store.totalScore.toLocaleString('pl-PL')}</p>
+              </div>
+
+              {/* Next button */}
+              <button
+                onClick={handleNext}
+                className="w-full py-3.5 px-6 rounded-xl font-bold text-sm text-white transition-all hover:scale-105 active:scale-95"
+                style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)', boxShadow: '0 4px 20px rgba(99,102,241,0.4)' }}
+              >
+                {store.currentRound >= store.totalRounds ? 'Koniec gry →' : 'Następna runda →'}
+              </button>
+
+              <button
+                onClick={requestLeave}
+                className="text-xs text-slate-600 hover:text-slate-400 transition-colors"
+              >
+                Wyjdź z gry
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <LeaveWarningModal isOpen={showLeaveModal} onCancel={handleLeaveCancel} onLeave={handleLeaveConfirm} />
+      </div>
+    )
+  }
+
+  // ── Playing ───────────────────────────────────────────────────────────────────
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-slate-950 z-[100]">
+    <div className="fixed inset-0 z-[100] overflow-hidden bg-slate-950">
       <LeaveWarningModal isOpen={showLeaveModal} onCancel={handleLeaveCancel} onLeave={handleLeaveConfirm} />
 
-      {/* Panorama — full screen */}
-      <div className="absolute inset-0">
-        <PanoramaViewer
-          panoramaPath={store.currentPanorama.panoramaPath}
-          className="h-full w-full"
-          modifiers={hasGuessed && showOriginal ? [] : mods}
-          gamemode={activeSettings?.gamemode ?? 'standard'}
-        />
-      </div>
+      <PanoramaViewer
+        panoramaPath={store.currentPanorama.panoramaPath}
+        className="h-full w-full"
+        modifiers={mods}
+        gamemode={activeSettings?.gamemode ?? 'standard'}
+      />
 
-      {/* Top HUD */}
-      <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/70 to-transparent">
-        <Button variant="ghost" size="sm" className="text-white hover:bg-white/20" onClick={requestLeave}>
-          <X className="h-4 w-4" />
-        </Button>
-        <div className="flex items-center gap-4 text-white text-sm font-medium">
-          <span>Runda {store.currentRound}/{store.totalRounds}</span>
-          <span className="text-indigo-300 font-bold">{store.totalScore} pkt</span>
-          {timeLeft !== null && (
-            <div className={`flex items-center gap-1 font-mono font-bold tabular-nums ${timeLeft <= 10 ? 'text-rose-400' : 'text-slate-300'}`}>
-              <Timer className="h-3.5 w-3.5" />
-              {timeLeft}s
-            </div>
-          )}
+      {/* TOP LEFT: Round + Timer */}
+      <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
+        <div
+          className="px-3 py-2 rounded-xl flex flex-col gap-0.5"
+          style={{ background: 'rgba(0,0,0,0.72)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(10px)' }}
+        >
+          <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest leading-none">Runda</span>
+          <div className="flex items-baseline gap-1 leading-none">
+            <span className="text-xl font-black text-white">{store.currentRound}</span>
+            <span className="text-slate-500 text-sm font-medium">/ {store.totalRounds}</span>
+          </div>
         </div>
-        <div className="flex items-center gap-1">
-          {hasGuessed && mods.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowOriginal((v) => !v)}
-              className="text-white hover:bg-white/20"
-              title={showOriginal ? 'Pokaż z modyfikatorami' : 'Pokaż oryginał'}
-            >
-              {showOriginal ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowMap(!showMap)}
-            className="text-white hover:bg-white/20 gap-1.5"
+        {timeLeft !== null && (
+          <div
+            className="px-3 py-2 rounded-xl flex flex-col gap-0.5 transition-colors duration-300"
+            style={{
+              background: isLowTime ? 'rgba(239,68,68,0.2)' : 'rgba(0,0,0,0.72)',
+              border: `1px solid ${isLowTime ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.1)'}`,
+              backdropFilter: 'blur(10px)',
+            }}
           >
-            <Map className="h-4 w-4" />
-            <span className="hidden sm:inline">Mapa</span>
-          </Button>
+            <span className="text-[9px] font-bold uppercase tracking-widest leading-none" style={{ color: isLowTime ? '#f87171' : '#64748b' }}>Czas</span>
+            <span className="text-xl font-black leading-none font-mono" style={{ color: isLowTime ? '#f87171' : '#fff' }}>{formatTime(timeLeft)}</span>
+          </div>
+        )}
+      </div>
+
+      {/* TOP CENTER: Active modifiers */}
+      {mods.length > 0 && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 pointer-events-none">
+          {mods.map((m) => {
+            const mod = MODIFIERS[m]
+            const IconEl = mod?.icon ? MODIFIER_ICONS[mod.icon] : null
+            return (
+              <div
+                key={m}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
+                style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
+              >
+                {IconEl}
+                {mod?.label ?? m}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* TOP RIGHT: Score pill */}
+      <div className="absolute top-3 right-3 z-10">
+        <div
+          className="flex items-center gap-2.5 px-3 py-2 rounded-2xl"
+          style={{ background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.4)', backdropFilter: 'blur(10px)' }}
+        >
+          <div className="rounded-full overflow-hidden ring-2 ring-indigo-500/50 shrink-0">
+            <UserAvatar username={username} size={30} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[10px] text-slate-400 leading-none mb-0.5 truncate max-w-[80px]">Wynik</p>
+            <p className="text-base font-black text-white leading-none">{store.totalScore.toLocaleString('pl-PL')}</p>
+          </div>
         </div>
       </div>
 
-      {/* Map panel — desktop: bottom-right overlay; mobile: full overlay */}
-      {showMap && (
-        <div className="absolute bottom-0 right-0 z-20
-          sm:bottom-4 sm:right-4 sm:w-[340px] sm:rounded-xl
-          w-full h-full sm:h-auto sm:border sm:border-slate-700">
-          <FloorPlanMap
-            onGuess={handleGuess}
-            hasGuessed={hasGuessed}
-            result={currentResult}
-            className="h-full"
-          />
+      {/* BOTTOM RIGHT: Map thumbnail button */}
+      {!showMap && (
+        <div className="absolute bottom-4 right-4 z-10">
           <button
-            className="absolute top-2 right-2 sm:hidden z-30 rounded-full bg-slate-800 p-1.5 text-slate-300"
-            onClick={() => setShowMap(false)}
+            onClick={() => setShowMap(true)}
+            className="flex flex-col items-center gap-1.5 p-3 rounded-2xl min-w-[120px] transition-all hover:scale-105 active:scale-95"
+            style={{ background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.12)', backdropFilter: 'blur(10px)' }}
           >
-            <X className="h-4 w-4" />
+            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Otwórz mapę</span>
+            <div
+              className="w-24 h-14 rounded-lg overflow-hidden flex items-center justify-center"
+              style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)' }}
+            >
+              <Map className="h-6 w-6 text-indigo-600/60" />
+            </div>
+            <div
+              className="w-9 h-9 rounded-xl flex items-center justify-center"
+              style={{ background: 'rgba(99,102,241,0.8)', boxShadow: '0 4px 16px rgba(99,102,241,0.4)' }}
+            >
+              <Map className="h-4 w-4 text-white" />
+            </div>
           </button>
         </div>
       )}
 
-      {/* Map toggle FAB — bottom-right corner, all screen sizes (M key also works) */}
-      {!showMap && !hasGuessed && (
-        <button
-          onClick={() => setShowMap(true)}
-          title="Otwórz mapę (M)"
-          className="absolute bottom-6 right-6 z-20 rounded-full bg-indigo-600 p-4 shadow-xl text-white hover:bg-indigo-500 transition-colors"
+      {/* Map panel */}
+      {showMap && (
+        <div
+          className="absolute z-20 bottom-0 right-0 w-full sm:bottom-4 sm:right-4 sm:w-[360px] sm:rounded-2xl overflow-hidden"
+          style={{ height: 'min(66dvh, 480px)', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}
         >
-          <Map className="h-5 w-5" />
-        </button>
+          <FloorPlanMap onGuess={handleGuess} hasGuessed={false} className="h-full" />
+          <button
+            className="absolute top-3 right-3 z-30 p-2 rounded-xl transition-colors"
+            style={{ background: 'rgba(0,0,0,0.7)', border: '1px solid rgba(255,255,255,0.1)' }}
+            onClick={() => setShowMap(false)}
+          >
+            <X className="h-4 w-4 text-white" />
+          </button>
+        </div>
       )}
 
-      {/* Round result */}
-      {hasGuessed && currentResult && (
-        <RoundResult
-          result={currentResult}
-          currentRound={store.currentRound}
-          totalRounds={store.totalRounds}
-          onNext={handleNext}
-        />
-      )}
+      {/* BOTTOM LEFT: Hint + Leave */}
+      <div className="absolute bottom-4 left-4 z-10 flex flex-col items-start gap-2">
+        <div
+          className="px-3 py-2 rounded-full text-xs text-slate-300"
+          style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.08)', backdropFilter: 'blur(8px)' }}
+        >
+          Przeciągnij panoramę · Otwórz mapę aby wskazać
+        </div>
+        <button
+          onClick={requestLeave}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-rose-400/70 hover:text-rose-300 transition-colors"
+          style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(8px)' }}
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          Wyjdź
+        </button>
+      </div>
     </div>
   )
 }
