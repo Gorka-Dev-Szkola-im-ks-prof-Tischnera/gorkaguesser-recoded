@@ -114,9 +114,11 @@ const PLAYER_COLORS = ['#e11d48', '#3b82f6', '#f59e0b', '#10b981', '#a855f7', '#
 function RoundResultsMap({
   results,
   panorama,
+  mapHeight = 220,
 }: {
   results: PlayerRoundResult[]
   panorama: { floor: number; x: number; y: number }
+  mapHeight?: number
 }) {
   const containerRef = React.useRef<HTMLDivElement>(null)
   const imgRef = React.useRef<HTMLImageElement>(null)
@@ -165,7 +167,7 @@ function RoundResultsMap({
       <div
         ref={containerRef}
         className="relative overflow-hidden"
-        style={{ height: 220 }}
+        style={{ height: mapHeight }}
         onPointerDown={(e) => {
           dragRef.current = { active: true, startX: e.clientX, startY: e.clientY, panX: pan.x, panY: pan.y }
           movedRef.current = false
@@ -1244,6 +1246,7 @@ export default function VersusPage() {
   const [timePerRound, setTimePerRound] = useState(0)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [nextRoundIn, setNextRoundIn] = useState<number | null>(null)
   const [roundResults, setRoundResults] = useState<PlayerRoundResult[]>([])
   const [roundPanorama, setRoundPanorama] = useState<{ floor: number; x: number; y: number } | null>(null)
   const [finalResults, setFinalResults] = useState<PodiumEntry[]>([])
@@ -1395,6 +1398,19 @@ export default function VersusPage() {
 
     return () => { socket.disconnect() }
   }, [])
+
+  // Next-round countdown
+  useEffect(() => {
+    if (phase !== 'round-results') { setNextRoundIn(null); return }
+    setNextRoundIn(9)
+    const id = setInterval(() => {
+      setNextRoundIn((prev) => {
+        if (prev === null || prev <= 1) { clearInterval(id); return 0 }
+        return prev - 1
+      })
+    }, 1000)
+    return () => clearInterval(id)
+  }, [phase])
 
   // Auto-refresh room list
   useEffect(() => {
@@ -2184,71 +2200,178 @@ export default function VersusPage() {
 
   // ── Round Results ──────────────────────────────────────────────────────────
 
-  if (phase === 'round-results') return (
-    <div className="relative overflow-y-auto px-4 py-6" style={{ minHeight: 'calc(100dvh - 3.5rem)', background: '#030712' }}>
-      <ArenaGridBG />
-      <div className="relative z-10 flex flex-col items-center gap-5 w-full max-w-lg mx-auto">
-        <div className="text-center">
-          <h2 className="text-2xl font-black text-slate-100">Wyniki rundy {roundNumber}</h2>
-          <p className="text-slate-500 text-sm mt-1">Runda {roundNumber} z {totalRounds}</p>
+  if (phase === 'round-results') {
+    const myResult = roundResults.find((r) => r.username === username)
+    const sortedResults = [...roundResults].sort((a, b) => b.score - a.score)
+    const nextRoundFmt = nextRoundIn != null && nextRoundIn > 0
+      ? `${String(Math.floor(nextRoundIn / 60)).padStart(2, '0')}:${String(nextRoundIn % 60).padStart(2, '0')}`
+      : null
+
+    return (
+      <div className="flex flex-col" style={{ height: 'calc(100dvh - 3.5rem)', background: '#030712' }}>
+        <style>{`
+          @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+          @keyframes slideInScore { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+          @keyframes scoreFlyIn { 0% { opacity: 0; transform: translateX(24px) scale(1.2); } 60% { transform: translateX(-2px) scale(0.95); } 100% { opacity: 1; transform: translateX(0) scale(1); } }
+          @keyframes fadeInUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        `}</style>
+
+        {/* Top bar */}
+        <div
+          className="shrink-0 px-4 py-2.5 flex items-center justify-between gap-3"
+          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(12px)' }}
+        >
+          <div className="flex items-center gap-2.5">
+            <Swords className="h-4 w-4 text-violet-400 shrink-0" />
+            <span className="text-sm font-bold text-slate-300">Runda {roundNumber}</span>
+            <span className="text-slate-600 text-sm">·</span>
+            <span className="text-sm font-bold text-slate-500">Wyniki</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {nextRoundFmt ? (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-500 hidden sm:inline">Następna za</span>
+                <span
+                  className="font-black text-white font-mono text-sm px-2.5 py-1 rounded-lg"
+                  style={{ background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.35)' }}
+                >
+                  {nextRoundFmt}
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-slate-500 text-xs">
+                <div className="w-1.5 h-1.5 rounded-full bg-indigo-500" style={{ animation: 'pulse 1.5s ease-in-out infinite' }} />
+                Następna za chwilę…
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Leaderboard with score fly-in animation */}
-        <div className="w-full rounded-2xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-          {[...roundResults].sort((a, b) => b.score - a.score).map((r, i) => (
-            <div key={r.username} className="px-4 py-3 last:border-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)', animation: `slideInScore 0.4s ${i * 0.08}s both ease-out` }}>
-              <div className="flex items-center gap-3">
-                <span className="text-slate-500 font-black text-sm w-5 text-center shrink-0">#{i + 1}</span>
-                <UserAvatar username={r.username} size={32} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className={`text-sm font-semibold truncate ${r.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
-                      {r.username}
-                    </span>
-                    {r.eliminated && (
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-red-900/60 text-red-400 shrink-0">WYEL.</span>
-                    )}
-                  </div>
-                  {showHp && !r.eliminated && <div className="mt-1 max-w-[120px]"><HpBar hp={r.hp} /></div>}
-                  {r.wrongFloor && <span className="text-rose-400 text-xs font-medium">Złe piętro</span>}
-                  {!r.wrongFloor && r.distance !== null && !r.eliminated && (
-                    <span className="text-slate-500 text-xs">{Math.round(r.distance)}px</span>
-                  )}
-                </div>
-                <div className="flex flex-col items-end shrink-0">
-                  <span className="font-black text-sm" style={{ color: scoreColor(r.score), animation: `scoreFlyIn 0.5s ${i * 0.08 + 0.1}s both` }}>
-                    +{r.score} pkt
-                  </span>
-                  <span className="text-[10px] text-slate-500 tabular-nums">{r.totalScore} łącznie</span>
-                </div>
+        {/* Desktop: side by side | Mobile: stacked */}
+        <div className="flex flex-col sm:flex-row flex-1 overflow-hidden">
+
+          {/* Map panel */}
+          <div
+            className="relative flex flex-col sm:flex-1"
+            style={{ minHeight: '240px', borderRight: '1px solid rgba(255,255,255,0.06)' }}
+          >
+            {/* Distance badge */}
+            {myResult && myResult.distance !== null && !myResult.wrongFloor && (
+              <div
+                className="absolute top-3 left-3 z-10 px-3 py-2 rounded-xl"
+                style={{ background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', animation: 'fadeInUp 0.4s ease-out' }}
+              >
+                <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">Twój strzał</p>
+                <p className="text-sm font-black text-white">
+                  {Math.round(myResult.distance)} m <span className="text-slate-500 font-normal text-xs">od celu</span>
+                </p>
+              </div>
+            )}
+            {myResult?.wrongFloor && (
+              <div
+                className="absolute top-3 left-3 z-10 px-3 py-2 rounded-xl"
+                style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.35)', animation: 'fadeInUp 0.4s ease-out' }}
+              >
+                <p className="text-xs font-bold text-rose-400">Złe piętro</p>
+              </div>
+            )}
+
+            {/* Location badge */}
+            <div
+              className="absolute top-3 right-3 z-10 px-3 py-2 rounded-xl"
+              style={{ background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.35)', backdropFilter: 'blur(8px)', animation: 'fadeInUp 0.4s 0.1s ease-out both' }}
+            >
+              <p className="text-[9px] font-bold text-emerald-500 uppercase tracking-widest mb-0.5">Prawidłowa lokalizacja</p>
+              <p className="text-sm font-black text-white">Piętro {roundPanorama?.floor}</p>
+            </div>
+
+            {/* Map itself */}
+            <div className="flex-1 flex flex-col p-3" style={{ minHeight: 0 }}>
+              {roundPanorama && (
+                <RoundResultsMap
+                  results={roundResults}
+                  panorama={roundPanorama}
+                  mapHeight={280}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Scoreboard */}
+          <div className="sm:w-80 xl:w-96 shrink-0 flex flex-col overflow-hidden">
+            <div
+              className="px-4 py-3 shrink-0 flex items-center justify-between"
+              style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+            >
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Tablica wyników</span>
+              <div
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold"
+                style={{ background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.25)', color: '#fbbf24' }}
+              >
+                <Zap className="h-3 w-3" />
+                +XP za dokładność
               </div>
             </div>
-          ))}
-        </div>
-
-        {/* Post-round floor map with all guess pins */}
-        {roundPanorama && (
-          <RoundResultsMap results={roundResults} panorama={roundPanorama} />
-        )}
-
-        <div className="flex items-center gap-2 text-slate-500 text-sm">
-          <div className="w-2 h-2 rounded-full bg-indigo-500" style={{ animation: 'pulse 1.5s ease-in-out infinite' }} />
-          Następna runda za chwilę…
+            <div className="flex-1 overflow-y-auto">
+              {sortedResults.map((r, i) => (
+                <div
+                  key={r.username}
+                  className="px-4 py-3"
+                  style={{
+                    borderBottom: '1px solid rgba(255,255,255,0.04)',
+                    background: r.username === username ? 'rgba(99,102,241,0.06)' : 'transparent',
+                    animation: `slideInScore 0.35s ${i * 0.07}s both ease-out`,
+                  }}
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="text-slate-600 font-black text-sm w-4 text-center shrink-0">{i + 1}</span>
+                    <UserAvatar username={r.username} size={34} />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1 flex-wrap">
+                        <span className={`text-sm font-semibold truncate ${r.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
+                          {r.username}
+                        </span>
+                        {r.username === username && <span className="text-[10px] text-slate-600 shrink-0">(ty)</span>}
+                        {r.eliminated && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0" style={{ background: 'rgba(239,68,68,0.2)', color: '#f87171' }}>WYEL.</span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {r.wrongFloor ? 'Złe piętro' : r.distance !== null ? `${Math.round(r.distance)} m od celu` : '—'}
+                      </p>
+                      {showHp && !r.eliminated && <div className="mt-1 max-w-[100px]"><HpBar hp={r.hp} /></div>}
+                    </div>
+                    <div className="flex flex-col items-end shrink-0 gap-1">
+                      <span
+                        className="text-xs font-black px-2.5 py-0.5 rounded-full tabular-nums"
+                        style={{
+                          background: `${scoreColor(r.score)}22`,
+                          color: scoreColor(r.score),
+                          border: `1px solid ${scoreColor(r.score)}44`,
+                          animation: `scoreFlyIn 0.45s ${i * 0.07 + 0.1}s both`,
+                        }}
+                      >
+                        +{r.score}
+                      </span>
+                      <span className="text-base font-black text-slate-100 tabular-nums">{r.totalScore}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
-      <style>{`
-        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-        @keyframes slideInScore { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: translateX(0); } }
-        @keyframes scoreFlyIn { 0% { opacity: 0; transform: translateX(24px) scale(1.2); } 60% { transform: translateX(-2px) scale(0.95); } 100% { opacity: 1; transform: translateX(0) scale(1); } }
-      `}</style>
-    </div>
-  )
+    )
+  }
 
   // ── Playing ────────────────────────────────────────────────────────────────
 
-  const opponent = room?.players.find((p) => p.username !== username)
-  const myScore = room?.players.find((p) => p.username === username)?.score ?? 0
-  const myHp = room?.players.find((p) => p.username === username)?.hp ?? 2000
+  const allPlayersInGame = room?.players ?? []
+  const myScore = allPlayersInGame.find((p) => p.username === username)?.score ?? 0
+  const myHp = allPlayersInGame.find((p) => p.username === username)?.hp ?? 2000
+  const sortedPlayers = [...allPlayersInGame].sort((a, b) => b.score - a.score)
+  const isLowTime = timeLeft !== null && timeLeft <= 10
 
   return (
     <div className="fixed inset-0 z-[100] overflow-hidden bg-slate-950">
@@ -2263,135 +2386,196 @@ export default function VersusPage() {
         </div>
       )}
 
-      {/* Top HUD */}
-      <div
-        className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-3 gap-2"
-        style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.75), transparent)' }}
-      >
-        {/* Round + timer */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center gap-1.5 text-white text-sm font-bold">
-            <Swords className="h-4 w-4 text-violet-400" />
-            <span className="hidden sm:inline">Runda </span>
-            <span>{roundNumber}/{totalRounds}</span>
+      {/* TOP LEFT: Round + Timer */}
+      <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
+        <div
+          className="px-3 py-2 rounded-xl flex flex-col gap-0.5"
+          style={{ background: 'rgba(0,0,0,0.72)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(10px)' }}
+        >
+          <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest leading-none">Runda</span>
+          <div className="flex items-baseline gap-1 leading-none">
+            <span className="text-xl font-black text-white">{roundNumber}</span>
+            <span className="text-slate-500 text-sm font-medium">/ {totalRounds}</span>
           </div>
-          {timeLeft !== null && (
-            <div
-              className="px-2.5 py-1 rounded-lg text-sm font-black"
-              style={{
-                background: timeLeft <= 10 ? 'rgba(239,68,68,0.2)' : 'rgba(0,0,0,0.4)',
-                border: timeLeft <= 10 ? '1px solid rgba(239,68,68,0.4)' : '1px solid rgba(255,255,255,0.1)',
-                color: timeLeft <= 10 ? '#f87171' : '#fff',
-                backdropFilter: 'blur(8px)',
-              }}
-            >
-              {formatTime(timeLeft)}
+        </div>
+        {timeLeft !== null && (
+          <div
+            className="px-3 py-2 rounded-xl flex flex-col gap-0.5 transition-colors duration-300"
+            style={{
+              background: isLowTime ? 'rgba(239,68,68,0.2)' : 'rgba(0,0,0,0.72)',
+              border: `1px solid ${isLowTime ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.1)'}`,
+              backdropFilter: 'blur(10px)',
+            }}
+          >
+            <span className="text-[9px] font-bold uppercase tracking-widest leading-none" style={{ color: isLowTime ? '#f87171' : '#64748b' }}>Czas</span>
+            <span className="text-xl font-black leading-none font-mono" style={{ color: isLowTime ? '#f87171' : '#fff' }}>
+              {String(Math.floor((timeLeft) / 60)).padStart(2, '0')}:{String((timeLeft) % 60).padStart(2, '0')}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* TOP CENTER: Active modifiers */}
+      {activeModifiers.length > 0 && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 pointer-events-none">
+          {activeModifiers.map((m) => {
+            const mod = MODIFIERS[m]
+            const IconEl = mod?.icon ? MODIFIER_ICONS[mod.icon] : null
+            return (
+              <div
+                key={m}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
+                style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
+              >
+                {IconEl}
+                {mod?.label ?? m}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* TOP RIGHT: My score pill */}
+      <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
+        <div
+          className="flex items-center gap-2.5 px-3 py-2 rounded-2xl"
+          style={{ background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.4)', backdropFilter: 'blur(10px)' }}
+        >
+          <div className="rounded-full overflow-hidden ring-2 ring-indigo-500/50 shrink-0">
+            <UserAvatar username={username} size={30} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[10px] text-slate-400 leading-none mb-0.5 truncate max-w-[80px]">Ty · {username}</p>
+            <p className="text-base font-black text-white leading-none">{myScore.toLocaleString('pl-PL')}</p>
+          </div>
+          {showHp && (
+            <div className="text-xs font-semibold shrink-0" style={{ color: myHp > 1000 ? '#10b981' : myHp > 500 ? '#f59e0b' : '#ef4444' }}>
+              ❤ {myHp}
             </div>
           )}
         </div>
-
-        {/* Score display */}
-        <div
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-bold flex-1 justify-center max-w-xs"
-          style={{ background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)' }}
+        {/* Chat toggle */}
+        <button
+          onClick={() => setShowChat(!showChat)}
+          className={`p-2.5 rounded-xl transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center relative ${showChat ? 'bg-indigo-600' : 'bg-black/60 hover:bg-black/80'}`}
+          style={{ border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(10px)' }}
         >
-          <span className="text-indigo-400 truncate max-w-[80px] sm:max-w-none">{username}</span>
-          <span className="text-white font-black">{myScore}</span>
-          {showHp && (
-            <span className="text-xs" style={{ color: myHp > 1000 ? '#10b981' : myHp > 500 ? '#f59e0b' : '#ef4444' }}>
-              ❤ {myHp}
-            </span>
-          )}
-          {opponent && !opponent.eliminated && (
-            <>
-              <span className="text-slate-600 text-xs">vs</span>
-              <span className="text-slate-300 truncate max-w-[80px] sm:max-w-none">{opponent.username}</span>
-              <span className="text-white font-black">{opponent.score}</span>
-            </>
-          )}
-        </div>
-
-        {/* Controls */}
-        <div className="flex items-center gap-1 shrink-0">
-          {hasGuessed && (
-            <span className="text-emerald-400 text-xs font-semibold hidden sm:inline mr-1">Zgadnięto!</span>
-          )}
-          <button
-            onClick={() => setShowChat(!showChat)}
-            className={`p-2.5 rounded-lg transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center ${showChat ? 'bg-indigo-600 text-white' : 'text-white/70 hover:text-white hover:bg-white/10'}`}
-          >
-            <MessageSquare className="h-4 w-4" />
-          </button>
-        </div>
+          <MessageSquare className="h-4 w-4 text-white" />
+        </button>
       </div>
 
-      {/* Map panel */}
+      {/* RIGHT PANEL: Live leaderboard (desktop, hidden on small screens) */}
+      {sortedPlayers.length > 1 && (
+        <div className="absolute z-10 hidden sm:block" style={{ top: '72px', right: '12px', width: '220px' }}>
+          <div
+            className="rounded-2xl overflow-hidden"
+            style={{ background: 'rgba(0,0,0,0.72)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(12px)' }}
+          >
+            <div className="px-3 py-2.5 flex items-center gap-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+              <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" style={{ animation: 'pulse 2s ease-in-out infinite' }} />
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Na żywo</span>
+            </div>
+            {sortedPlayers.map((p, i) => (
+              <div
+                key={p.socketId}
+                className="flex items-center gap-2.5 px-3 py-2.5"
+                style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: p.username === username ? 'rgba(99,102,241,0.08)' : 'transparent', opacity: p.eliminated ? 0.4 : 1 }}
+              >
+                <span className="text-[10px] font-black text-slate-600 w-3.5 text-center shrink-0">{i + 1}</span>
+                <UserAvatar username={p.username} avatarUrl={p.avatarUrl} size={24} />
+                <span className={`text-xs font-semibold flex-1 min-w-0 truncate ${p.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
+                  {p.username}
+                </span>
+                <span className="text-xs font-black text-slate-300 tabular-nums shrink-0">{p.score.toLocaleString('pl-PL')}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* BOTTOM RIGHT: Map thumbnail / open map button */}
+      {!showMap && (
+        <div className="absolute bottom-4 right-4 z-10">
+          <button
+            onClick={() => setShowMap(true)}
+            className="flex flex-col items-center gap-1.5 p-3 rounded-2xl min-w-[120px] transition-all hover:scale-105 active:scale-95"
+            style={{ background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.12)', backdropFilter: 'blur(10px)' }}
+          >
+            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Otwórz mapę</span>
+            <div
+              className="w-24 h-14 rounded-lg overflow-hidden flex items-center justify-center"
+              style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)' }}
+            >
+              <Map className="h-6 w-6 text-indigo-600/60" />
+            </div>
+            <div
+              className="w-9 h-9 rounded-xl flex items-center justify-center"
+              style={{ background: 'rgba(99,102,241,0.8)', boxShadow: '0 4px 16px rgba(99,102,241,0.4)' }}
+            >
+              <Map className="h-4 w-4 text-white" />
+            </div>
+          </button>
+        </div>
+      )}
+
+      {/* Map panel (full-screen on mobile, panel on desktop) */}
       {showMap && (
         <div
-          className="absolute bottom-0 right-0 z-20 sm:bottom-4 sm:right-4 sm:w-[340px] sm:rounded-xl w-full h-2/3 sm:h-auto sm:border"
-          style={{ borderColor: 'rgba(255,255,255,0.1)' }}
+          className="absolute z-20 bottom-0 right-0 w-full sm:bottom-4 sm:right-4 sm:w-[360px] sm:rounded-2xl overflow-hidden"
+          style={{ height: 'min(66dvh, 480px)', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}
         >
           <FloorPlanMap onGuess={handleGuess} hasGuessed={hasGuessed} className="h-full" />
           <button
-            className="absolute top-2 right-2 sm:hidden z-30 rounded-full p-2 text-slate-300 min-h-[40px] min-w-[40px] flex items-center justify-center"
-            style={{ background: 'rgba(0,0,0,0.7)' }}
+            className="absolute top-3 right-3 z-30 p-2 rounded-xl transition-colors"
+            style={{ background: 'rgba(0,0,0,0.7)', border: '1px solid rgba(255,255,255,0.1)' }}
             onClick={() => setShowMap(false)}
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4 text-white" />
           </button>
         </div>
       )}
 
       {/* Chat panel */}
       {showChat && (
-        <div className="absolute top-0 right-0 bottom-0 z-20 w-72 flex flex-col">
+        <div className="absolute top-0 right-0 bottom-0 z-20 w-72 flex flex-col sm:top-0" style={{ boxShadow: '-4px 0 24px rgba(0,0,0,0.4)' }}>
           <ChatPanel
             messages={chat.filter((m) => !localMutes.has(m.username))}
             onSend={sendChat}
             username={username}
+            onClose={() => setShowChat(false)}
           />
-          <button
-            onClick={() => setShowChat(false)}
-            className="absolute top-3 right-3 p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors z-10"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
       )}
 
-      {/* Bottom bar */}
-      <div
-        className="absolute bottom-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-3"
-        style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(12px)', borderTop: '1px solid rgba(255,255,255,0.06)' }}
-      >
-        <button
-          onClick={() => setShowMap(!showMap)}
-          className={`flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors min-h-[44px] ${showMap ? 'bg-indigo-600 text-white' : 'text-white/70 hover:text-white hover:bg-white/10'}`}
-        >
-          <Map className="h-4 w-4" />
-          <span className="hidden sm:inline">Mapa</span>
-        </button>
-
-        <div className="text-center">
-          {hasGuessed ? (
-            <span className="text-emerald-400 text-xs font-semibold flex items-center gap-1.5">
-              <Check className="h-3.5 w-3.5" />
-              Czekam na {room?.players && room.players.length > 2 ? 'innych' : 'przeciwnika'}…
-            </span>
-          ) : (
-            <span className="text-slate-500 text-xs">Zaznacz lokalizację na mapie</span>
-          )}
-        </div>
-
+      {/* BOTTOM CENTER: Hint + Leave */}
+      <div className="absolute bottom-4 left-4 z-10 flex flex-col items-start gap-2">
+        {hasGuessed ? (
+          <div
+            className="flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold"
+            style={{ background: 'rgba(16,185,129,0.2)', border: '1px solid rgba(16,185,129,0.4)', color: '#34d399', backdropFilter: 'blur(8px)' }}
+          >
+            <Check className="h-3.5 w-3.5" />
+            Zgadnięto! Czekam na {allPlayersInGame.length > 2 ? 'innych' : 'przeciwnika'}…
+          </div>
+        ) : (
+          <div
+            className="px-3 py-2 rounded-full text-xs text-slate-300"
+            style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.08)', backdropFilter: 'blur(8px)' }}
+          >
+            Przeciągnij panoramę · Otwórz mapę aby wskazać
+          </div>
+        )}
         <button
           onClick={() => setShowLeaveConfirm(true)}
-          className="flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-medium text-rose-400 hover:text-rose-300 transition-colors min-h-[44px]"
-          style={{ border: '1px solid rgba(239,68,68,0.2)' }}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-rose-400/70 hover:text-rose-300 transition-colors"
+          style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(8px)' }}
         >
-          <LogOut className="h-4 w-4" />
-          <span className="hidden sm:inline">Opuść</span>
+          <LogOut className="h-3.5 w-3.5" />
+          Opuść
         </button>
       </div>
+
+      <style>{`@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }`}</style>
     </div>
   )
 }
