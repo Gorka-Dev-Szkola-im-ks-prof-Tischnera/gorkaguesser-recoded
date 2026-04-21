@@ -7,11 +7,12 @@ import { Trophy, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { scoreColor } from '@/lib/scoreUtils'
-import { ROUNDS_PER_GAME, MAX_ROUND_SCORE } from '@/lib/constants'
+import { MAX_ROUND_SCORE } from '@/lib/constants'
 import type { RoundResult } from './useGameStore'
 
 interface Props {
   totalScore: number
+  totalRounds: number
   coinsEarned: number
   gemsEarned: number
   xpEarned: number
@@ -20,8 +21,8 @@ interface Props {
   onPlayAgain: () => void
 }
 
-export default function GameSummary({ totalScore, coinsEarned, gemsEarned, xpEarned, levelsGained, rounds, onPlayAgain }: Props) {
-  const maxScore = ROUNDS_PER_GAME * MAX_ROUND_SCORE
+export default function GameSummary({ totalScore, totalRounds, coinsEarned, gemsEarned, xpEarned, levelsGained, rounds, onPlayAgain }: Props) {
+  const maxScore = totalRounds * MAX_ROUND_SCORE
   const pct = Math.round((totalScore / maxScore) * 100)
 
   async function handleShare() {

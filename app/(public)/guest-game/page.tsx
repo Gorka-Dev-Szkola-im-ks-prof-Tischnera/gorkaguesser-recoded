@@ -26,6 +26,7 @@ export default function GuestGamePage() {
       <div className="min-h-screen bg-slate-950">
         <GameSummary
           totalScore={store.totalScore}
+          totalRounds={store.totalRounds}
           coinsEarned={0}
           gemsEarned={0}
           xpEarned={0}

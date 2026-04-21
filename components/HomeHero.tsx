@@ -14,9 +14,17 @@ export default function HomeHero({ username, rank }: Props) {
   const [roomError, setRoomError] = useState('')
   const [joiningRoom, setJoiningRoom] = useState(false)
   const [codeExpanded, setCodeExpanded] = useState(false)
+  const [activeRooms, setActiveRooms] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
+
+  useEffect(() => {
+    fetch('/api/versus/rooms')
+      .then((r) => r.ok ? r.json() : [])
+      .then((rooms: unknown[]) => setActiveRooms(rooms.length))
+      .catch(() => {})
+  }, [])
 
   // Collapse when clicking outside
   useEffect(() => {
@@ -67,7 +75,9 @@ export default function HomeHero({ username, rank }: Props) {
         onClick={() => router.push('/queue')}
         className="group relative inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-6 py-2.5 rounded-xl transition-all duration-200 shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 hover:-translate-y-0.5"
       >
-        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 shadow shadow-emerald-400/50" style={{ animation: 'pulse 2s ease-in-out infinite' }} />
+        {activeRooms > 0 && (
+          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 shadow shadow-emerald-400/50" style={{ animation: 'pulse 2s ease-in-out infinite' }} />
+        )}
         <Gamepad2 className="h-4 w-4" />
         Szybka gra
         <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
