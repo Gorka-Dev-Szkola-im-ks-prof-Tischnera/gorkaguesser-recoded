@@ -5,11 +5,12 @@ import { prisma } from './prisma'
 import { calculateRoundScore, coinsFromScore, xpFromCoins } from './scoreUtils'
 import { handleLevelUp } from './levelUtils'
 import { ROUNDS_PER_GAME } from './constants'
-import { calcXpBoost, calcCoinsBoost, calcGemsBoost, MODIFIERS, type ModifierKey } from './gameSettings'
+import { calcXpBoost, calcCoinsBoost, calcGemsBoostFromRestriction, calcGemsBoostFromTime, MODIFIERS, type ModifierKey } from './gameSettings'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
 const VALID_GAMEMODES = ['standard', 'health_loss', 'best_score'] as const
+const VALID_RESTRICTIONS = ['none', 'no_zoom', 'no_move', 'no_move_no_zoom'] as const
 const VALID_MODIFIERS = new Set(Object.keys(MODIFIERS))
 
 function sanitizeChat(raw: unknown): string {
@@ -18,6 +19,10 @@ function sanitizeChat(raw: unknown): string {
 
 function sanitizeGamemode(raw: unknown): RoomSettings['gamemode'] {
   return (VALID_GAMEMODES as readonly string[]).includes(String(raw)) ? raw as RoomSettings['gamemode'] : 'standard'
+}
+
+function sanitizeRestriction(raw: unknown): RoomSettings['restriction'] {
+  return (VALID_RESTRICTIONS as readonly string[]).includes(String(raw)) ? raw as RoomSettings['restriction'] : 'none'
 }
 
 function sanitizeModifiers(raw: unknown): ModifierKey[] {
@@ -96,6 +101,7 @@ interface PlayerState {
 
 interface RoomSettings {
   gamemode: 'standard' | 'health_loss' | 'best_score'
+  restriction: 'none' | 'no_zoom' | 'no_move' | 'no_move_no_zoom'
   maxPlayers: number
   rounds: number
   timePerRound: number
@@ -196,12 +202,11 @@ function xpMultiplierForPlayers(playerCount: number): number {
 }
 
 function gemsFromScore(totalScore: number, settings: RoomSettings): number {
-  let base = Math.floor(totalScore / 500)
-  if (settings.gamemode === 'health_loss' || settings.gamemode === 'best_score') base = Math.ceil(base * 1.5)
-  if (settings.timePerRound > 0 && settings.timePerRound <= 30) base = Math.ceil(base * 1.5)
-  else if (settings.timePerRound > 0 && settings.timePerRound <= 60) base = Math.ceil(base * 1.2)
-  const gemsMult = 1 + calcGemsBoost(settings.modifiers)
-  return Math.max(0, Math.ceil(base * gemsMult))
+  const base = Math.floor(totalScore / 500)
+  const restrictionBoost = calcGemsBoostFromRestriction(settings.restriction)
+  const timeBoost = calcGemsBoostFromTime(settings.timePerRound)
+  const gamemodeBoost = settings.gamemode === 'health_loss' ? 0.25 : settings.gamemode === 'best_score' ? 0.20 : 0
+  return Math.max(0, Math.ceil(base * (1 + restrictionBoost + timeBoost + gamemodeBoost)))
 }
 
 // ── Socket.IO ─────────────────────────────────────────────────────────────────
@@ -235,6 +240,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
 
       const settings: RoomSettings = {
         gamemode: sanitizeGamemode(data.gamemode),
+        restriction: sanitizeRestriction((data as { restriction?: unknown }).restriction),
         maxPlayers: Math.min(Math.max(2, data.maxPlayers ?? 4), 16),
         rounds: totalRounds,
         timePerRound: Math.max(0, data.timePerRound ?? 60),
@@ -456,6 +462,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       if (!room || room.status !== 'lobby' || room.hostSocketId !== socket.id) return
 
       if (data.gamemode) room.settings.gamemode = sanitizeGamemode(data.gamemode)
+      if ((data as { restriction?: unknown }).restriction) room.settings.restriction = sanitizeRestriction((data as { restriction?: unknown }).restriction)
       if (data.maxPlayers) room.settings.maxPlayers = Math.min(Math.max(2, data.maxPlayers), 16)
       if (data.timePerRound !== undefined) room.settings.timePerRound = Math.max(0, data.timePerRound)
       if (data.modifiers) room.settings.modifiers = sanitizeModifiers(data.modifiers)
@@ -613,6 +620,7 @@ async function startRound(room: RoomData, code: string) {
       roundNumber: room.currentRound,
       totalRounds: isEliminationMode ? 0 : room.panoramaIds.length,
       gamemode: room.settings.gamemode,
+      restriction: room.settings.restriction,
       timePerRound: room.settings.timePerRound,
       modifiers: room.settings.modifiers,
     })

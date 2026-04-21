@@ -4,10 +4,11 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { coinsFromScore, xpFromCoins } from '@/lib/scoreUtils'
 import { handleLevelUp } from '@/lib/levelUtils'
-import { calcXpBoost, calcCoinsBoost, calcGemsBoost, type ModifierKey } from '@/lib/gameSettings'
+import { calcXpBoost, calcCoinsBoost, calcGemsBoostFromRestriction, calcGemsBoostFromTime, type ModifierKey } from '@/lib/gameSettings'
 
 const schema = z.object({
   sessionId: z.number().int().positive(),
+  timePerRound: z.number().int().min(0).optional(),
 })
 
 export async function POST(request: Request) {
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
     const parsed = schema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
-    const { sessionId } = parsed.data
+    const { sessionId, timePerRound } = parsed.data
     const userId = parseInt(session.user.id)
 
     const gameSession = await prisma.gameSession.findUnique({
@@ -40,13 +41,14 @@ export async function POST(request: Request) {
     const mods: ModifierKey[] = (() => { try { return JSON.parse(gameSession.modifiers) } catch { return [] } })()
     const xpMultiplier    = 1 + calcXpBoost(mods)
     const coinsMultiplier = 1 + calcCoinsBoost(mods)
-    const gemsMultiplier  = 1 + calcGemsBoost(mods)
 
     const baseCoins = coinsFromScore(totalScore)
     const coinsEarned = Math.round(baseCoins * coinsMultiplier)
     const baseXp = xpFromCoins(baseCoins)
     const xpEarned = Math.round(baseXp * xpMultiplier)
-    const gemsEarned = Math.max(0, Math.floor((totalScore / 500) * gemsMultiplier))
+    const restrictionBoost = calcGemsBoostFromRestriction(gameSession.gamemode)
+    const timeBoost = calcGemsBoostFromTime(timePerRound ?? 60)
+    const gemsEarned = Math.max(0, Math.floor((totalScore / 500) * (1 + restrictionBoost + timeBoost)))
 
     const user = await prisma.user.findUnique({ where: { id: userId } })
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })

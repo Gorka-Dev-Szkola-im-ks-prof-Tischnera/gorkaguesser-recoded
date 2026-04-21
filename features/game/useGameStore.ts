@@ -40,6 +40,7 @@ interface GameStore {
   newLevel: number
   levelsGained: number
   roundStartTime: number | null
+  timePerRound: number
 
   startGame: (settings?: GameSettings) => Promise<void>
   submitGuess: (guessedX: number, guessedY: number, guessedFloor: number, guessedBuilding?: Building, skipped?: boolean) => Promise<void>
@@ -62,6 +63,7 @@ const initialState = {
   newLevel: 1,
   levelsGained: 0,
   roundStartTime: null,
+  timePerRound: 0,
 }
 
 export const useGameStore = create<GameStore>((set, get) => ({
@@ -91,6 +93,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         totalScore: 0,
         currentRound: 1,
         roundStartTime: Date.now(),
+        timePerRound: settings?.timePerRound ?? 0,
       })
     } catch {
       set({ phase: 'idle' })
@@ -143,7 +146,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
   finishGame: async () => {
     const { sessionId } = get()
     if (!sessionId) return
-    const res = await fetch('/api/game/finish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId }) })
+    const { timePerRound } = get()
+    const res = await fetch('/api/game/finish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, timePerRound }) })
     const data = await res.json()
     if (!res.ok) return
     set({ phase: 'finished', coinsEarned: data.coinsEarned, gemsEarned: data.gemsEarned ?? 0, xpEarned: data.xpEarned, newLevel: data.newLevel, levelsGained: data.levelsGained })

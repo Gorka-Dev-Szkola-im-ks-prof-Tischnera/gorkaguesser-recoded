@@ -551,8 +551,15 @@ function SettingSlider({
 
 const GAMEMODE_META = {
   standard: { label: 'Standard', icon: Target, desc: 'Klasyczne punkty', color: '#818cf8' },
-  health_loss: { label: 'Utrata HP', icon: Heart, desc: 'Strać HP za błędy', color: '#f87171' },
-  best_score: { label: 'Najlepszy wynik', icon: Trophy, desc: 'Eliminacja po rundzie', color: '#fbbf24' },
+  health_loss: { label: 'Utrata HP', icon: Heart, desc: 'Strać HP za błędy', color: '#f87171', gemBonus: 25 },
+  best_score: { label: 'Najlepszy wynik', icon: Trophy, desc: 'Eliminacja po rundzie', color: '#fbbf24', gemBonus: 20 },
+} as const
+
+const RESTRICTION_META = {
+  none:            { label: 'Brak',      desc: 'Pełna swoboda',       color: '#64748b', gemBonus: 0  },
+  no_zoom:         { label: 'Bez zoomu', desc: 'Brak scrollowania',   color: '#22d3ee', gemBonus: 20 },
+  no_move:         { label: 'Bez ruchu', desc: 'Brak obrotu kamery',  color: '#a78bfa', gemBonus: 25 },
+  no_move_no_zoom: { label: 'Hardcore',  desc: 'Brak ruchu i zoomu',  color: '#f87171', gemBonus: 50 },
 } as const
 
 // ── Room Card ─────────────────────────────────────────────────────────────────
@@ -634,7 +641,7 @@ function RoomCard({ room, onJoin }: { room: RoomInfo; onJoin: (code: string) => 
 
 interface CreateRoomModalProps {
   onClose: () => void
-  onCreate: (opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; rounds: number; timePerRound: number; modifiers: ModifierKey[] }) => void
+  onCreate: (opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; restriction: string; rounds: number; timePerRound: number; modifiers: ModifierKey[] }) => void
   submitLabel?: string
   title?: string
 }
@@ -644,6 +651,7 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
   const [maxPlayers, setMaxPlayers] = useState(4)
   const [isPrivate, setIsPrivate] = useState(false)
   const [gamemode, setGamemode] = useState<keyof typeof GAMEMODE_META>('standard')
+  const [restriction, setRestriction] = useState<keyof typeof RESTRICTION_META>('none')
   const [rounds, setRounds] = useState(5)
   const [time, setTime] = useState(60)
   const [modifiers, setModifiers] = useState<ModifierKey[]>([])
@@ -738,6 +746,33 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
             <p className="text-xs text-slate-600 mt-1.5 text-center">{GAMEMODE_META[gamemode].desc}</p>
           </div>
 
+          {/* Restriction */}
+          <div>
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 block">Tryb panoramy</label>
+            <div className="grid grid-cols-2 gap-2">
+              {(Object.entries(RESTRICTION_META) as [keyof typeof RESTRICTION_META, typeof RESTRICTION_META[keyof typeof RESTRICTION_META]][]).map(([k, meta]) => {
+                const active = restriction === k
+                return (
+                  <button
+                    key={k}
+                    onClick={() => setRestriction(k)}
+                    className="flex flex-col gap-0.5 p-2.5 rounded-xl text-left transition-all"
+                    style={{
+                      background: active ? `${meta.color}18` : 'rgba(255,255,255,0.04)',
+                      border: active ? `1px solid ${meta.color}60` : '1px solid rgba(255,255,255,0.07)',
+                    }}
+                  >
+                    <span className="text-xs font-semibold" style={{ color: active ? meta.color : '#94a3b8' }}>{meta.label}</span>
+                    <span className="text-[10px]" style={{ color: active ? meta.color + 'aa' : '#475569' }}>{meta.desc}</span>
+                    {meta.gemBonus > 0 && (
+                      <span className="text-[10px] font-semibold" style={{ color: active ? '#22d3ee' : '#334155' }}>+{meta.gemBonus}% 💎</span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
           {/* Modifiers */}
           <div>
             <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 block">Modyfikatory</label>
@@ -784,7 +819,7 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
         </div>
         <div className="px-5 pb-5">
           <button
-            onClick={() => onCreate({ name: name || 'Pokój', maxPlayers, isPrivate, gamemode, rounds, timePerRound: time, modifiers })}
+            onClick={() => onCreate({ name: name || 'Pokój', maxPlayers, isPrivate, gamemode, restriction, rounds, timePerRound: time, modifiers })}
             className="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm transition-colors min-h-[44px]"
           >
             {submitLabel}
@@ -1188,6 +1223,7 @@ export default function VersusPage() {
   const [roundNumber, setRoundNumber] = useState(1)
   const [totalRounds, setTotalRounds] = useState(5)
   const [gamemode, setGamemode] = useState<string>('standard')
+  const [restriction, setRestriction] = useState<string>('none')
   const [timePerRound, setTimePerRound] = useState(0)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -1283,11 +1319,12 @@ export default function VersusPage() {
       if (r.countdownEndsAt) setLobbyCountdownEndsAt(r.countdownEndsAt)
     })
 
-    socket.on('game_started', ({ panorama, roundNumber: rn, totalRounds: tr, gamemode: gm, timePerRound: tpr, modifiers: mods }) => {
+    socket.on('game_started', ({ panorama, roundNumber: rn, totalRounds: tr, gamemode: gm, restriction: restr, timePerRound: tpr, modifiers: mods }) => {
       setCurrentPanorama(panorama)
       setRoundNumber(rn)
       setTotalRounds(tr)
       setGamemode(gm)
+      setRestriction(restr ?? 'none')
       setTimePerRound(tpr)
       setActiveModifiers(mods ?? [])
       setPhase('playing')
@@ -1359,7 +1396,7 @@ export default function VersusPage() {
     setLoadingRooms(false)
   }
 
-  function createRoom(opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; rounds: number; timePerRound: number; modifiers: ModifierKey[] }) {
+  function createRoom(opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; restriction: string; rounds: number; timePerRound: number; modifiers: ModifierKey[] }) {
     socketRef.current?.emit('create_room', { username, ...opts }, (code: string) => {
       setRoomCode(code)
       setPhase('lobby')
@@ -1664,11 +1701,12 @@ export default function VersusPage() {
               if (isHost) {
                 socketRef.current?.emit('change_settings', {
                   gamemode: opts.gamemode as RoomSettings['gamemode'],
+                  restriction: opts.restriction,
                   maxPlayers: opts.maxPlayers,
                   rounds: opts.rounds,
                   timePerRound: opts.timePerRound,
                   modifiers: opts.modifiers,
-                })
+                } as Parameters<typeof socketRef.current.emit>[1])
               } else {
                 handleSuggestSettings(opts)
               }
@@ -1750,10 +1788,19 @@ export default function VersusPage() {
                 >
                   <Gift className="h-4 w-4 text-indigo-400 shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-indigo-300">
-                      {players.length} graczy • <span className="text-indigo-400">+{xpBonus}% XP bonus</span>
-                      {room?.settings?.modifiers?.length ? <span className="text-cyan-400"> • +{Math.round(room.settings.modifiers.reduce((s, m) => s + MODIFIERS[m].gemsBoost, 0) * 100)}% 💎</span> : null}
-                    </p>
+                    {(() => {
+                      const rMeta = RESTRICTION_META[room?.settings?.restriction as keyof typeof RESTRICTION_META]
+                      const gMeta = GAMEMODE_META[room?.settings?.gamemode as keyof typeof GAMEMODE_META]
+                      const tpr = room?.settings?.timePerRound ?? 60
+                      const timeBonus = tpr > 0 && tpr <= 15 ? 50 : tpr > 0 && tpr <= 30 ? 30 : tpr > 0 && tpr <= 45 ? 15 : 0
+                      const gemBonus = (rMeta?.gemBonus ?? 0) + ('gemBonus' in (gMeta ?? {}) ? (gMeta as { gemBonus?: number }).gemBonus ?? 0 : 0) + timeBonus
+                      return (
+                        <p className="text-xs font-semibold text-indigo-300">
+                          {players.length} graczy • <span className="text-indigo-400">+{xpBonus}% XP bonus</span>
+                          {gemBonus > 0 && <span className="text-cyan-400"> • +{gemBonus}% 💎 gemy</span>}
+                        </p>
+                      )
+                    })()}
                     <p className="text-[10px] text-slate-500">Zaproś znajomych — zarabiaj więcej gemów!</p>
                   </div>
                   <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain shrink-0" />
@@ -2015,7 +2062,7 @@ export default function VersusPage() {
 
   return (
     <div className="fixed inset-0 z-[100] overflow-hidden bg-slate-950">
-      {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.panoramaPath} className="h-full w-full" modifiers={activeModifiers} />}
+      {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.panoramaPath} className="h-full w-full" modifiers={activeModifiers} gamemode={restriction as 'standard' | 'no_move' | 'no_zoom' | 'no_move_no_zoom'} />}
       {showLeaveConfirm && (
         <div className="absolute inset-0 z-50">
           <LeaveConfirmModal

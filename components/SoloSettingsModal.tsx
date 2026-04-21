@@ -5,7 +5,7 @@ import { X, Grid2x2, Contrast, CloudFog, Crop, ZoomIn, FlipHorizontal, SunMoon, 
 import {
   type GameSettings, type ModifierKey,
   MODIFIERS, DEFAULT_SETTINGS,
-  calcXpBoost, calcCoinsBoost, calcGemsBoost,
+  calcXpBoost, calcCoinsBoost, calcGemsBoostFromRestriction, calcGemsBoostFromTime,
 } from '@/lib/gameSettings'
 
 const LUCIDE_ICONS: Record<string, React.ReactNode> = {
@@ -27,11 +27,11 @@ const TIME_OPTIONS: { label: string; value: number }[] = [
   { label: '∞', value: 0 },
 ]
 
-const GAMEMODE_OPTIONS: { key: GameSettings['gamemode']; label: string; description: string }[] = [
-  { key: 'standard',        label: 'Standard',       description: 'Bez ograniczeń' },
-  { key: 'no_move',         label: 'Nie ruszaj się', description: 'Brak obracania kamery' },
-  { key: 'no_zoom',         label: 'Bez zoomu',      description: 'Scrollowanie wyłączone' },
-  { key: 'no_move_no_zoom', label: 'Hardcore',       description: 'Brak ruchu i zoomu' },
+const GAMEMODE_OPTIONS: { key: GameSettings['gamemode']; label: string; description: string; gemBonus: number }[] = [
+  { key: 'standard',        label: 'Standard',       description: 'Bez ograniczeń',         gemBonus: 0  },
+  { key: 'no_zoom',         label: 'Bez zoomu',      description: 'Scrollowanie wyłączone',  gemBonus: 20 },
+  { key: 'no_move',         label: 'Nie ruszaj się', description: 'Brak obracania kamery',   gemBonus: 25 },
+  { key: 'no_move_no_zoom', label: 'Hardcore',       description: 'Brak ruchu i zoomu',      gemBonus: 50 },
 ]
 
 const LS_KEY = 'soloGameSettings'
@@ -62,7 +62,7 @@ export default function SoloSettingsModal({ onStart, onClose }: Props) {
 
   const xpBoost = calcXpBoost(settings.modifiers)
   const coinsBoost = calcCoinsBoost(settings.modifiers)
-  const gemsBoost = calcGemsBoost(settings.modifiers)
+  const gemsBoost = calcGemsBoostFromRestriction(settings.gamemode) + calcGemsBoostFromTime(settings.timePerRound)
 
   function toggleModifier(key: ModifierKey) {
     setSettings((s) => {
@@ -150,6 +150,7 @@ export default function SoloSettingsModal({ onStart, onClose }: Props) {
                 >
                   <p className="text-sm font-semibold">{g.label}</p>
                   <p className="text-xs opacity-70 mt-0.5">{g.description}</p>
+                  {g.gemBonus > 0 && <p className={`text-xs font-semibold mt-0.5 ${settings.gamemode === g.key ? 'text-cyan-400' : 'text-slate-500'}`}>+{g.gemBonus}% 💎</p>}
                 </button>
               ))}
             </div>
@@ -177,7 +178,7 @@ export default function SoloSettingsModal({ onStart, onClose }: Props) {
                     </div>
                     <p className={`text-xs ${active ? 'text-indigo-400/70' : 'text-slate-500'}`}>{conf.description}</p>
                     <p className={`text-xs mt-1 font-semibold ${active ? 'text-indigo-300' : 'text-slate-400'}`}>
-                      +{Math.round(conf.xpBoost * 100)}% XP · +{Math.round(conf.gemsBoost * 100)}% 💎
+                      +{Math.round(conf.xpBoost * 100)}% XP · +{Math.round(conf.coinsBoost * 100)}% 🪙
                     </p>
                   </button>
                 )
