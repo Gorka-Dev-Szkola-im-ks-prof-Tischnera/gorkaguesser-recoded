@@ -13,7 +13,7 @@ import type { Floor, Building } from '@/lib/constants'
 import type { GameSettings } from '@/lib/gameSettings'
 import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
 import {
-  Map, Loader2, X, LogOut,
+  Map, Loader2, X, LogOut, Eye, EyeOff,
   Grid2x2, Contrast, CloudFog, Crop, ZoomIn, FlipHorizontal, SunMoon,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -45,6 +45,7 @@ export default function GamePage() {
   const { data: session } = useSession()
   const [showMap, setShowMap] = useState(false)
   const [showSettings, setShowSettings] = useState(true)
+  const [showOriginal, setShowOriginal] = useState(false)
   const [userCoins, setUserCoins] = useState(0)
   const [activeSettings, setActiveSettings] = useState<GameSettings | null>(null)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
@@ -154,6 +155,7 @@ export default function GamePage() {
 
   function handleNext() {
     if (store.phase !== 'round-result') return
+    setShowOriginal(false)
     if (store.currentRound >= store.totalRounds) {
       store.finishGame()
     } else {
@@ -162,120 +164,86 @@ export default function GamePage() {
     }
   }
 
-  // ── Round Results ─────────────────────────────────────────────────────────────
+  // ── Round Results — panorama stays visible, bottom overlay for score/actions ──
 
   if (hasGuessed && currentResult) {
+    const isLast = store.currentRound >= store.totalRounds
     return (
-      <div className="fixed inset-0 z-[100] flex flex-col" style={{ background: '#030712' }}>
-        <style>{`
-          @keyframes scoreFlyIn { 0% { opacity: 0; transform: translateX(24px) scale(1.2); } 60% { transform: translateX(-2px) scale(0.95); } 100% { opacity: 1; transform: translateX(0) scale(1); } }
-          @keyframes fadeInUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-          @keyframes slideInScore { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
-        `}</style>
+      <div className="fixed inset-0 z-[100] overflow-hidden bg-slate-950">
+        <style>{`@keyframes resultSlideUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }`}</style>
+        <LeaveWarningModal isOpen={showLeaveModal} onCancel={handleLeaveCancel} onLeave={handleLeaveConfirm} />
 
-        {/* Top bar */}
+        {/* Panorama — still visible so player can look around */}
+        <PanoramaViewer
+          panoramaPath={store.currentPanorama.panoramaPath}
+          className="h-full w-full"
+          modifiers={showOriginal ? [] : mods}
+          gamemode="standard"
+        />
+
+        {/* Bottom result panel */}
         <div
-          className="shrink-0 px-4 py-2.5 flex items-center justify-between gap-3"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(12px)' }}
+          className="absolute bottom-0 left-0 right-0 z-10"
+          style={{ background: 'rgba(3,7,18,0.93)', backdropFilter: 'blur(18px)', borderTop: '1px solid rgba(255,255,255,0.08)', animation: 'resultSlideUp 0.3s ease-out' }}
         >
-          <div className="flex items-center gap-2.5">
-            <span className="text-sm font-bold text-slate-300">Runda {store.currentRound}</span>
-            <span className="text-slate-600 text-sm">·</span>
-            <span className="text-sm font-bold text-slate-500">Wyniki</span>
-          </div>
-          <div className="text-xs font-bold text-slate-500">
-            {store.currentRound} / {store.totalRounds}
-          </div>
-        </div>
-
-        {/* Desktop: side by side | Mobile: stacked */}
-        <div className="flex flex-col sm:flex-row flex-1 overflow-hidden">
-
-          {/* Map panel */}
-          <div
-            className="relative flex-1 sm:flex-initial"
-            style={{ minHeight: 'min(55dvh, 360px)', borderRight: '1px solid rgba(255,255,255,0.06)' }}
-          >
-            <FloorPlanMap onGuess={() => {}} hasGuessed result={currentResult} className="h-full" />
-
-            {/* Distance badge */}
-            {!currentResult.wrongFloor && currentResult.distance !== null && (
-              <div
-                className="absolute top-3 left-3 z-10 px-3 py-2 rounded-xl"
-                style={{ background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', animation: 'fadeInUp 0.4s ease-out' }}
-              >
-                <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">Twój strzał</p>
-                <p className="text-sm font-black text-white">
-                  {Math.round(currentResult.distance)} px <span className="text-slate-500 font-normal text-xs">od celu</span>
+          <div className="max-w-xl mx-auto px-4 py-4 flex flex-col gap-3">
+            {/* Info row */}
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">
+                  Runda {store.currentRound} / {store.totalRounds}
+                </p>
+                {currentResult.wrongFloor ? (
+                  <p className="text-sm font-semibold text-rose-400">Złe piętro!</p>
+                ) : currentResult.distance !== null ? (
+                  <p className="text-sm text-slate-300">
+                    <span className="font-bold text-white">{Math.round(currentResult.distance)} px</span>
+                    <span className="text-slate-500"> od celu</span>
+                  </p>
+                ) : null}
+                <p className="text-xs text-slate-500 mt-0.5 truncate">
+                  📍 {currentResult.correctName} · piętro {currentResult.correctFloor}
                 </p>
               </div>
-            )}
-            {currentResult.wrongFloor && (
-              <div
-                className="absolute top-3 left-3 z-10 px-3 py-2 rounded-xl"
-                style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.35)', animation: 'fadeInUp 0.4s ease-out' }}
-              >
-                <p className="text-xs font-bold text-rose-400">Złe piętro</p>
-              </div>
-            )}
-
-            {/* Correct location badge */}
-            <div
-              className="absolute top-3 right-3 z-10 px-3 py-2 rounded-xl"
-              style={{ background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.35)', backdropFilter: 'blur(8px)', animation: 'fadeInUp 0.4s 0.1s ease-out both' }}
-            >
-              <p className="text-[9px] font-bold text-emerald-500 uppercase tracking-widest mb-0.5">Prawidłowa lokalizacja</p>
-              <p className="text-xs font-bold text-emerald-300">{currentResult.correctName}</p>
-              <p className="text-[10px] text-emerald-600">Piętro {currentResult.correctFloor}</p>
-            </div>
-          </div>
-
-          {/* Score panel */}
-          <div className="sm:w-80 xl:w-96 shrink-0 flex flex-col overflow-hidden">
-            <div
-              className="px-4 py-3 shrink-0 flex items-center justify-between"
-              style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
-            >
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Twój wynik</span>
-              <span className="text-xs text-slate-600">{username}</span>
-            </div>
-            <div className="flex-1 flex flex-col items-center justify-center p-6 gap-5">
-              {/* Round score */}
-              <div className="text-center" style={{ animation: 'scoreFlyIn 0.45s ease-out both' }}>
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Zdobyte punkty</p>
-                <p className="text-6xl font-black tabular-nums" style={{ color: scoreColor(currentResult.score) }}>
-                  +{currentResult.score}
+              <div className="text-right shrink-0">
+                <p
+                  className="text-4xl font-black tabular-nums leading-none"
+                  style={{ color: scoreColor(currentResult.score) }}
+                >
+                  {currentResult.score}
+                </p>
+                <p className="text-[10px] text-slate-500 mt-1">
+                  Łącznie: <span className="text-slate-300 font-bold">{store.totalScore.toLocaleString('pl-PL')}</span>
                 </p>
               </div>
+            </div>
 
-              <div className="w-full h-px" style={{ background: 'rgba(255,255,255,0.06)' }} />
-
-              {/* Total score */}
-              <div className="text-center" style={{ animation: 'slideInScore 0.35s 0.15s both ease-out' }}>
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Łączny wynik</p>
-                <p className="text-3xl font-black text-white tabular-nums">{store.totalScore.toLocaleString('pl-PL')}</p>
-              </div>
-
-              {/* Next button */}
+            {/* Action buttons */}
+            <div className="flex gap-2">
+              {mods.length > 0 && (
+                <button
+                  onClick={() => setShowOriginal((v) => !v)}
+                  className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+                  style={{
+                    background: showOriginal ? 'rgba(99,102,241,0.2)' : 'rgba(255,255,255,0.05)',
+                    border: `1px solid ${showOriginal ? 'rgba(99,102,241,0.45)' : 'rgba(255,255,255,0.1)'}`,
+                    color: showOriginal ? '#a5b4fc' : '#94a3b8',
+                  }}
+                >
+                  {showOriginal ? <EyeOff className="h-4 w-4 shrink-0" /> : <Eye className="h-4 w-4 shrink-0" />}
+                  <span className="hidden sm:inline">{showOriginal ? 'Z modyfikatorem' : 'Pokaż oryginał'}</span>
+                </button>
+              )}
               <button
                 onClick={handleNext}
-                className="w-full py-3.5 px-6 rounded-xl font-bold text-sm text-white transition-all hover:scale-105 active:scale-95"
-                style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)', boxShadow: '0 4px 20px rgba(99,102,241,0.4)' }}
+                className="flex-1 py-2.5 rounded-xl font-bold text-sm text-white transition-all hover:scale-[1.02] active:scale-[0.98]"
+                style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)', boxShadow: '0 4px 16px rgba(99,102,241,0.35)' }}
               >
-                {store.currentRound >= store.totalRounds ? 'Koniec gry →' : 'Następna runda →'}
-              </button>
-
-              <button
-                onClick={requestLeave}
-                className="text-xs text-slate-600 hover:text-slate-400 transition-colors"
-              >
-                Wyjdź z gry
+                {isLast ? 'Pokaż wyniki końcowe →' : 'Następna runda →'}
               </button>
             </div>
           </div>
         </div>
-
-        <LeaveWarningModal isOpen={showLeaveModal} onCancel={handleLeaveCancel} onLeave={handleLeaveConfirm} />
       </div>
     )
   }
