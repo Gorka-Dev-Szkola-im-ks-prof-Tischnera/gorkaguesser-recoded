@@ -196,20 +196,22 @@ async function getUserCosmetics(username: string): Promise<{ avatarUrl: string |
       select: { avatarUrl: true, equippedFrameId: true, equippedTitleId: true },
     })
     if (!user) return { avatarUrl: null, frameEffect: null, title: null }
-    const [frameItem, titleItem] = await Promise.all([
-      user.equippedFrameId
-        ? prisma.shopItem.findUnique({ where: { id: user.equippedFrameId }, select: { frameEffect: true } })
-        : null,
-      user.equippedTitleId
-        ? prisma.shopItem.findUnique({ where: { id: user.equippedTitleId }, select: { name: true } })
-        : null,
-    ])
-    return {
-      avatarUrl: user.avatarUrl ?? null,
-      frameEffect: (frameItem as { frameEffect?: string | null } | null)?.frameEffect ?? null,
-      title: titleItem?.name ?? null,
+
+    let frameEffect: string | null = null
+    let title: string | null = null
+
+    if (user.equippedFrameId) {
+      const fi = await prisma.shopItem.findUnique({ where: { id: user.equippedFrameId }, select: { frameEffect: true } })
+      frameEffect = (fi as { frameEffect: string | null } | null)?.frameEffect ?? null
     }
-  } catch {
+    if (user.equippedTitleId) {
+      const ti = await prisma.shopItem.findUnique({ where: { id: user.equippedTitleId }, select: { name: true } })
+      title = ti?.name ?? null
+    }
+
+    return { avatarUrl: user.avatarUrl ?? null, frameEffect, title }
+  } catch (e) {
+    console.error('[getUserCosmetics] failed for', username, e)
     return { avatarUrl: null, frameEffect: null, title: null }
   }
 }
