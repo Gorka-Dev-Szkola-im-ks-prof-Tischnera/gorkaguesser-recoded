@@ -673,6 +673,11 @@ async function startRound(room: RoomData, code: string) {
 }
 
 async function resolveRound(room: RoomData, code: string) {
+  // Guard: prevent double-resolution from concurrent timer + all-guessed paths
+  if (room.status !== 'playing') return
+  room.status = 'results'
+  if (room.guessTimeout) { clearTimeout(room.guessTimeout); room.guessTimeout = undefined }
+
   const panorama = await prisma.panorama.findUnique({ where: { id: room.panoramaIds[room.currentRound - 1] } })
   if (!panorama) return
 
@@ -759,7 +764,7 @@ async function resolveRound(room: RoomData, code: string) {
   const gameOver = stillActive.length <= 1 || (!isEliminationMode && room.currentRound >= room.panoramaIds.length)
 
   if (gameOver) {
-    await finishGame(room, code)
+    setTimeout(() => finishGame(room, code), 8000)
   } else {
     setTimeout(() => startRound(room, code), 5000)
   }

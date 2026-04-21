@@ -1373,6 +1373,17 @@ export default function VersusPage() {
       setRoundResults(results)
       setRoundPanorama(panorama)
       setPhase('round-results')
+      // Sync HP and eliminated status back into room.players so the live leaderboard stays accurate
+      setRoom((prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          players: prev.players.map((p) => {
+            const r = results.find((r) => r.username === p.username)
+            return r ? { ...p, hp: r.hp, eliminated: r.eliminated } : p
+          }),
+        }
+      })
     })
 
     socket.on('game_finished', (results) => {
@@ -2499,14 +2510,25 @@ export default function VersusPage() {
             {sortedPlayers.map((p, i) => (
               <div
                 key={p.socketId}
-                className="flex items-center gap-2.5 px-3 py-2.5"
+                className="flex items-center gap-2 px-3 py-2"
                 style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: p.username === username ? 'rgba(99,102,241,0.08)' : 'transparent', opacity: p.eliminated ? 0.4 : 1 }}
               >
                 <span className="text-[10px] font-black text-slate-600 w-3.5 text-center shrink-0">{i + 1}</span>
                 <UserAvatar username={p.username} avatarUrl={p.avatarUrl} frameEffect={p.frameEffect} size={24} />
-                <span className={`text-xs font-semibold flex-1 min-w-0 truncate ${p.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
-                  {p.username}
-                </span>
+                <div className="flex-1 min-w-0">
+                  <span className={`text-xs font-semibold block truncate ${p.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
+                    {p.username}
+                  </span>
+                  {gamemode === 'health_loss' && !p.eliminated && (
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <Heart className="h-2.5 w-2.5 shrink-0" style={{ color: p.hp > 1000 ? '#10b981' : p.hp > 500 ? '#f59e0b' : '#ef4444' }} />
+                      <span className="text-[10px] font-bold tabular-nums" style={{ color: p.hp > 1000 ? '#10b981' : p.hp > 500 ? '#f59e0b' : '#ef4444' }}>{p.hp}</span>
+                    </div>
+                  )}
+                  {(gamemode === 'health_loss' || gamemode === 'best_score') && p.eliminated && (
+                    <span className="text-[9px] font-bold" style={{ color: '#ef4444' }}>Wyeliminowany</span>
+                  )}
+                </div>
                 <span className="text-xs font-black text-slate-300 tabular-nums shrink-0">{p.score.toLocaleString('pl-PL')}</span>
               </div>
             ))}
