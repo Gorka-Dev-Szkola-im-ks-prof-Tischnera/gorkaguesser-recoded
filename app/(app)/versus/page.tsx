@@ -44,6 +44,7 @@ interface Player {
 
 interface RoomSettings {
   gamemode: 'standard' | 'health_loss' | 'best_score'
+  restriction: 'none' | 'no_zoom' | 'no_move' | 'no_move_no_zoom'
   maxPlayers: number
   rounds: number
   timePerRound: number
