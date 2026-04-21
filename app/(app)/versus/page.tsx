@@ -1369,7 +1369,7 @@ export default function VersusPage() {
       setLobbyCountdownEndsAt(null)
     })
 
-    socket.on('round_results', ({ results, panorama }) => {
+    socket.on('round_results', ({ results, panorama }: { results: PlayerRoundResult[]; panorama: { floor: number; x: number; y: number } }) => {
       setRoundResults(results)
       setRoundPanorama(panorama)
       setPhase('round-results')
