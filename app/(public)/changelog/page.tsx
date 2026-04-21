@@ -4,6 +4,51 @@ import Footer from '@/components/Footer'
 
 const CHANGELOG_ENTRIES = [
   {
+    version: '1.1.0',
+    date: '21 kwietnia 2026',
+    status: 'release',
+    sections: [
+      {
+        title: 'Nowości',
+        icon: Sparkles,
+        color: 'text-violet-400',
+        items: [
+          'Tryby ograniczeń panoramy w Versus: Bez zoomu (+20% 💎), Nie ruszaj się (+25% 💎), Hardcore (+50% 💎)',
+          'Nowy system nagród – monety zależą od modyfikatorów, gemy od trudności trybu i presji czasu',
+          'Ekran podsumowania solo pokazuje teraz zarobione gemy z prawdziwą ikonką',
+          'Ikonki nagród na ekranach końcowych (monety, gemy, XP) wyświetlają się z właściwymi obrazkami i kolorami',
+          'Top 3 w rankingu widoczne na telefonie – z tłem profilu, odznaką tytułu oraz tagami admin/mod',
+          'Zielona kropka "Szybka gra" na stronie głównej świeci się tylko gdy są aktywne pokoje Versus',
+          'Favicon GórkaGuesser zamiast domyślnego logo Vercel',
+        ]
+      },
+      {
+        title: 'Naprawione błędy',
+        icon: Bug,
+        color: 'text-rose-400',
+        items: [
+          'Cena promocyjna w sklepie była wyświetlana, ale przy zakupie pobierana była pełna kwota',
+          'Wyniki poprzedniej gry solo były widoczne po powrocie do menu i ponownym wejściu w solo',
+          'Na telefonie scrollowanie do przycisków po zakończeniu gry solo powodowało skakanie ekranu w górę',
+          'Maksymalny wynik na ekranie końcowym był zawsze liczony z 2500 pkt (5 rund), niezależnie od wybranej liczby rund',
+          'Chat w lobby Versus było niemożliwe do zamknięcia na telefonie po otwarciu klawiatury',
+          'Przycisk "Stwórz pokój" był zasłonięty przez dolną belkę systemową telefonu',
+          'Pokoje widoczne na liście Versus po próbie dołączenia pokazywały błąd "pokój nie istnieje" – naprawiono przez czyszczenie przestarzałych rekordów przy restarcie serwera',
+        ]
+      },
+      {
+        title: 'Ulepszenia',
+        icon: Wrench,
+        color: 'text-emerald-400',
+        items: [
+          'Przycisk zamknięcia chatu w Versus przeniesiony do wiersza z polem tekstowym – dostępny nawet gdy klawiatura zajmuje pół ekranu',
+          'Ustawienia gry solo zapamiętują ostatnio wybrany tryb i modyfikatory między sesjami',
+          'Tryby panoramy w Versus (bez zoomu / bez ruchu / hardcore) są teraz synchronizowane między pokojami',
+        ]
+      },
+    ]
+  },
+  {
     version: '0.1.0',
     date: '16 kwietnia 2026',
     status: 'beta',
@@ -93,8 +138,8 @@ export default function ChangelogPage() {
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-1">
                     <h2 className="text-2xl font-black text-slate-100">v{entry.version}</h2>
-                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-violet-500/20 border border-violet-500/30 text-violet-300">
-                      {entry.status === 'beta' ? 'OTWARTA BETA' : 'WYDANIE'}
+                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${entry.status === 'beta' ? 'bg-violet-500/20 border border-violet-500/30 text-violet-300' : 'bg-emerald-500/20 border border-emerald-500/30 text-emerald-300'}`}>
+                      {entry.status === 'beta' ? 'OTWARTA BETA' : 'AKTUALIZACJA'}
                     </span>
                   </div>
                   <p className="text-sm text-slate-500">{entry.date}</p>
