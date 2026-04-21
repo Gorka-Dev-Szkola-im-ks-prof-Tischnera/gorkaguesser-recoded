@@ -168,7 +168,7 @@ export default function GuestGamePage() {
             <div className="flex-1 flex flex-col items-center justify-center p-6 gap-5">
               <div className="text-center" style={{ animation: 'scoreFlyIn 0.45s ease-out both' }}>
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Zdobyte punkty</p>
-                <p className="text-6xl font-black tabular-nums" style={{ color: scoreColor(currentResult.score) }}>+{currentResult.score}</p>
+                <p className="text-4xl sm:text-6xl font-black tabular-nums" style={{ color: scoreColor(currentResult.score) }}>+{currentResult.score}</p>
               </div>
 
               <div className="w-full h-px" style={{ background: 'rgba(255,255,255,0.06)' }} />
@@ -263,7 +263,7 @@ export default function GuestGamePage() {
         >
           <FloorPlanMap onGuess={handleGuess} hasGuessed={false} className="h-full" />
           <button
-            className="absolute top-3 right-3 z-30 p-2 rounded-xl transition-colors"
+            className="absolute top-3 right-3 z-30 p-2.5 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
             style={{ background: 'rgba(0,0,0,0.7)', border: '1px solid rgba(255,255,255,0.1)' }}
             onClick={() => setShowMap(false)}
           >
@@ -278,7 +278,8 @@ export default function GuestGamePage() {
           className="px-3 py-2 rounded-full text-xs text-slate-300"
           style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.08)', backdropFilter: 'blur(8px)' }}
         >
-          Przeciągnij panoramę · Otwórz mapę aby wskazać
+          <span className="hidden sm:inline">Przeciągnij panoramę · Otwórz mapę aby wskazać</span>
+          <span className="sm:hidden">Otwórz mapę aby wskazać</span>
         </div>
         <Link
           href="/login"

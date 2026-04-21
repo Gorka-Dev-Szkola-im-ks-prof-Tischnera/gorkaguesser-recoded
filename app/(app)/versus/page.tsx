@@ -2449,7 +2449,7 @@ export default function VersusPage() {
 
       {/* TOP CENTER: Active modifiers */}
       {activeModifiers.length > 0 && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 pointer-events-none">
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center gap-2 pointer-events-none">
           {activeModifiers.map((m) => {
             const mod = MODIFIERS[m]
             const IconEl = mod?.icon ? MODIFIER_ICONS[mod.icon] : null
@@ -2569,7 +2569,7 @@ export default function VersusPage() {
         >
           <FloorPlanMap onGuess={handleGuess} hasGuessed={hasGuessed} className="h-full" />
           <button
-            className="absolute top-3 right-3 z-30 p-2 rounded-xl transition-colors"
+            className="absolute top-3 right-3 z-30 p-2.5 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
             style={{ background: 'rgba(0,0,0,0.7)', border: '1px solid rgba(255,255,255,0.1)' }}
             onClick={() => setShowMap(false)}
           >
@@ -2580,7 +2580,7 @@ export default function VersusPage() {
 
       {/* Chat panel */}
       {showChat && (
-        <div className="absolute top-0 right-0 bottom-0 z-20 w-72 flex flex-col sm:top-0" style={{ boxShadow: '-4px 0 24px rgba(0,0,0,0.4)' }}>
+        <div className="absolute top-0 right-0 bottom-0 z-20 w-full sm:w-72 flex flex-col" style={{ boxShadow: '-4px 0 24px rgba(0,0,0,0.4)' }}>
           <ChatPanel
             messages={chat.filter((m) => !localMutes.has(m.username))}
             onSend={sendChat}
@@ -2605,7 +2605,8 @@ export default function VersusPage() {
             className="px-3 py-2 rounded-full text-xs text-slate-300"
             style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.08)', backdropFilter: 'blur(8px)' }}
           >
-            Przeciągnij panoramę · Otwórz mapę aby wskazać
+            <span className="hidden sm:inline">Przeciągnij panoramę · Otwórz mapę aby wskazać</span>
+            <span className="sm:hidden">Otwórz mapę aby wskazać</span>
           </div>
         )}
         <button
