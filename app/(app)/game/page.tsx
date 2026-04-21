@@ -32,6 +32,12 @@ export default function GamePage() {
     () => { store.reset(); router.push('/home') }
   )
 
+  // If we land on the game page after a finished game, reset so the settings modal shows
+  useEffect(() => {
+    if (store.phase === 'finished') store.reset()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // Fetch user coin balance for settings modal
   useEffect(() => {
     if (!session) return
@@ -87,6 +93,7 @@ export default function GamePage() {
       <GameSummary
         totalScore={store.totalScore}
         coinsEarned={store.coinsEarned}
+        gemsEarned={store.gemsEarned}
         xpEarned={store.xpEarned}
         levelsGained={store.levelsGained}
         rounds={store.rounds}
