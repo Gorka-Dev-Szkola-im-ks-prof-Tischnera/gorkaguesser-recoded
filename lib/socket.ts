@@ -92,6 +92,9 @@ interface SocketData {
 interface PlayerState {
   socketId: string
   username: string
+  avatarUrl?: string | null
+  frameEffect?: string | null
+  title?: string | null
   ready: boolean
   guess?: { x: number; y: number; floor: number; submittedAt: number }
   score: number
@@ -135,6 +138,9 @@ interface RoomState {
 
 interface PlayerRoundResult {
   username: string
+  avatarUrl?: string | null
+  frameEffect?: string | null
+  title?: string | null
   score: number
   distance: number | null
   wrongFloor: boolean
@@ -181,6 +187,31 @@ function fisherYates<T>(arr: T[]): T[] {
     [a[i], a[j]] = [a[j], a[i]]
   }
   return a
+}
+
+async function getUserCosmetics(username: string): Promise<{ avatarUrl: string | null; frameEffect: string | null; title: string | null }> {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { username },
+      select: { avatarUrl: true, equippedFrameId: true, equippedTitleId: true },
+    })
+    if (!user) return { avatarUrl: null, frameEffect: null, title: null }
+    const [frameItem, titleItem] = await Promise.all([
+      user.equippedFrameId
+        ? prisma.shopItem.findUnique({ where: { id: user.equippedFrameId }, select: { frameEffect: true } })
+        : null,
+      user.equippedTitleId
+        ? prisma.shopItem.findUnique({ where: { id: user.equippedTitleId }, select: { name: true } })
+        : null,
+    ])
+    return {
+      avatarUrl: user.avatarUrl ?? null,
+      frameEffect: (frameItem as { frameEffect?: string | null } | null)?.frameEffect ?? null,
+      title: titleItem?.name ?? null,
+    }
+  } catch {
+    return { avatarUrl: null, frameEffect: null, title: null }
+  }
 }
 
 function getRoomState(room: RoomData): RoomState {
@@ -250,13 +281,16 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         modifiers: sanitizeModifiers(data.modifiers),
       }
 
+      const hostUsername = sanitizeUsername(data.username)
+      const hostCosmetics = await getUserCosmetics(hostUsername)
+
       rooms.set(code, {
         code,
         hostSocketId: socket.id,
         mutedUsernames: new Set(),
         players: new Map([[
           socket.id,
-          { socketId: socket.id, username: sanitizeUsername(data.username), ready: false, score: 0, hp: 2000, eliminated: false },
+          { socketId: socket.id, username: hostUsername, ...hostCosmetics, ready: false, score: 0, hp: 2000, eliminated: false },
         ]]),
         status: 'lobby',
         currentRound: 0,
@@ -302,9 +336,12 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       if (room.status !== 'lobby') return cb(false, 'Gra już trwa')
       if (room.players.size >= room.settings.maxPlayers) return cb(false, 'Pokój pełny')
 
+      const joinUsername = sanitizeUsername(data.username)
+      const joinCosmetics = await getUserCosmetics(joinUsername)
       room.players.set(socket.id, {
         socketId: socket.id,
-        username: sanitizeUsername(data.username),
+        username: joinUsername,
+        ...joinCosmetics,
         ready: false,
         score: 0,
         hp: 2000,
@@ -532,13 +569,15 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         const selected = fisherYates(panoramas).slice(0, 5)
         const settings: RoomSettings = { gamemode: 'standard', restriction: 'none', maxPlayers: 2, rounds: 5, timePerRound: 60, modifiers: [] }
 
+        const [c1, c2] = await Promise.all([getUserCosmetics(p1.username), getUserCosmetics(p2.username)])
+
         rooms.set(code, {
           code,
           hostSocketId: id1,
           mutedUsernames: new Set(),
           players: new Map([
-            [id1, { socketId: id1, username: p1.username, ready: false, score: 0, hp: 2000, eliminated: false }],
-            [id2, { socketId: id2, username: p2.username, ready: false, score: 0, hp: 2000, eliminated: false }],
+            [id1, { socketId: id1, username: p1.username, ...c1, ready: false, score: 0, hp: 2000, eliminated: false }],
+            [id2, { socketId: id2, username: p2.username, ...c2, ready: false, score: 0, hp: 2000, eliminated: false }],
           ]),
           status: 'lobby',
           currentRound: 0,
@@ -677,7 +716,11 @@ async function resolveRound(room: RoomData, code: string) {
     }
 
     results.push({
-      username: player.username, score, distance, wrongFloor,
+      username: player.username,
+      avatarUrl: player.avatarUrl,
+      frameEffect: player.frameEffect,
+      title: player.title,
+      score, distance, wrongFloor,
       totalScore: player.score, hp: player.hp, eliminated: player.eliminated,
       guessX: player.guess?.x, guessY: player.guess?.y, guessFloor: player.guess?.floor,
     })
@@ -701,7 +744,7 @@ async function resolveRound(room: RoomData, code: string) {
   // Include already-eliminated players in results list
   room.players.forEach((player) => {
     if (player.eliminated && !results.find((r) => r.username === player.username)) {
-      results.push({ username: player.username, score: 0, distance: null, wrongFloor: false, totalScore: player.score, hp: 0, eliminated: true })
+      results.push({ username: player.username, avatarUrl: player.avatarUrl, frameEffect: player.frameEffect, title: player.title, score: 0, distance: null, wrongFloor: false, totalScore: player.score, hp: 0, eliminated: true })
     }
   })
 
