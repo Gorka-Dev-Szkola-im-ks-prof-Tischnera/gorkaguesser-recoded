@@ -227,6 +227,9 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
     pingInterval: 25000,
   })
 
+  // Clear stale DB rooms from any previous server run — in-memory state was lost
+  prisma.room.deleteMany({ where: { status: { in: ['waiting', 'playing'] } } }).catch(() => {})
+
   io.on('connection', (socket) => {
     // ── Create Room ───────────────────────────────────────────────────────────
 
