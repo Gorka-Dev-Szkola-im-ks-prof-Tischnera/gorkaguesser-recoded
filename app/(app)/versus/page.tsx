@@ -36,6 +36,8 @@ interface Player {
   socketId: string
   username: string
   avatarUrl?: string | null
+  frameEffect?: string | null
+  title?: string | null
   ready: boolean
   score: number
   hp: number
@@ -64,6 +66,9 @@ interface RoomState {
 
 interface PlayerRoundResult {
   username: string
+  avatarUrl?: string | null
+  frameEffect?: string | null
+  title?: string | null
   score: number
   distance: number | null
   wrongFloor: boolean
@@ -473,7 +478,7 @@ function PlayerLobbyCard({
       {/* Avatar with host crown */}
       <div className="relative shrink-0">
         <div className="rounded-full" style={{ outline: `2px solid ${borderColor}`, outlineOffset: '2px' }}>
-          <UserAvatar username={player.username} avatarUrl={player.avatarUrl} size={52} />
+          <UserAvatar username={player.username} avatarUrl={player.avatarUrl} frameEffect={player.frameEffect} size={52} />
         </div>
         {playerIsHost && (
           <div
@@ -498,6 +503,16 @@ function PlayerLobbyCard({
           </span>
           {isCurrentUser && <span className="text-[10px] text-slate-600 shrink-0">(ty)</span>}
         </div>
+        {player.title && (
+          <div className="mt-0.5">
+            <span
+              className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+              style={{ background: 'rgba(99,102,241,0.18)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.3)' }}
+            >
+              {player.title}
+            </span>
+          </div>
+        )}
         <div className="flex items-center gap-1.5 mt-0.5">
           <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: accentColor }} />
           <span className="text-[11px] font-medium" style={{ color: accentColor }}>
@@ -1358,6 +1373,17 @@ export default function VersusPage() {
       setRoundResults(results)
       setRoundPanorama(panorama)
       setPhase('round-results')
+      // Sync HP and eliminated status back into room.players so the live leaderboard stays accurate
+      setRoom((prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          players: prev.players.map((p) => {
+            const r = results.find((r) => r.username === p.username)
+            return r ? { ...p, hp: r.hp, eliminated: r.eliminated } : p
+          }),
+        }
+      })
     })
 
     socket.on('game_finished', (results) => {
@@ -2325,13 +2351,16 @@ export default function VersusPage() {
                 >
                   <div className="flex items-center gap-3">
                     <span className="text-slate-600 font-black text-sm w-4 text-center shrink-0">{i + 1}</span>
-                    <UserAvatar username={r.username} size={34} />
+                    <UserAvatar username={r.username} avatarUrl={r.avatarUrl} frameEffect={r.frameEffect} size={34} />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1 flex-wrap">
                         <span className={`text-sm font-semibold truncate ${r.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
                           {r.username}
                         </span>
                         {r.username === username && <span className="text-[10px] text-slate-600 shrink-0">(ty)</span>}
+                        {r.title && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0" style={{ background: 'rgba(99,102,241,0.18)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.3)' }}>{r.title}</span>
+                        )}
                         {r.eliminated && (
                           <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0" style={{ background: 'rgba(239,68,68,0.2)', color: '#f87171' }}>WYEL.</span>
                         )}
@@ -2368,8 +2397,11 @@ export default function VersusPage() {
   // ── Playing ────────────────────────────────────────────────────────────────
 
   const allPlayersInGame = room?.players ?? []
-  const myScore = allPlayersInGame.find((p) => p.username === username)?.score ?? 0
-  const myHp = allPlayersInGame.find((p) => p.username === username)?.hp ?? 2000
+  const myPlayerData = allPlayersInGame.find((p) => p.username === username)
+  const myScore = myPlayerData?.score ?? 0
+  const myHp = myPlayerData?.hp ?? 2000
+  const myFrameEffect = myPlayerData?.frameEffect
+  const myAvatarUrl = myPlayerData?.avatarUrl
   const sortedPlayers = [...allPlayersInGame].sort((a, b) => b.score - a.score)
   const isLowTime = timeLeft !== null && timeLeft <= 10
 
@@ -2442,7 +2474,7 @@ export default function VersusPage() {
           style={{ background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.4)', backdropFilter: 'blur(10px)' }}
         >
           <div className="rounded-full overflow-hidden ring-2 ring-indigo-500/50 shrink-0">
-            <UserAvatar username={username} size={30} />
+            <UserAvatar username={username} avatarUrl={myAvatarUrl} frameEffect={myFrameEffect} size={30} />
           </div>
           <div className="min-w-0">
             <p className="text-[10px] text-slate-400 leading-none mb-0.5 truncate max-w-[80px]">Ty · {username}</p>
@@ -2478,14 +2510,25 @@ export default function VersusPage() {
             {sortedPlayers.map((p, i) => (
               <div
                 key={p.socketId}
-                className="flex items-center gap-2.5 px-3 py-2.5"
+                className="flex items-center gap-2 px-3 py-2"
                 style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: p.username === username ? 'rgba(99,102,241,0.08)' : 'transparent', opacity: p.eliminated ? 0.4 : 1 }}
               >
                 <span className="text-[10px] font-black text-slate-600 w-3.5 text-center shrink-0">{i + 1}</span>
-                <UserAvatar username={p.username} avatarUrl={p.avatarUrl} size={24} />
-                <span className={`text-xs font-semibold flex-1 min-w-0 truncate ${p.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
-                  {p.username}
-                </span>
+                <UserAvatar username={p.username} avatarUrl={p.avatarUrl} frameEffect={p.frameEffect} size={24} />
+                <div className="flex-1 min-w-0">
+                  <span className={`text-xs font-semibold block truncate ${p.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
+                    {p.username}
+                  </span>
+                  {gamemode === 'health_loss' && !p.eliminated && (
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <Heart className="h-2.5 w-2.5 shrink-0" style={{ color: p.hp > 1000 ? '#10b981' : p.hp > 500 ? '#f59e0b' : '#ef4444' }} />
+                      <span className="text-[10px] font-bold tabular-nums" style={{ color: p.hp > 1000 ? '#10b981' : p.hp > 500 ? '#f59e0b' : '#ef4444' }}>{p.hp}</span>
+                    </div>
+                  )}
+                  {(gamemode === 'health_loss' || gamemode === 'best_score') && p.eliminated && (
+                    <span className="text-[9px] font-bold" style={{ color: '#ef4444' }}>Wyeliminowany</span>
+                  )}
+                </div>
                 <span className="text-xs font-black text-slate-300 tabular-nums shrink-0">{p.score.toLocaleString('pl-PL')}</span>
               </div>
             ))}
