@@ -925,7 +925,7 @@ function LeaveConfirmModal({ onLeave, onStay, message }: { onLeave: () => void; 
 
 // ── Chat Panel ────────────────────────────────────────────────────────────────
 
-function ChatPanel({ messages, onSend, username }: { messages: ChatMsg[]; onSend: (text: string) => void; username: string }) {
+function ChatPanel({ messages, onSend, username, onClose }: { messages: ChatMsg[]; onSend: (text: string) => void; username: string; onClose?: () => void }) {
   const [input, setInput] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
 
@@ -953,7 +953,12 @@ function ChatPanel({ messages, onSend, username }: { messages: ChatMsg[]; onSend
     <div className="flex flex-col h-full" style={{ background: 'rgba(0,0,0,0.35)', borderLeft: '1px solid rgba(255,255,255,0.06)' }}>
       <div className="px-4 py-3 flex items-center gap-2 shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
         <MessageSquare className="h-4 w-4 text-slate-500" />
-        <span className="text-sm font-semibold text-slate-300">Czat</span>
+        <span className="text-sm font-semibold text-slate-300 flex-1">Czat</span>
+        {onClose && (
+          <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 min-h-[40px] min-w-[40px] flex items-center justify-center">
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
         {grouped.map((g, gi) => (
@@ -980,6 +985,11 @@ function ChatPanel({ messages, onSend, username }: { messages: ChatMsg[]; onSend
         <div ref={endRef} />
       </div>
       <div className="px-3 py-2.5 flex gap-2 shrink-0" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+        {onClose && (
+          <button onClick={onClose} className="sm:hidden p-2.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}>
+            <X className="h-4 w-4" />
+          </button>
+        )}
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -1966,15 +1976,7 @@ export default function VersusPage() {
           {/* Mobile chat overlay */}
           {showChat && (
             <div className="sm:hidden fixed inset-0 z-40 flex flex-col" style={{ background: 'rgba(3,7,18,0.96)' }}>
-              <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                <span className="font-semibold text-slate-200">Czat</span>
-                <button onClick={() => setShowChat(false)} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 min-h-[40px] min-w-[40px] flex items-center justify-center">
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="flex-1 overflow-hidden">
-                <ChatPanel messages={chat.filter((m) => !localMutes.has(m.username))} onSend={sendChat} username={username} />
-              </div>
+              <ChatPanel messages={chat.filter((m) => !localMutes.has(m.username))} onSend={sendChat} username={username} onClose={() => setShowChat(false)} />
             </div>
           )}
         </div>
