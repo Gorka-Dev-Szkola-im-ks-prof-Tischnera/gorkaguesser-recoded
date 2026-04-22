@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react'
 import { useSearchParams } from 'next/navigation'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
+import { FLOOR_MAP_IMAGES } from '@/lib/constants'
 import type { Floor, Building } from '@/lib/constants'
 import {
   Swords, Users, Check, X, Send, Map, Copy,
@@ -29,6 +30,8 @@ const MODIFIER_ICONS: Record<string, React.ReactNode> = {
   FlipHorizontal: <FlipHorizontal className="h-3.5 w-3.5" />,
   SunMoon:        <SunMoon className="h-3.5 w-3.5" />,
 }
+
+const MAP_THUMBNAIL_SRC = FLOOR_MAP_IMAGES['WF-1'][1] ?? '/maps/gg_floor_1.png'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -1267,6 +1270,7 @@ export default function VersusPage() {
   const [finalResults, setFinalResults] = useState<PodiumEntry[]>([])
   const [chat, setChat] = useState<ChatMsg[]>([])
   const [showMap, setShowMap] = useState(false)
+  const [hasOpenedMap, setHasOpenedMap] = useState(false)
   const [showChat, setShowChat] = useState(false)
   const [hasGuessed, setHasGuessed] = useState(false)
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -1478,6 +1482,11 @@ export default function VersusPage() {
   function handleGuess(x: number, y: number, floor: Floor, _building: Building) {
     socketRef.current?.emit('submit_guess', { guessedX: x, guessedY: y, guessedFloor: floor })
     setHasGuessed(true)
+  }
+
+  function openMap() {
+    setShowMap(true)
+    if (!hasOpenedMap) setHasOpenedMap(true)
   }
 
   function sendChat(text: string) {
@@ -2447,24 +2456,37 @@ export default function VersusPage() {
         )}
       </div>
 
-      {/* TOP CENTER: Active modifiers */}
+      {/* TOP CENTER: Active modifiers — compact count on mobile, full chips on sm+ */}
       {activeModifiers.length > 0 && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center gap-2 pointer-events-none">
-          {activeModifiers.map((m) => {
-            const mod = MODIFIERS[m]
-            const IconEl = mod?.icon ? MODIFIER_ICONS[mod.icon] : null
-            return (
-              <div
-                key={m}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-                style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
-              >
-                {IconEl}
-                {mod?.label ?? m}
-              </div>
-            )
-          })}
-        </div>
+        <>
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 sm:hidden pointer-events-none">
+            <div
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap"
+              style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
+            >
+              {activeModifiers.length === 1
+                ? <>{MODIFIER_ICONS[MODIFIERS[activeModifiers[0]]?.icon ?? ''] ?? null}{MODIFIERS[activeModifiers[0]]?.label ?? activeModifiers[0]}</>
+                : <>{activeModifiers.length} modyfik.</>
+              }
+            </div>
+          </div>
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center gap-2 pointer-events-none">
+            {activeModifiers.map((m) => {
+              const mod = MODIFIERS[m]
+              const IconEl = mod?.icon ? MODIFIER_ICONS[mod.icon] : null
+              return (
+                <div
+                  key={m}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
+                  style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
+                >
+                  {IconEl}
+                  {mod?.label ?? m}
+                </div>
+              )
+            })}
+          </div>
+        </>
       )}
 
       {/* TOP RIGHT: My score pill — compact on mobile */}
@@ -2539,43 +2561,38 @@ export default function VersusPage() {
       {/* BOTTOM RIGHT: Map button — compact icon on mobile, thumbnail on sm+ */}
       {!showMap && (
         <div className="absolute bottom-4 right-4 z-10">
-          {/* Mobile: compact icon button */}
           <button
-            onClick={() => setShowMap(true)}
+            onClick={openMap}
             className="sm:hidden w-14 h-14 rounded-2xl flex items-center justify-center transition-all active:scale-95"
             style={{ background: 'rgba(99,102,241,0.85)', boxShadow: '0 4px 20px rgba(99,102,241,0.45)', border: '1px solid rgba(99,102,241,0.6)' }}
           >
             <Map className="h-6 w-6 text-white" />
           </button>
-          {/* Desktop: thumbnail button */}
           <button
-            onClick={() => setShowMap(true)}
-            className="hidden sm:flex flex-col items-center gap-1.5 p-3 rounded-2xl min-w-[120px] transition-all hover:scale-105 active:scale-95"
-            style={{ background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.12)', backdropFilter: 'blur(10px)' }}
+            onClick={openMap}
+            className="hidden sm:flex flex-col items-center gap-1.5 p-2 rounded-2xl min-w-[100px] transition-all hover:scale-105 active:scale-95 overflow-hidden"
+            style={{ background: 'rgba(3,7,18,0.85)', border: '1px solid rgba(100,116,139,0.35)', backdropFilter: 'blur(10px)' }}
           >
+            <div className="w-24 h-14 rounded-lg overflow-hidden relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={MAP_THUMBNAIL_SRC} alt="" className="w-full h-full object-cover opacity-50" draggable={false} />
+              <div className="absolute inset-0 bg-indigo-950/40" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Map className="h-5 w-5 text-indigo-400/80" />
+              </div>
+            </div>
             <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Otwórz mapę</span>
-            <div
-              className="w-24 h-14 rounded-lg overflow-hidden flex items-center justify-center"
-              style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)' }}
-            >
-              <Map className="h-6 w-6 text-indigo-600/60" />
-            </div>
-            <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center"
-              style={{ background: 'rgba(99,102,241,0.8)', boxShadow: '0 4px 16px rgba(99,102,241,0.4)' }}
-            >
-              <Map className="h-4 w-4 text-white" />
-            </div>
           </button>
         </div>
       )}
 
-      {/* Map panel (full-screen on mobile, panel on desktop) */}
+      {/* Map panel — slide-in animation */}
       {showMap && (
         <div
           className="absolute z-20 bottom-0 right-0 w-full sm:bottom-4 sm:right-4 sm:w-[360px] sm:rounded-2xl overflow-hidden"
-          style={{ height: 'min(66dvh, 480px)', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}
+          style={{ height: 'min(66dvh, 480px)', border: '1px solid rgba(100,116,139,0.3)', boxShadow: '0 8px 32px rgba(0,0,0,0.6)', animation: 'mapSlideIn 0.2s ease-out' }}
         >
+          <style>{`@keyframes mapSlideIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }`}</style>
           <FloorPlanMap onGuess={handleGuess} hasGuessed={hasGuessed} className="h-full" />
           <button
             className="absolute top-3 right-3 z-30 p-2.5 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
@@ -2609,7 +2626,7 @@ export default function VersusPage() {
             <Check className="h-3.5 w-3.5" />
             Zgadnięto! Czekam na {allPlayersInGame.length > 2 ? 'innych' : 'przeciwnika'}…
           </div>
-        ) : (
+        ) : !hasOpenedMap ? (
           <div
             className="px-3 py-2 rounded-full text-xs text-slate-300"
             style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.08)', backdropFilter: 'blur(8px)' }}
@@ -2617,7 +2634,7 @@ export default function VersusPage() {
             <span className="hidden sm:inline">Przeciągnij panoramę · Otwórz mapę aby wskazać</span>
             <span className="sm:hidden">Otwórz mapę aby wskazać</span>
           </div>
-        )}
+        ) : null}
         <button
           onClick={() => setShowLeaveConfirm(true)}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-rose-400/70 hover:text-rose-300 transition-colors"

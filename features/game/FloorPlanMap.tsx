@@ -110,15 +110,18 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
 
-    const isFirst = activePointersRef.current.size === 0
-    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-
-    if (isFirst) {
+    if (e.isPrimary) {
+      // Primary pointer = start of a new gesture; clear any stale multi-touch state
+      activePointersRef.current.clear()
       dragRef.current = { active: true, startX: e.clientX, startY: e.clientY, panX: pan.x, panY: pan.y }
       movedRef.current = false
       lastPinchDistRef.current = null
-    } else {
-      // Second finger: cancel single-pointer drag and enter pinch mode
+    }
+
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+
+    if (activePointersRef.current.size >= 2) {
+      // Second finger joined: cancel single-pointer drag and enter pinch mode
       dragRef.current.active = false
       movedRef.current = true
       lastPinchDistRef.current = null
@@ -265,9 +268,13 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
   const correctPinScreen = result && result.correctFloor === selectedFloor && (result.correctBuilding ?? 'WF-1') === selectedBuilding
     ? pinToScreen(result.correctX, result.correctY)
     : null
-  const showGuessPin = guessPin && (
-    !hasGuessed || result?.guessedFloor === selectedFloor
-  )
+
+  // In results mode, show the guess pin from result data (not from interactive click)
+  const resultGuessPinScreen = result && result.guessedFloor === selectedFloor && (result.guessedBuilding ?? 'WF-1') === selectedBuilding
+    ? pinToScreen(result.guessedX, result.guessedY)
+    : null
+
+  const showGuessPin = !result && guessPin
 
   return (
     <div className={`flex flex-col bg-slate-900 rounded-xl overflow-hidden border border-slate-700/50 select-none ${className}`}>
@@ -320,6 +327,11 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerCancel={(e) => {
+            activePointersRef.current.delete(e.pointerId)
+            lastPinchDistRef.current = null
+            if (activePointersRef.current.size === 0) dragRef.current.active = false
+          }}
         >
           {/* Floor image */}
           {imgSrc && !currentFloorError && (
@@ -354,7 +366,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
             </div>
           )}
 
-          {/* Guess pin */}
+          {/* Interactive guess pin (playing mode) */}
           {showGuessPin && guessPinScreen && (
             <div
               className="absolute pointer-events-none"
@@ -362,6 +374,16 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
             >
               <PulsingRing />
               <GuessPinSVG key={guessPin!.seq} />
+            </div>
+          )}
+
+          {/* Result guess pin (from result data, not interactive) */}
+          {resultGuessPinScreen && (
+            <div
+              className="absolute pointer-events-none"
+              style={{ left: resultGuessPinScreen.x, top: resultGuessPinScreen.y, transform: 'translate(-50%, -100%)', zIndex: 20 }}
+            >
+              <GuessPinSVG />
             </div>
           )}
 

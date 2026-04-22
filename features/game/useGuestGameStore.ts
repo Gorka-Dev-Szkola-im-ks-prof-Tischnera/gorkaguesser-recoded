@@ -16,6 +16,7 @@ interface GuestGameStore {
   totalScore: number
   rounds: RoundResult[]
   currentPanorama: GuestPanoramaInfo | null
+  nextPanorama: GuestPanoramaInfo | null
   phase: GamePhase
   roundStartTime: number | null
   loadError: string | null
@@ -34,6 +35,7 @@ const initialState = {
   totalScore: 0,
   rounds: [],
   currentPanorama: null,
+  nextPanorama: null,
   phase: 'idle' as GamePhase,
   roundStartTime: null,
   loadError: null as string | null,
@@ -102,10 +104,8 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
       set((s) => ({
         rounds: [...s.rounds, result],
         totalScore: s.totalScore + data.score,
-        // Always show round-result so the user sees their score;
-        // the page's handleNext will transition to 'finished' on the last round.
         phase: 'round-result',
-        currentPanorama: data.nextPanorama ?? s.currentPanorama,
+        nextPanorama: data.nextPanorama ?? null,
       }))
     } catch (err) {
       console.error('[guest guess]', err)
@@ -114,7 +114,13 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
   },
 
   advanceRound: () => {
-    set((s) => ({ currentRound: s.currentRound + 1, phase: 'playing', roundStartTime: Date.now() }))
+    set((s) => ({
+      currentRound: s.currentRound + 1,
+      phase: 'playing',
+      roundStartTime: Date.now(),
+      currentPanorama: s.nextPanorama ?? s.currentPanorama,
+      nextPanorama: null,
+    }))
   },
 
   finishGame: () => set({ phase: 'finished' }),

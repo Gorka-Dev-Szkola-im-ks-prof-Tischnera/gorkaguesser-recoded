@@ -33,6 +33,7 @@ interface GameStore {
   totalScore: number
   rounds: RoundResult[]
   currentPanorama: PanoramaInfo | null
+  nextPanorama: PanoramaInfo | null
   phase: GamePhase
   coinsEarned: number
   gemsEarned: number
@@ -56,6 +57,7 @@ const initialState = {
   totalScore: 0,
   rounds: [],
   currentPanorama: null,
+  nextPanorama: null,
   phase: 'idle' as GamePhase,
   coinsEarned: 0,
   gemsEarned: 0,
@@ -129,18 +131,24 @@ export const useGameStore = create<GameStore>((set, get) => ({
       guessedBuilding,
     }
 
-    // Always stop at round-result so the user sees their score.
-    // The page's handleNext calls finishGame() on the last round.
+    // Keep currentPanorama unchanged so round-result shows the same panorama the player guessed.
+    // Store nextPanorama separately; advanceRound will apply it.
     set((s) => ({
       rounds: [...s.rounds, result],
       totalScore: s.totalScore + data.score,
       phase: 'round-result',
-      currentPanorama: data.isLastRound ? s.currentPanorama : (data.nextPanorama ?? s.currentPanorama),
+      nextPanorama: data.isLastRound ? null : (data.nextPanorama ?? null),
     }))
   },
 
   advanceRound: () => {
-    set((s) => ({ currentRound: s.currentRound + 1, phase: 'playing', roundStartTime: Date.now() }))
+    set((s) => ({
+      currentRound: s.currentRound + 1,
+      phase: 'playing',
+      roundStartTime: Date.now(),
+      currentPanorama: s.nextPanorama ?? s.currentPanorama,
+      nextPanorama: null,
+    }))
   },
 
   finishGame: async () => {

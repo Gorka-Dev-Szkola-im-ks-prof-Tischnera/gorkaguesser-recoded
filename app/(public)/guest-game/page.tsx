@@ -5,10 +5,13 @@ import { useGuestGameStore } from '@/features/game/useGuestGameStore'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
 import GameSummary from '@/features/game/GameSummary'
+import { FLOOR_MAP_IMAGES } from '@/lib/constants'
 import type { Floor } from '@/lib/constants'
-import { Map, Loader2, X, LogOut } from 'lucide-react'
+import { Map, Loader2, X, LogOut, Info } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
+
+const MAP_THUMBNAIL_SRC = FLOOR_MAP_IMAGES['WF-1'][1]
 
 function scoreColor(score: number) {
   if (score >= 400) return '#10b981'
@@ -19,6 +22,7 @@ function scoreColor(score: number) {
 export default function GuestGamePage() {
   const store = useGuestGameStore()
   const [showMap, setShowMap] = useState(false)
+  const [hasOpenedMap, setHasOpenedMap] = useState(false)
 
   useEffect(() => {
     if (store.phase === 'idle') store.startGame()
@@ -77,6 +81,11 @@ export default function GuestGamePage() {
 
   const currentResult = store.rounds.find((r) => r.roundNumber === store.currentRound) ?? null
   const hasGuessed = store.phase === 'round-result'
+
+  function openMap() {
+    setShowMap(true)
+    setHasOpenedMap(true)
+  }
 
   function handleGuess(x: number, y: number, floor: Floor) {
     store.submitGuess(x, y, floor)
@@ -234,30 +243,25 @@ export default function GuestGamePage() {
       {!showMap && (
         <div className="absolute bottom-4 right-4 z-10">
           <button
-            onClick={() => setShowMap(true)}
+            onClick={openMap}
             className="sm:hidden w-14 h-14 rounded-2xl flex items-center justify-center transition-all active:scale-95"
             style={{ background: 'rgba(99,102,241,0.85)', boxShadow: '0 4px 20px rgba(99,102,241,0.45)', border: '1px solid rgba(99,102,241,0.6)' }}
           >
             <Map className="h-6 w-6 text-white" />
           </button>
           <button
-            onClick={() => setShowMap(true)}
-            className="hidden sm:flex flex-col items-center gap-1.5 p-3 rounded-2xl min-w-[120px] transition-all hover:scale-105 active:scale-95"
-            style={{ background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.12)', backdropFilter: 'blur(10px)' }}
+            onClick={openMap}
+            className="hidden sm:flex flex-col items-center gap-1.5 p-2 rounded-2xl transition-all hover:scale-105 active:scale-95"
+            style={{ background: 'rgba(3,7,18,0.85)', border: '1px solid rgba(100,116,139,0.35)', backdropFilter: 'blur(10px)' }}
           >
+            <div className="w-24 h-14 rounded-lg overflow-hidden relative">
+              <img src={MAP_THUMBNAIL_SRC} alt="" className="w-full h-full object-cover opacity-50" />
+              <div className="absolute inset-0 bg-indigo-950/40" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Map className="h-5 w-5 text-indigo-400/80" />
+              </div>
+            </div>
             <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Otwórz mapę</span>
-            <div
-              className="w-24 h-14 rounded-lg overflow-hidden flex items-center justify-center"
-              style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)' }}
-            >
-              <Map className="h-6 w-6 text-indigo-600/60" />
-            </div>
-            <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center"
-              style={{ background: 'rgba(99,102,241,0.8)', boxShadow: '0 4px 16px rgba(99,102,241,0.4)' }}
-            >
-              <Map className="h-4 w-4 text-white" />
-            </div>
           </button>
         </div>
       )}
@@ -266,8 +270,9 @@ export default function GuestGamePage() {
       {showMap && (
         <div
           className="absolute z-20 bottom-0 right-0 w-full sm:bottom-4 sm:right-4 sm:w-[360px] sm:rounded-2xl overflow-hidden"
-          style={{ height: 'min(66dvh, 480px)', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}
+          style={{ height: 'min(66dvh, 480px)', border: '1px solid rgba(100,116,139,0.3)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)', animation: 'mapSlideIn 0.2s ease-out' }}
         >
+          <style>{`@keyframes mapSlideIn { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }`}</style>
           <FloorPlanMap onGuess={handleGuess} hasGuessed={false} className="h-full" />
           <button
             className="absolute top-3 right-3 z-30 p-2.5 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
@@ -281,13 +286,23 @@ export default function GuestGamePage() {
 
       {/* BOTTOM LEFT: Hint + Exit */}
       <div className="absolute bottom-4 left-4 z-10 flex flex-col items-start gap-2">
-        <div
-          className="px-3 py-2 rounded-full text-xs text-slate-300"
-          style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.08)', backdropFilter: 'blur(8px)' }}
-        >
-          <span className="hidden sm:inline">Przeciągnij panoramę · Otwórz mapę aby wskazać</span>
-          <span className="sm:hidden">Otwórz mapę aby wskazać</span>
-        </div>
+        {!hasOpenedMap ? (
+          <div
+            className="px-3 py-2 rounded-full text-xs text-slate-300"
+            style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.08)', backdropFilter: 'blur(8px)' }}
+          >
+            <span className="hidden sm:inline">Przeciągnij panoramę · Otwórz mapę aby wskazać</span>
+            <span className="sm:hidden">Otwórz mapę aby wskazać</span>
+          </div>
+        ) : (
+          <button
+            title="Przeciągnij panoramę · Otwórz mapę aby wskazać"
+            className="w-8 h-8 rounded-full flex items-center justify-center"
+            style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.08)', backdropFilter: 'blur(8px)' }}
+          >
+            <Info className="h-4 w-4 text-slate-400" />
+          </button>
+        )}
         <Link
           href="/login"
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-rose-400/70 hover:text-rose-300 transition-colors"

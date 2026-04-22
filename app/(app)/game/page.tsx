@@ -9,12 +9,13 @@ import GameSummary from '@/features/game/GameSummary'
 import SoloSettingsModal from '@/components/SoloSettingsModal'
 import { LeaveWarningModal, useLeaveWarning } from '@/features/game/LeaveWarningModal'
 import { UserAvatar } from '@/components/UserAvatar'
+import { FLOOR_MAP_IMAGES } from '@/lib/constants'
 import type { Floor, Building } from '@/lib/constants'
 import type { GameSettings } from '@/lib/gameSettings'
 import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
 import {
   Map, Loader2, X, LogOut, Eye, EyeOff,
-  Grid2x2, Contrast, CloudFog, Crop, ZoomIn, FlipHorizontal, SunMoon,
+  Grid2x2, Contrast, CloudFog, Crop, ZoomIn as ZoomInIcon, FlipHorizontal, SunMoon,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 
@@ -23,10 +24,12 @@ const MODIFIER_ICONS: Record<string, React.ReactNode> = {
   Contrast:       <Contrast className="h-3.5 w-3.5" />,
   CloudFog:       <CloudFog className="h-3.5 w-3.5" />,
   Crop:           <Crop className="h-3.5 w-3.5" />,
-  ZoomIn:         <ZoomIn className="h-3.5 w-3.5" />,
+  ZoomIn:         <ZoomInIcon className="h-3.5 w-3.5" />,
   FlipHorizontal: <FlipHorizontal className="h-3.5 w-3.5" />,
   SunMoon:        <SunMoon className="h-3.5 w-3.5" />,
 }
+
+const MAP_THUMBNAIL_SRC = FLOOR_MAP_IMAGES['WF-1'][1] ?? '/maps/gg_floor_1.png'
 
 function formatTime(s: number) {
   const m = Math.floor(s / 60)
@@ -46,6 +49,8 @@ export default function GamePage() {
   const [showMap, setShowMap] = useState(false)
   const [showSettings, setShowSettings] = useState(true)
   const [showOriginal, setShowOriginal] = useState(false)
+  const [showResultMap, setShowResultMap] = useState(false)
+  const [hasOpenedMap, setHasOpenedMap] = useState(false)
   const [userCoins, setUserCoins] = useState(0)
   const [activeSettings, setActiveSettings] = useState<GameSettings | null>(null)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
@@ -153,9 +158,15 @@ export default function GamePage() {
     setShowMap(false)
   }
 
+  function openMap() {
+    setShowMap(true)
+    if (!hasOpenedMap) setHasOpenedMap(true)
+  }
+
   function handleNext() {
     if (store.phase !== 'round-result') return
     setShowOriginal(false)
+    setShowResultMap(false)
     if (store.currentRound >= store.totalRounds) {
       store.finishGame()
     } else {
@@ -170,10 +181,13 @@ export default function GamePage() {
     const isLast = store.currentRound >= store.totalRounds
     return (
       <div className="fixed inset-0 z-[100] overflow-hidden bg-slate-950">
-        <style>{`@keyframes resultSlideUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }`}</style>
+        <style>{`
+          @keyframes resultSlideUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+          @keyframes mapSlideIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        `}</style>
         <LeaveWarningModal isOpen={showLeaveModal} onCancel={handleLeaveCancel} onLeave={handleLeaveConfirm} />
 
-        {/* Panorama — still visible so player can look around */}
+        {/* Panorama — still visible (same one the player was guessing) */}
         <PanoramaViewer
           panoramaPath={store.currentPanorama.panoramaPath}
           className="h-full w-full"
@@ -206,10 +220,7 @@ export default function GamePage() {
                 </p>
               </div>
               <div className="text-right shrink-0">
-                <p
-                  className="text-4xl font-black tabular-nums leading-none"
-                  style={{ color: scoreColor(currentResult.score) }}
-                >
+                <p className="text-4xl font-black tabular-nums leading-none" style={{ color: scoreColor(currentResult.score) }}>
                   {currentResult.score}
                 </p>
                 <p className="text-[10px] text-slate-500 mt-1">
@@ -223,7 +234,7 @@ export default function GamePage() {
               {mods.length > 0 && (
                 <button
                   onClick={() => setShowOriginal((v) => !v)}
-                  className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+                  className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors shrink-0"
                   style={{
                     background: showOriginal ? 'rgba(99,102,241,0.2)' : 'rgba(255,255,255,0.05)',
                     border: `1px solid ${showOriginal ? 'rgba(99,102,241,0.45)' : 'rgba(255,255,255,0.1)'}`,
@@ -231,17 +242,36 @@ export default function GamePage() {
                   }}
                 >
                   {showOriginal ? <EyeOff className="h-4 w-4 shrink-0" /> : <Eye className="h-4 w-4 shrink-0" />}
-                  <span className="hidden sm:inline">{showOriginal ? 'Z modyfikatorem' : 'Pokaż oryginał'}</span>
+                  <span className="hidden sm:inline">{showOriginal ? 'Z modyfik.' : 'Oryginał'}</span>
                 </button>
               )}
+              <button
+                onClick={() => setShowResultMap((v) => !v)}
+                className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors shrink-0"
+                style={{
+                  background: showResultMap ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.05)',
+                  border: `1px solid ${showResultMap ? 'rgba(16,185,129,0.4)' : 'rgba(255,255,255,0.1)'}`,
+                  color: showResultMap ? '#34d399' : '#94a3b8',
+                }}
+              >
+                <Map className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">Mapa</span>
+              </button>
               <button
                 onClick={handleNext}
                 className="flex-1 py-2.5 rounded-xl font-bold text-sm text-white transition-all hover:scale-[1.02] active:scale-[0.98]"
                 style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)', boxShadow: '0 4px 16px rgba(99,102,241,0.35)' }}
               >
-                {isLast ? 'Pokaż wyniki końcowe →' : 'Następna runda →'}
+                {isLast ? 'Pokaż wyniki →' : 'Następna runda →'}
               </button>
             </div>
+
+            {/* Result map panel — shows where you guessed vs. correct location */}
+            {showResultMap && (
+              <div className="h-[240px] sm:h-[300px]" style={{ animation: 'mapSlideIn 0.2s ease-out' }}>
+                <FloorPlanMap onGuess={() => {}} hasGuessed result={currentResult} className="h-full" />
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -288,24 +318,39 @@ export default function GamePage() {
         )}
       </div>
 
-      {/* TOP CENTER: Active modifiers */}
+      {/* TOP CENTER: Active modifiers — full chips on sm+, single count pill on mobile */}
       {mods.length > 0 && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center gap-2 pointer-events-none">
-          {mods.map((m) => {
-            const mod = MODIFIERS[m]
-            const IconEl = mod?.icon ? MODIFIER_ICONS[mod.icon] : null
-            return (
-              <div
-                key={m}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-                style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
-              >
-                {IconEl}
-                {mod?.label ?? m}
-              </div>
-            )
-          })}
-        </div>
+        <>
+          {/* Mobile: single compact pill */}
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 sm:hidden pointer-events-none">
+            <div
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap"
+              style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
+            >
+              {mods.length === 1
+                ? <>{MODIFIER_ICONS[MODIFIERS[mods[0]]?.icon ?? ''] ?? null}{MODIFIERS[mods[0]]?.label ?? mods[0]}</>
+                : <>{mods.length} modyfik.</>
+              }
+            </div>
+          </div>
+          {/* Desktop: all chips */}
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center gap-2 pointer-events-none">
+            {mods.map((m) => {
+              const mod = MODIFIERS[m]
+              const IconEl = mod?.icon ? MODIFIER_ICONS[mod.icon] : null
+              return (
+                <div
+                  key={m}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
+                  style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
+                >
+                  {IconEl}
+                  {mod?.label ?? m}
+                </div>
+              )
+            })}
+          </div>
+        </>
       )}
 
       {/* TOP RIGHT: Score pill — compact on mobile */}
@@ -328,40 +373,37 @@ export default function GamePage() {
       {!showMap && (
         <div className="absolute bottom-4 right-4 z-10">
           <button
-            onClick={() => setShowMap(true)}
+            onClick={openMap}
             className="sm:hidden w-14 h-14 rounded-2xl flex items-center justify-center transition-all active:scale-95"
             style={{ background: 'rgba(99,102,241,0.85)', boxShadow: '0 4px 20px rgba(99,102,241,0.45)', border: '1px solid rgba(99,102,241,0.6)' }}
           >
             <Map className="h-6 w-6 text-white" />
           </button>
           <button
-            onClick={() => setShowMap(true)}
-            className="hidden sm:flex flex-col items-center gap-1.5 p-3 rounded-2xl min-w-[120px] transition-all hover:scale-105 active:scale-95"
-            style={{ background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.12)', backdropFilter: 'blur(10px)' }}
+            onClick={openMap}
+            className="hidden sm:flex flex-col items-center gap-1.5 p-2 rounded-2xl min-w-[100px] transition-all hover:scale-105 active:scale-95 overflow-hidden"
+            style={{ background: 'rgba(3,7,18,0.85)', border: '1px solid rgba(100,116,139,0.35)', backdropFilter: 'blur(10px)' }}
           >
+            <div className="w-24 h-14 rounded-lg overflow-hidden relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={MAP_THUMBNAIL_SRC} alt="" className="w-full h-full object-cover opacity-50" draggable={false} />
+              <div className="absolute inset-0 bg-indigo-950/40" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Map className="h-5 w-5 text-indigo-400/80" />
+              </div>
+            </div>
             <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Otwórz mapę</span>
-            <div
-              className="w-24 h-14 rounded-lg overflow-hidden flex items-center justify-center"
-              style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)' }}
-            >
-              <Map className="h-6 w-6 text-indigo-600/60" />
-            </div>
-            <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center"
-              style={{ background: 'rgba(99,102,241,0.8)', boxShadow: '0 4px 16px rgba(99,102,241,0.4)' }}
-            >
-              <Map className="h-4 w-4 text-white" />
-            </div>
           </button>
         </div>
       )}
 
-      {/* Map panel */}
+      {/* Map panel — slides in from bottom on mobile */}
       {showMap && (
         <div
           className="absolute z-20 bottom-0 right-0 w-full sm:bottom-4 sm:right-4 sm:w-[360px] sm:rounded-2xl overflow-hidden"
-          style={{ height: 'min(66dvh, 480px)', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}
+          style={{ height: 'min(66dvh, 480px)', border: '1px solid rgba(100,116,139,0.3)', boxShadow: '0 8px 32px rgba(0,0,0,0.6)', animation: 'mapSlideIn 0.2s ease-out' }}
         >
+          <style>{`@keyframes mapSlideIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }`}</style>
           <FloorPlanMap onGuess={handleGuess} hasGuessed={false} className="h-full" />
           <button
             className="absolute top-3 right-3 z-30 p-2.5 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
@@ -373,15 +415,17 @@ export default function GamePage() {
         </div>
       )}
 
-      {/* BOTTOM LEFT: Hint + Leave */}
+      {/* BOTTOM LEFT: Hint (hidden after first map open) + Leave */}
       <div className="absolute bottom-4 left-4 z-10 flex flex-col items-start gap-2">
-        <div
-          className="px-3 py-2 rounded-full text-xs text-slate-300"
-          style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.08)', backdropFilter: 'blur(8px)' }}
-        >
-          <span className="hidden sm:inline">Przeciągnij panoramę · Otwórz mapę aby wskazać</span>
-          <span className="sm:hidden">Otwórz mapę aby wskazać</span>
-        </div>
+        {!hasOpenedMap && (
+          <div
+            className="px-3 py-2 rounded-full text-xs text-slate-300"
+            style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.08)', backdropFilter: 'blur(8px)' }}
+          >
+            <span className="hidden sm:inline">Przeciągnij panoramę · Otwórz mapę aby wskazać</span>
+            <span className="sm:hidden">Otwórz mapę aby wskazać</span>
+          </div>
+        )}
         <button
           onClick={requestLeave}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-rose-400/70 hover:text-rose-300 transition-colors"
