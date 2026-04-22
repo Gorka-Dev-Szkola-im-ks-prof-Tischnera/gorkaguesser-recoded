@@ -39,9 +39,12 @@ interface ServerToClientEvents {
     roundNumber: number
     totalRounds: number
     gamemode: string
+    restriction: string
     timePerRound: number
     modifiers: ModifierKey[]
+    roundEndsAt: number
   }) => void
+  round_timer_updated: (data: { endsAt: number }) => void
   round_results: (data: { results: PlayerRoundResult[]; panorama: { floor: number; x: number; y: number } }) => void
   game_finished: (results: PlayerFinalResult[]) => void
   chat_message: (msg: { username: string; text: string; timestamp: number }) => void
@@ -109,6 +112,8 @@ interface RoomSettings {
   rounds: number
   timePerRound: number
   modifiers: ModifierKey[]
+  guessStress: boolean
+  guessStressPercent: number
 }
 
 interface RoomData {
@@ -123,6 +128,7 @@ interface RoomData {
   guessTimeout?: ReturnType<typeof setTimeout>
   countdownTimer?: ReturnType<typeof setTimeout>
   countdownEndsAt?: number
+  roundEndsAt?: number
 }
 
 interface RoomState {
@@ -276,6 +282,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       const selected = fisherYates(panoramas).slice(0, totalRounds)
       const code = generateRoomCode()
 
+      const rawData = data as typeof data & { guessStress?: unknown; guessStressPercent?: unknown }
       const settings: RoomSettings = {
         gamemode: sanitizeGamemode(data.gamemode),
         restriction: sanitizeRestriction((data as { restriction?: unknown }).restriction),
@@ -283,6 +290,8 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         rounds: totalRounds,
         timePerRound: Math.max(0, data.timePerRound ?? 60),
         modifiers: sanitizeModifiers(data.modifiers),
+        guessStress: rawData.guessStress === true,
+        guessStressPercent: typeof rawData.guessStressPercent === 'number' ? Math.min(75, Math.max(5, rawData.guessStressPercent)) : 25,
       }
 
       const hostUsername = sanitizeUsername(data.username)
@@ -428,6 +437,14 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       if (activePlayers.every((p) => p.guess)) {
         clearTimeout(room.guessTimeout)
         await resolveRound(room, code)
+      } else if (room.settings.guessStress && room.roundEndsAt) {
+        const remaining = room.roundEndsAt - Date.now()
+        const reduced = Math.max(1000, remaining * (1 - room.settings.guessStressPercent / 100))
+        clearTimeout(room.guessTimeout)
+        const newEndsAt = Date.now() + reduced
+        room.roundEndsAt = newEndsAt
+        room.guessTimeout = setTimeout(() => resolveRound(room, code), reduced)
+        io!.to(code).emit('round_timer_updated', { endsAt: newEndsAt })
       }
     })
 
@@ -505,11 +522,14 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       const room = rooms.get(code)
       if (!room || room.status !== 'lobby' || room.hostSocketId !== socket.id) return
 
+      const settingsData = data as typeof data & { restriction?: unknown; guessStress?: unknown; guessStressPercent?: unknown }
       if (data.gamemode) room.settings.gamemode = sanitizeGamemode(data.gamemode)
-      if ((data as { restriction?: unknown }).restriction) room.settings.restriction = sanitizeRestriction((data as { restriction?: unknown }).restriction)
+      if (settingsData.restriction) room.settings.restriction = sanitizeRestriction(settingsData.restriction)
       if (data.maxPlayers) room.settings.maxPlayers = Math.min(Math.max(2, data.maxPlayers), 16)
       if (data.timePerRound !== undefined) room.settings.timePerRound = Math.max(0, data.timePerRound)
       if (data.modifiers) room.settings.modifiers = sanitizeModifiers(data.modifiers)
+      if (settingsData.guessStress !== undefined) room.settings.guessStress = settingsData.guessStress === true
+      if (typeof settingsData.guessStressPercent === 'number') room.settings.guessStressPercent = Math.min(75, Math.max(5, settingsData.guessStressPercent))
 
       // Re-pick panoramas if round count changed
       if (data.rounds !== undefined) {
@@ -571,7 +591,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         const code = generateRoomCode()
         const panoramas = await prisma.panorama.findMany({ where: { isActive: true } })
         const selected = fisherYates(panoramas).slice(0, 5)
-        const settings: RoomSettings = { gamemode: 'standard', restriction: 'none', maxPlayers: 2, rounds: 5, timePerRound: 60, modifiers: [] }
+        const settings: RoomSettings = { gamemode: 'standard', restriction: 'none', maxPlayers: 2, rounds: 5, timePerRound: 60, modifiers: [], guessStress: false, guessStressPercent: 25 }
 
         const [c1, c2] = await Promise.all([getUserCosmetics(p1.username), getUserCosmetics(p2.username)])
 
@@ -658,6 +678,10 @@ async function startRound(room: RoomData, code: string) {
     if (pano) room.panoramaIds.push(pano.id)
   }
 
+  const timeoutMs = room.settings.timePerRound > 0 ? room.settings.timePerRound * 1000 : 120_000
+  room.roundEndsAt = Date.now() + timeoutMs
+  room.guessTimeout = setTimeout(() => resolveRound(room, code), timeoutMs)
+
   const panoramaId = room.panoramaIds[room.currentRound - 1]
   prisma.panorama.findUnique({ where: { id: panoramaId } }).then((panorama) => {
     if (!panorama) return
@@ -669,11 +693,9 @@ async function startRound(room: RoomData, code: string) {
       restriction: room.settings.restriction,
       timePerRound: room.settings.timePerRound,
       modifiers: room.settings.modifiers,
+      roundEndsAt: room.roundEndsAt!,
     })
   })
-
-  const timeoutMs = room.settings.timePerRound > 0 ? room.settings.timePerRound * 1000 : 120_000
-  room.guessTimeout = setTimeout(() => resolveRound(room, code), timeoutMs)
 }
 
 async function resolveRound(room: RoomData, code: string) {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, useCallback, useEffect } from 'react'
-import { ChevronDown, ChevronUp, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
+import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
 import { FLOOR_MAP_IMAGES, BUILDING_LABELS, floorLabel, type Floor, type Building } from '@/lib/constants'
 import type { RoundResult } from './useGameStore'
 
@@ -61,6 +61,29 @@ function PulsingRing() {
   )
 }
 
+// 25 original-image pixels = 1 real-world metre
+const PIXELS_PER_METER = 25
+const NICE_DISTS_M = [0.25, 0.5, 1, 2, 5, 10]
+
+function ScaleBar({ zoom }: { zoom: number }) {
+  const ppm = PIXELS_PER_METER * zoom
+  // Pick the largest nice distance whose bar fits within 120px
+  let niceDist = NICE_DISTS_M[0]
+  for (const d of NICE_DISTS_M) {
+    if (d * ppm <= 120) niceDist = d
+  }
+  const barWidth = niceDist * ppm
+  const label = niceDist < 1 ? `${Math.round(niceDist * 100)} cm` : `${niceDist} m`
+
+  return (
+    <div className="absolute bottom-2 left-2 z-30 pointer-events-none flex flex-col items-start gap-0.5"
+      style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.8))' }}>
+      <span className="text-[9px] font-bold text-white/70 leading-none">{label}</span>
+      <div style={{ width: barWidth, height: 3, background: 'white', opacity: 0.7, borderRadius: 2 }} />
+    </div>
+  )
+}
+
 // ── Temporarily disabled buildings (remove from this array when ready) ──────
 const DISABLED_BUILDINGS: Building[] = ['WF-2']
 
@@ -75,7 +98,6 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
   const [guessPin, setGuessPin] = useState<{ x: number; y: number; seq: number } | null>(null)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
-  const [minimized, setMinimized] = useState(false)
   const [loadedFloors, setLoadedFloors] = useState<Set<string>>(new Set())
   const [errorFloors, setErrorFloors] = useState<Set<string>>(new Set())
 
@@ -109,8 +131,6 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
     setPan({ x: (c.clientWidth - img.naturalWidth * scale) / 2, y: (c.clientHeight - img.naturalHeight * scale) / 2 })
     setZoom(scale)
   }, [])
-
-  const toggleMinimize = () => setMinimized((v) => !v)
 
   // ── Pointer handlers ───────────────────────────────────────────────────────
 
@@ -313,19 +333,10 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
             </button>
           )
         })}
-        <div className="flex-1" />
-        <button onClick={toggleMinimize}
-          className="p-1.5 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors shrink-0 min-h-[32px] min-w-[32px] flex items-center justify-center"
-          title={minimized ? 'Rozwiń' : 'Minimalizuj'}>
-          {minimized ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-        </button>
       </div>
 
-      {/* Collapsible body — flex-1 so canvas fills the container */}
-      <div style={minimized
-        ? { maxHeight: 0, overflow: 'hidden', transition: 'max-height 0.2s ease' }
-        : { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', transition: 'max-height 0.2s ease' }
-      }>
+      {/* Map body */}
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
         {/* Map canvas — flex-1 so it fills available height */}
         <div
           ref={containerRef}
@@ -414,6 +425,9 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
               />
             </svg>
           )}
+
+          {/* Scale bar */}
+          <ScaleBar zoom={zoom} />
 
           {/* Zoom controls — larger tap targets on mobile */}
           <div className="absolute bottom-2 right-2 flex flex-col gap-1 z-30 pointer-events-auto">

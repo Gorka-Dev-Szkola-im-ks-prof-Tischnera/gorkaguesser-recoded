@@ -54,6 +54,8 @@ interface RoomSettings {
   rounds: number
   timePerRound: number
   modifiers: ModifierKey[]
+  guessStress?: boolean
+  guessStressPercent?: number
 }
 
 interface RoomState {
@@ -670,7 +672,7 @@ function RoomCard({ room, onJoin }: { room: RoomInfo; onJoin: (code: string) => 
 
 interface CreateRoomModalProps {
   onClose: () => void
-  onCreate: (opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; restriction: string; rounds: number; timePerRound: number; modifiers: ModifierKey[] }) => void
+  onCreate: (opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; restriction: string; rounds: number; timePerRound: number; modifiers: ModifierKey[]; guessStress: boolean; guessStressPercent: number }) => void
   submitLabel?: string
   title?: string
 }
@@ -684,6 +686,8 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
   const [rounds, setRounds] = useState(5)
   const [time, setTime] = useState(60)
   const [modifiers, setModifiers] = useState<ModifierKey[]>([])
+  const [guessStress, setGuessStress] = useState(false)
+  const [guessStressPercent, setGuessStressPercent] = useState(25)
 
   function toggleModifier(key: ModifierKey) {
     setModifiers((prev) => prev.includes(key) ? prev.filter((m) => m !== key) : [...prev, key])
@@ -823,12 +827,49 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
                       <span className="text-xs font-semibold">{conf.label}</span>
                     </div>
                     <span className="text-[10px]" style={{ color: active ? '#6366f1' : '#475569' }}>
-                      +{Math.round(conf.xpBoost * 100)}% XP · +{Math.round(conf.gemsBoost * 100)}% 💎
+                      +{Math.round(conf.xpBoost * 100)}% XP · +{Math.round(conf.coinsBoost * 100)}% 🪙
                     </span>
                   </button>
                 )
               })}
             </div>
+          </div>
+
+          {/* Guess Stress toggle */}
+          <div className="space-y-3">
+            <label className="flex items-center gap-3 cursor-pointer" onClick={() => setGuessStress((v) => !v)}>
+              <div
+                className="w-9 h-5 rounded-full transition-colors relative cursor-pointer shrink-0"
+                style={{ background: guessStress ? '#4f46e5' : 'rgba(255,255,255,0.1)' }}
+              >
+                <div
+                  className="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform"
+                  style={{ transform: guessStress ? 'translateX(16px)' : 'translateX(2px)' }}
+                />
+              </div>
+              <div>
+                <span className="text-sm text-slate-300 font-semibold">Guess Stress</span>
+                <p className="text-xs text-slate-500">Zgadnięcie skraca czas pozostałym graczom</p>
+              </div>
+            </label>
+            {guessStress && (
+              <div className="pl-12">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs text-slate-400">Skrócenie czasu po zgadnięciu</span>
+                  <span className="text-xs font-bold text-indigo-400">−{guessStressPercent}%</span>
+                </div>
+                <input
+                  type="range" min={5} max={75} step={5}
+                  value={guessStressPercent}
+                  onChange={(e) => setGuessStressPercent(Number(e.target.value))}
+                  className="w-full h-1.5 rounded-full appearance-none cursor-pointer slider-thumb"
+                  style={{ background: `linear-gradient(to right, #6366f1 ${((guessStressPercent - 5) / 70) * 100}%, rgba(255,255,255,0.1) ${((guessStressPercent - 5) / 70) * 100}%)` }}
+                />
+                <div className="flex justify-between text-[10px] text-slate-600 mt-1">
+                  <span>5%</span><span>75%</span>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Private toggle */}
@@ -848,7 +889,7 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
         </div>
         <div className="px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <button
-            onClick={() => onCreate({ name: name || 'Pokój', maxPlayers, isPrivate, gamemode, restriction, rounds, timePerRound: time, modifiers })}
+            onClick={() => onCreate({ name: name || 'Pokój', maxPlayers, isPrivate, gamemode, restriction, rounds, timePerRound: time, modifiers, guessStress, guessStressPercent })}
             className="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm transition-colors min-h-[44px]"
           >
             {submitLabel}
@@ -1266,6 +1307,7 @@ export default function VersusPage() {
   const [timePerRound, setTimePerRound] = useState(0)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const roundEndsAtRef = useRef<number | null>(null)
   const [nextRoundIn, setNextRoundIn] = useState<number | null>(null)
   const [roundResults, setRoundResults] = useState<PlayerRoundResult[]>([])
   const [roundPanorama, setRoundPanorama] = useState<{ floor: number; x: number; y: number } | null>(null)
@@ -1315,7 +1357,10 @@ export default function VersusPage() {
     if (timerRef.current) clearInterval(timerRef.current)
     if (phase !== 'playing' || timePerRound <= 0) { setTimeLeft(null); return }
 
-    setTimeLeft(timePerRound)
+    const initial = roundEndsAtRef.current
+      ? Math.max(0, Math.round((roundEndsAtRef.current - Date.now()) / 1000))
+      : timePerRound
+    setTimeLeft(initial)
     timerRef.current = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev === null || prev <= 1) {
@@ -1360,7 +1405,8 @@ export default function VersusPage() {
       if (r.countdownEndsAt) setLobbyCountdownEndsAt(r.countdownEndsAt)
     })
 
-    socket.on('game_started', ({ panorama, roundNumber: rn, totalRounds: tr, gamemode: gm, restriction: restr, timePerRound: tpr, modifiers: mods }) => {
+    socket.on('game_started', ({ panorama, roundNumber: rn, totalRounds: tr, gamemode: gm, restriction: restr, timePerRound: tpr, modifiers: mods, roundEndsAt: rea }) => {
+      roundEndsAtRef.current = rea ?? null
       setCurrentPanorama(panorama)
       setRoundNumber(rn)
       setTotalRounds(tr)
@@ -1373,6 +1419,11 @@ export default function VersusPage() {
       setShowMap(false)
       setShowChat(false)
       setLobbyCountdownEndsAt(null)
+    })
+
+    socket.on('round_timer_updated', ({ endsAt }) => {
+      roundEndsAtRef.current = endsAt
+      setTimeLeft(Math.max(0, Math.round((endsAt - Date.now()) / 1000)))
     })
 
     socket.on('round_results', ({ results, panorama }: { results: PlayerRoundResult[]; panorama: { floor: number; x: number; y: number } }) => {
@@ -1461,7 +1512,7 @@ export default function VersusPage() {
     setLoadingRooms(false)
   }
 
-  function createRoom(opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; restriction: string; rounds: number; timePerRound: number; modifiers: ModifierKey[] }) {
+  function createRoom(opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; restriction: string; rounds: number; timePerRound: number; modifiers: ModifierKey[]; guessStress: boolean; guessStressPercent: number }) {
     socketRef.current?.emit('create_room', { username, ...opts }, (code: string) => {
       setRoomCode(code)
       setPhase('lobby')
@@ -1772,6 +1823,8 @@ export default function VersusPage() {
                   rounds: opts.rounds,
                   timePerRound: opts.timePerRound,
                   modifiers: opts.modifiers,
+                  guessStress: opts.guessStress,
+                  guessStressPercent: opts.guessStressPercent,
                 } as Parameters<typeof socketRef.current.emit>[1])
               } else {
                 handleSuggestSettings(opts)
@@ -1838,10 +1891,12 @@ export default function VersusPage() {
               <button
                 onClick={copyCode}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors min-h-[36px]"
-                style={{ background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.35)', color: '#818cf8' }}
+                style={copied
+                  ? { background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.35)', color: '#34d399' }
+                  : { background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.35)', color: '#818cf8' }}
               >
-                <UserPlus className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Zaproś</span>
+                {copied ? <Check className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}
+                <span className="hidden sm:inline">{copied ? 'Skopiowano!' : 'Zaproś'}</span>
               </button>
               {/* Chat toggle (visible on all sizes, sidebar on lg+, overlay on smaller) */}
               <button
