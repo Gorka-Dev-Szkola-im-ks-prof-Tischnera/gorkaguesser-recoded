@@ -42,8 +42,18 @@ export default function PrivacyPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-indigo-400 font-semibold text-base">4. Pliki cookie</h2>
-            <p>Serwis używa wyłącznie sesyjnych plików cookie niezbędnych do działania logowania. Nie stosujemy ciasteczek śledzących ani reklamowych.</p>
+            <h2 className="text-indigo-400 font-semibold text-base">4. Pliki cookie i reklamy</h2>
+            <p>Serwis używa sesyjnych plików cookie niezbędnych do działania logowania.</p>
+            <p>Korzystamy z usługi <strong className="text-slate-200">Google AdSense</strong>, która może umieszczać pliki cookie (w tym plik cookie DART) w celu wyświetlania spersonalizowanych reklam na podstawie wizyt użytkownika w tej i innych witrynach internetowych. Możesz zrezygnować ze spersonalizowanych reklam, odrzucając zgody w banerze cookie widocznym przy pierwszej wizycie lub odwiedzając{' '}
+              <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2">
+                ustawienia reklam Google
+              </a>.
+            </p>
+            <p>Więcej informacji o tym, jak Google przetwarza dane, znajdziesz w{' '}
+              <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2">
+                polityce prywatności Google
+              </a>.
+            </p>
           </section>
 
           <section className="space-y-2">
