@@ -318,39 +318,24 @@ export default function GamePage() {
         )}
       </div>
 
-      {/* TOP CENTER: Active modifiers — full chips on sm+, single count pill on mobile */}
+      {/* TOP CENTER: Active modifiers — desktop only */}
       {mods.length > 0 && (
-        <>
-          {/* Mobile: single compact pill */}
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 sm:hidden pointer-events-none">
-            <div
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap"
-              style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
-            >
-              {mods.length === 1
-                ? <>{MODIFIER_ICONS[MODIFIERS[mods[0]]?.icon ?? ''] ?? null}{MODIFIERS[mods[0]]?.label ?? mods[0]}</>
-                : <>{mods.length} modyfik.</>
-              }
-            </div>
-          </div>
-          {/* Desktop: all chips */}
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center gap-2 pointer-events-none">
-            {mods.map((m) => {
-              const mod = MODIFIERS[m]
-              const IconEl = mod?.icon ? MODIFIER_ICONS[mod.icon] : null
-              return (
-                <div
-                  key={m}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-                  style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
-                >
-                  {IconEl}
-                  {mod?.label ?? m}
-                </div>
-              )
-            })}
-          </div>
-        </>
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center gap-2 pointer-events-none">
+          {mods.map((m) => {
+            const mod = MODIFIERS[m]
+            const IconEl = mod?.icon ? MODIFIER_ICONS[mod.icon] : null
+            return (
+              <div
+                key={m}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
+                style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
+              >
+                {IconEl}
+                {mod?.label ?? m}
+              </div>
+            )
+          })}
+        </div>
       )}
 
       {/* TOP RIGHT: Score pill — compact on mobile */}

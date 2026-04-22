@@ -75,9 +75,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
   const [guessPin, setGuessPin] = useState<{ x: number; y: number; seq: number } | null>(null)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
-  const [minimized, setMinimized] = useState(() =>
-    typeof window !== 'undefined' && localStorage.getItem('mapMinimized') === '1'
-  )
+  const [minimized, setMinimized] = useState(false)
   const [loadedFloors, setLoadedFloors] = useState<Set<string>>(new Set())
   const [errorFloors, setErrorFloors] = useState<Set<string>>(new Set())
 
@@ -89,21 +87,30 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
   const lastPinchDistRef = useRef<number | null>(null)
 
-  // Fit image inside container, centered
+  // Fit image inside container, centered; retries via RAF if container not yet laid out
   const initView = useCallback(() => {
     const c = containerRef.current
     const img = imgRef.current
     if (!c || !img || !img.naturalWidth) return
+    if (c.clientWidth <= 0 || c.clientHeight <= 0) {
+      requestAnimationFrame(() => {
+        const c2 = containerRef.current
+        const img2 = imgRef.current
+        if (!c2 || !img2 || !img2.naturalWidth) return
+        const scale = Math.min(c2.clientWidth / img2.naturalWidth, c2.clientHeight / img2.naturalHeight, 1)
+        if (scale <= 0) return
+        setPan({ x: (c2.clientWidth - img2.naturalWidth * scale) / 2, y: (c2.clientHeight - img2.naturalHeight * scale) / 2 })
+        setZoom(scale)
+      })
+      return
+    }
     const scale = Math.min(c.clientWidth / img.naturalWidth, c.clientHeight / img.naturalHeight, 1)
+    if (scale <= 0) return
     setPan({ x: (c.clientWidth - img.naturalWidth * scale) / 2, y: (c.clientHeight - img.naturalHeight * scale) / 2 })
     setZoom(scale)
   }, [])
 
-  const toggleMinimize = () => {
-    const next = !minimized
-    setMinimized(next)
-    localStorage.setItem('mapMinimized', next ? '1' : '0')
-  }
+  const toggleMinimize = () => setMinimized((v) => !v)
 
   // ── Pointer handlers ───────────────────────────────────────────────────────
 
@@ -147,7 +154,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
           const ly = midY - rect.top
           // Functional updates so we always read latest state
           setZoom(prevZoom => {
-            const nz = Math.max(0.3, Math.min(5, prevZoom * factor))
+            const nz = Math.max(0.1, Math.min(5, prevZoom * factor))
             setPan(prevPan => ({
               x: lx - (lx - prevPan.x) * (nz / prevZoom),
               y: ly - (ly - prevPan.y) * (nz / prevZoom),
@@ -206,7 +213,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
     const mouseX = e.clientX - rect.left
     const mouseY = e.clientY - rect.top
     const factor = e.deltaY > 0 ? 0.85 : 1.18
-    const newZoom = Math.max(0.3, Math.min(5, zoom * factor))
+    const newZoom = Math.max(0.1, Math.min(5, zoom * factor))
     const newPanX = mouseX - (mouseX - pan.x) * (newZoom / zoom)
     const newPanY = mouseY - (mouseY - pan.y) * (newZoom / zoom)
     setZoom(newZoom)
@@ -228,7 +235,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
     const rect = container.getBoundingClientRect()
     const cx = rect.width / 2
     const cy = rect.height / 2
-    const newZoom = Math.max(0.3, Math.min(5, zoom * factor))
+    const newZoom = Math.max(0.1, Math.min(5, zoom * factor))
     setPan(p => ({
       x: cx - (cx - p.x) * (newZoom / zoom),
       y: cy - (cy - p.y) * (newZoom / zoom),
@@ -398,10 +405,10 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
           )}
 
           {/* Dashed distance line */}
-          {result && guessPin && result.correctFloor === selectedFloor && result.guessedFloor === selectedFloor && guessPinScreen && correctPinScreen && (
+          {result && resultGuessPinScreen && correctPinScreen && result.correctFloor === selectedFloor && result.guessedFloor === selectedFloor && (
             <svg className="absolute inset-0 pointer-events-none" width="100%" height="100%" style={{ zIndex: 15 }}>
               <line
-                x1={guessPinScreen.x} y1={guessPinScreen.y}
+                x1={resultGuessPinScreen.x} y1={resultGuessPinScreen.y}
                 x2={correctPinScreen.x} y2={correctPinScreen.y}
                 stroke="#f59e0b" strokeWidth="2" strokeDasharray="6,4"
               />
@@ -410,15 +417,21 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
 
           {/* Zoom controls — larger tap targets on mobile */}
           <div className="absolute bottom-2 right-2 flex flex-col gap-1 z-30 pointer-events-auto">
-            <button onClick={(e) => { e.stopPropagation(); zoomAt(1.3) }}
+            <button
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); zoomAt(1.3) }}
               className="w-9 h-9 sm:w-7 sm:h-7 bg-slate-800/90 border border-slate-700 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
               <ZoomIn className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             </button>
-            <button onClick={(e) => { e.stopPropagation(); zoomAt(0.77) }}
+            <button
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); zoomAt(0.77) }}
               className="w-9 h-9 sm:w-7 sm:h-7 bg-slate-800/90 border border-slate-700 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
               <ZoomOut className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             </button>
-            <button onClick={(e) => { e.stopPropagation(); resetView() }}
+            <button
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); resetView() }}
               className="w-9 h-9 sm:w-7 sm:h-7 bg-slate-800/90 border border-slate-700 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
               <Maximize2 className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
             </button>
@@ -430,6 +443,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
           <div className="px-2.5 py-2 border-t border-slate-700/60 shrink-0">
             <button
               disabled={!guessPin}
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={() => guessPin && onGuess(guessPin.x, guessPin.y, selectedFloor, selectedBuilding)}
               className="w-full py-2.5 rounded-lg font-semibold text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed enabled:bg-indigo-600 enabled:hover:bg-indigo-500 enabled:text-white"
             >
