@@ -154,6 +154,8 @@ interface PlayerRoundResult {
 
 interface PlayerFinalResult {
   username: string
+  avatarUrl?: string | null
+  frameEffect?: string | null
   totalScore: number
   coinsEarned: number
   gemsEarned: number
@@ -783,7 +785,7 @@ async function finishGame(room: RoomData, code: string) {
     const coinsEarned = Math.round(baseCoins * coinsMult)
     const xpEarned = Math.round(xpFromCoins(baseCoins) * xpMult)
     const gemsEarned = gemsFromScore(p.score, room.settings)
-    return { username: p.username, totalScore: p.score, coinsEarned, gemsEarned, xpEarned, rank: i + 1 }
+    return { username: p.username, avatarUrl: p.avatarUrl ?? null, frameEffect: p.frameEffect ?? null, totalScore: p.score, coinsEarned, gemsEarned, xpEarned, rank: i + 1 }
   })
 
   io!.to(code).emit('game_finished', final)

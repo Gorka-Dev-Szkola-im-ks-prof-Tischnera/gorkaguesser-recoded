@@ -85,6 +85,8 @@ interface PlayerRoundResult {
 
 interface PodiumEntry {
   username: string
+  avatarUrl?: string | null
+  frameEffect?: string | null
   totalScore: number
   coinsEarned: number
   gemsEarned: number
@@ -1125,7 +1127,7 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: {
               style={{ background: s.bg, border: `1px solid ${s.border}`, opacity: rank <= visible ? 1 : 0, transform: rank <= visible ? 'translateY(0)' : 'translateY(20px)' }}
             >
               <span className="text-3xl">{podiumMedals[pi]}</span>
-              <UserAvatar username={player.username} size={48} />
+              <UserAvatar username={player.username} avatarUrl={player.avatarUrl} frameEffect={player.frameEffect} size={48} />
               <span className={`font-bold text-sm text-center truncate max-w-full px-1 ${player.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
                 {player.username}
               </span>
@@ -1141,7 +1143,7 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: {
           {sorted.slice(3).map((p, i) => (
             <div key={p.username} className="flex items-center gap-3 px-4 py-2.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
               <span className="text-slate-500 text-sm font-bold w-6 text-center">#{i + 4}</span>
-              <UserAvatar username={p.username} size={28} />
+              <UserAvatar username={p.username} avatarUrl={p.avatarUrl} frameEffect={p.frameEffect} size={28} />
               <span className={`flex-1 text-sm font-semibold ${p.username === username ? 'text-indigo-400' : 'text-slate-300'}`}>{p.username}</span>
               <span className="text-sm font-bold text-slate-200">{p.totalScore} pkt</span>
             </div>
@@ -1384,7 +1386,7 @@ export default function VersusPage() {
           ...prev,
           players: prev.players.map((p) => {
             const r = results.find((r) => r.username === p.username)
-            return r ? { ...p, hp: r.hp, eliminated: r.eliminated } : p
+            return r ? { ...p, score: r.totalScore, hp: r.hp, eliminated: r.eliminated } : p
           }),
         }
       })
@@ -2456,37 +2458,24 @@ export default function VersusPage() {
         )}
       </div>
 
-      {/* TOP CENTER: Active modifiers — compact count on mobile, full chips on sm+ */}
+      {/* TOP CENTER: Active modifiers — desktop only */}
       {activeModifiers.length > 0 && (
-        <>
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 sm:hidden pointer-events-none">
-            <div
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap"
-              style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
-            >
-              {activeModifiers.length === 1
-                ? <>{MODIFIER_ICONS[MODIFIERS[activeModifiers[0]]?.icon ?? ''] ?? null}{MODIFIERS[activeModifiers[0]]?.label ?? activeModifiers[0]}</>
-                : <>{activeModifiers.length} modyfik.</>
-              }
-            </div>
-          </div>
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center gap-2 pointer-events-none">
-            {activeModifiers.map((m) => {
-              const mod = MODIFIERS[m]
-              const IconEl = mod?.icon ? MODIFIER_ICONS[mod.icon] : null
-              return (
-                <div
-                  key={m}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-                  style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
-                >
-                  {IconEl}
-                  {mod?.label ?? m}
-                </div>
-              )
-            })}
-          </div>
-        </>
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center gap-2 pointer-events-none">
+          {activeModifiers.map((m) => {
+            const mod = MODIFIERS[m]
+            const IconEl = mod?.icon ? MODIFIER_ICONS[mod.icon] : null
+            return (
+              <div
+                key={m}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
+                style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
+              >
+                {IconEl}
+                {mod?.label ?? m}
+              </div>
+            )
+          })}
+        </div>
       )}
 
       {/* TOP RIGHT: My score pill — compact on mobile */}
