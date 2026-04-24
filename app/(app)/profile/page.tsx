@@ -44,6 +44,7 @@ interface Profile {
   isModerator: boolean
   xpProgress: { current: number; needed: number; pct: number }
   bannerUnlocked: boolean
+  bannerBlurBg: boolean
   equippedFrame: EquippedItem | null
   equippedTheme: EquippedItem | null
   equippedTitle: EquippedItem | null
@@ -78,11 +79,18 @@ export default function ProfilePage() {
   const [showAvatarPopup, setShowAvatarPopup] = useState(false)
   const avatarPopupRef = useRef<HTMLDivElement>(null)
 
-  // Image crop modal
+  // Avatar crop modal
   const [cropSrc, setCropSrc] = useState<string | null>(null)
   const [crop, setCrop] = useState<Crop>()
   const cropImgRef = useRef<HTMLImageElement>(null)
   const [croppingFile, setCroppingFile] = useState<File | null>(null)
+
+  // Banner crop modal
+  const [bannerCropSrc, setBannerCropSrc] = useState<string | null>(null)
+  const [bannerCrop, setBannerCrop] = useState<Crop>()
+  const bannerCropImgRef = useRef<HTMLImageElement>(null)
+  const [bannerCroppingFile, setBannerCroppingFile] = useState<File | null>(null)
+  const [bannerCropBlurBg, setBannerCropBlurBg] = useState(false)
 
   // Wishlist
   const [wishlist, setWishlist] = useState<ShopItem[]>([])
@@ -167,24 +175,21 @@ export default function ProfilePage() {
     const file = e.target.files?.[0]
     if (!file) return
     e.target.value = ''
-    if (file.type === 'image/gif') {
-      await uploadAvatar(file)
-    } else {
-      setCroppingFile(file)
-      setCropSrc(URL.createObjectURL(file))
-    }
+    // All avatar types (including GIFs) go through the crop modal
+    setCroppingFile(file)
+    setCropSrc(URL.createObjectURL(file))
   }
 
   async function handleAvatarGifChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
     e.target.value = ''
-    await uploadAvatar(file)
+    // GIFs also go through the crop modal — server handles animated crop
+    setCroppingFile(file)
+    setCropSrc(URL.createObjectURL(file))
   }
 
-  async function uploadAvatar(file: File) {
-    const fd = new FormData()
-    fd.append('avatar', file)
+  async function uploadAvatarRaw(fd: FormData) {
     const res = await fetch('/api/profile/avatar', { method: 'POST', body: fd })
     const j = await res.json()
     if (res.ok) {
@@ -204,40 +209,106 @@ export default function ProfilePage() {
 
   async function handleCropConfirm() {
     if (!crop || !cropImgRef.current || !croppingFile) return
-    const canvas = document.createElement('canvas')
-    const size = 256
-    canvas.width = size
-    canvas.height = size
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
     const img = cropImgRef.current
-    // Percentage-based crop → natural image pixels
-    const cropX = (crop.x / 100) * img.naturalWidth
-    const cropY = (crop.y / 100) * img.naturalHeight
-    const cropW = (crop.width / 100) * img.naturalWidth
-    const cropH = (crop.height / 100) * img.naturalHeight
-    ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, size, size)
-    canvas.toBlob(async (blob) => {
-      if (!blob) return
-      const file = new File([blob], 'avatar.png', { type: 'image/png' })
+    const cropX = Math.round((crop.x / 100) * img.naturalWidth)
+    const cropY = Math.round((crop.y / 100) * img.naturalHeight)
+    const cropW = Math.round((crop.width / 100) * img.naturalWidth)
+    const cropH = Math.round((crop.height / 100) * img.naturalHeight)
+
+    if (croppingFile.type === 'image/gif') {
+      // Server-side crop preserves animation — send original GIF + crop coords
+      const fd = new FormData()
+      fd.append('avatar', croppingFile)
+      fd.append('cropX', String(cropX))
+      fd.append('cropY', String(cropY))
+      fd.append('cropW', String(cropW))
+      fd.append('cropH', String(cropH))
       setCropSrc(null)
       setCroppingFile(null)
-      await uploadAvatar(file)
-    }, 'image/png')
+      await uploadAvatarRaw(fd)
+    } else {
+      // Canvas-bake for static images
+      const canvas = document.createElement('canvas')
+      const size = 256
+      canvas.width = size
+      canvas.height = size
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, size, size)
+      canvas.toBlob(async (blob) => {
+        if (!blob) return
+        const fd = new FormData()
+        fd.append('avatar', new File([blob], 'avatar.png', { type: 'image/png' }))
+        setCropSrc(null)
+        setCroppingFile(null)
+        await uploadAvatarRaw(fd)
+      }, 'image/png')
+    }
   }
 
   async function handleBannerChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    const fd = new FormData()
-    fd.append('banner', file)
-    const res = await fetch('/api/profile/banner', { method: 'POST', body: fd })
-    const j = await res.json()
-    if (res.ok) {
-      toast.success('Baner zaktualizowany')
-      setProfile((p) => p ? { ...p, bannerUrl: j.bannerUrl } : p)
+    e.target.value = ''
+    // All banners go through the crop modal
+    setBannerCroppingFile(file)
+    setBannerCropSrc(URL.createObjectURL(file))
+    setBannerCropBlurBg(profile?.bannerBlurBg ?? false)
+  }
+
+  function onBannerCropImageLoad(e: React.SyntheticEvent<HTMLImageElement>) {
+    const { naturalWidth: width, naturalHeight: height } = e.currentTarget
+    const c = centerCrop(makeAspectCrop({ unit: '%', width: 100 }, 4, width, height), width, height)
+    setBannerCrop(c)
+  }
+
+  async function handleBannerCropConfirm() {
+    if (!bannerCrop || !bannerCropImgRef.current || !bannerCroppingFile) return
+    const img = bannerCropImgRef.current
+    const cropX = Math.round((bannerCrop.x / 100) * img.naturalWidth)
+    const cropY = Math.round((bannerCrop.y / 100) * img.naturalHeight)
+    const cropW = Math.round((bannerCrop.width / 100) * img.naturalWidth)
+    const cropH = Math.round((bannerCrop.height / 100) * img.naturalHeight)
+
+    const uploadBanner = async (fd: FormData) => {
+      fd.append('blurBg', String(bannerCropBlurBg))
+      const res = await fetch('/api/profile/banner', { method: 'POST', body: fd })
+      const j = await res.json()
+      if (res.ok) {
+        toast.success('Baner zaktualizowany')
+        setProfile((p) => p ? { ...p, bannerUrl: j.bannerUrl, bannerBlurBg: j.bannerBlurBg } : p)
+      } else {
+        toast.error(j.error)
+      }
+    }
+
+    if (bannerCroppingFile.type === 'image/gif') {
+      // Server-side crop preserves animation
+      const fd = new FormData()
+      fd.append('banner', bannerCroppingFile)
+      fd.append('cropX', String(cropX))
+      fd.append('cropY', String(cropY))
+      fd.append('cropW', String(cropW))
+      fd.append('cropH', String(cropH))
+      setBannerCropSrc(null)
+      setBannerCroppingFile(null)
+      await uploadBanner(fd)
     } else {
-      toast.error(j.error)
+      // Canvas-bake for static images (1400×350 = 4:1)
+      const canvas = document.createElement('canvas')
+      canvas.width = 1400
+      canvas.height = 350
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, 1400, 350)
+      canvas.toBlob(async (blob) => {
+        if (!blob) return
+        const fd = new FormData()
+        fd.append('banner', new File([blob], 'banner.png', { type: 'image/png' }))
+        setBannerCropSrc(null)
+        setBannerCroppingFile(null)
+        await uploadBanner(fd)
+      }, 'image/png')
     }
   }
 
@@ -390,7 +461,14 @@ export default function ProfilePage() {
         {/* Banner */}
         <div className="relative h-40 rounded-2xl overflow-hidden group/banner">
           {profile.bannerUrl ? (
-            <Image src={profile.bannerUrl} alt="" fill className="object-cover" unoptimized />
+            <>
+              {profile.bannerBlurBg && (
+                <img src={profile.bannerUrl} alt="" aria-hidden
+                  className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl brightness-50 saturate-150" />
+              )}
+              <Image src={profile.bannerUrl} alt="" fill
+                className={profile.bannerBlurBg ? 'object-contain' : 'object-cover'} unoptimized />
+            </>
           ) : (
             <div className="absolute inset-0" style={{ background: theme.bannerGradient }} />
           )}
@@ -493,11 +571,14 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Image crop modal */}
+      {/* Avatar crop modal */}
       {cropSrc && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 space-y-4 max-w-sm w-full shadow-2xl">
             <h2 className="font-bold text-slate-100">Przytnij zdjęcie profilowe</h2>
+            {croppingFile?.type === 'image/gif' && (
+              <p className="text-xs text-indigo-400">GIF zostanie przycięty z zachowaniem animacji.</p>
+            )}
             <ReactCrop crop={crop} onChange={(_, pct) => setCrop(pct)} aspect={1} circularCrop>
               <img ref={cropImgRef} src={cropSrc} alt="crop" className="max-h-72 rounded-lg" onLoad={onCropImageLoad} />
             </ReactCrop>
@@ -510,6 +591,45 @@ export default function ProfilePage() {
               </button>
               <button
                 onClick={() => { setCropSrc(null); setCroppingFile(null) }}
+                className="px-4 py-2 rounded-xl text-sm text-slate-400 hover:bg-slate-800 transition-all"
+              >
+                Anuluj
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Banner crop modal */}
+      {bannerCropSrc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 space-y-4 max-w-2xl w-full shadow-2xl">
+            <h2 className="font-bold text-slate-100">Przytnij baner</h2>
+            {bannerCroppingFile?.type === 'image/gif' && (
+              <p className="text-xs text-indigo-400">GIF zostanie przycięty z zachowaniem animacji.</p>
+            )}
+            <ReactCrop crop={bannerCrop} onChange={(_, pct) => setBannerCrop(pct)} aspect={4}>
+              <img ref={bannerCropImgRef} src={bannerCropSrc} alt="crop" className="max-h-72 w-full rounded-lg object-contain" onLoad={onBannerCropImageLoad} />
+            </ReactCrop>
+            <label className="flex items-center gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={bannerCropBlurBg}
+                onChange={(e) => setBannerCropBlurBg(e.target.checked)}
+                className="w-4 h-4 rounded accent-indigo-500"
+              />
+              <span className="text-sm text-slate-200">Rozmyte tło</span>
+              <span className="text-xs text-slate-500">— pokaż całe zdjęcie z rozmytym wypełnieniem po bokach</span>
+            </label>
+            <div className="flex gap-2">
+              <button
+                onClick={handleBannerCropConfirm}
+                className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2 rounded-xl text-sm transition-all"
+              >
+                Ustaw baner
+              </button>
+              <button
+                onClick={() => { setBannerCropSrc(null); setBannerCroppingFile(null) }}
                 className="px-4 py-2 rounded-xl text-sm text-slate-400 hover:bg-slate-800 transition-all"
               >
                 Anuluj

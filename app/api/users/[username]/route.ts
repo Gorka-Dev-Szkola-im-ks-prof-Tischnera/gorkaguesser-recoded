@@ -29,6 +29,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
       equippedTitleId: true,
       equippedFontId: true,
       bannerUnlocked: true,
+      bannerBlurBg: true,
       inventory: {
         where: { item: { isActive: true } },
         include: { item: { select: { id: true, name: true, icon: true, imageUrl: true, category: true } } },
@@ -115,6 +116,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
     isAdmin: user.isAdmin,
     isModerator: user.isModerator,
     bannerUnlocked: user.bannerUnlocked,
+    bannerBlurBg: user.bannerBlurBg,
     equippedFrame: user.equippedFrameId ? equippedMap.get(user.equippedFrameId) ?? null : null,
     equippedTheme: user.equippedThemeId ? equippedMap.get(user.equippedThemeId) ?? null : null,
     equippedTitle: user.equippedTitleId ? equippedMap.get(user.equippedTitleId) ?? null : null,

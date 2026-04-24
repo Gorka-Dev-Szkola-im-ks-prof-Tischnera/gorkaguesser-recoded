@@ -108,14 +108,23 @@ export function UserAvatar({
       {/* Avatar */}
       <div className="absolute inset-0 rounded-full bg-slate-900 overflow-hidden flex items-center justify-center">
         {avatarUrl ? (
-          <Image
-            src={avatarUrl}
-            alt={username}
-            width={size}
-            height={size}
-            className="object-contain w-full h-full"
-            unoptimized
-          />
+          <>
+            {/* Blurred fill — hides dark bars when the image is not square */}
+            <img
+              src={avatarUrl}
+              alt=""
+              aria-hidden
+              className="absolute inset-0 w-full h-full object-cover scale-110 blur-md brightness-50"
+            />
+            <Image
+              src={avatarUrl}
+              alt={username}
+              width={size}
+              height={size}
+              className="relative object-contain w-full h-full"
+              unoptimized
+            />
+          </>
         ) : (
           <span className="font-bold text-slate-300 select-none" style={{ fontSize: size * 0.38 }}>
             {username?.[0]?.toUpperCase() ?? '?'}

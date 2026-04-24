@@ -34,24 +34,47 @@ export async function POST(request: Request) {
     }
 
     const bytes = await file.arrayBuffer()
-    const buffer = Buffer.from(bytes)
+    let buffer = Buffer.from(bytes)
 
-    // Validate actual image bytes — sharp throws if the file is not a real image
+    // Validate actual image bytes
     try {
       await sharp(buffer).metadata()
     } catch {
       return NextResponse.json({ error: 'Nieprawidłowy plik obrazu' }, { status: 400 })
     }
 
+    // Server-side crop for animated GIFs (canvas cannot preserve animation)
+    if (file.type === 'image/gif') {
+      const cropXStr = formData.get('cropX') as string | null
+      const cropYStr = formData.get('cropY') as string | null
+      const cropWStr = formData.get('cropW') as string | null
+      const cropHStr = formData.get('cropH') as string | null
+      if (cropXStr && cropYStr && cropWStr && cropHStr) {
+        const cropX = Math.round(parseFloat(cropXStr))
+        const cropY = Math.round(parseFloat(cropYStr))
+        const cropW = Math.round(parseFloat(cropWStr))
+        const cropH = Math.round(parseFloat(cropHStr))
+        if (cropW > 0 && cropH > 0) {
+          buffer = await sharp(buffer, { animated: true })
+            .extract({ left: cropX, top: cropY, width: cropW, height: cropH })
+            .resize(1400, 350, { fit: 'fill' })
+            .gif()
+            .toBuffer()
+        }
+      }
+    }
+
+    const blurBg = formData.get('blurBg') === 'true'
+
     const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
     const key = `banners/banner-${session.user.id}-${Date.now()}.${ext}`
     const bannerUrl = await uploadFile(key, buffer, file.type)
     await prisma.user.update({
       where: { id: parseInt(session.user.id) },
-      data: { bannerUrl },
+      data: { bannerUrl, bannerBlurBg: blurBg },
     })
 
-    return NextResponse.json({ bannerUrl })
+    return NextResponse.json({ bannerUrl, bannerBlurBg: blurBg })
   } catch (err) {
     console.error('[banner upload]', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })

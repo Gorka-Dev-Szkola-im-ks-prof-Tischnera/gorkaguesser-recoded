@@ -22,7 +22,7 @@ export async function GET() {
         avatarUrl: true, bannerUrl: true, coins: true, gems: true, totalScore: true, level: true,
         experience: true, gamesPlayed: true, wins: true, versusWins: true,
         isAdmin: true, isModerator: true, createdAt: true,
-        equippedFrameId: true, equippedThemeId: true, equippedTitleId: true, equippedFontId: true, bannerUnlocked: true,
+        equippedFrameId: true, equippedThemeId: true, equippedTitleId: true, equippedFontId: true, bannerUnlocked: true, bannerBlurBg: true,
         inventory: {
           include: { item: { select: { id: true, name: true, icon: true, imageUrl: true, category: true, itemType: true } } },
           orderBy: { purchasedAt: 'desc' },
