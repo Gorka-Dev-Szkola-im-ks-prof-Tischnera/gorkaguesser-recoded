@@ -22,6 +22,7 @@ interface PublicProfile {
   level: number
   avatarUrl: string | null
   bannerUrl: string | null
+  bannerBlurBg: boolean
   bio: string
   instagram: string
   discord: string
