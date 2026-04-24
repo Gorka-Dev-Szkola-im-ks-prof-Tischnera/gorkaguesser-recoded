@@ -43,6 +43,7 @@ interface ServerToClientEvents {
     timePerRound: number
     modifiers: ModifierKey[]
     roundEndsAt: number
+    initialYaw: number
   }) => void
   round_timer_updated: (data: { endsAt: number }) => void
   round_results: (data: { results: PlayerRoundResult[]; panorama: { floor: number; x: number; y: number } }) => void
@@ -683,6 +684,7 @@ async function startRound(room: RoomData, code: string) {
   room.guessTimeout = setTimeout(() => resolveRound(room, code), timeoutMs)
 
   const panoramaId = room.panoramaIds[room.currentRound - 1]
+  const sharedYaw = Math.random() * Math.PI * 2
   prisma.panorama.findUnique({ where: { id: panoramaId } }).then((panorama) => {
     if (!panorama) return
     io!.to(code).emit('game_started', {
@@ -694,6 +696,7 @@ async function startRound(room: RoomData, code: string) {
       timePerRound: room.settings.timePerRound,
       modifiers: room.settings.modifiers,
       roundEndsAt: room.roundEndsAt!,
+      initialYaw: sharedYaw,
     })
   })
 }

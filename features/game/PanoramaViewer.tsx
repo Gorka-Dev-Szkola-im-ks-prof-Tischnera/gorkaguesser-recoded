@@ -8,9 +8,10 @@ interface Props {
   className?: string
   modifiers?: ModifierKey[]
   gamemode?: 'standard' | 'no_move' | 'no_zoom' | 'no_move_no_zoom'
+  initialYaw?: number
 }
 
-export default function PanoramaViewer({ panoramaPath, className = '', modifiers = [], gamemode = 'standard' }: Props) {
+export default function PanoramaViewer({ panoramaPath, className = '', modifiers = [], gamemode = 'standard', initialYaw }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<{ destroy: () => void; zoom: (v: number) => void } | null>(null)
 
@@ -29,7 +30,7 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
       const viewer = new Viewer({
         container: containerRef.current,
         panorama: panoramaPath,
-        defaultYaw: Math.random() * Math.PI * 2,
+        defaultYaw: initialYaw ?? (Math.random() * Math.PI * 2),
         defaultPitch: 0,
         minFov: noZoom ? 70 : 30,
         maxFov: noZoom ? 70 : 90,
@@ -53,7 +54,7 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
       viewerRef.current?.destroy()
       viewerRef.current = null
     }
-  }, [panoramaPath, noMove, noZoom])
+  }, [panoramaPath, noMove, noZoom, initialYaw])
 
   // Build CSS filter string for non-pixelation filters (grayscale/inverted)
   const cssFilterBasic = useMemo(() => {

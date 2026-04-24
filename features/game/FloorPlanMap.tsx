@@ -247,6 +247,22 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
     return () => el.removeEventListener('wheel', handleWheel)
   }, [handleWheel])
 
+  // ── Space bar submits guess ────────────────────────────────────────────────
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== ' ') return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (!guessPin || hasGuessed) return
+      const tag = (document.activeElement as HTMLElement)?.tagName?.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return
+      e.preventDefault()
+      onGuess(guessPin.x, guessPin.y, selectedFloor, selectedBuilding)
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [guessPin, hasGuessed, onGuess, selectedFloor, selectedBuilding])
+
   // ── Zoom buttons ───────────────────────────────────────────────────────────
 
   function zoomAt(factor: number) {
