@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     siteName: 'GórkaGuesser',
     images: [
       {
-        url: '/opengraph/gorkaguesser_banner_grapg.png',
+        url: 'https://gorkaguesser.pl/opengraph/gorkaguesser_banner_grapg.png',
         width: 774,
         height: 442,
         alt: 'GórkaGuesser – gra w zgadywanie miejsc w szkole',
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'GórkaGuesser 📍',
     description: 'Rozpoznasz miejsca w swojej szkole? Zgadnij gdzie zostało zrobione to zdjęcie!',
-    images: ['/opengraph/gorkaguesser_banner_grapg.png'],
+    images: ['https://gorkaguesser.pl/opengraph/gorkaguesser_banner_grapg.png'],
   },
   icons: {
     icon: [
