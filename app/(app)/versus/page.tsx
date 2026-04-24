@@ -126,11 +126,9 @@ const PLAYER_COLORS = ['#e11d48', '#3b82f6', '#f59e0b', '#10b981', '#a855f7', '#
 function RoundResultsMap({
   results,
   panorama,
-  mapHeight = 220,
 }: {
   results: PlayerRoundResult[]
   panorama: { floor: number; x: number; y: number }
-  mapHeight?: number
 }) {
   const containerRef = React.useRef<HTMLDivElement>(null)
   const imgRef = React.useRef<HTMLImageElement>(null)
@@ -150,6 +148,31 @@ function RoundResultsMap({
   const dragRef = React.useRef({ active: false, startX: 0, startY: 0, panX: 0, panY: 0 })
   const movedRef = React.useRef(false)
 
+  const handleWheel = React.useCallback((e: WheelEvent) => {
+    e.preventDefault()
+    const container = containerRef.current
+    if (!container) return
+    const rect = container.getBoundingClientRect()
+    const mouseX = e.clientX - rect.left
+    const mouseY = e.clientY - rect.top
+    const factor = e.deltaY > 0 ? 0.85 : 1.18
+    setZoom((prevZoom: number) => {
+      const nz = Math.max(0.1, Math.min(5, prevZoom * factor))
+      setPan((prevPan: { x: number; y: number }) => ({
+        x: mouseX - (mouseX - prevPan.x) * (nz / prevZoom),
+        y: mouseY - (mouseY - prevPan.y) * (nz / prevZoom),
+      }))
+      return nz
+    })
+  }, [])
+
+  React.useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    el.addEventListener('wheel', handleWheel, { passive: false })
+    return () => el.removeEventListener('wheel', handleWheel)
+  }, [handleWheel])
+
   function toScreen(nx: number, ny: number) {
     return { x: nx * zoom + pan.x, y: ny * zoom + pan.y }
   }
@@ -160,9 +183,9 @@ function RoundResultsMap({
   const guessesOnFloor = results.filter((r) => r.guessFloor === activeFloor && r.guessX !== undefined && r.guessY !== undefined)
 
   return (
-    <div className="w-full rounded-2xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+    <div className="flex flex-col h-full rounded-2xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
       {/* Floor tabs */}
-      <div className="flex border-b border-slate-700/60">
+      <div className="flex border-b border-slate-700/60 shrink-0">
         {[1, 2, 3, 4, 5].map((f) => (
           <button
             key={f}
@@ -178,8 +201,8 @@ function RoundResultsMap({
       {/* Map */}
       <div
         ref={containerRef}
-        className="relative overflow-hidden"
-        style={{ height: mapHeight }}
+        className="relative overflow-hidden flex-1"
+        style={{ minHeight: 0, touchAction: 'none' }}
         onPointerDown={(e) => {
           dragRef.current = { active: true, startX: e.clientX, startY: e.clientY, panX: pan.x, panY: pan.y }
           movedRef.current = false
@@ -2383,7 +2406,6 @@ export default function VersusPage() {
                 <RoundResultsMap
                   results={roundResults}
                   panorama={roundPanorama}
-                  mapHeight={280}
                 />
               )}
             </div>
