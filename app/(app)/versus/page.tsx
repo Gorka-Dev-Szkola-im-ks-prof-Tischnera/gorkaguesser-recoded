@@ -1322,7 +1322,7 @@ export default function VersusPage() {
   const [room, setRoom] = useState<RoomState | null>(null)
   const [roomCode, setRoomCode] = useState('')
   const [error, setError] = useState('')
-  const [currentPanorama, setCurrentPanorama] = useState<{ id: number; panoramaPath: string } | null>(null)
+  const [currentPanorama, setCurrentPanorama] = useState<{ id: number; panoramaPath: string; initialYaw: number } | null>(null)
   const [roundNumber, setRoundNumber] = useState(1)
   const [totalRounds, setTotalRounds] = useState(5)
   const [gamemode, setGamemode] = useState<string>('standard')
@@ -1428,9 +1428,9 @@ export default function VersusPage() {
       if (r.countdownEndsAt) setLobbyCountdownEndsAt(r.countdownEndsAt)
     })
 
-    socket.on('game_started', ({ panorama, roundNumber: rn, totalRounds: tr, gamemode: gm, restriction: restr, timePerRound: tpr, modifiers: mods, roundEndsAt: rea }) => {
+    socket.on('game_started', ({ panorama, roundNumber: rn, totalRounds: tr, gamemode: gm, restriction: restr, timePerRound: tpr, modifiers: mods, roundEndsAt: rea, initialYaw: yaw }) => {
       roundEndsAtRef.current = rea ?? null
-      setCurrentPanorama(panorama)
+      setCurrentPanorama({ ...panorama, initialYaw: yaw })
       setRoundNumber(rn)
       setTotalRounds(tr)
       setGamemode(gm)
@@ -2495,7 +2495,7 @@ export default function VersusPage() {
 
   return (
     <div className="fixed inset-0 z-[100] overflow-hidden bg-slate-950">
-      {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.panoramaPath} className="h-full w-full" modifiers={activeModifiers} gamemode={restriction as 'standard' | 'no_move' | 'no_zoom' | 'no_move_no_zoom'} />}
+      {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.panoramaPath} className="h-full w-full" modifiers={activeModifiers} gamemode={restriction as 'standard' | 'no_move' | 'no_zoom' | 'no_move_no_zoom'} initialYaw={currentPanorama.initialYaw} />}
       {showLeaveConfirm && (
         <div className="absolute inset-0 z-50">
           <LeaveConfirmModal
