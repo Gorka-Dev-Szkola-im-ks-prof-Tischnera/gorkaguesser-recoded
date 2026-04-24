@@ -55,11 +55,11 @@ export async function POST(request: Request) {
         const cropW = Math.round(parseFloat(cropWStr))
         const cropH = Math.round(parseFloat(cropHStr))
         if (cropW > 0 && cropH > 0) {
-          buffer = await sharp(buffer, { animated: true })
+          buffer = Buffer.from(await sharp(buffer, { animated: true })
             .extract({ left: cropX, top: cropY, width: cropW, height: cropH })
             .resize(1400, 350, { fit: 'fill' })
             .gif()
-            .toBuffer()
+            .toBuffer())
         }
       }
     }
