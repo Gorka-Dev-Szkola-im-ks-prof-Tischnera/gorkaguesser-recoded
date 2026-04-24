@@ -13,17 +13,6 @@ const schema = z.object({
   modifiers: z.array(z.enum(VALID_MODIFIERS)).default([]),
 })
 
-function shuffleArray<T>(arr: T[], seed: number): T[] {
-  const a = [...arr]
-  let s = seed
-  for (let i = a.length - 1; i > 0; i--) {
-    s = (s * 1664525 + 1013904223) & 0xffffffff
-    const j = Math.abs(s) % (i + 1)
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
-}
-
 export async function POST(request: Request) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -36,15 +25,16 @@ export async function POST(request: Request) {
     const { mode, rounds, gamemode, modifiers } = parsed.data
     const userId = parseInt(session.user.id)
 
-    const panoramas = (await prisma.panorama.findMany({ where: { isActive: true } }))
-      .filter(p => !(p.x === 0 && p.y === 0))
-    if (panoramas.length === 0) {
+    // Use DB-level random sampling instead of loading the full table into memory
+    const selected = await prisma.$queryRaw<{ id: number; panoramaPath: string }[]>`
+      SELECT id, "panoramaPath" FROM "Panorama"
+      WHERE "isActive" = true AND NOT (x = 0 AND y = 0)
+      ORDER BY RANDOM()
+      LIMIT ${rounds}
+    `
+    if (selected.length === 0) {
       return NextResponse.json({ error: 'Brak dostępnych panoram' }, { status: 422 })
     }
-
-    const seed = Date.now()
-    const shuffled = shuffleArray(panoramas, seed)
-    const selected = shuffled.slice(0, Math.min(rounds, shuffled.length))
     const panoramaIds = selected.map((p) => p.id)
 
     const gameSession = await prisma.gameSession.create({
