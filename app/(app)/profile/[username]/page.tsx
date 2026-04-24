@@ -32,6 +32,7 @@ interface PublicProfile {
   isAdmin: boolean
   isModerator: boolean
   bannerUnlocked: boolean
+  bannerBlurBg: boolean
   equippedFrame: EquippedItem | null
   equippedTheme: EquippedItem | null
   equippedTitle: EquippedItem | null
