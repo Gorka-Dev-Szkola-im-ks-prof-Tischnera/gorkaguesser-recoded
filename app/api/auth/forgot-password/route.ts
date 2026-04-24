@@ -10,8 +10,12 @@ const RATE_WINDOW_MS = 10 * 60 * 1000
 
 function checkRateLimit(ip: string): boolean {
   const now = Date.now()
+  // Prune expired entries to prevent unbounded map growth
+  for (const [k, v] of rateLimitMap) {
+    if (v.resetAt < now) rateLimitMap.delete(k)
+  }
   const entry = rateLimitMap.get(ip)
-  if (!entry || entry.resetAt < now) {
+  if (!entry) {
     rateLimitMap.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS })
     return true
   }

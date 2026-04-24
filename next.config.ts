@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
   experimental: {
     serverComponentsHmrCache: true,
     serverActions: {
-      bodySizeLimit: '50mb',
+      bodySizeLimit: '5mb',
     },
   },
   turbopack: {

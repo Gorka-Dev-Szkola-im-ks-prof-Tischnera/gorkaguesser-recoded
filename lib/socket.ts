@@ -206,19 +206,18 @@ async function getUserCosmetics(username: string): Promise<{ avatarUrl: string |
     })
     if (!user) return { avatarUrl: null, frameEffect: null, title: null }
 
-    let frameEffect: string | null = null
-    let title: string | null = null
+    // Batch both item lookups into one query instead of two sequential findUnique calls
+    const ids = [user.equippedFrameId, user.equippedTitleId].filter((id): id is number => id != null)
+    const items = ids.length
+      ? await prisma.shopItem.findMany({ where: { id: { in: ids } }, select: { id: true, frameEffect: true, name: true } })
+      : []
+    const itemMap = new Map(items.map(i => [i.id, i]))
 
-    if (user.equippedFrameId) {
-      const fi = await prisma.shopItem.findUnique({ where: { id: user.equippedFrameId }, select: { frameEffect: true } })
-      frameEffect = (fi as { frameEffect: string | null } | null)?.frameEffect ?? null
+    return {
+      avatarUrl: user.avatarUrl ?? null,
+      frameEffect: user.equippedFrameId ? ((itemMap.get(user.equippedFrameId) as { frameEffect: string | null } | undefined)?.frameEffect ?? null) : null,
+      title: user.equippedTitleId ? (itemMap.get(user.equippedTitleId)?.name ?? null) : null,
     }
-    if (user.equippedTitleId) {
-      const ti = await prisma.shopItem.findUnique({ where: { id: user.equippedTitleId }, select: { name: true } })
-      title = ti?.name ?? null
-    }
-
-    return { avatarUrl: user.avatarUrl ?? null, frameEffect, title }
   } catch (e) {
     console.error('[getUserCosmetics] failed for', username, e)
     return { avatarUrl: null, frameEffect: null, title: null }
@@ -265,7 +264,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       origin: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
       methods: ['GET', 'POST'],
     },
-    pingTimeout: 60000,
+    pingTimeout: 20000,
     pingInterval: 25000,
   })
 

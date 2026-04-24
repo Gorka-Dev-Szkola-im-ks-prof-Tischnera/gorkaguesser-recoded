@@ -20,6 +20,8 @@ ENV DATABASE_URL="postgresql://build:placeholder@localhost/build"
 RUN npm run build
 
 ENV NODE_ENV=production
+# Cap V8 heap so GC runs aggressively before RAM billing spikes past $5/month budget
+ENV NODE_OPTIONS="--max-old-space-size=256"
 EXPOSE 3000
 
 # On each start: apply any pending migrations, then launch the server

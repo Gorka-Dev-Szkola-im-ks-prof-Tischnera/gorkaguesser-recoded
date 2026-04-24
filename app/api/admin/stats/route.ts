@@ -20,12 +20,17 @@ export async function GET() {
       }),
     ])
 
-    const hardestWithNames = await Promise.all(
-      hardestPanoramas.map(async (r) => {
-        const p = await prisma.panorama.findUnique({ where: { id: r.panoramaId }, select: { name: true } })
-        return { panoramaId: r.panoramaId, name: p?.name ?? '?', avgScore: Math.round(r._avg.score ?? 0), guesses: r._count.id }
-      }),
-    )
+    const panoramaNames = await prisma.panorama.findMany({
+      where: { id: { in: hardestPanoramas.map(r => r.panoramaId) } },
+      select: { id: true, name: true },
+    })
+    const nameMap = new Map(panoramaNames.map(p => [p.id, p.name]))
+    const hardestWithNames = hardestPanoramas.map(r => ({
+      panoramaId: r.panoramaId,
+      name: nameMap.get(r.panoramaId) ?? '?',
+      avgScore: Math.round(r._avg.score ?? 0),
+      guesses: r._count.id,
+    }))
 
     return NextResponse.json({ totalUsers, totalGames, totalPanoramas, hardestPanoramas: hardestWithNames })
   } catch {
