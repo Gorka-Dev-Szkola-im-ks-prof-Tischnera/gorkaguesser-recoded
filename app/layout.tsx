@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
 import { Toaster } from '@/components/ui/sonner'
@@ -6,9 +6,35 @@ import CookieConsent from '@/components/CookieConsent'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' })
 
+export const viewport: Viewport = {
+  themeColor: '#7c3aed',
+}
+
 export const metadata: Metadata = {
   title: 'GórkaGuesser',
   description: 'Zgadnij gdzie w szkole zostało zrobione to zdjęcie!',
+  openGraph: {
+    title: 'GórkaGuesser 📍',
+    description: 'Rozpoznasz miejsca w swojej szkole? Zgadnij gdzie zostało zrobione to zdjęcie!',
+    url: 'https://gorkaguesser.pl',
+    siteName: 'GórkaGuesser',
+    images: [
+      {
+        url: '/opengraph/gorkaguesser_banner_grapg.png',
+        width: 774,
+        height: 442,
+        alt: 'GórkaGuesser – gra w zgadywanie miejsc w szkole',
+      },
+    ],
+    locale: 'pl_PL',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'GórkaGuesser 📍',
+    description: 'Rozpoznasz miejsca w swojej szkole? Zgadnij gdzie zostało zrobione to zdjęcie!',
+    images: ['/opengraph/gorkaguesser_banner_grapg.png'],
+  },
   icons: {
     icon: [
       { url: '/logo/fav_icon.png', type: 'image/png' },
