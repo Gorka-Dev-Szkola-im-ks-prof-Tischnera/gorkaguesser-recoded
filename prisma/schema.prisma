@@ -50,6 +50,7 @@ model User {
   equippedFontId   Int?
   lastActiveAt     DateTime?
   bannerUnlocked   Boolean         @default(false)
+  bannerBlurBg     Boolean         @default(false)
   totalPlaytimeMs  BigInt          @default(0)
   sessions       GameSession[]
   inventory      UserInventory[]

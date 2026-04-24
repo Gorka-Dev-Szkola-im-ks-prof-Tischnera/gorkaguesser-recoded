@@ -146,7 +146,14 @@ export default function PublicProfilePage() {
       <div className="relative mb-14">
         <div className="relative h-40 rounded-2xl overflow-hidden">
           {profile.bannerUrl ? (
-            <Image src={profile.bannerUrl} alt="" fill className="object-cover" unoptimized />
+            <>
+              {profile.bannerBlurBg && (
+                <img src={profile.bannerUrl} alt="" aria-hidden
+                  className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl brightness-50 saturate-150" />
+              )}
+              <Image src={profile.bannerUrl} alt="" fill
+                className={profile.bannerBlurBg ? 'object-contain' : 'object-cover'} unoptimized />
+            </>
           ) : (
             <div className="absolute inset-0" style={{ background: theme.bannerGradient }} />
           )}

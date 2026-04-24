@@ -34,13 +34,34 @@ export async function POST(request: Request) {
     }
 
     const bytes = await file.arrayBuffer()
-    const buffer = Buffer.from(bytes)
+    let buffer = Buffer.from(bytes)
 
-    // Validate actual image bytes — sharp throws if the file is not a real image
+    // Validate actual image bytes
     try {
       await sharp(buffer).metadata()
     } catch {
       return NextResponse.json({ error: 'Nieprawidłowy plik obrazu' }, { status: 400 })
+    }
+
+    // Server-side crop for animated GIFs (canvas cannot preserve animation)
+    if (file.type === 'image/gif') {
+      const cropXStr = formData.get('cropX') as string | null
+      const cropYStr = formData.get('cropY') as string | null
+      const cropWStr = formData.get('cropW') as string | null
+      const cropHStr = formData.get('cropH') as string | null
+      if (cropXStr && cropYStr && cropWStr && cropHStr) {
+        const cropX = Math.round(parseFloat(cropXStr))
+        const cropY = Math.round(parseFloat(cropYStr))
+        const cropW = Math.round(parseFloat(cropWStr))
+        const cropH = Math.round(parseFloat(cropHStr))
+        if (cropW > 0 && cropH > 0) {
+          buffer = await sharp(buffer, { animated: true })
+            .extract({ left: cropX, top: cropY, width: cropW, height: cropH })
+            .resize(256, 256, { fit: 'fill' })
+            .gif()
+            .toBuffer()
+        }
+      }
     }
 
     const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
