@@ -47,6 +47,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pl" className={`${inter.variable} dark h-full antialiased`}>
       <head>
+        {/* Initialize NPA before AdSense loads so first-time/rejected users never get personalized ads */}
+        <script dangerouslySetInnerHTML={{ __html: `(function(){var c=localStorage.getItem('gdpr_consent');if(c!=='accepted'){window.adsbygoogle=window.adsbygoogle||[];window.adsbygoogle.requestNonPersonalizedAds=1;}})();` }} />
         <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1822577494437935" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
