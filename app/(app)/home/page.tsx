@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { MapPin, Swords, Trophy, ShoppingBag, Gift, Settings, ArrowRight, Plus, Sparkles } from 'lucide-react'
+import { MapPin, Swords, Trophy, ShoppingBag, Gift, Settings, ArrowRight, Plus } from 'lucide-react'
 import { xpProgress } from '@/lib/levelUtils'
 import Footer from '@/components/Footer'
 import HomeHero from '@/components/HomeHero'
@@ -105,13 +105,13 @@ export default async function HomePage() {
                 <div>
                   <div className={`flex items-center gap-1 font-bold text-lg leading-none ${color}`}>
                     {value}
-                    {href && <Sparkles className="h-3 w-3 opacity-60" />}
+                    {href && <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 text-base font-bold leading-none">+</span>}
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">{label}</p>
                 </div>
               </>
             )
-            const cls = `flex items-center gap-3 bg-slate-900 rounded-xl px-4 py-3 shrink-0 border border-slate-800/60${href ? ' hover:border-slate-700 hover:bg-slate-800/80 transition-colors cursor-pointer' : ''}`
+            const cls = `flex items-center gap-3 bg-slate-900 rounded-xl px-4 py-3 shrink-0 border border-slate-800/60${href ? ' group hover:border-slate-700 hover:bg-slate-800/80 transition-colors cursor-pointer' : ''}`
             return href ? (
               <Link key={label} href={href} className={cls} title="Zdobywaj więcej">{inner}</Link>
             ) : (

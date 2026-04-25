@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
-import { applyNpa, removeNpa } from '@/components/CookieConsent'
+import { applyNpa, removeNpa, grantConsent, denyConsent } from '@/components/CookieConsent'
 
 type Consent = 'accepted' | 'rejected'
 
@@ -18,6 +18,7 @@ export default function PrivacyPage() {
 
   function handleAccept() {
     localStorage.setItem('gdpr_consent', 'accepted')
+    grantConsent()
     removeNpa()
     setConsent('accepted')
     setSaved(true)
@@ -26,6 +27,7 @@ export default function PrivacyPage() {
 
   function handleReject() {
     localStorage.setItem('gdpr_consent', 'rejected')
+    denyConsent()
     applyNpa()
     setConsent('rejected')
     setSaved(true)

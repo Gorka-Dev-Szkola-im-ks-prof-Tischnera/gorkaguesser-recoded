@@ -47,8 +47,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pl" className={`${inter.variable} dark h-full antialiased`}>
       <head>
-        {/* Initialize NPA before AdSense loads so first-time/rejected users never get personalized ads */}
-        <script dangerouslySetInnerHTML={{ __html: `(function(){var c=localStorage.getItem('gdpr_consent');if(c!=='accepted'){window.adsbygoogle=window.adsbygoogle||[];window.adsbygoogle.requestNonPersonalizedAds=1;}})();` }} />
+        {/*
+          Google Consent Mode v2 — runs synchronously before AdSense so every
+          ad request is stamped with the correct consent state from the start.
+
+          Order of operations:
+          1. Define window.dataLayer + gtag()
+          2. Default all consent signals to 'denied' for all visitors
+          3. If returning visitor already accepted → immediately update to 'granted'
+             (so AdSense serves personalised ads without waiting for React to mount)
+          4. If not accepted → set requestNonPersonalizedAds as an NPA fallback
+          5. AdSense loads — already aware of the correct consent state
+        */}
+        <script dangerouslySetInnerHTML={{ __html: `window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments);}gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',wait_for_update:500});(function(){var c=localStorage.getItem('gdpr_consent');if(c==='accepted'){gtag('consent','update',{ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',analytics_storage:'granted'});}else{window.adsbygoogle=window.adsbygoogle||[];window.adsbygoogle.requestNonPersonalizedAds=1;}})();` }} />
         <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1822577494437935" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
