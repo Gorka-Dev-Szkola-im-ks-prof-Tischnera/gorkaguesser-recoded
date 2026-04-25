@@ -92,13 +92,13 @@ export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmi
           <Link href="/earn" className="group hidden sm:flex items-center gap-1.5 bg-slate-800/80 hover:bg-slate-800 rounded-lg px-2.5 py-1.5 transition-colors">
             <Image src="/icons/Coins_money.png" alt="coins" width={16} height={16} className="w-4 h-4 object-contain" />
             <span className="text-sm font-semibold text-amber-400 tabular-nums">{coins.toLocaleString()}</span>
-            <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 text-xs font-bold text-amber-400 leading-none">+</span>
+            <span className="max-w-0 overflow-hidden opacity-0 group-hover:max-w-[1rem] group-hover:opacity-100 transition-all duration-150 text-xs font-bold text-amber-400 leading-none">+</span>
           </Link>
           {/* Gems */}
           <Link href="/earn" className="group hidden sm:flex items-center gap-1.5 bg-slate-800/80 hover:bg-slate-800 rounded-lg px-2.5 py-1.5 transition-colors">
             <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain" />
             <span className="text-sm font-semibold text-cyan-400 tabular-nums">{gems}</span>
-            <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 text-xs font-bold text-cyan-400 leading-none">+</span>
+            <span className="max-w-0 overflow-hidden opacity-0 group-hover:max-w-[1rem] group-hover:opacity-100 transition-all duration-150 text-xs font-bold text-cyan-400 leading-none">+</span>
           </Link>
           {/* Level */}
           <div className="hidden sm:flex items-center bg-indigo-500/20 border border-indigo-500/30 rounded-lg px-2.5 py-1.5">

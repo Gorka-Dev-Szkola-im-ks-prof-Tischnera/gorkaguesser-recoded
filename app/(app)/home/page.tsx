@@ -105,7 +105,7 @@ export default async function HomePage() {
                 <div>
                   <div className={`flex items-center gap-1 font-bold text-lg leading-none ${color}`}>
                     {value}
-                    {href && <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 text-base font-bold leading-none">+</span>}
+                    {href && <span className="max-w-0 overflow-hidden opacity-0 group-hover:max-w-[1rem] group-hover:opacity-100 transition-all duration-150 text-base font-bold leading-none">+</span>}
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">{label}</p>
                 </div>
