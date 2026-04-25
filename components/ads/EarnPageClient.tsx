@@ -1,0 +1,282 @@
+'use client'
+
+import { useEffect, useState, useCallback } from 'react'
+import Image from 'next/image'
+import { ArrowLeft, CheckCircle } from 'lucide-react'
+import { toast } from 'sonner'
+import RewardedAdModal from './RewardedAdModal'
+
+interface TierStatus {
+  tiersClaimed: number
+  lastClaimedAt: string | null
+  cooldownEndsAt: string | null
+  nextTier: number | null
+}
+
+interface AdStatus {
+  coins: TierStatus
+  gems: TierStatus
+  multiplier: { usedToday: number }
+}
+
+const COIN_REWARDS = [50, 100, 200]
+const GEM_REWARDS = [10, 10, 20]
+const REWARDED_SLOT_ID = 'REWARDED_SLOT_ID'
+
+function useCooldownTimer(cooldownEndsAt: string | null) {
+  const [remaining, setRemaining] = useState<number>(0)
+
+  useEffect(() => {
+    if (!cooldownEndsAt) { setRemaining(0); return }
+    const tick = () => setRemaining(Math.max(0, new Date(cooldownEndsAt).getTime() - Date.now()))
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [cooldownEndsAt])
+
+  return remaining
+}
+
+function formatMmSs(ms: number) {
+  const totalSec = Math.ceil(ms / 1000)
+  const m = Math.floor(totalSec / 60)
+  const s = totalSec % 60
+  return `${m}:${String(s).padStart(2, '0')}`
+}
+
+interface TierCardProps {
+  type: 'coins' | 'gems'
+  tier: 1 | 2 | 3
+  reward: number
+  state: 'available' | 'cooldown' | 'claimed' | 'locked'
+  cooldownEndsAt: string | null
+  onClaim: () => void
+}
+
+function TierCard({ type, tier, reward, state, cooldownEndsAt, onClaim }: TierCardProps) {
+  const remaining = useCooldownTimer(state === 'cooldown' ? cooldownEndsAt : null)
+  const TOTAL_COOLDOWN_MS = 10 * 60 * 1000
+  const progress = state === 'cooldown' ? 1 - remaining / TOTAL_COOLDOWN_MS : 0
+
+  const iconSrc = type === 'coins' ? '/icons/Coins_money.png' : '/icons/Diamond_Gems.png'
+  const valueColor = type === 'coins' ? 'text-amber-400' : 'text-cyan-400'
+  const ringColor = tier === 3 ? 'ring-2 ring-amber-500/30' : ''
+  const tierPadding = tier === 1 ? 'p-4' : tier === 2 ? 'p-5' : 'p-6'
+
+  // SVG cooldown ring params
+  const RADIUS = 18
+  const CIRC = 2 * Math.PI * RADIUS
+  const dash = CIRC * progress
+  const gap = CIRC - dash
+
+  return (
+    <div
+      className={`relative flex flex-col items-center gap-3 rounded-2xl border bg-slate-900 transition-all ${tierPadding} ${ringColor} ${
+        state === 'available' ? 'border-slate-700/60 hover:border-indigo-500/40' :
+        state === 'claimed' ? 'border-slate-800 opacity-60' :
+        'border-slate-800/60'
+      }`}
+    >
+      {/* Tier badge */}
+      <span className="absolute top-2 right-2 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+        {tier}/3
+      </span>
+
+      {/* Icon + reward */}
+      <div className="flex flex-col items-center gap-1">
+        {state === 'cooldown' ? (
+          <div className="relative w-10 h-10">
+            <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 40 40">
+              <circle cx="20" cy="20" r={RADIUS} fill="none" stroke="rgb(30 41 59)" strokeWidth="3" />
+              <circle
+                cx="20" cy="20" r={RADIUS} fill="none"
+                stroke="rgb(99 102 241)"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray={`${dash} ${gap}`}
+                className="transition-all duration-1000"
+              />
+            </svg>
+            <Image src={iconSrc} alt={type} width={24} height={24} className="absolute inset-0 m-auto w-5 h-5 object-contain" />
+          </div>
+        ) : (
+          <Image src={iconSrc} alt={type} width={32} height={32} className="w-8 h-8 object-contain" />
+        )}
+        <p className={`font-black text-xl ${state === 'claimed' ? 'text-slate-500' : valueColor}`}>
+          +{reward}
+        </p>
+        <p className="text-[11px] text-slate-500">{type === 'coins' ? 'monet' : 'gemów'}</p>
+      </div>
+
+      {/* State UI */}
+      {state === 'available' && (
+        <button
+          onClick={onClaim}
+          className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-sm font-semibold transition-colors"
+        >
+          ▶ Obejrzyj reklamę
+        </button>
+      )}
+      {state === 'cooldown' && (
+        <div className="w-full text-center">
+          <p className="text-xs text-slate-500">Następna dostępna za</p>
+          <p className="text-sm font-mono font-bold text-slate-300 tabular-nums">
+            {formatMmSs(remaining)}
+          </p>
+        </div>
+      )}
+      {state === 'claimed' && (
+        <div className="flex items-center gap-1.5 text-emerald-400 text-sm font-semibold">
+          <CheckCircle className="h-4 w-4" />
+          Odebrano
+        </div>
+      )}
+      {state === 'locked' && (
+        <p className="text-xs text-slate-600 text-center">Odblokuj poprzednią nagrodę</p>
+      )}
+    </div>
+  )
+}
+
+export default function EarnPageClient() {
+  const [status, setStatus] = useState<AdStatus | null>(null)
+  const [activeModal, setActiveModal] = useState<{ type: 'coins' | 'gems'; tier: number } | null>(null)
+
+  const fetchStatus = useCallback(async () => {
+    try {
+      const res = await fetch('/api/ads/status')
+      if (res.ok) setStatus(await res.json())
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchStatus()
+    const id = setInterval(fetchStatus, 30_000)
+    return () => clearInterval(id)
+  }, [fetchStatus])
+
+  async function handleReward() {
+    if (!activeModal) return
+    const { type, tier } = activeModal
+    setActiveModal(null)
+    try {
+      const res = await fetch('/api/ads/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, tier }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        if (data.error === 'COOLDOWN_ACTIVE') toast.error('Jeszcze nie czas! Poczekaj chwilę.')
+        else if (data.error === 'DAILY_CAP_REACHED') toast.error('Osiągnięto dzienny limit.')
+        else toast.error('Spróbuj ponownie.')
+        return
+      }
+      const amount = type === 'coins' ? data.coinsAwarded : data.gemsAwarded
+      const label = type === 'coins' ? 'monet' : 'gemów'
+      toast.success(`+${amount} ${label} odebrano!`)
+      fetchStatus()
+    } catch {
+      toast.error('Błąd połączenia.')
+    }
+  }
+
+  function getTierState(typeStatus: TierStatus, tier: number): 'available' | 'cooldown' | 'claimed' | 'locked' {
+    if (typeStatus.tiersClaimed >= tier) return 'claimed'
+    if (tier > typeStatus.tiersClaimed + 1) return 'locked'
+    if (typeStatus.tiersClaimed === tier - 1) {
+      if (!typeStatus.cooldownEndsAt) return 'available'
+      return new Date(typeStatus.cooldownEndsAt) > new Date() ? 'cooldown' : 'available'
+    }
+    return 'locked'
+  }
+
+  return (
+    <>
+      {activeModal && (
+        <RewardedAdModal
+          adSlotId={REWARDED_SLOT_ID}
+          rewardLabel={
+            activeModal.type === 'coins'
+              ? `+${COIN_REWARDS[activeModal.tier - 1]} monet`
+              : `+${GEM_REWARDS[activeModal.tier - 1]} gemów`
+          }
+          onReward={handleReward}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      <div className="min-h-screen bg-slate-950 text-slate-200">
+        <div className="max-w-2xl mx-auto px-4 py-10 space-y-10">
+
+          {/* Header */}
+          <div>
+            <button
+              onClick={() => window.history.back()}
+              className="inline-flex items-center gap-2 text-slate-500 hover:text-slate-300 text-sm transition-colors mb-6"
+            >
+              <ArrowLeft className="h-4 w-4" /> Powrót
+            </button>
+            <h1 className="text-3xl font-extrabold text-slate-50">Zdobywaj walutę</h1>
+            <p className="text-slate-500 text-sm mt-1">Obejrzyj reklamy, aby odebrać monety i gemy. Limit: 3 reklamy dziennie na walutę.</p>
+          </div>
+
+          {/* Coins section */}
+          <section className="space-y-4">
+            <div className="flex items-center gap-2.5">
+              <Image src="/icons/Coins_money.png" alt="coins" width={24} height={24} className="w-6 h-6 object-contain" />
+              <h2 className="text-lg font-bold text-slate-100">Monety</h2>
+              {status && (
+                <span className="ml-auto text-xs text-slate-600">{status.coins.tiersClaimed}/3 dzisiaj</span>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              {([1, 2, 3] as const).map((tier) => (
+                <TierCard
+                  key={tier}
+                  type="coins"
+                  tier={tier}
+                  reward={COIN_REWARDS[tier - 1]}
+                  state={status ? getTierState(status.coins, tier) : 'locked'}
+                  cooldownEndsAt={status?.coins.cooldownEndsAt ?? null}
+                  onClaim={() => setActiveModal({ type: 'coins', tier })}
+                />
+              ))}
+            </div>
+          </section>
+
+          {/* Gems section */}
+          <section className="space-y-4">
+            <div className="flex items-center gap-2.5">
+              <Image src="/icons/Diamond_Gems.png" alt="gems" width={24} height={24} className="w-6 h-6 object-contain" />
+              <h2 className="text-lg font-bold text-slate-100">Gemy</h2>
+              {status && (
+                <span className="ml-auto text-xs text-slate-600">{status.gems.tiersClaimed}/3 dzisiaj</span>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              {([1, 2, 3] as const).map((tier) => (
+                <TierCard
+                  key={tier}
+                  type="gems"
+                  tier={tier}
+                  reward={GEM_REWARDS[tier - 1]}
+                  state={status ? getTierState(status.gems, tier) : 'locked'}
+                  cooldownEndsAt={status?.gems.cooldownEndsAt ?? null}
+                  onClaim={() => setActiveModal({ type: 'gems', tier })}
+                />
+              ))}
+            </div>
+          </section>
+
+          {/* Note */}
+          <p className="text-xs text-slate-700 text-center pb-4">
+            Nagrody resetują się codziennie o północy (UTC). Między reklamami obowiązuje 10-minutowa przerwa.
+          </p>
+        </div>
+      </div>
+    </>
+  )
+}

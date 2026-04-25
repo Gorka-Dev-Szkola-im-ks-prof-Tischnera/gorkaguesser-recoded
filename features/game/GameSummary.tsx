@@ -1,6 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Trophy, RotateCcw } from 'lucide-react'
@@ -9,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { scoreColor } from '@/lib/scoreUtils'
 import { MAX_ROUND_SCORE } from '@/lib/constants'
 import type { RoundResult } from './useGameStore'
+import RewardMultiplierButton from '@/components/ads/RewardMultiplierButton'
 
 interface Props {
   totalScore: number
@@ -18,12 +20,23 @@ interface Props {
   xpEarned: number
   levelsGained: number
   rounds: RoundResult[]
+  sessionId: number | null
   onPlayAgain: () => void
 }
 
-export default function GameSummary({ totalScore, totalRounds, coinsEarned, gemsEarned, xpEarned, levelsGained, rounds, onPlayAgain }: Props) {
+export default function GameSummary({ totalScore, totalRounds, coinsEarned, gemsEarned, xpEarned, levelsGained, rounds, sessionId, onPlayAgain }: Props) {
   const maxScore = totalRounds * MAX_ROUND_SCORE
   const pct = Math.round((totalScore / maxScore) * 100)
+  const [multiplierUsedToday, setMultiplierUsedToday] = useState(3)
+  const [bonusCoins, setBonusCoins] = useState(0)
+  const [bonusGems, setBonusGems] = useState(0)
+
+  useEffect(() => {
+    fetch('/api/ads/status')
+      .then((r) => r.json())
+      .then((d) => setMultiplierUsedToday(d?.multiplier?.usedToday ?? 3))
+      .catch(() => {})
+  }, [])
 
   async function handleShare() {
     const text = `Zdobyłem ${totalScore}/${maxScore} punktów w GórkaGuesser! 🏫`
@@ -64,20 +77,22 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
         <div className="grid grid-cols-3 gap-3">
           <Card className="border-slate-800 bg-slate-900">
             <CardContent className="p-4 text-center">
-              <p className="text-amber-400 text-2xl font-bold">+{coinsEarned}</p>
+              <p className="text-amber-400 text-2xl font-bold">+{coinsEarned + bonusCoins}</p>
               <div className="flex items-center justify-center gap-1 text-slate-400 text-sm">
                 <Image src="/icons/Coins_money.png" alt="coins" width={16} height={16} className="w-4 h-4 object-contain" />
                 <span>Monety</span>
               </div>
+              {bonusCoins > 0 && <p className="text-xs text-amber-600 mt-0.5">+{bonusCoins} bonus ×1.5</p>}
             </CardContent>
           </Card>
           <Card className="border-slate-800 bg-slate-900">
             <CardContent className="p-4 text-center">
-              <p className="text-cyan-400 text-2xl font-bold">+{gemsEarned}</p>
+              <p className="text-cyan-400 text-2xl font-bold">+{gemsEarned + bonusGems}</p>
               <div className="flex items-center justify-center gap-1 text-slate-400 text-sm">
                 <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain" />
                 <span>Gemy</span>
               </div>
+              {bonusGems > 0 && <p className="text-xs text-cyan-600 mt-0.5">+{bonusGems} bonus ×1.5</p>}
             </CardContent>
           </Card>
           <Card className="border-slate-800 bg-slate-900">
@@ -90,6 +105,18 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
             </CardContent>
           </Card>
         </div>
+
+        {/* Reward multiplier offer */}
+        {sessionId !== null && bonusCoins === 0 && bonusGems === 0 && (
+          <RewardMultiplierButton
+            baseCoins={coinsEarned}
+            baseGems={gemsEarned}
+            gameId={String(sessionId)}
+            gameType="solo"
+            multiplierUsedToday={multiplierUsedToday}
+            onMultiplied={(bc, bg) => { setBonusCoins(bc); setBonusGems(bg) }}
+          />
+        )}
 
         {/* Round breakdown */}
         <Card className="border-slate-800 bg-slate-900">

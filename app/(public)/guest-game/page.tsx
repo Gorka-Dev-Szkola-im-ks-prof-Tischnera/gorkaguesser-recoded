@@ -40,6 +40,7 @@ export default function GuestGamePage() {
           xpEarned={0}
           levelsGained={0}
           rounds={store.rounds}
+          sessionId={null}
           onPlayAgain={() => { store.reset(); store.startGame() }}
         />
         <div className="fixed bottom-0 left-0 right-0 p-4 flex flex-col gap-2 max-w-sm mx-auto">

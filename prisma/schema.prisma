@@ -69,6 +69,7 @@ model User {
   wishlist               WishlistItem[]
   dailyFreeClaims        DailyFreeClaim[]
   quests                 UserQuest[]
+  adRewards              AdReward[]
 }
 
 model Panorama {
@@ -372,6 +373,19 @@ model ContactMessage {
   body      String
   isAdmin   Boolean       @default(false)
   createdAt DateTime      @default(now())
+}
+
+model AdReward {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   // "coins" | "gems" | "multiplier"
+  tier      Int      // 1, 2, 3
+  gameRef   String?  // for multiplier: unique game session ID
+  awardedAt DateTime @default(now())
+
+  @@index([userId, type, awardedAt])
+  @@unique([userId, type, gameRef])
 }
 
 model Room {

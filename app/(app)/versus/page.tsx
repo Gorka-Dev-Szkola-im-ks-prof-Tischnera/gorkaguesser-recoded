@@ -15,11 +15,15 @@ import {
   LogOut, MoreVertical, Target, Heart, Trophy,
   Star, ShieldAlert, UserX, Gift, Settings, Play, UserPlus,
   Grid2x2, Contrast, CloudFog, Crop, ZoomIn, FlipHorizontal, SunMoon,
+  PlayCircle, CheckCircle,
 } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { UserAvatar } from '@/components/UserAvatar'
 import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
+import AdBanner from '@/components/ads/AdBanner'
+import RewardedAdModal from '@/components/ads/RewardedAdModal'
+import RewardMultiplierButton from '@/components/ads/RewardMultiplierButton'
 
 const MODIFIER_ICONS: Record<string, React.ReactNode> = {
   Grid2x2:        <Grid2x2 className="h-3.5 w-3.5" />,
@@ -702,7 +706,9 @@ interface CreateRoomModalProps {
 
 function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', title = 'Stwórz pokój' }: CreateRoomModalProps) {
   const [name, setName] = useState('')
-  const [maxPlayers, setMaxPlayers] = useState(4)
+  const [maxPlayers, setMaxPlayers] = useState(3)
+  const [slotUnlocked, setSlotUnlocked] = useState(false)
+  const [showSlotAdModal, setShowSlotAdModal] = useState(false)
   const [isPrivate, setIsPrivate] = useState(false)
   const [gamemode, setGamemode] = useState<keyof typeof GAMEMODE_META>('standard')
   const [restriction, setRestriction] = useState<keyof typeof RESTRICTION_META>('none')
@@ -747,11 +753,35 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
           <SettingSlider
             label="Gracze"
             min={2}
-            max={16}
+            max={slotUnlocked ? 10 : 3}
             value={maxPlayers}
             onChange={setMaxPlayers}
             format={(v) => `${v} graczy`}
           />
+          {!slotUnlocked ? (
+            <button
+              type="button"
+              onClick={() => setShowSlotAdModal(true)}
+              className="w-full flex items-center gap-2.5 p-3 rounded-xl transition-colors text-sm"
+              style={{ background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.25)', color: '#fbbf24' }}
+            >
+              <PlayCircle className="h-4 w-4 shrink-0" />
+              <span className="font-medium">Odblokuj do 10 graczy — obejrzyj reklamę</span>
+            </button>
+          ) : (
+            <p className="flex items-center gap-1.5 text-xs text-emerald-400">
+              <CheckCircle className="h-3.5 w-3.5" />
+              Odblokowane dla tej sesji
+            </p>
+          )}
+          {showSlotAdModal && (
+            <RewardedAdModal
+              adSlotId="REWARDED_SLOT_ID"
+              rewardLabel="Odblokowanie pokoju (do 10 graczy)"
+              onReward={() => { setSlotUnlocked(true); setMaxPlayers(Math.max(maxPlayers, 4)); setShowSlotAdModal(false) }}
+              onClose={() => setShowSlotAdModal(false)}
+            />
+          )}
 
           {/* Rounds slider */}
           <SettingSlider
@@ -1138,14 +1168,25 @@ function LobbyCountdown({ endsAt }: { endsAt: number }) {
 
 // ── Post-game Podium ──────────────────────────────────────────────────────────
 
-function GamePodium({ results, onPlayAgain, onLeave, username }: {
+function GamePodium({ results, onPlayAgain, onLeave, username, gameId }: {
   results: PodiumEntry[]
   onPlayAgain: () => void
   onLeave: () => void
   username: string
+  gameId: string
 }) {
   const sorted = [...results].sort((a, b) => b.totalScore - a.totalScore)
   const [visible, setVisible] = useState(0)
+  const [multiplierUsedToday, setMultiplierUsedToday] = useState(3)
+  const [bonusCoins, setBonusCoins] = useState(0)
+  const [bonusGems, setBonusGems] = useState(0)
+
+  useEffect(() => {
+    fetch('/api/ads/status')
+      .then((r) => r.json())
+      .then((d) => setMultiplierUsedToday(d?.multiplier?.usedToday ?? 3))
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     const timers = [
@@ -1233,12 +1274,14 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: {
           <div className="grid grid-cols-3 gap-0 divide-x divide-indigo-900/40">
             <div className="flex flex-col items-center py-3 px-2">
               <Image src="/icons/Coins_money.png" alt="coins" width={16} height={16} className="w-4 h-4 object-contain mb-1" />
-              <span className="text-lg font-black text-amber-300">+{myEntry.coinsEarned}</span>
+              <span className="text-lg font-black text-amber-300">+{myEntry.coinsEarned + bonusCoins}</span>
+              {bonusCoins > 0 && <span className="text-[9px] text-amber-600">+{bonusCoins} ×1.5</span>}
               <span className="text-[10px] text-slate-500">monety</span>
             </div>
             <div className="flex flex-col items-center py-3 px-2" style={{ borderLeft: '1px solid rgba(99,102,241,0.15)' }}>
               <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain mb-1" />
-              <span className="text-lg font-black text-cyan-300">+{myEntry.gemsEarned}</span>
+              <span className="text-lg font-black text-cyan-300">+{myEntry.gemsEarned + bonusGems}</span>
+              {bonusGems > 0 && <span className="text-[9px] text-cyan-600">+{bonusGems} ×1.5</span>}
               <span className="text-[10px] text-slate-500">gemy</span>
             </div>
             <div className="flex flex-col items-center py-3 px-2" style={{ borderLeft: '1px solid rgba(99,102,241,0.15)' }}>
@@ -1252,6 +1295,20 @@ function GamePodium({ results, onPlayAgain, onLeave, username }: {
               <span className="text-[10px] text-indigo-400 font-medium">✨ Bonus za grę wieloosobową: ×{xpMultiplier.toFixed(1)} XP</span>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Reward multiplier offer — in-flow, above action buttons */}
+      {myEntry && bonusCoins === 0 && bonusGems === 0 && (
+        <div className="w-full max-w-sm">
+          <RewardMultiplierButton
+            baseCoins={myEntry.coinsEarned}
+            baseGems={myEntry.gemsEarned}
+            gameId={gameId}
+            gameType="versus"
+            multiplierUsedToday={multiplierUsedToday}
+            onMultiplied={(bc, bg) => { setBonusCoins(bc); setBonusGems(bg) }}
+          />
         </div>
       )}
 
@@ -2008,6 +2065,12 @@ export default function VersusPage() {
                 </div>
               )}
 
+              {/* In-flow ad banner — above player grid */}
+              <div className="flex flex-col items-center gap-1">
+                <span className="text-[10px] text-slate-700 uppercase tracking-widest self-start">Reklama</span>
+                <AdBanner slot="LOBBY_BANNER_SLOT" format="horizontal" className="w-full" />
+              </div>
+
               {/* Section header */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -2320,6 +2383,7 @@ export default function VersusPage() {
     <GamePodium
       results={finalResults}
       username={username}
+      gameId={roomCode}
       onPlayAgain={() => { setPhase('lobby'); setFinalResults([]) }}
       onLeave={leaveRoom}
     />
