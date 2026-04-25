@@ -13,6 +13,7 @@ export type ModifierKey =
   | 'zoomed_in'
   | 'mirror'
   | 'inverted'
+  | 'tighter_guess'
 
 export interface ModifierConfig {
   label: string
@@ -31,8 +32,9 @@ export const MODIFIERS: Record<ModifierKey, ModifierConfig> = {
   fog_of_war:   { label: 'Mgła Wojny',  category: 'visual',  xpBoost: 0.20, coinsBoost: 0.20, gemsBoost: 0, coinCost: 0, icon: 'CloudFog',       description: 'Tylko środek jest widoczny' },
   cropped_view: { label: 'Kadr',        category: 'spatial', xpBoost: 0.15, coinsBoost: 0.15, gemsBoost: 0, coinCost: 0, icon: 'Crop',           description: 'Widoczny tylko wycinek panoramy' },
   zoomed_in:    { label: 'Zoom',        category: 'spatial', xpBoost: 0.15, coinsBoost: 0.15, gemsBoost: 0, coinCost: 0, icon: 'ZoomIn',         description: 'Mocno przybliżony widok' },
-  mirror:       { label: 'Lustro',      category: 'spatial', xpBoost: 0.20, coinsBoost: 0.20, gemsBoost: 0, coinCost: 0, icon: 'FlipHorizontal', description: 'Panorama odbita poziomo' },
-  inverted:     { label: 'Inwersja',    category: 'visual',  xpBoost: 0.25, coinsBoost: 0.25, gemsBoost: 0, coinCost: 0, icon: 'SunMoon',        description: 'Odwrócone kolory' },
+  mirror:        { label: 'Lustro',        category: 'spatial', xpBoost: 0.20, coinsBoost: 0.20, gemsBoost: 0, coinCost: 0, icon: 'FlipHorizontal', description: 'Panorama odbita poziomo' },
+  inverted:      { label: 'Inwersja',      category: 'visual',  xpBoost: 0.25, coinsBoost: 0.25, gemsBoost: 0, coinCost: 0, icon: 'SunMoon',        description: 'Odwrócone kolory' },
+  tighter_guess: { label: 'Precyzja',      category: 'spatial', xpBoost: 0.20, coinsBoost: 0.20, gemsBoost: 0, coinCost: 0, icon: 'Crosshair',      description: 'Strefa 500 pkt zwężona do 15 px' },
 }
 
 export type RestrictionKey = 'none' | 'no_zoom' | 'no_move' | 'no_move_no_zoom'
