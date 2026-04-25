@@ -1017,14 +1017,14 @@ function LeaveConfirmModal({ onLeave, onStay, message }: { onLeave: () => void; 
 
 // ── Chat Panel ────────────────────────────────────────────────────────────────
 
-function ChatPanel({ messages, onSend, username, onClose }: { messages: ChatMsg[]; onSend: (text: string) => void; username: string; onClose?: () => void }) {
+function ChatPanel({ messages, onSend, username, onClose, canChat = true }: { messages: ChatMsg[]; onSend: (text: string) => void; username: string; onClose?: () => void; canChat?: boolean }) {
   const [input, setInput] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
 
   function send() {
-    if (!input.trim()) return
+    if (!input.trim() || !canChat) return
     onSend(input.trim())
     setInput('')
   }
@@ -1076,25 +1076,31 @@ function ChatPanel({ messages, onSend, username, onClose }: { messages: ChatMsg[
         ))}
         <div ref={endRef} />
       </div>
-      <div className="px-3 py-2.5 flex gap-2 shrink-0" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-        {onClose && (
-          <button onClick={onClose} className="sm:hidden p-2.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}>
-            <X className="h-4 w-4" />
+      {canChat ? (
+        <div className="px-3 py-2.5 flex gap-2 shrink-0" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+          {onClose && (
+            <button onClick={onClose} className="sm:hidden p-2.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}>
+              <X className="h-4 w-4" />
+            </button>
+          )}
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && send()}
+            placeholder="Napisz…"
+            maxLength={200}
+            className="flex-1 rounded-xl px-3 py-2 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none"
+            style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}
+          />
+          <button onClick={send} className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center">
+            <Send className="h-3.5 w-3.5" />
           </button>
-        )}
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && send()}
-          placeholder="Napisz…"
-          maxLength={200}
-          className="flex-1 rounded-xl px-3 py-2 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none"
-          style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}
-        />
-        <button onClick={send} className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center">
-          <Send className="h-3.5 w-3.5" />
-        </button>
-      </div>
+        </div>
+      ) : (
+        <div className="px-3 py-3 text-xs text-slate-600 text-center shrink-0" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+          Goście nie mogą pisać na czacie
+        </div>
+      )}
     </div>
   )
 }
@@ -1357,7 +1363,8 @@ export default function VersusPage() {
   const [settingsSuggestion, setSettingsSuggestion] = useState<{ fromUsername: string; settings: Partial<Pick<RoomSettings, 'gamemode' | 'rounds' | 'timePerRound' | 'modifiers'>> } | null>(null)
   const roomCodeInputRef = useRef<HTMLInputElement>(null)
 
-  const username = session?.user?.name ?? 'Gracz'
+  const guestParam = searchParams.get('guest')
+  const username = session?.user?.name ?? guestParam ?? 'Gracz'
   const isAdmin = session?.user?.isAdmin
   const isModerator = session?.user?.isModerator
   const myEntry = room?.players.find((p) => p.username === username)
@@ -1570,7 +1577,7 @@ export default function VersusPage() {
   }
 
   function copyCode() {
-    navigator.clipboard.writeText(roomCode)
+    navigator.clipboard.writeText(`${window.location.origin}/versus/${roomCode}`)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
@@ -2286,6 +2293,7 @@ export default function VersusPage() {
                   messages={chat.filter((m) => !localMutes.has(m.username))}
                   onSend={sendChat}
                   username={username}
+                  canChat={!/^guest#\d+$/.test(username)}
                 />
               </div>
             )}
@@ -2294,7 +2302,7 @@ export default function VersusPage() {
           {/* Mobile/tablet chat overlay */}
           {showChat && (
             <div className="lg:hidden fixed inset-0 z-40 flex flex-col" style={{ background: 'rgba(3,7,18,0.96)' }}>
-              <ChatPanel messages={chat.filter((m) => !localMutes.has(m.username))} onSend={sendChat} username={username} onClose={() => setShowChat(false)} />
+              <ChatPanel messages={chat.filter((m) => !localMutes.has(m.username))} onSend={sendChat} username={username} onClose={() => setShowChat(false)} canChat={!/^guest#\d+$/.test(username)} />
             </div>
           )}
         </div>
@@ -2678,6 +2686,7 @@ export default function VersusPage() {
             onSend={sendChat}
             username={username}
             onClose={() => setShowChat(false)}
+            canChat={!/^guest#\d+$/.test(username)}
           />
         </div>
       )}

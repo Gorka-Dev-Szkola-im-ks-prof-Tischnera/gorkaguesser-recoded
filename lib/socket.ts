@@ -457,6 +457,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       const player = room?.players.get(socket.id)
       if (!player) return
       if (room!.mutedUsernames.has(player.username)) return
+      if (/^guest#\d+$/.test(player.username)) return
 
       // Rate limit: max 3 messages per 3 seconds
       const now = Date.now()
