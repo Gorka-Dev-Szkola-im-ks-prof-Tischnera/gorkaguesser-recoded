@@ -4,6 +4,37 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 
 type Consent = 'accepted' | 'rejected'
+type GtagFn = (cmd: string, ...args: unknown[]) => void
+
+function callGtag(cmd: string, ...args: unknown[]) {
+  const w = window as typeof window & { gtag?: GtagFn; dataLayer?: unknown[] }
+  if (typeof w.gtag === 'function') {
+    w.gtag(cmd, ...args)
+  } else {
+    // dataLayer was initialised by the inline script in layout.tsx —
+    // push the command directly if gtag() isn't available yet
+    w.dataLayer = w.dataLayer ?? []
+    w.dataLayer.push([cmd, ...args])
+  }
+}
+
+export function grantConsent() {
+  callGtag('consent', 'update', {
+    ad_storage: 'granted',
+    ad_user_data: 'granted',
+    ad_personalization: 'granted',
+    analytics_storage: 'granted',
+  })
+}
+
+export function denyConsent() {
+  callGtag('consent', 'update', {
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+    analytics_storage: 'denied',
+  })
+}
 
 export function applyNpa() {
   type AdsArray = { requestNonPersonalizedAds?: number } & unknown[]
@@ -26,18 +57,22 @@ export default function CookieConsent() {
     if (!stored) {
       setVisible(true)
     } else if (stored === 'rejected') {
+      // Returning visitor who previously rejected — re-apply NPA in case
+      // adsbygoogle was re-initialised (e.g. SPA navigation)
       applyNpa()
     }
   }, [])
 
   function accept() {
     localStorage.setItem('gdpr_consent', 'accepted')
+    grantConsent()
     removeNpa()
     setVisible(false)
   }
 
   function reject() {
     localStorage.setItem('gdpr_consent', 'rejected')
+    denyConsent()
     applyNpa()
     setVisible(false)
   }
