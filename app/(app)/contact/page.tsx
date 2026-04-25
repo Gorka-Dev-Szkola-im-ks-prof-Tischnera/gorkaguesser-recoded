@@ -9,8 +9,8 @@ const CONTACT_CARDS = [
   {
     icon: MessageCircle,
     label: 'Discord',
-    value: 'discord.gg/gorkaguesser',
-    href: '#',
+    value: 'discord.gg/8ZwGyV73E8',
+    href: 'https://discord.gg/8ZwGyV73E8',
     iconBg: 'bg-indigo-500/20',
     iconColor: 'text-indigo-400',
   },

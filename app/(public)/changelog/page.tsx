@@ -4,6 +4,57 @@ import Footer from '@/components/Footer'
 
 const CHANGELOG_ENTRIES = [
   {
+    version: '1.2.0',
+    date: '25 kwietnia 2026',
+    status: 'release',
+    sections: [
+      {
+        title: 'Nowości',
+        icon: Sparkles,
+        color: 'text-violet-400',
+        items: [
+          'Przeprojektowanie HUD gry, ekranów wyników rundy i ekranu podsumowania',
+          'Nowy układ lobby Versus – 3 kolumny z awatarem, ramką i tytułem każdego gracza',
+          'Awatar, ramka i tytuł gracza widoczne w lobby Versus, HUD i wynikach rundy',
+          'Udostępnialne linki do lobby Versus – gracze bez konta mogą dołączyć jako goście',
+          'Zalogowani użytkownicy są automatycznie przekierowywani z linku zaproszenia do pokoju',
+          'Kadrowanie GIF-ów i modalne kadrowanie bannerów z rozmytym tłem dla profilu',
+          'Metatagi Open Graph z fioletowym kolorem motywu dla podglądu Discord',
+          'Synchronizacja startowego obrotu panoramy między wszystkimi graczami Versus',
+          'Skrót klawiszowy Space do zgadywania',
+        ]
+      },
+      {
+        title: 'Naprawione błędy',
+        icon: Bug,
+        color: 'text-rose-400',
+        items: [
+          'Nazwa gracza wyświetlała się jako "Gracz" przy dołączaniu przez link zaproszenia – przeprojektowano system pseudonimów gości',
+          'Wyświetlanie HP w Versus, live leaderboard, wyniki ostatniej rundy i desynchronizacja panoramy',
+          '6 błędów naraz: zdjęcia profilowe, wynik Na Żywo, modyfikatory na mobile, panning/zoom/wyświetlanie mapy',
+          'Mobilny UX: miniatura mapy, zwijanie podpowiedzi, desynchronizacja panoramy, pinezki wyników rund',
+          'Mobilne UI: pasek skali mapy, ustawienie stresu przy zgadywaniu',
+          'Zduplikowany identyfikator bannerBlurBg w interfejsie PublicProfile powodował błąd kompilacji',
+          'Problem z typem Buffer w bibliotece sharp (route awatara i bannera)',
+          'URL obrazka Open Graph był względny – naprawiono na bezwzględny, aby podgląd w Discord wyświetlał się poprawnie',
+          'Strona zaproszenia przeniesiona z grupy (public) do (app), aby naprawić konflikt routingu',
+        ]
+      },
+      {
+        title: 'Ulepszenia',
+        icon: Wrench,
+        color: 'text-emerald-400',
+        items: [
+          'Własna domena gorkaguesser.pl zastępuje adres Railway – gra jest teraz dostępna pod normalnym linkiem',
+          'gorkaguesser.pl/discord przekierowuje na serwer Discord',
+          'Ulepszona mapa wyników Versus – czytelniejsze pinezki i podsumowanie odległości',
+          'Optymalizacja zużycia zasobów serwera – dostosowanie do budżetu Railway $5/miesiąc',
+          'HUD z trybu Versus zastosowany również w trybie Solo i grze dla gości',
+        ]
+      },
+    ]
+  },
+  {
     version: '1.1.0',
     date: '21 kwietnia 2026',
     status: 'release',
@@ -81,7 +132,7 @@ const CHANGELOG_ENTRIES = [
           'Niektóre sekcje (sklep, karnet) są niedokończone i będą uzupełniane',
           'Postęp z okresu beta będzie zachowany po premierze',
           'Możesz zgłaszać błędy i sugestie w sekcji kontaktu',
-          'Dołącz do naszego Discorda: wkrótce',
+          'Dołącz do naszego Discorda: discord.gg/8ZwGyV73E8',
         ]
       },
       {

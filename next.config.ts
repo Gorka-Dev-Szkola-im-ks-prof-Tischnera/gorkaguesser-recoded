@@ -18,6 +18,15 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  async redirects() {
+    return [
+      {
+        source: '/discord',
+        destination: 'https://discord.gg/8ZwGyV73E8',
+        permanent: false,
+      },
+    ]
+  },
   async headers() {
     return [
       {

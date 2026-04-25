@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.2.0] — 2026-04-25
+
+### Added
+- Redesigned game HUD, round results overlay, and summary screen
+- Versus lobby redesigned with 3-column layout; player avatar, frame, and title visible in lobby, HUD, and round results
+- Shareable versus lobby links with guest access (no account required to join)
+- Auto-redirect logged-in users from invite link directly into the room
+- Banner crop modal with blurred background fill; GIF crop support for avatars
+- Open Graph meta tags with purple theme-color for Discord embed previews
+- Synchronised panorama starting rotation across all Versus players
+- Space bar shortcut to submit a guess
+
+### Changed
+- Custom domain **gorkaguesser.pl** replaces the Railway URL — the game is now accessible at a proper address
+- `/discord` redirects to the Discord server (discord.gg/8ZwGyV73E8)
+- Versus HUD layout applied to solo and guest game modes
+- Improved Versus results map with clearer distance pins
+- Optimised server resource usage to stay within Railway $5/month budget
+
+### Fixed
+- Username displayed as "Gracz" on join via invite link — guest nickname system reworked
+- Versus: HP display, live leaderboard, last-round results, and panorama desync
+- 6 simultaneous bugs: profile pictures, Na Żywo score, mobile modifiers, map pan/zoom/display
+- Mobile UX: map thumbnail, hint collapse, panorama desync, result pins
+- Mobile UI: map scale bar, guess stress setting
+- Duplicate `bannerBlurBg` identifier in `PublicProfile` interface causing build error
+- `Buffer` type mismatch from `sharp` `.toBuffer()` in avatar and banner routes
+- OG image URL was relative — fixed to absolute so Discord preview renders correctly
+- Invite page moved from `(public)` to `(app)` route group to fix routing conflict
+
 ## [1.0.0] — 2026-03-25 (Rewrite)
 
 ### Added
