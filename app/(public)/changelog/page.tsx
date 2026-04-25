@@ -130,7 +130,7 @@ const CHANGELOG_ENTRIES = [
           'Niektóre sekcje (sklep, karnet) są niedokończone i będą uzupełniane',
           'Postęp z okresu beta będzie zachowany po premierze',
           'Możesz zgłaszać błędy i sugestie w sekcji kontaktu',
-          'Dołącz do naszego Discorda: wkrótce',
+          'Dołącz do naszego Discorda: discord.gg/8ZwGyV73E8',
         ]
       },
       {
