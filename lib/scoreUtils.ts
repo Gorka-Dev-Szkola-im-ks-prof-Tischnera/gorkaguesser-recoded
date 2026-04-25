@@ -8,12 +8,13 @@ export function calculateRoundScore(
   correctX: number,
   correctY: number,
   validFloors?: number[],
+  tighterGuess?: boolean,
 ): { score: number; distance: number; wrongFloor: boolean } {
   const acceptedFloors = validFloors && validFloors.length > 0 ? validFloors : [correctFloor]
   if (!acceptedFloors.includes(guessedFloor)) {
     return { score: 0, distance: Infinity, wrongFloor: true }
   }
-  const PERFECT_RADIUS_PX = 15
+  const PERFECT_RADIUS_PX = tighterGuess ? 15 : 30
   const raw = Math.sqrt((guessedX - correctX) ** 2 + (guessedY - correctY) ** 2)
   const distance = Math.max(0, raw - PERFECT_RADIUS_PX)
   const accuracy = Math.max(0, 1 - distance / MAX_SCORE_DISTANCE_PX)

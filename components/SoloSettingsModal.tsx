@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
-import { X, Grid2x2, Contrast, CloudFog, Crop, ZoomIn, FlipHorizontal, SunMoon, ChevronRight } from 'lucide-react'
+import { X, Grid2x2, Contrast, CloudFog, Crop, ZoomIn, FlipHorizontal, SunMoon, ChevronRight, Crosshair } from 'lucide-react'
 import {
   type GameSettings, type ModifierKey,
   MODIFIERS, DEFAULT_SETTINGS,
@@ -16,6 +16,7 @@ const LUCIDE_ICONS: Record<string, React.ReactNode> = {
   ZoomIn:         <ZoomIn className="h-4 w-4" />,
   FlipHorizontal: <FlipHorizontal className="h-4 w-4" />,
   SunMoon:        <SunMoon className="h-4 w-4" />,
+  Crosshair:      <Crosshair className="h-4 w-4" />,
 }
 
 const ROUNDS_OPTIONS = [1, 3, 5, 7, 10]

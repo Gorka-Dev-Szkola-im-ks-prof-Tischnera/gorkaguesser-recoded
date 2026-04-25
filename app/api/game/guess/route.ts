@@ -57,7 +57,10 @@ export async function POST(request: Request) {
     let score = 0, distance: number | null = null, wrongFloor = false
 
     if (!skipped) {
-      const result = calculateRoundScore(guessedFloor, guessedX, guessedY, panorama.floor, panorama.x, panorama.y)
+      const validFloors: number[] = JSON.parse(panorama.validFloors || '[]')
+      const modifiers: string[] = JSON.parse(gameSession.modifiers || '[]')
+      const tighterGuess = modifiers.includes('tighter_guess')
+      const result = calculateRoundScore(guessedFloor, guessedX, guessedY, panorama.floor, panorama.x, panorama.y, validFloors, tighterGuess)
       score = result.score
       distance = result.distance === Infinity ? null : result.distance
       wrongFloor = result.wrongFloor

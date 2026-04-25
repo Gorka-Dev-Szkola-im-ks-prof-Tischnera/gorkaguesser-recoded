@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.1] — 2026-04-25
+
+### Added
+- **Precyzja** modifier — tightens the 500-point perfect-score radius from 30 px to 15 px (+20% XP & coins)
+- Map guess margin of error raised to 30 px radius (up from 15 px) — easier to land a perfect 500
+
+### Fixed
+- Multi-floor panoramas (e.g. Panorama 49 floor 4/5): guessing a valid alternate floor no longer returns "wrong floor" — `validFloors` data was parsed but never passed to the scoring function
+
 ## [1.2.0] — 2026-04-25
 
 ### Added
