@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { Swords, Users, AlertCircle } from 'lucide-react'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -54,6 +55,10 @@ export default async function VersusInvitePage({ params }: { params: Promise<{ c
     }),
   ])
 
+  if (session?.user) {
+    redirect(`/versus?join=${upperCode}`)
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4">
       <div
@@ -106,29 +111,17 @@ export default async function VersusInvitePage({ params }: { params: Promise<{ c
 
               {/* Actions */}
               <div className="space-y-2 pt-1">
-                {session?.user ? (
-                  <Link
-                    href={`/versus?join=${upperCode}`}
-                    className="block w-full py-3 rounded-xl font-bold text-sm text-center text-white transition-colors"
-                    style={{ background: 'rgba(99,102,241,0.85)' }}
-                  >
-                    Dołącz do gry
-                  </Link>
-                ) : (
-                  <>
-                    <Link
-                      href={`/login?callbackUrl=${encodeURIComponent(`/versus?join=${upperCode}`)}`}
-                      className="block w-full py-3 rounded-xl font-bold text-sm text-center text-white transition-colors"
-                      style={{ background: 'rgba(99,102,241,0.85)' }}
-                    >
-                      Zaloguj się i dołącz
-                    </Link>
-                    <GuestJoinButton code={upperCode} />
-                    <p className="text-[11px] text-slate-600 text-center pt-1">
-                      Goście nie mogą pisać na czacie
-                    </p>
-                  </>
-                )}
+                <Link
+                  href={`/login?callbackUrl=${encodeURIComponent(`/versus?join=${upperCode}`)}`}
+                  className="block w-full py-3 rounded-xl font-bold text-sm text-center text-white transition-colors"
+                  style={{ background: 'rgba(99,102,241,0.85)' }}
+                >
+                  Zaloguj się i dołącz
+                </Link>
+                <GuestJoinButton code={upperCode} />
+                <p className="text-[11px] text-slate-600 text-center pt-1">
+                  Goście nie mogą pisać na czacie
+                </p>
               </div>
             </>
           ) : (

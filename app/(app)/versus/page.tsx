@@ -1320,9 +1320,10 @@ function QuickMatchPanel({ queueCount, onCancel }: { queueCount: number; onCance
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export default function VersusPage() {
-  const { data: session } = useSession()
+  const { data: session, status: sessionStatus } = useSession()
   const searchParams = useSearchParams()
   const socketRef = useRef<Socket | null>(null)
+  const hasAutoJoinedRef = useRef(false)
 
   const [phase, setPhase] = useState<Phase>('browser')
   const [room, setRoom] = useState<RoomState | null>(null)
@@ -1415,15 +1416,18 @@ export default function VersusPage() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [roomCodeExpanded])
 
-  // Auto-join from URL param
+  // Auto-join from URL param — wait for session to resolve so username is correct
   useEffect(() => {
+    if (sessionStatus === 'loading') return
+    if (hasAutoJoinedRef.current) return
     const joinCode = searchParams.get('join')
     if (joinCode) {
-      const timer = setTimeout(() => { joinRoom(joinCode.toUpperCase()) }, 800)
+      hasAutoJoinedRef.current = true
+      const timer = setTimeout(() => { joinRoom(joinCode.toUpperCase()) }, 600)
       return () => clearTimeout(timer)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams])
+  }, [searchParams, sessionStatus])
 
   // Socket setup
   useEffect(() => {
@@ -2293,7 +2297,7 @@ export default function VersusPage() {
                   messages={chat.filter((m) => !localMutes.has(m.username))}
                   onSend={sendChat}
                   username={username}
-                  canChat={!/^guest#\d+$/.test(username)}
+                  canChat={!/#guest$/.test(username)}
                 />
               </div>
             )}
@@ -2302,7 +2306,7 @@ export default function VersusPage() {
           {/* Mobile/tablet chat overlay */}
           {showChat && (
             <div className="lg:hidden fixed inset-0 z-40 flex flex-col" style={{ background: 'rgba(3,7,18,0.96)' }}>
-              <ChatPanel messages={chat.filter((m) => !localMutes.has(m.username))} onSend={sendChat} username={username} onClose={() => setShowChat(false)} canChat={!/^guest#\d+$/.test(username)} />
+              <ChatPanel messages={chat.filter((m) => !localMutes.has(m.username))} onSend={sendChat} username={username} onClose={() => setShowChat(false)} canChat={!/#guest$/.test(username)} />
             </div>
           )}
         </div>
@@ -2686,7 +2690,7 @@ export default function VersusPage() {
             onSend={sendChat}
             username={username}
             onClose={() => setShowChat(false)}
-            canChat={!/^guest#\d+$/.test(username)}
+            canChat={!/#guest$/.test(username)}
           />
         </div>
       )}
