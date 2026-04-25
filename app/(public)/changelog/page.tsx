@@ -45,6 +45,8 @@ const CHANGELOG_ENTRIES = [
         icon: Wrench,
         color: 'text-emerald-400',
         items: [
+          'Własna domena gorkaguesser.pl zastępuje adres Railway – gra jest teraz dostępna pod normalnym linkiem',
+          'gorkaguesser.pl/discord przekierowuje na serwer Discord',
           'Ulepszona mapa wyników Versus – czytelniejsze pinezki i podsumowanie odległości',
           'Optymalizacja zużycia zasobów serwera – dostosowanie do budżetu Railway $5/miesiąc',
           'HUD z trybu Versus zastosowany również w trybie Solo i grze dla gości',

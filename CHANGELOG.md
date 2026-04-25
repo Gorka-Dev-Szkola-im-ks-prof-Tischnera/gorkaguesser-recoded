@@ -13,6 +13,8 @@
 - Space bar shortcut to submit a guess
 
 ### Changed
+- Custom domain **gorkaguesser.pl** replaces the Railway URL — the game is now accessible at a proper address
+- `/discord` redirects to the Discord server (discord.gg/8ZwGyV73E8)
 - Versus HUD layout applied to solo and guest game modes
 - Improved Versus results map with clearer distance pins
 - Optimised server resource usage to stay within Railway $5/month budget
