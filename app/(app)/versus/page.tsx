@@ -706,9 +706,10 @@ interface CreateRoomModalProps {
 
 function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', title = 'Stwórz pokój' }: CreateRoomModalProps) {
   const [name, setName] = useState('')
-  const [maxPlayers, setMaxPlayers] = useState(3)
-  const [slotUnlocked, setSlotUnlocked] = useState(false)
-  const [showSlotAdModal, setShowSlotAdModal] = useState(false)
+  const [maxPlayers, setMaxPlayers] = useState(10)
+  // TODO: re-enable ad-gated slot unlock when rewarded ads are live
+  // const [slotUnlocked, setSlotUnlocked] = useState(false)
+  // const [showSlotAdModal, setShowSlotAdModal] = useState(false)
   const [isPrivate, setIsPrivate] = useState(false)
   const [gamemode, setGamemode] = useState<keyof typeof GAMEMODE_META>('standard')
   const [restriction, setRestriction] = useState<keyof typeof RESTRICTION_META>('none')
@@ -753,11 +754,12 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
           <SettingSlider
             label="Gracze"
             min={2}
-            max={slotUnlocked ? 10 : 3}
+            max={10}
             value={maxPlayers}
             onChange={setMaxPlayers}
             format={(v) => `${v} graczy`}
           />
+          {/* TODO: ad-gated slot unlock — re-enable when rewarded ads are live
           {!slotUnlocked ? (
             <button
               type="button"
@@ -782,6 +784,7 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
               onClose={() => setShowSlotAdModal(false)}
             />
           )}
+          */}
 
           {/* Rounds slider */}
           <SettingSlider
