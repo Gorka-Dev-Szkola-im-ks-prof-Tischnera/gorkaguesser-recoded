@@ -123,6 +123,7 @@ export default function GamePage() {
         xpEarned={store.xpEarned}
         levelsGained={store.levelsGained}
         rounds={store.rounds}
+        sessionId={store.sessionId}
         onPlayAgain={() => { store.reset(); setShowSettings(true) }}
       />
     )

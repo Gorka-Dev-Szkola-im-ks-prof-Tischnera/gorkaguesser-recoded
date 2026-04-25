@@ -3,11 +3,12 @@ import { prisma } from '@/lib/prisma'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { MapPin, Swords, Trophy, ShoppingBag, Gift, Settings, ArrowRight, Plus } from 'lucide-react'
+import { MapPin, Swords, Trophy, ShoppingBag, Gift, Settings, ArrowRight, Plus, Sparkles } from 'lucide-react'
 import { xpProgress } from '@/lib/levelUtils'
 import Footer from '@/components/Footer'
 import HomeHero from '@/components/HomeHero'
 import PatchNotesModal from '@/components/PatchNotesModal'
+import AdBanner from '@/components/ads/AdBanner'
 
 export default async function HomePage() {
   const session = await auth()
@@ -93,22 +94,30 @@ export default async function HomePage() {
         <div className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {[
             { iconSrc: '/icons/Level_Star.png',      label: 'Poziom',       value: user.level,                       color: 'text-indigo-400' },
-            { iconSrc: '/icons/Coins_money.png',     label: 'Monety',       value: user.coins.toLocaleString(),      color: 'text-amber-400' },
-            { iconSrc: '/icons/Diamond_Gems.png',    label: 'Gemy',         value: user.gems,                        color: 'text-cyan-400' },
+            { iconSrc: '/icons/Coins_money.png',     label: 'Monety',       value: user.coins.toLocaleString(),      color: 'text-amber-400',  href: '/earn' },
+            { iconSrc: '/icons/Diamond_Gems.png',    label: 'Gemy',         value: user.gems,                        color: 'text-cyan-400',   href: '/earn' },
             { iconSrc: '/icons/Controler_Games.png', label: 'Gier',         value: user.gamesPlayed,                 color: 'text-slate-200' },
             { iconSrc: '/icons/Trophy_Score.png',    label: 'Łączny wynik', value: user.totalScore.toLocaleString(), color: 'text-emerald-400' },
-          ].map(({ iconSrc, label, value, color }) => (
-            <div
-              key={label}
-              className="flex items-center gap-3 bg-slate-900 rounded-xl px-4 py-3 shrink-0 border border-slate-800/60"
-            >
-              <Image src={iconSrc} alt={label} width={32} height={32} className="w-8 h-8 object-contain" />
-              <div>
-                <p className={`font-bold text-lg leading-none ${color}`}>{value}</p>
-                <p className="text-xs text-slate-500 mt-0.5">{label}</p>
-              </div>
-            </div>
-          ))}
+          ].map(({ iconSrc, label, value, color, href }) => {
+            const inner = (
+              <>
+                <Image src={iconSrc} alt={label} width={32} height={32} className="w-8 h-8 object-contain" />
+                <div>
+                  <div className={`flex items-center gap-1 font-bold text-lg leading-none ${color}`}>
+                    {value}
+                    {href && <Sparkles className="h-3 w-3 opacity-60" />}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-0.5">{label}</p>
+                </div>
+              </>
+            )
+            const cls = `flex items-center gap-3 bg-slate-900 rounded-xl px-4 py-3 shrink-0 border border-slate-800/60${href ? ' hover:border-slate-700 hover:bg-slate-800/80 transition-colors cursor-pointer' : ''}`
+            return href ? (
+              <Link key={label} href={href} className={cls} title="Zdobywaj więcej">{inner}</Link>
+            ) : (
+              <div key={label} className={cls}>{inner}</div>
+            )
+          })}
         </div>
 
         {/* ── GAME MODE CARDS ── */}
@@ -187,6 +196,12 @@ export default async function HomePage() {
           ))}
         </div>
 
+      </div>
+
+      {/* ── BANNER AD ── in-flow, between quick links and footer */}
+      <div className="mx-auto max-w-6xl px-4 py-4 flex flex-col items-center gap-1">
+        <span className="text-[10px] font-medium text-slate-700 uppercase tracking-widest self-start">Reklama</span>
+        <AdBanner slot="HOME_LEADERBOARD_SLOT" format="horizontal" className="w-full" />
       </div>
 
     </div>
