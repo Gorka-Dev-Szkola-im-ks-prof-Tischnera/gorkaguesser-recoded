@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { MapPin, Swords, Trophy, ShoppingBag, Gift, Settings, ArrowRight, Plus } from 'lucide-react'
+import { MapPin, Swords, Trophy, ShoppingBag, Gift, Settings, ArrowRight, Plus, UserPlus } from 'lucide-react'
 import { xpProgress } from '@/lib/levelUtils'
 import Footer from '@/components/Footer'
 import HomeHero from '@/components/HomeHero'
@@ -180,6 +180,7 @@ export default async function HomePage() {
             { href: '/leaderboard', icon: Trophy, label: 'Ranking', color: 'text-amber-400' },
             { href: '/shop', icon: ShoppingBag, label: 'Sklep', color: 'text-indigo-400' },
             { href: '/level-rewards', icon: Gift, label: 'Nagrody', color: 'text-emerald-400' },
+            { href: '/referrals', icon: UserPlus, label: 'Zaproś znajomych', color: 'text-amber-400' },
             { href: '/submit-location', icon: Plus, label: 'Dodaj lokację', color: 'text-emerald-400' },
             ...(session.user.isAdmin
               ? [{ href: '/admin', icon: Settings, label: 'Panel admina', color: 'text-slate-400' }]

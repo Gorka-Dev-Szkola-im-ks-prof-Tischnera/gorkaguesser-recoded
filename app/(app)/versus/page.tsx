@@ -15,7 +15,7 @@ import {
   LogOut, MoreVertical, Target, Heart, Trophy,
   Star, ShieldAlert, UserX, Gift, Settings, Play, UserPlus,
   Grid2x2, Contrast, CloudFog, Crop, ZoomIn, FlipHorizontal, SunMoon,
-  PlayCircle, CheckCircle,
+  PlayCircle, CheckCircle, ArrowRight,
 } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -1780,10 +1780,56 @@ export default function VersusPage() {
             </div>
             <div className="flex-1 overflow-y-auto">
               {availableRooms.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full gap-3 text-slate-500">
-                  <Swords className="h-12 w-12 opacity-15" />
-                  <p className="text-sm font-medium">Brak dostępnych pokoi</p>
-                  <p className="text-xs text-slate-600">Stwórz swój lub spróbuj Szybkiej Gry!</p>
+                <div className="flex flex-col items-center justify-center h-full gap-4 px-4 py-6">
+                  <div className="flex flex-col items-center gap-2 text-slate-500">
+                    <Swords className="h-10 w-10 opacity-15" />
+                    <p className="text-sm font-medium">Brak dostępnych pokoi</p>
+                    <p className="text-xs text-slate-600">Stwórz swój lub spróbuj Szybkiej Gry!</p>
+                  </div>
+                  {/* Referral invite banner */}
+                  <div className="w-full max-w-xs rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-8 h-8 rounded-lg bg-amber-500/20 flex items-center justify-center shrink-0">
+                        <UserPlus className="h-4 w-4 text-amber-400" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-amber-300">Zaproś znajomych!</p>
+                        <p className="text-xs text-amber-400/70 mt-0.5 leading-relaxed">
+                          Zagrajcie razem i zgarniajcie nagrody
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <span className="flex items-center gap-1 font-semibold text-amber-300">
+                        <Gift className="h-3.5 w-3.5" /> +50 🪙
+                      </span>
+                      <span className="text-slate-600">·</span>
+                      <span className="font-semibold text-cyan-300">+10 💎</span>
+                      <span className="text-slate-600 ml-1">za każde zaproszenie</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <div className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 font-mono text-[10px] text-slate-400 truncate select-all">
+                        {typeof window !== 'undefined' ? window.location.origin : ''}/register/referal/{session?.user?.name ?? ''}
+                      </div>
+                      <button
+                        onClick={async () => {
+                          const url = `${window.location.origin}/register/referal/${session?.user?.name ?? ''}`
+                          try {
+                            await navigator.clipboard.writeText(url)
+                            setCopied(true)
+                            setTimeout(() => setCopied(false), 2000)
+                          } catch { /* ignore */ }
+                        }}
+                        className="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg px-2.5 py-1.5 transition-colors"
+                        title="Kopiuj link"
+                      >
+                        {copied ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
+                    <Link href="/referrals" className="flex items-center justify-center gap-1.5 text-xs font-medium text-amber-400 hover:text-amber-300 transition-colors">
+                      Zobacz program poleceń <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </div>
                 </div>
               ) : (
                 availableRooms.map((r) => <RoomCard key={r.code} room={r} onJoin={joinRoom} />)

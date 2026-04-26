@@ -50,7 +50,14 @@ export async function POST(request: Request) {
     const timeBoost = calcGemsBoostFromTime(timePerRound ?? 60)
     const gemsEarned = Math.max(0, Math.floor((totalScore / 500) * (1 + restrictionBoost + timeBoost)))
 
-    const user = await prisma.user.findUnique({ where: { id: userId } })
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        level: true, experience: true,
+        gamesPlayed: true, totalPlaytimeMs: true,
+        referredById: true, referralQualified: true, referralSelfRewarded: true,
+      },
+    })
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })
 
     const { newLevel, newXP, levelsGained } = handleLevelUp(user.level, user.experience, xpEarned)
@@ -97,6 +104,19 @@ export async function POST(request: Request) {
       })]
     })
 
+    // Check referral qualification after this game
+    const newGamesPlayed = user.gamesPlayed + 1
+    const newPlaytimeMs = Number(user.totalPlaytimeMs) + playedMs
+    const QUALIFY_GAMES = 10
+    const QUALIFY_PLAYTIME_MS = 60 * 60 * 1000
+    const REFERRAL_COINS = 50
+    const REFERRAL_GEMS = 10
+
+    const justQualified =
+      user.referredById != null &&
+      !user.referralQualified &&
+      (newGamesPlayed >= QUALIFY_GAMES || newPlaytimeMs >= QUALIFY_PLAYTIME_MS)
+
     // Single transaction: session + user stats + all quest progress atomically
     await prisma.$transaction([
       prisma.gameSession.update({
@@ -106,14 +126,15 @@ export async function POST(request: Request) {
       prisma.user.update({
         where: { id: userId },
         data: {
-          coins: { increment: coinsEarned },
-          gems: { increment: gemsEarned },
+          coins: { increment: justQualified && !user.referralSelfRewarded ? coinsEarned + REFERRAL_COINS : coinsEarned },
+          gems: { increment: justQualified && !user.referralSelfRewarded ? gemsEarned + REFERRAL_GEMS : gemsEarned },
           totalScore: { increment: totalScore },
           experience: newXP,
           level: newLevel,
           gamesPlayed: { increment: 1 },
           wins: totalScore > 0 ? { increment: 1 } : undefined,
           totalPlaytimeMs: { increment: BigInt(playedMs) },
+          ...(justQualified ? { referralQualified: true, referralSelfRewarded: true } : {}),
         },
       }),
       ...questUpdates,

@@ -52,6 +52,14 @@ model User {
   bannerUnlocked   Boolean         @default(false)
   bannerBlurBg     Boolean         @default(false)
   totalPlaytimeMs  BigInt          @default(0)
+  // referral system
+  referralCode             String?  @unique  // = username by default, used in /register/referal/[code]
+  referredById             Int?
+  referredBy               User?    @relation("UserReferrals", fields: [referredById], references: [id])
+  referredUsers            User[]   @relation("UserReferrals")
+  referralQualified        Boolean  @default(false)  // reached 1h playtime OR 10 games
+  referralSelfRewarded     Boolean  @default(false)  // referee received 50 coins + 10 gems
+  referralPartnerRewarded  Boolean  @default(false)  // referrer received 50 coins + 10 gems for this user
   sessions       GameSession[]
   inventory      UserInventory[]
   claimedRewards ClaimedReward[]
