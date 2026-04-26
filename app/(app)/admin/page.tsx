@@ -19,6 +19,7 @@ interface Panorama { id: number; name: string; floor: number; x: number; y: numb
 interface Stats { totalUsers: number; totalGames: number; totalPanoramas: number; hardestPanoramas: { panoramaId: number; name: string; avgScore: number; guesses: number }[] }
 interface AdminUser { id: number; username: string; email: string; isAdmin: boolean; isModerator: boolean; isBanned: boolean; banReason: string | null; createdAt: string; gamesPlayed: number; coins: number; gems: number }
 interface AdminCosmetic { id: number; name: string; description: string; icon: string; imageUrl: string | null; category: string; itemType: string; rarity: string; isPermanent: boolean; price: number; currency: string; onSale: boolean; salePercent: number; saleEndsAt: string | null; isActive: boolean; isDailyFree: boolean; requiresItemId: number | null; particleColor: string | null; particleImageUrl: string | null; titleEffect: string | null }
+interface AdminCode { id: number; code: string; type: string; coins: number; gems: number; isActive: boolean; createdAt: string; expiresAt: string | null; _count: { redemptions: number }; redemptions: { userId: number; user: { username: string }; redeemedAt: string }[] }
 
 export default function AdminPage() {
   const { data: session } = useSession()
@@ -36,6 +37,21 @@ export default function AdminPage() {
   const [pickerValue, setPickerValue] = useState<{ x: number; y: number; floor: Floor }>({ x: 100, y: 100, floor: 1 })
   const [pickerSet, setPickerSet] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+
+  // Codes tab
+  const [codes, setCodes] = useState<AdminCode[]>([])
+  const [codesLoading, setCodesLoading] = useState(false)
+  const [genCount, setGenCount] = useState('5')
+  const [genCoins, setGenCoins] = useState('100')
+  const [genGems, setGenGems] = useState('0')
+  const [generating, setGenerating] = useState(false)
+  const [generatedCodes, setGeneratedCodes] = useState<string[]>([])
+  const [manualCode, setManualCode] = useState('')
+  const [manualType, setManualType] = useState<'one_time' | 'permanent'>('one_time')
+  const [manualCoins, setManualCoins] = useState('0')
+  const [manualGems, setManualGems] = useState('0')
+  const [addingCode, setAddingCode] = useState(false)
+  const [codeSearch, setCodeSearch] = useState('')
 
   // Edit existing panorama
   const [editPanorama, setEditPanorama] = useState<Panorama | null>(null)
@@ -111,7 +127,61 @@ export default function AdminPage() {
     fetch('/api/admin/stats').then((r) => r.json()).then(setStats)
     fetch('/api/admin/users').then((r) => r.json()).then(setUsers)
     fetch('/api/admin/cosmetics').then((r) => r.json()).then(setCosmetics)
+    setCodesLoading(true)
+    fetch('/api/admin/codes').then((r) => r.json()).then(setCodes).finally(() => setCodesLoading(false))
   }, [])
+
+  async function handleGenerateCodes() {
+    const count = parseInt(genCount)
+    const coins = parseInt(genCoins) || 0
+    const gems = parseInt(genGems) || 0
+    if (!count || count < 1) return
+    setGenerating(true)
+    try {
+      const res = await fetch('/api/admin/codes/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ count, coins, gems }),
+      })
+      const data = await res.json()
+      if (!res.ok) { toast.error(data.error ?? 'Błąd'); return }
+      setGeneratedCodes(data.codes)
+      const fresh = await fetch('/api/admin/codes').then((r) => r.json())
+      setCodes(fresh)
+      toast.success(`Wygenerowano ${data.codes.length} kodów`)
+    } catch { toast.error('Błąd połączenia') }
+    finally { setGenerating(false) }
+  }
+
+  async function handleAddCode() {
+    const coins = parseInt(manualCoins) || 0
+    const gems = parseInt(manualGems) || 0
+    setAddingCode(true)
+    try {
+      const res = await fetch('/api/admin/codes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: manualCode || undefined, type: manualType, coins, gems }),
+      })
+      const data = await res.json()
+      if (!res.ok) { toast.error(data.error ?? 'Błąd'); return }
+      setCodes((prev) => [data, ...prev])
+      setManualCode('')
+      setManualCoins('0')
+      setManualGems('0')
+      toast.success(`Dodano kod: ${data.code}`)
+    } catch { toast.error('Błąd połączenia') }
+    finally { setAddingCode(false) }
+  }
+
+  async function handleDeactivateCode(id: number) {
+    try {
+      const res = await fetch(`/api/admin/codes/${id}`, { method: 'DELETE' })
+      if (!res.ok) { toast.error('Nie udało się dezaktywować'); return }
+      setCodes((prev) => prev.map((c) => c.id === id ? { ...c, isActive: false } : c))
+      toast.success('Kod dezaktywowany')
+    } catch { toast.error('Błąd połączenia') }
+  }
 
   async function toggleMod(user: AdminUser) {
     setTogglingMod(user.id)
@@ -335,6 +405,7 @@ export default function AdminPage() {
             </TabsTrigger>
           )}
           {!isModOnly && <TabsTrigger value="season">Sezon</TabsTrigger>}
+          {!isModOnly && <TabsTrigger value="codes">🎟️ Kody</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="panoramas" className="space-y-3 mt-4">
@@ -849,6 +920,190 @@ export default function AdminPage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* ── CODES TAB ── */}
+        {!isModOnly && (
+          <TabsContent value="codes" className="space-y-5 mt-4">
+
+            {/* Stats row */}
+            <div className="grid grid-cols-3 gap-3">
+              <Card className="border-slate-800 bg-slate-900">
+                <CardContent className="p-4 text-center">
+                  <p className="text-2xl font-black text-slate-100">{codes.length}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Wszystkich</p>
+                </CardContent>
+              </Card>
+              <Card className="border-slate-800 bg-slate-900">
+                <CardContent className="p-4 text-center">
+                  <p className="text-2xl font-black text-amber-400">{codes.filter((c) => c.type === 'one_time' && c.isActive).length}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Jednorazowe aktywne</p>
+                </CardContent>
+              </Card>
+              <Card className="border-slate-800 bg-slate-900">
+                <CardContent className="p-4 text-center">
+                  <p className="text-2xl font-black text-indigo-400">{codes.filter((c) => c.type === 'permanent' && c.isActive).length}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Stałe aktywne</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Generate one-time codes */}
+            <Card className="border-slate-800 bg-slate-900">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm text-slate-200 flex items-center gap-2">⚡ Generuj kody jednorazowe</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <Label>Ile kodów</Label>
+                    <Input type="number" min={1} max={100} value={genCount} onChange={(e) => setGenCount(e.target.value)} placeholder="5" className="bg-slate-800 border-slate-700" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="flex items-center gap-1">🪙 Monety</Label>
+                    <Input type="number" min={0} value={genCoins} onChange={(e) => setGenCoins(e.target.value)} placeholder="100" className="bg-slate-800 border-slate-700" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="flex items-center gap-1">💎 Gemy</Label>
+                    <Input type="number" min={0} value={genGems} onChange={(e) => setGenGems(e.target.value)} placeholder="0" className="bg-slate-800 border-slate-700" />
+                  </div>
+                </div>
+                <Button onClick={handleGenerateCodes} disabled={generating} className="bg-indigo-600 hover:bg-indigo-500 text-white">
+                  {generating ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                  Generuj kody
+                </Button>
+                {generatedCodes.length > 0 && (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs text-slate-400">Wygenerowano {generatedCodes.length} kodów</p>
+                      <Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(generatedCodes.join('\n'))} className="text-xs border-slate-700 text-slate-400 hover:text-slate-200">
+                        Kopiuj wszystkie
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 p-3 rounded-xl bg-slate-950 border border-slate-800 max-h-40 overflow-y-auto">
+                      {generatedCodes.map((c) => (
+                        <span key={c} onClick={() => navigator.clipboard.writeText(c)} title="Kliknij, aby skopiować" className="font-mono text-xs font-bold text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-2 py-1 rounded-lg cursor-pointer hover:bg-indigo-500/20 transition-colors select-all">
+                          {c}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Add single code manually */}
+            <Card className="border-slate-800 bg-slate-900">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm text-slate-200 flex items-center gap-2">➕ Dodaj kod ręcznie</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label>Kod <span className="text-slate-600 font-normal">(puste = auto)</span></Label>
+                    <Input value={manualCode} onChange={(e) => setManualCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="AB3CK" maxLength={16} className="bg-slate-800 border-slate-700 font-mono tracking-widest" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Typ</Label>
+                    <div className="flex rounded-lg overflow-hidden border border-slate-700">
+                      <button onClick={() => setManualType('one_time')} className={`flex-1 py-2 text-xs font-semibold transition-colors ${manualType === 'one_time' ? 'bg-amber-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-slate-200'}`}>
+                        Jednorazowy
+                      </button>
+                      <button onClick={() => setManualType('permanent')} className={`flex-1 py-2 text-xs font-semibold transition-colors ${manualType === 'permanent' ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-slate-200'}`}>
+                        Stały
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="flex items-center gap-1">🪙 Monety</Label>
+                    <Input type="number" min={0} value={manualCoins} onChange={(e) => setManualCoins(e.target.value)} placeholder="0" className="bg-slate-800 border-slate-700" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="flex items-center gap-1">💎 Gemy</Label>
+                    <Input type="number" min={0} value={manualGems} onChange={(e) => setManualGems(e.target.value)} placeholder="0" className="bg-slate-800 border-slate-700" />
+                  </div>
+                </div>
+                <Button onClick={handleAddCode} disabled={addingCode} className="bg-emerald-600 hover:bg-emerald-500 text-white">
+                  {addingCode ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                  Dodaj kod
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Code list */}
+            <Card className="border-slate-800 bg-slate-900">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between gap-3">
+                  <CardTitle className="text-sm text-slate-200">📋 Lista kodów</CardTitle>
+                  <Input value={codeSearch} onChange={(e) => setCodeSearch(e.target.value)} placeholder="Szukaj kodu…" className="max-w-[200px] h-7 text-xs bg-slate-800 border-slate-700" />
+                </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                {codesLoading ? (
+                  <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-slate-500" /></div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-800 text-slate-500">
+                          <th className="text-left px-4 py-2.5 font-semibold">Kod</th>
+                          <th className="text-left px-4 py-2.5 font-semibold">Typ</th>
+                          <th className="text-left px-4 py-2.5 font-semibold">Nagroda</th>
+                          <th className="text-left px-4 py-2.5 font-semibold">Status</th>
+                          <th className="text-left px-4 py-2.5 font-semibold">Użycia</th>
+                          <th className="px-4 py-2.5" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {codes
+                          .filter((c) => !codeSearch || c.code.includes(codeSearch.toUpperCase()))
+                          .map((c) => (
+                          <tr key={c.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                            <td className="px-4 py-3 font-mono font-bold text-slate-200 tracking-widest">{c.code}</td>
+                            <td className="px-4 py-3">
+                              <span className={`px-2 py-0.5 rounded-md font-semibold ${c.type === 'one_time' ? 'bg-amber-500/10 text-amber-400' : 'bg-indigo-500/10 text-indigo-400'}`}>
+                                {c.type === 'one_time' ? 'Jednorazowy' : 'Stały'}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-slate-300">
+                              {c.coins > 0 && <span className="text-amber-400">🪙 {c.coins}</span>}
+                              {c.coins > 0 && c.gems > 0 && <span className="text-slate-600 mx-1">·</span>}
+                              {c.gems > 0 && <span className="text-cyan-400">💎 {c.gems}</span>}
+                              {c.coins === 0 && c.gems === 0 && <span className="text-slate-600">—</span>}
+                            </td>
+                            <td className="px-4 py-3">
+                              {c.isActive ? (
+                                <span className="flex items-center gap-1 text-emerald-400"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" /> Aktywny</span>
+                              ) : (
+                                <span className="flex items-center gap-1 text-slate-500"><span className="w-1.5 h-1.5 rounded-full bg-slate-600 inline-block" /> Nieaktywny</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-slate-400">
+                              {c._count.redemptions}
+                              {c.type === 'one_time' && c.redemptions[0] && (
+                                <span className="ml-1 text-slate-600">({c.redemptions[0].user.username})</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3">
+                              <Button size="sm" variant="destructive" onClick={() => handleDeactivateCode(c.id)} className="h-6 px-2 text-xs">
+                                <X className="h-3 w-3" />
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                        {codes.filter((c) => !codeSearch || c.code.includes(codeSearch.toUpperCase())).length === 0 && (
+                          <tr><td colSpan={6} className="text-center py-8 text-slate-500">Brak kodów</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+          </TabsContent>
+        )}
 
       </Tabs>
 

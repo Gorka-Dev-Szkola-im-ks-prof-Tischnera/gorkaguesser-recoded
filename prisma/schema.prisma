@@ -70,6 +70,8 @@ model User {
   dailyFreeClaims        DailyFreeClaim[]
   quests                 UserQuest[]
   adRewards              AdReward[]
+  createdCodes           RedeemCode[]     @relation("CreatedCodes")
+  codeRedemptions        CodeRedemption[] @relation("CodeRedemptions")
 }
 
 model Panorama {
@@ -404,4 +406,31 @@ model Room {
   modifiers      String   @default("[]")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+}
+
+model RedeemCode {
+  id          Int              @id @default(autoincrement())
+  code        String           @unique
+  type        String           // "one_time" | "permanent"
+  coins       Int              @default(0)
+  gems        Int              @default(0)
+  isActive    Boolean          @default(true)
+  createdBy   Int
+  creator     User             @relation("CreatedCodes", fields: [createdBy], references: [id])
+  createdAt   DateTime         @default(now())
+  expiresAt   DateTime?
+  redemptions CodeRedemption[]
+
+  @@index([code])
+}
+
+model CodeRedemption {
+  id         Int        @id @default(autoincrement())
+  codeId     Int
+  code       RedeemCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  userId     Int
+  user       User       @relation("CodeRedemptions", fields: [userId], references: [id], onDelete: Cascade)
+  redeemedAt DateTime   @default(now())
+
+  @@unique([codeId, userId])
 }

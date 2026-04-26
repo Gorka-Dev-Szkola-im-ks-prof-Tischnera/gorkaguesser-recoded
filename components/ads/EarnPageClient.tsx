@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import Image from 'next/image'
-import { ArrowLeft, CheckCircle } from 'lucide-react'
+import { ArrowLeft, CheckCircle, Tag, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import RewardedAdModal from './RewardedAdModal'
 
@@ -138,9 +138,17 @@ function TierCard({ type, tier, reward, state, cooldownEndsAt, onClaim }: TierCa
   )
 }
 
+interface RedeemResult {
+  coinsAwarded: number
+  gemsAwarded: number
+}
+
 export default function EarnPageClient() {
   const [status, setStatus] = useState<AdStatus | null>(null)
   const [activeModal, setActiveModal] = useState<{ type: 'coins' | 'gems'; tier: number } | null>(null)
+  const [codeInput, setCodeInput] = useState('')
+  const [redeeming, setRedeeming] = useState(false)
+  const [redeemResult, setRedeemResult] = useState<RedeemResult | null>(null)
 
   const fetchStatus = useCallback(async () => {
     try {
@@ -180,6 +188,42 @@ export default function EarnPageClient() {
       fetchStatus()
     } catch {
       toast.error('Błąd połączenia.')
+    }
+  }
+
+  async function handleRedeem() {
+    if (!codeInput.trim() || redeeming) return
+    setRedeeming(true)
+    setRedeemResult(null)
+    try {
+      const res = await fetch('/api/codes/redeem', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: codeInput.trim() }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        const msgs: Record<string, string> = {
+          INVALID_CODE: 'Nieprawidłowy kod.',
+          CODE_EXPIRED: 'Ten kod wygasł.',
+          ALREADY_USED: 'Ten kod został już wykorzystany.',
+          ALREADY_REDEEMED: 'Już wykorzystałeś ten kod.',
+        }
+        toast.error(msgs[data.error] ?? 'Spróbuj ponownie.')
+        return
+      }
+      setRedeemResult({ coinsAwarded: data.coinsAwarded, gemsAwarded: data.gemsAwarded })
+      setCodeInput('')
+      const parts = [
+        data.coinsAwarded > 0 && `+${data.coinsAwarded} monet`,
+        data.gemsAwarded > 0 && `+${data.gemsAwarded} gemów`,
+      ].filter(Boolean).join(' i ')
+      toast.success(`Kod zrealizowany! ${parts}`)
+      setTimeout(() => setRedeemResult(null), 5000)
+    } catch {
+      toast.error('Błąd połączenia.')
+    } finally {
+      setRedeeming(false)
     }
   }
 
@@ -268,6 +312,48 @@ export default function EarnPageClient() {
                   onClaim={() => setActiveModal({ type: 'gems', tier })}
                 />
               ))}
+            </div>
+          </section>
+
+          {/* Redeem code section */}
+          <section className="space-y-4">
+            <div className="flex items-center gap-2.5">
+              <Tag className="w-5 h-5 text-indigo-400" />
+              <h2 className="text-lg font-bold text-slate-100">Kod promocyjny</h2>
+            </div>
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4">
+              <p className="text-sm text-slate-400">Masz kod? Wpisz go poniżej i odbierz nagrodę.</p>
+              <div className="flex gap-2">
+                <input
+                  value={codeInput}
+                  onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
+                  placeholder="AB3CK"
+                  className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm font-mono font-bold text-slate-100 placeholder:text-slate-600 placeholder:font-normal focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 tracking-widest uppercase transition-all"
+                  maxLength={8}
+                  onKeyDown={(e) => e.key === 'Enter' && handleRedeem()}
+                />
+                <button
+                  onClick={handleRedeem}
+                  disabled={redeeming || codeInput.length < 4}
+                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors flex items-center gap-2"
+                >
+                  {redeeming ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Zrealizuj'}
+                </button>
+              </div>
+              {redeemResult && (
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                  <CheckCircle className="h-5 w-5 text-emerald-400 shrink-0" />
+                  <div>
+                    <p className="text-sm font-semibold text-emerald-300">Kod zrealizowany!</p>
+                    <p className="text-xs text-slate-400">
+                      {[
+                        redeemResult.coinsAwarded > 0 && `+${redeemResult.coinsAwarded} monet`,
+                        redeemResult.gemsAwarded > 0 && `+${redeemResult.gemsAwarded} gemów`,
+                      ].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </section>
 
