@@ -47,28 +47,47 @@ export default function PrivacyPage() {
         </div>
 
         <div className="space-y-6 text-slate-300 text-sm leading-relaxed">
+
           <section className="space-y-2">
             <h2 className="text-indigo-400 font-semibold text-base">1. Jakie dane zbieramy</h2>
             <ul className="list-disc pl-5 space-y-1">
-              <li><strong className="text-slate-200">Konto:</strong> nazwa użytkownika, adres e-mail, hasło (przechowywane w postaci zaszyfrowanej).</li>
-              <li><strong className="text-slate-200">Aktywność w grze:</strong> wyniki rund, zdobyte punkty, monety, gemy, poziom doświadczenia.</li>
-              <li><strong className="text-slate-200">Przesłane treści:</strong> zdjęcia panoramiczne dodane przez użytkownika.</li>
-              <li><strong className="text-slate-200">Avatar:</strong> opcjonalne zdjęcie profilowe przesłane przez użytkownika.</li>
+              <li><strong className="text-slate-200">Konto:</strong> nazwa użytkownika, adres e-mail, zaszyfrowane hasło, opcjonalne bio, linki do Instagrama i Discorda, avatar (zdjęcie profilowe), baner profilu.</li>
+              <li><strong className="text-slate-200">Postęp i statystyki gry:</strong> łączny wynik, zdobyte monety, gemy, poziom doświadczenia, liczba rozegranych gier, liczba wygranych, trofea i tier rankingowy.</li>
+              <li><strong className="text-slate-200">Czas i aktywność:</strong> łączny czas spędzony w grze, data ostatniej aktywności, data rejestracji konta, seria dzienna logowania.</li>
+              <li><strong className="text-slate-200">Sesje gry:</strong> tryb gry, modyfikatory rundy, łączny wynik sesji, zarobione monety i XP, liczba rund, czas zakończenia sesji.</li>
+              <li><strong className="text-slate-200">Rundy gry:</strong> dane każdej rundy — odgadywana panorama, pozycja gracza na mapie, wynik, odległość od prawidłowej odpowiedzi, czas odpowiedzi, informacja czy podano prawidłowe piętro.</li>
+              <li><strong className="text-slate-200">Tryb versus:</strong> liczba wygranych w trybie wieloosobowym, serie zwycięstw, najlepsze serie.</li>
+              <li><strong className="text-slate-200">Zadania (questy):</strong> postęp w zadaniach dziennych, tygodniowych i stałych; data ukończenia; data odebrania nagrody.</li>
+              <li><strong className="text-slate-200">Ekwipunek i sklep:</strong> zakupione przedmioty kosmetyczne (ramki, motywy, tytuły, czcionki), daty zakupu, lista życzeń, ekwipunek.</li>
+              <li><strong className="text-slate-200">Nagrody za poziomowanie:</strong> odebrane nagrody za osiągnięcie kolejnych poziomów.</li>
+              <li><strong className="text-slate-200">Reklamy:</strong> historia nagród za oglądanie reklam wideo — typ nagrody, tier, czas przyznania.</li>
+              <li><strong className="text-slate-200">Sesje gości:</strong> anonimowe sesje niezalogowanych graczy — brak danych osobowych, przechowywane są jedynie identyfikatory panoram i liczba rund.</li>
+              <li><strong className="text-slate-200">Funkcje społeczne:</strong> zaproszenia do znajomych i status znajomości.</li>
+              <li><strong className="text-slate-200">Zgłoszenia i moderacja:</strong> zgłoszenia naruszeń przez innych użytkowników (powód, szczegóły, status), ostrzeżenia administracyjne, powód bana (jeśli dotyczy).</li>
+              <li><strong className="text-slate-200">Wiadomości pomocy technicznej:</strong> temat i treść wiadomości w systemie zgłoszeń; w przypadku gości: imię i adres e-mail podane dobrowolnie.</li>
+              <li><strong className="text-slate-200">Powiadomienia:</strong> treść i status odczytu powiadomień systemowych w aplikacji.</li>
+              <li><strong className="text-slate-200">Przesłane treści:</strong> panoramiczne zdjęcia dodane przez użytkownika, poddawane moderacji przez administratorów.</li>
             </ul>
           </section>
 
           <section className="space-y-2">
             <h2 className="text-indigo-400 font-semibold text-base">2. Jak używamy danych</h2>
             <ul className="list-disc pl-5 space-y-1">
-              <li>Do obsługi konta i uwierzytelnienia.</li>
-              <li>Do wyświetlania tabeli wyników i statystyk gry.</li>
-              <li>Do moderacji przesłanych treści.</li>
+              <li>Do obsługi konta i uwierzytelniania sesji.</li>
+              <li>Do wyświetlania tabeli wyników, statystyk gry i publicznych profili graczy.</li>
+              <li>Do naliczania nagród (monety, gemy, XP) po ukończeniu gry i zadań.</li>
+              <li>Do obsługi systemu poziomu, questów i sklepu z kosmetykami.</li>
+              <li>Do zapewnienia funkcji społecznych (znajomi, powiadomienia).</li>
+              <li>Do moderowania treści i reagowania na zgłoszenia naruszeń regulaminu.</li>
+              <li>Do obsługi próśb w systemie pomocy technicznej.</li>
+              <li>Do wysyłania e-maili transakcyjnych (reset hasła, zmiana adresu e-mail).</li>
+              <li>Do wewnętrznych analiz jakości gry w panelu administratora — dane zbiorcze, bez udostępniania stronom trzecim.</li>
             </ul>
           </section>
 
           <section className="space-y-2">
             <h2 className="text-indigo-400 font-semibold text-base">3. Udostępnianie danych</h2>
-            <p>Dane nie są udostępniane podmiotom trzecim. Nazwa użytkownika i statystyki gry są widoczne publicznie w tabeli wyników.</p>
+            <p>Dane nie są sprzedawane ani udostępniane podmiotom trzecim w celach marketingowych. Nazwa użytkownika, poziom oraz statystyki gry są widoczne publicznie w tabeli wyników i na publicznym profilu gracza. Dane osobowe (adres e-mail, hasło) nigdy nie są ujawniane publicznie.</p>
           </section>
 
           <section id="cookies" className="space-y-2">
@@ -147,9 +166,51 @@ export default function PrivacyPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-indigo-400 font-semibold text-base">5. Usunięcie danych</h2>
-            <p>Aby usunąć swoje konto i powiązane dane, skontaktuj się z administratorem szkoły lub osobą zarządzającą serwisem.</p>
+            <h2 className="text-indigo-400 font-semibold text-base">5. Podstawa prawna przetwarzania (RODO)</h2>
+            <ul className="list-disc pl-5 space-y-1">
+              <li><strong className="text-slate-200">Wykonanie umowy (art. 6 ust. 1 lit. b RODO)</strong> — przetwarzanie niezbędne do obsługi konta i funkcji gry.</li>
+              <li><strong className="text-slate-200">Obowiązek prawny (art. 6 ust. 1 lit. c RODO)</strong> — przechowywanie logów na potrzeby ewentualnych sporów i moderacji.</li>
+              <li><strong className="text-slate-200">Uzasadniony interes (art. 6 ust. 1 lit. f RODO)</strong> — zapobieganie nadużyciom, moderacja treści i bezpieczeństwo serwisu.</li>
+              <li><strong className="text-slate-200">Zgoda (art. 6 ust. 1 lit. a RODO)</strong> — spersonalizowane reklamy Google AdSense (zgoda może zostać wycofana w każdej chwili w sekcji 4 powyżej).</li>
+            </ul>
           </section>
+
+          <section className="space-y-2">
+            <h2 className="text-indigo-400 font-semibold text-base">6. Przechowywanie danych</h2>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>Dane konta aktywnego przechowujemy przez cały czas jego istnienia.</li>
+              <li>Dane sesji gier i poszczególnych rund przechowujemy bezterminowo w celach statystycznych i obsługi tabeli wyników.</li>
+              <li>Wątki pomocy technicznej przechowujemy przez 12 miesięcy od ich zamknięcia.</li>
+              <li>Anonimowe sesje gości (niezalogowanych) usuwamy po 30 dniach.</li>
+              <li>Po usunięciu konta dane osobowe są kasowane w ciągu 30 dni; zagregowane dane anonimowe mogą być przechowywane bezterminowo.</li>
+            </ul>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-indigo-400 font-semibold text-base">7. Twoje prawa</h2>
+            <p>Zgodnie z RODO przysługują Ci następujące prawa:</p>
+            <ul className="list-disc pl-5 space-y-1">
+              <li><strong className="text-slate-200">Prawo dostępu (art. 15)</strong> — możesz zażądać kopii przechowywanych danych.</li>
+              <li><strong className="text-slate-200">Prawo do sprostowania (art. 16)</strong> — możesz poprawić nieprawidłowe dane przez ustawienia profilu lub kontakt z administratorem.</li>
+              <li><strong className="text-slate-200">Prawo do usunięcia (art. 17)</strong> — możesz zażądać usunięcia swojego konta i powiązanych danych.</li>
+              <li><strong className="text-slate-200">Prawo do ograniczenia przetwarzania (art. 18)</strong> — możesz zażądać wstrzymania przetwarzania w określonym zakresie.</li>
+              <li><strong className="text-slate-200">Prawo do przenoszenia danych (art. 20)</strong> — możesz zażądać eksportu swoich danych w ustrukturyzowanym formacie.</li>
+              <li><strong className="text-slate-200">Prawo sprzeciwu (art. 21)</strong> — możesz wnieść sprzeciw wobec przetwarzania opartego na uzasadnionym interesie.</li>
+              <li><strong className="text-slate-200">Prawo do skargi</strong> — masz prawo złożyć skargę do <strong className="text-slate-200">Prezesa Urzędu Ochrony Danych Osobowych (PUODO)</strong>, jeśli uważasz, że przetwarzanie narusza RODO.</li>
+            </ul>
+            <p className="mt-2">Aby skorzystać z powyższych praw, skontaktuj się przez formularz kontaktowy dostępny w aplikacji lub wyślij wiadomość do administratora szkoły / osoby zarządzającej serwisem.</p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-indigo-400 font-semibold text-base">8. Bezpieczeństwo danych</h2>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>Hasła przechowywane są wyłącznie w postaci zaszyfrowanej (bcrypt).</li>
+              <li>Dane przesyłane są szyfrowanym połączeniem HTTPS.</li>
+              <li>Dostęp do bazy danych mają wyłącznie uprawnieni administratorzy systemu.</li>
+              <li>Tokeny resetowania hasła wygasają automatycznie po krótkim czasie.</li>
+            </ul>
+          </section>
+
         </div>
 
         <div className="pt-4 border-t border-slate-800 flex gap-4 text-xs text-slate-600">

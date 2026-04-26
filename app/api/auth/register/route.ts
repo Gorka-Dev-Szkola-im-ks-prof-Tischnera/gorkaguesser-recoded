@@ -8,6 +8,7 @@ const schema = z.object({
   username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/, 'Tylko litery, cyfry i _'),
   email: z.email('Nieprawidłowy email'),
   password: z.string().min(8, 'Hasło musi mieć min. 8 znaków'),
+  referralCode: z.string().optional(),
 })
 
 export async function POST(request: Request) {
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
     }
 
-    const { username, email, password } = parsed.data
+    const { username, email, password, referralCode } = parsed.data
 
     if (containsProfanity(username)) {
       return NextResponse.json({ error: 'Niedozwolona nazwa użytkownika' }, { status: 400 })
@@ -34,9 +35,25 @@ export async function POST(request: Request) {
       )
     }
 
+    // Resolve referral code to referrer ID
+    let referredById: number | undefined
+    if (referralCode) {
+      const referrer = await prisma.user.findUnique({
+        where: { referralCode },
+        select: { id: true },
+      })
+      if (referrer) referredById = referrer.id
+    }
+
     const passwordHash = await bcrypt.hash(password, 12)
     const user = await prisma.user.create({
-      data: { username, email, passwordHash },
+      data: {
+        username,
+        email,
+        passwordHash,
+        referralCode: username,
+        referredById,
+      },
       select: { id: true, username: true, email: true },
     })
 
