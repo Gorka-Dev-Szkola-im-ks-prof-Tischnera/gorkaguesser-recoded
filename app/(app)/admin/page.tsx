@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useId, type ReactNode } from 'react'
 import { useSession } from 'next-auth/react'
 import Image from 'next/image'
 import { toast } from 'sonner'
-import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet, Save, ShieldOff, UserPen } from 'lucide-react'
+import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet, Save, ShieldOff, UserPen, Clock, TrendingUp, Activity, Trophy, ShoppingBag, Users2, Gamepad2, Coins } from 'lucide-react'
 import LocationPicker from '@/features/moderation/LocationPicker'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import type { Floor } from '@/lib/constants'
@@ -16,9 +16,155 @@ import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 interface Panorama { id: number; name: string; floor: number; x: number; y: number; panoramaPath: string; isActive: boolean; createdAt: string; validFloors?: string }
-interface Stats { totalUsers: number; totalGames: number; totalPanoramas: number; hardestPanoramas: { panoramaId: number; name: string; avgScore: number; guesses: number }[] }
+
+interface DayPoint { date: string; count: number }
+
+interface Stats {
+  totalUsers: number
+  totalGames: number
+  totalPanoramas: number
+  totalPlaytimeMs: number
+  avgPlaytimeMsPerPlayer: number
+  totalCoinsInCirculation: number
+  totalGemsInCirculation: number
+  totalCoinsEarnedAllTime: number
+  totalInventoryItems: number
+  totalAdRewards: number
+  totalQuestCompletions: number
+  totalQuestClaims: number
+  totalVersusGames: number
+  totalVersusWins: number
+  activeToday: number
+  activeLast7Days: number
+  activeLast30Days: number
+  bannedUsers: number
+  totalRoundsPlayed: number
+  avgScorePerRound: number
+  avgDistancePerRound: number
+  registrationsPerDay: DayPoint[]
+  gamesPerDay: DayPoint[]
+  dauPerDay: DayPoint[]
+  coinsPerDay: { date: string; coins: number; xp: number }[]
+  hardestPanoramas: {
+    panoramaId: number
+    name: string
+    floor: number
+    building: string
+    avgScore: number
+    avgDistance: number | null
+    wrongFloorRate: number
+    guesses: number
+  }[]
+}
 interface AdminUser { id: number; username: string; email: string; isAdmin: boolean; isModerator: boolean; isBanned: boolean; banReason: string | null; createdAt: string; gamesPlayed: number; coins: number; gems: number }
 interface AdminCosmetic { id: number; name: string; description: string; icon: string; imageUrl: string | null; category: string; itemType: string; rarity: string; isPermanent: boolean; price: number; currency: string; onSale: boolean; salePercent: number; saleEndsAt: string | null; isActive: boolean; isDailyFree: boolean; requiresItemId: number | null; particleColor: string | null; particleImageUrl: string | null; titleEffect: string | null }
+
+function formatDuration(ms: number): string {
+  if (ms <= 0) return '0 min'
+  const totalMinutes = Math.floor(ms / 60_000)
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  if (hours === 0) return `${minutes} min`
+  if (hours < 24) return `${hours}h ${minutes}m`
+  const days = Math.floor(hours / 24)
+  return `${days}d ${hours % 24}h`
+}
+
+function MiniLineChart({ data, color = '#818cf8' }: { data: DayPoint[]; color?: string }) {
+  const uid = useId().replace(/:/g, '')
+  const gradId = `grad-${uid}`
+  if (!data.length) {
+    return <div className="h-20 flex items-center justify-center text-slate-600 text-xs">Brak danych</div>
+  }
+  const W = 300, H = 80, PAD = 10
+  const maxVal = Math.max(...data.map(d => d.count), 1)
+  const xs = data.map((_, i) => PAD + (i / Math.max(data.length - 1, 1)) * (W - PAD * 2))
+  const ys = data.map(d => PAD + (1 - d.count / maxVal) * (H - PAD * 2))
+  const line = xs.map((x, i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${ys[i].toFixed(1)}`).join(' ')
+  const area = `M${xs[0].toFixed(1)},${H - PAD} ${line.slice(1)} L${xs[xs.length - 1].toFixed(1)},${H - PAD}Z`
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-20" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.3" />
+          <stop offset="100%" stopColor={color} stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+      {[0.25, 0.5, 0.75, 1].map(f => (
+        <line key={f} x1={PAD} y1={PAD + (1 - f) * (H - PAD * 2)} x2={W - PAD} y2={PAD + (1 - f) * (H - PAD * 2)} stroke="#1e293b" strokeWidth="1" />
+      ))}
+      <path d={area} fill={`url(#${gradId})`} />
+      <path d={line} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+      {xs.map((x, i) => (
+        <circle key={i} cx={x} cy={ys[i]} r="2.5" fill={color}>
+          <title>{data[i].date}: {data[i].count}</title>
+        </circle>
+      ))}
+    </svg>
+  )
+}
+
+function MiniBarChart({ data, color = '#818cf8' }: { data: DayPoint[]; color?: string }) {
+  if (!data.length) {
+    return <div className="h-20 flex items-center justify-center text-slate-600 text-xs">Brak danych</div>
+  }
+  const W = 300, H = 80, PAD = 10
+  const maxVal = Math.max(...data.map(d => d.count), 1)
+  const barCount = data.length
+  const slotW = (W - PAD * 2) / barCount
+  const barW = Math.max(slotW * 0.7, 1)
+  const drawH = H - PAD * 2
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-20">
+      {[0.5, 1].map(f => (
+        <line key={f} x1={PAD} y1={PAD + (1 - f) * drawH} x2={W - PAD} y2={PAD + (1 - f) * drawH} stroke="#1e293b" strokeWidth="1" />
+      ))}
+      {data.map((d, i) => {
+        const bh = Math.max((d.count / maxVal) * drawH, 1)
+        const x = PAD + i * slotW + (slotW - barW) / 2
+        return (
+          <rect key={i} x={x} y={PAD + drawH - bh} width={barW} height={bh} fill={color} rx="1" opacity="0.85">
+            <title>{d.date}: {d.count}</title>
+          </rect>
+        )
+      })}
+    </svg>
+  )
+}
+
+function HorizBarChart({ data, color = 'bg-indigo-500' }: { data: { label: string; value: number }[]; color?: string }) {
+  const max = Math.max(...data.map(d => d.value), 1)
+  return (
+    <div className="space-y-2">
+      {data.map(d => (
+        <div key={d.label} className="flex items-center gap-2 text-xs">
+          <span className="text-slate-400 w-32 shrink-0 truncate">{d.label}</span>
+          <div className="flex-1 bg-slate-800 rounded-full h-1.5">
+            <div className={`h-1.5 rounded-full ${color}`} style={{ width: `${(d.value / max) * 100}%` }} />
+          </div>
+          <span className="text-slate-300 w-10 text-right shrink-0 font-medium tabular-nums">{d.value.toLocaleString()}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function StatCard({ icon, label, value, sub, accent }: { icon: ReactNode; label: string; value: string | number; sub?: string; accent?: string }) {
+  return (
+    <Card className="border-slate-800 bg-slate-900">
+      <CardContent className="p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className={`text-xl font-bold tabular-nums truncate ${accent ?? 'text-indigo-400'}`}>{typeof value === 'number' ? value.toLocaleString() : value}</p>
+            <p className="text-slate-400 text-xs mt-0.5 truncate">{label}</p>
+            {sub && <p className="text-slate-600 text-xs mt-0.5 truncate">{sub}</p>}
+          </div>
+          <div className="text-slate-600 shrink-0 mt-0.5">{icon}</div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
 
 export default function AdminPage() {
   const { data: session } = useSession()
@@ -407,36 +553,203 @@ export default function AdminPage() {
           {!stats ? (
             <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-indigo-400" /></div>
           ) : (
-            <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-4">
-                {[
-                  { label: 'Użytkownicy', value: stats.totalUsers },
-                  { label: 'Rozegrane gry', value: stats.totalGames },
-                  { label: 'Panoramy', value: stats.totalPanoramas },
-                ].map(({ label, value }) => (
-                  <Card key={label} className="border-slate-800 bg-slate-900">
-                    <CardContent className="p-4 text-center">
-                      <p className="text-2xl font-bold text-indigo-400">{value}</p>
-                      <p className="text-slate-400 text-sm">{label}</p>
-                    </CardContent>
-                  </Card>
-                ))}
+            <div className="space-y-5">
+
+              {/* ── Row 1: Core counters ── */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <StatCard icon={<Users2 className="h-4 w-4" />} label="Użytkownicy" value={stats.totalUsers} />
+                <StatCard icon={<Gamepad2 className="h-4 w-4" />} label="Rozegrane gry" value={stats.totalGames} />
+                <StatCard icon={<Activity className="h-4 w-4" />} label="Aktywni dziś" value={stats.activeToday} accent="text-emerald-400" />
+                <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Aktywni (7 dni)" value={stats.activeLast7Days} accent="text-cyan-400" />
               </div>
-              <Card className="border-slate-800 bg-slate-900">
-                <CardHeader><CardTitle className="text-base flex items-center gap-2"><BarChart3 className="h-4 w-4" />Najtrudniejsze lokacje</CardTitle></CardHeader>
-                <CardContent className="space-y-2">
-                  {stats.hardestPanoramas.map((p) => (
-                    <div key={p.panoramaId} className="flex items-center justify-between text-sm">
-                      <span className="text-slate-300">{p.name}</span>
-                      <div className="flex items-center gap-3">
-                        <span className="text-slate-400">{p.guesses} zgadnięć</span>
-                        <Badge variant="secondary">Śr. {p.avgScore} pkt</Badge>
-                      </div>
+
+              {/* ── Row 2: Playtime & rounds ── */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <StatCard icon={<Clock className="h-4 w-4" />} label="Łączny czas gry" value={formatDuration(stats.totalPlaytimeMs)} />
+                <StatCard icon={<Clock className="h-4 w-4" />} label="Śr. czas / gracz" value={formatDuration(stats.avgPlaytimeMsPerPlayer)} />
+                <StatCard icon={<BarChart3 className="h-4 w-4" />} label="Rozegrane rundy" value={stats.totalRoundsPlayed} />
+                <StatCard icon={<Trophy className="h-4 w-4" />} label="Panoramy aktywne" value={stats.totalPanoramas} accent="text-amber-400" />
+              </div>
+
+              {/* ── Row 3: Economy ── */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <StatCard icon={<span className="text-base">🪙</span>} label="Monety w obiegu" value={stats.totalCoinsInCirculation} accent="text-amber-400" />
+                <StatCard icon={<span className="text-base">💎</span>} label="Gemy w obiegu" value={stats.totalGemsInCirculation} accent="text-cyan-400" />
+                <StatCard icon={<Coins className="h-4 w-4" />} label="Monety zarobione (gry)" value={stats.totalCoinsEarnedAllTime} accent="text-amber-400" />
+                <StatCard icon={<ShoppingBag className="h-4 w-4" />} label="Zakupy w sklepie" value={stats.totalInventoryItems} />
+              </div>
+
+              {/* ── Row 4: Quests / versus / misc ── */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <StatCard icon={<Trophy className="h-4 w-4" />} label="Ukończone zadania" value={stats.totalQuestCompletions} accent="text-indigo-400" />
+                <StatCard icon={<Trophy className="h-4 w-4" />} label="Odebrane nagrody zadań" value={stats.totalQuestClaims} accent="text-indigo-400" />
+                <StatCard icon={<Gamepad2 className="h-4 w-4" />} label="Gry versus" value={stats.totalVersusGames} accent="text-rose-400" />
+                <StatCard icon={<Activity className="h-4 w-4" />} label="Nagrody z reklam" value={stats.totalAdRewards} />
+              </div>
+
+              {/* ── Charts row ── */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <Card className="border-slate-800 bg-slate-900">
+                  <CardHeader className="pb-1">
+                    <CardTitle className="text-sm flex items-center gap-2 text-slate-300">
+                      <Users2 className="h-3.5 w-3.5" />Nowe rejestracje · 30 dni
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-1">
+                    <MiniBarChart data={stats.registrationsPerDay} color="#818cf8" />
+                    <p className="text-xs text-slate-500 mt-1">
+                      Łącznie: <span className="text-indigo-400 font-medium">{stats.registrationsPerDay.reduce((s, d) => s + d.count, 0)}</span> nowych
+                    </p>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-slate-800 bg-slate-900">
+                  <CardHeader className="pb-1">
+                    <CardTitle className="text-sm flex items-center gap-2 text-slate-300">
+                      <Gamepad2 className="h-3.5 w-3.5" />Gry dziennie · 30 dni
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-1">
+                    <MiniLineChart data={stats.gamesPerDay} color="#34d399" />
+                    <p className="text-xs text-slate-500 mt-1">
+                      Dziś: <span className="text-emerald-400 font-medium">{stats.gamesPerDay.at(-1)?.count ?? 0}</span> gier
+                    </p>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-slate-800 bg-slate-900">
+                  <CardHeader className="pb-1">
+                    <CardTitle className="text-sm flex items-center gap-2 text-slate-300">
+                      <Activity className="h-3.5 w-3.5" />Aktywni gracze (DAU) · 30 dni
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-1">
+                    <MiniLineChart data={stats.dauPerDay} color="#60a5fa" />
+                    <div className="flex items-center gap-3 mt-1 flex-wrap">
+                      <span className="text-xs text-slate-500">Dziś <span className="text-blue-400 font-medium">{stats.activeToday}</span></span>
+                      <span className="text-xs text-slate-500">7d <span className="text-blue-400 font-medium">{stats.activeLast7Days}</span></span>
+                      <span className="text-xs text-slate-500">30d <span className="text-blue-400 font-medium">{stats.activeLast30Days}</span></span>
                     </div>
-                  ))}
-                  {stats.hardestPanoramas.length === 0 && <p className="text-slate-400">Brak danych</p>}
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* ── Coins earned per day ── */}
+              <Card className="border-slate-800 bg-slate-900">
+                <CardHeader className="pb-1">
+                  <CardTitle className="text-sm flex items-center gap-2 text-slate-300">
+                    <Coins className="h-3.5 w-3.5" />Monety zarobione dziennie · 30 dni
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-1">
+                  <MiniBarChart
+                    data={stats.coinsPerDay.map(d => ({ date: d.date, count: d.coins }))}
+                    color="#f59e0b"
+                  />
+                  <p className="text-xs text-slate-500 mt-1">
+                    Łącznie: <span className="text-amber-400 font-medium">{stats.coinsPerDay.reduce((s, d) => s + d.coins, 0).toLocaleString()}</span> monet w ostatnich 30 dniach
+                  </p>
                 </CardContent>
               </Card>
+
+              {/* ── Avg scores ── */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Card className="border-slate-800 bg-slate-900">
+                  <CardHeader><CardTitle className="text-sm flex items-center gap-2 text-slate-300"><BarChart3 className="h-3.5 w-3.5" />Statystyki rund</CardTitle></CardHeader>
+                  <CardContent className="space-y-3">
+                    <HorizBarChart
+                      data={[
+                        { label: 'Śr. wynik / rundę', value: stats.avgScorePerRound },
+                        { label: 'Śr. odległość (px)', value: stats.avgDistancePerRound },
+                      ]}
+                      color="bg-indigo-500"
+                    />
+                    <div className="grid grid-cols-3 gap-2 pt-1">
+                      <div className="text-center">
+                        <p className="text-lg font-bold text-indigo-400 tabular-nums">{stats.avgScorePerRound}</p>
+                        <p className="text-xs text-slate-500">Śr. pkt/rundę</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-lg font-bold text-rose-400 tabular-nums">{stats.avgDistancePerRound}</p>
+                        <p className="text-xs text-slate-500">Śr. odległość</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-lg font-bold text-amber-400 tabular-nums">{stats.totalRoundsPlayed.toLocaleString()}</p>
+                        <p className="text-xs text-slate-500">Rund ogółem</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-slate-800 bg-slate-900">
+                  <CardHeader><CardTitle className="text-sm flex items-center gap-2 text-slate-300"><Users2 className="h-3.5 w-3.5" />Stan kont</CardTitle></CardHeader>
+                  <CardContent>
+                    <HorizBarChart
+                      data={[
+                        { label: 'Aktywni (30 dni)', value: stats.activeLast30Days },
+                        { label: 'Aktywni (7 dni)', value: stats.activeLast7Days },
+                        { label: 'Aktywni dziś', value: stats.activeToday },
+                        { label: 'Zbanowani', value: stats.bannedUsers },
+                      ]}
+                      color="bg-cyan-500"
+                    />
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* ── Najtrudniejsze lokacje ── */}
+              <Card className="border-slate-800 bg-slate-900">
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <BarChart3 className="h-4 w-4" />Najtrudniejsze lokacje (top 10)
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="overflow-x-auto">
+                  {stats.hardestPanoramas.length === 0 ? (
+                    <p className="text-slate-400 py-4 text-center text-sm">Brak danych (potrzeba min. 3 zgadnięć)</p>
+                  ) : (
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-slate-500 text-xs border-b border-slate-800">
+                          <th className="pb-2 text-left w-6">#</th>
+                          <th className="pb-2 text-left">Lokacja</th>
+                          <th className="pb-2 text-right">Śr. wynik</th>
+                          <th className="pb-2 text-right hidden sm:table-cell">Śr. odl.</th>
+                          <th className="pb-2 text-right hidden sm:table-cell">Złe piętro</th>
+                          <th className="pb-2 text-right">Zgadnięcia</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/50">
+                        {stats.hardestPanoramas.map((p, idx) => (
+                          <tr key={p.panoramaId} className="hover:bg-slate-800/30 transition-colors">
+                            <td className="py-2 text-slate-600 text-xs">{idx + 1}</td>
+                            <td className="py-2">
+                              <span className="text-slate-300 font-medium">{p.name}</span>
+                              <div className="flex items-center gap-1 mt-0.5">
+                                <span className="text-[10px] bg-slate-800 text-slate-400 border border-slate-700 rounded px-1 py-0.5">{p.building}</span>
+                                <span className="text-[10px] bg-slate-800 text-slate-500 border border-slate-700 rounded px-1 py-0.5">P{p.floor}</span>
+                              </div>
+                            </td>
+                            <td className="py-2 text-right">
+                              <Badge variant="secondary">{p.avgScore} pkt</Badge>
+                            </td>
+                            <td className="py-2 text-right text-slate-400 hidden sm:table-cell">
+                              {p.avgDistance != null ? `${p.avgDistance} px` : '—'}
+                            </td>
+                            <td className="py-2 text-right hidden sm:table-cell">
+                              <span className={`text-xs font-medium ${p.wrongFloorRate > 0.3 ? 'text-rose-400' : 'text-slate-500'}`}>
+                                {Math.round(p.wrongFloorRate * 100)}%
+                              </span>
+                            </td>
+                            <td className="py-2 text-right text-slate-400 text-xs tabular-nums">{p.guesses}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </CardContent>
+              </Card>
+
             </div>
           )}
         </TabsContent>
