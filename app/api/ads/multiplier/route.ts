@@ -8,8 +8,6 @@ const MAX_MULTIPLIER_PER_DAY = 3
 const schema = z.object({
   gameId: z.string().min(1),
   gameType: z.enum(['solo', 'versus']),
-  baseCoins: z.number().int().min(0),
-  baseGems: z.number().int().min(0),
 })
 
 function todayStartUTC() {
@@ -25,7 +23,22 @@ export async function POST(req: NextRequest) {
 
   const body = schema.safeParse(await req.json())
   if (!body.success) return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400 })
-  const { gameId, baseCoins, baseGems } = body.data
+  const { gameId } = body.data
+
+  const caller = await prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } })
+  if (caller?.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
+
+  // Look up the completed session to get server-authoritative reward values
+  const sessionId = parseInt(gameId)
+  if (isNaN(sessionId)) return NextResponse.json({ error: 'INVALID_SESSION' }, { status: 400 })
+
+  const gameSession = await prisma.gameSession.findUnique({
+    where: { id: sessionId },
+    select: { userId: true, status: true, coinsEarned: true, gemsEarned: true },
+  })
+  if (!gameSession || gameSession.userId !== userId || gameSession.status !== 'completed') {
+    return NextResponse.json({ error: 'INVALID_SESSION' }, { status: 400 })
+  }
 
   const todayStart = todayStartUTC()
   const todayRows = await prisma.adReward.findMany({
@@ -43,8 +56,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'ALREADY_APPLIED' }, { status: 400 })
   }
 
-  const bonusCoins = Math.floor(baseCoins * 0.5)
-  const bonusGems = Math.floor(baseGems * 0.5)
+  // Use server-stored earnings — never trust client-supplied amounts
+  const bonusCoins = Math.floor(gameSession.coinsEarned * 0.5)
+  const bonusGems = Math.floor(gameSession.gemsEarned * 0.5)
 
   const [, updatedUser] = await prisma.$transaction([
     prisma.adReward.create({

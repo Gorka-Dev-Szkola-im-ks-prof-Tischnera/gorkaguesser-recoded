@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
         destination: 'https://discord.gg/8ZwGyV73E8',
         permanent: false,
       },
+      {
+        source: '/register/referal/:code',
+        destination: '/register/referral/:code',
+        permanent: true,
+      },
     ]
   },
   async headers() {

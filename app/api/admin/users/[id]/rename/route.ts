@@ -1,16 +1,15 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { containsProfanity } from '@/lib/profanity'
+import { requireAdmin } from '@/lib/adminAuth'
 
 const schema = z.object({
   username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/, 'Tylko litery, cyfry i _'),
 })
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth()
-  if (!session?.user.isAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const { id } = await params
   const userId = parseInt(id)

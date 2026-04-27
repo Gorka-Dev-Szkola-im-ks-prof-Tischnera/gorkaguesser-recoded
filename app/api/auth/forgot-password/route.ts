@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { randomBytes } from 'crypto'
+import { randomBytes, createHash } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { sendPasswordResetEmail } from '@/lib/email'
 
-// Simple in-memory rate limiter: max 3 requests per IP per 10 minutes
+// Simple in-memory rate limiter: max 3 requests per IP per 10 minutes.
+// NOTE: per-instance only — replace with Redis/DB-backed store for multi-replica deployments.
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>()
 const RATE_LIMIT = 3
 const RATE_WINDOW_MS = 10 * 60 * 1000
@@ -44,11 +45,12 @@ export async function POST(req: NextRequest) {
     }
 
     const token = randomBytes(32).toString('hex')
+    const tokenHash = createHash('sha256').update(token).digest('hex')
     const expires = new Date(Date.now() + 30 * 60 * 1000) // 30 minutes
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { passwordResetToken: token, passwordResetExpires: expires },
+      data: { passwordResetToken: tokenHash, passwordResetExpires: expires },
     })
 
     await sendPasswordResetEmail(user.email, token)

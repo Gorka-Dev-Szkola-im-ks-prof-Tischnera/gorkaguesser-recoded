@@ -37,7 +37,7 @@ function footer() {
           </tr>`
 }
 
-function linkTemplate(accentColor: string, iconBg: string, icon: string, heading: string, body: string, ctaHref: string, ctaLabel: string, expiry: string, preheader: string): string {
+function linkTemplate(accentColor: string, iconBg: string, icon: string, heading: string, body: string, ctaHref: string, ctaLabel: string, expiry: string | null, preheader: string): string {
   return `<!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -87,7 +87,7 @@ function linkTemplate(accentColor: string, iconBg: string, icon: string, heading
                         </td>
                       </tr>
                     </table>
-                    <p style="margin:20px 0 0;font-size:13px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">&#128274; Link wygasa po <strong style="color:#64748b;">${expiry}</strong>.</p>
+                    ${expiry ? `<p style="margin:20px 0 0;font-size:13px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">&#128274; Link wygasa po <strong style="color:#64748b;">${expiry}</strong>.</p>` : ''}
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                       <tr>
                         <td style="border-top:1px solid #1e293b;padding-top:24px;margin-top:28px;">
@@ -235,7 +235,7 @@ export async function sendVerifyReminderEmail(email: string) {
     'Zbliża się nowa aktualizacja GórkaGuesser! Prosimy o weryfikację adresu e-mail i aktualizację go w ustawieniach konta, jeśli podałeś fałszywy. Konta z niezweryfikowanymi adresami mogą zostać usunięte.',
     `${BASE_URL}/profile`,
     'Przejdź do ustawień',
-    'nigdy',
+    null,
     'Zaktualizuj swój adres e-mail w ustawieniach GórkaGuesser przed kolejną aktualizacją.',
   )
   

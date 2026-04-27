@@ -27,6 +27,9 @@ export async function POST(req: NextRequest) {
   if (!body.success) return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400 })
   const { type, tier } = body.data
 
+  const caller = await prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } })
+  if (caller?.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
+
   const todayStart = todayStartUTC()
   const todayRows = await prisma.adReward.findMany({
     where: { userId, type, awardedAt: { gte: todayStart } },

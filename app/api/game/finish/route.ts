@@ -8,7 +8,6 @@ import { calcXpBoost, calcCoinsBoost, calcGemsBoostFromRestriction, calcGemsBoos
 
 const schema = z.object({
   sessionId: z.number().int().positive(),
-  timePerRound: z.number().int().min(0).optional(),
 })
 
 export async function POST(request: Request) {
@@ -20,7 +19,7 @@ export async function POST(request: Request) {
     const parsed = schema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
-    const { sessionId, timePerRound } = parsed.data
+    const { sessionId } = parsed.data
     const userId = parseInt(session.user.id)
 
     const gameSession = await prisma.gameSession.findUnique({
@@ -46,19 +45,22 @@ export async function POST(request: Request) {
     const coinsEarned = Math.round(baseCoins * coinsMultiplier)
     const baseXp = xpFromCoins(baseCoins)
     const xpEarned = Math.round(baseXp * xpMultiplier)
+
+    // Use server-stored timePerRound — never trust the client for reward calculation
     const restrictionBoost = calcGemsBoostFromRestriction(gameSession.gamemode)
-    const timeBoost = calcGemsBoostFromTime(timePerRound ?? 60)
+    const timeBoost = calcGemsBoostFromTime(gameSession.timePerRound > 0 ? gameSession.timePerRound : 60)
     const gemsEarned = Math.max(0, Math.floor((totalScore / 500) * (1 + restrictionBoost + timeBoost)))
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: {
-        level: true, experience: true,
+        level: true, experience: true, isBanned: true,
         gamesPlayed: true, totalPlaytimeMs: true,
         referredById: true, referralQualified: true, referralSelfRewarded: true,
       },
     })
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })
+    if (user.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
 
     const { newLevel, newXP, levelsGained } = handleLevelUp(user.level, user.experience, xpEarned)
 
@@ -121,7 +123,7 @@ export async function POST(request: Request) {
     await prisma.$transaction([
       prisma.gameSession.update({
         where: { id: sessionId },
-        data: { status: 'completed', totalScore, coinsEarned, xpEarned, completedAt },
+        data: { status: 'completed', totalScore, coinsEarned, gemsEarned, xpEarned, completedAt },
       }),
       prisma.user.update({
         where: { id: userId },

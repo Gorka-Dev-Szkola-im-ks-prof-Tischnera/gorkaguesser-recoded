@@ -13,15 +13,13 @@ export function handleLevelUp(currentLevel: number, currentXP: number, gainedXP:
   let xp = currentXP + gainedXP
   let levelsGained = 0
 
-  while (true) {
+  const MAX_LEVEL = 10_000
+  while (level < MAX_LEVEL) {
     const needed = xpForLevel(level)
-    if (xp >= needed) {
-      xp -= needed
-      level++
-      levelsGained++
-    } else {
-      break
-    }
+    if (needed <= 0 || xp < needed) break
+    xp -= needed
+    level++
+    levelsGained++
   }
 
   return { newLevel: level, newXP: xp, levelsGained }

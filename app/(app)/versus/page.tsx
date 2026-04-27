@@ -1809,11 +1809,11 @@ export default function VersusPage() {
                     </div>
                     <div className="flex gap-2">
                       <div className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 font-mono text-[10px] text-slate-400 truncate select-all">
-                        {typeof window !== 'undefined' ? window.location.origin : ''}/register/referal/{session?.user?.name ?? ''}
+                        {typeof window !== 'undefined' ? window.location.origin : ''}/register/referral/{session?.user?.name ?? ''}
                       </div>
                       <button
                         onClick={async () => {
-                          const url = `${window.location.origin}/register/referal/${session?.user?.name ?? ''}`
+                          const url = `${window.location.origin}/register/referral/${session?.user?.name ?? ''}`
                           try {
                             await navigator.clipboard.writeText(url)
                             setCopied(true)

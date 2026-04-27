@@ -11,43 +11,40 @@ export async function POST() {
 
   const userId = parseInt(session.user.id)
 
-  // Find all qualified referrals that haven't been claimed by the referrer yet
-  const claimable = await prisma.user.findMany({
-    where: {
-      referredById: userId,
-      referralQualified: true,
-      referralPartnerRewarded: false,
-    },
-    select: { id: true },
-  })
+  try {
+    // Perform the claim atomically: updateMany with the same filter used for the count,
+    // so concurrent requests each only claim whatever rows they actually mark.
+    const result = await prisma.$transaction(async (tx) => {
+      // Atomically flip referralPartnerRewarded for all eligible rows
+      const updated = await tx.user.updateMany({
+        where: {
+          referredById: userId,
+          referralQualified: true,
+          referralPartnerRewarded: false,
+        },
+        data: { referralPartnerRewarded: true },
+      })
 
-  if (claimable.length === 0) {
-    return NextResponse.json({ message: 'Brak nagród do odebrania', claimed: 0 })
+      if (updated.count === 0) return { claimed: 0, coinsEarned: 0, gemsEarned: 0 }
+
+      const coinsTotal = updated.count * REFERRAL_COINS
+      const gemsTotal = updated.count * REFERRAL_GEMS
+
+      await tx.user.update({
+        where: { id: userId },
+        data: { coins: { increment: coinsTotal }, gems: { increment: gemsTotal } },
+      })
+
+      return { claimed: updated.count, coinsEarned: coinsTotal, gemsEarned: gemsTotal }
+    })
+
+    if (result.claimed === 0) {
+      return NextResponse.json({ message: 'Brak nagród do odebrania', claimed: 0 })
+    }
+
+    return NextResponse.json(result)
+  } catch (err) {
+    console.error('[referrals claim]', err)
+    return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
-
-  const coinsTotal = claimable.length * REFERRAL_COINS
-  const gemsTotal = claimable.length * REFERRAL_GEMS
-
-  // Mark all as rewarded and credit the referrer atomically
-  await prisma.$transaction([
-    // Mark each referred user's partner reward as claimed
-    prisma.user.updateMany({
-      where: { id: { in: claimable.map(u => u.id) } },
-      data: { referralPartnerRewarded: true },
-    }),
-    // Credit the referrer
-    prisma.user.update({
-      where: { id: userId },
-      data: {
-        coins: { increment: coinsTotal },
-        gems: { increment: gemsTotal },
-      },
-    }),
-  ])
-
-  return NextResponse.json({
-    claimed: claimable.length,
-    coinsEarned: coinsTotal,
-    gemsEarned: gemsTotal,
-  })
 }

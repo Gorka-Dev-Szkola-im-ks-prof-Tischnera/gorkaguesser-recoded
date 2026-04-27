@@ -25,6 +25,7 @@ export async function POST(request: Request) {
 
     if (!item || !item.isActive) return NextResponse.json({ error: 'Przedmiot niedostępny' }, { status: 404 })
     if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (user.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
 
     // Requirement check
     const unmet: string[] = []

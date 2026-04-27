@@ -1,13 +1,10 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { sendVerifyReminderEmail } from '@/lib/email'
+import { requireAdmin } from '@/lib/adminAuth'
 
 export async function POST() {
-  const session = await auth()
-  if (!session?.user?.isAdmin) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-  }
+  if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const users = await prisma.user.findMany({
     select: { id: true, email: true },
