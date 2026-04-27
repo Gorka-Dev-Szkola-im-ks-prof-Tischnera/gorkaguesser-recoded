@@ -234,3 +234,68 @@ export async function sendVerifyReminderEmail(email: string) {
   const transport = createTransport()
   await transport.sendMail({ from: FROM, to: email, subject: 'Zweryfikuj swój e-mail przed aktualizacją · GórkaGuesser', html })
 }
+
+export async function sendAdminEmail(to: string, subject: string, bodyHtml: string) {
+  const html = `<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${subject}</title>
+</head>
+<body style="margin:0;padding:0;background:#060d1a;-webkit-text-size-adjust:100%;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#060d1a;">
+    <tr>
+      <td align="center" style="padding:48px 16px;">
+        <table role="presentation" width="100%" style="max-width:540px;" cellspacing="0" cellpadding="0" border="0">
+
+          <tr>
+            <td align="center" style="padding-bottom:28px;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:11px 18px;">
+                    <span style="font-size:18px;font-weight:800;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;letter-spacing:-0.3px;">&#9968; GórkaGuesser</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="background:#0f172a;border:1px solid #1e293b;border-radius:16px;overflow:hidden;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr><td style="height:4px;background:#4f46e5;font-size:0;line-height:0;">&nbsp;</td></tr>
+              </table>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="padding:36px 40px 40px;">
+                    <div style="font-size:15px;color:#cbd5e1;line-height:1.75;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+                      ${bodyHtml}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:28px 0 0;text-align:center;">
+              <p style="margin:0 0 6px;font-size:12px;color:#334155;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+                &copy; 2026 GórkaGuesser &nbsp;&middot;&nbsp;
+                <a href="${BASE_URL}" style="color:#4f46e5;text-decoration:none;">gorkaguesser.pl</a>
+              </p>
+              <p style="margin:0;font-size:11px;color:#1e293b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+                Ta wiadomość została wysłana przez administrację GórkaGuesser.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`
+  const transport = createTransport()
+  await transport.sendMail({ from: FROM, to, subject, html })
+}

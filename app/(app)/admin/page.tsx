@@ -186,6 +186,44 @@ export default function AdminPage() {
 
   const [notifying, setNotifying] = useState(false)
 
+  // Compose email tab
+  const [composeTo, setComposeTo] = useState('')
+  const [composeSubject, setComposeSubject] = useState('')
+  const [composeBody, setComposeBody] = useState('')
+  const [sendingEmail, setSendingEmail] = useState(false)
+  const [userSearch, setUserSearch] = useState('')
+
+  const filteredUsers = userSearch.trim().length > 0
+    ? users.filter((u) =>
+        u.username.toLowerCase().includes(userSearch.toLowerCase()) ||
+        u.email.toLowerCase().includes(userSearch.toLowerCase())
+      ).slice(0, 6)
+    : []
+
+  async function handleSendEmail(e: React.FormEvent) {
+    e.preventDefault()
+    setSendingEmail(true)
+    try {
+      const res = await fetch('/api/admin/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: composeTo, subject: composeSubject, body: composeBody }),
+      })
+      const j = await res.json()
+      if (res.ok) {
+        toast.success(`Email wysłany do ${composeTo}`)
+        setComposeTo('')
+        setComposeSubject('')
+        setComposeBody('')
+        setUserSearch('')
+      } else {
+        toast.error(j.error ?? 'Błąd wysyłania')
+      }
+    } finally {
+      setSendingEmail(false)
+    }
+  }
+
   async function handleNotifyVerify() {
     if (!confirm('Wyślesz powiadomienie in-app i e-mail do wszystkich użytkowników z prośbą o weryfikację adresu e-mail. Kontynuować?')) return
     setNotifying(true)
@@ -570,6 +608,7 @@ export default function AdminPage() {
           )}
           {!isModOnly && <TabsTrigger value="season">Sezon</TabsTrigger>}
           {!isModOnly && <TabsTrigger value="codes">🎟️ Kody</TabsTrigger>}
+          {!isModOnly && <TabsTrigger value="email" className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> Email</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="panoramas" className="space-y-3 mt-4">
@@ -1447,6 +1486,151 @@ export default function AdminPage() {
               </CardContent>
             </Card>
 
+          </TabsContent>
+        )}
+
+        {!isModOnly && (
+          <TabsContent value="email" className="mt-4 space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+              {/* Compose form */}
+              <div className="lg:col-span-2">
+                <Card className="bg-slate-900 border-slate-800">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm flex items-center gap-2 text-slate-300">
+                      <Mail className="h-4 w-4 text-indigo-400" />
+                      Nowa wiadomość
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <form onSubmit={handleSendEmail} className="space-y-3">
+                      {/* To field with user search */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Do</label>
+                        <div className="relative">
+                          <Input
+                            type="email"
+                            required
+                            placeholder="adres@email.com"
+                            value={composeTo}
+                            onChange={(e) => setComposeTo(e.target.value)}
+                            className="bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500"
+                          />
+                        </div>
+                        {/* User quick-pick */}
+                        <div className="flex gap-2 items-center">
+                          <span className="text-xs text-slate-600 shrink-0">lub wybierz użytkownika:</span>
+                          <div className="relative flex-1">
+                            <Input
+                              placeholder="szukaj po nicku / emailu…"
+                              value={userSearch}
+                              onChange={(e) => setUserSearch(e.target.value)}
+                              className="bg-slate-800/60 border-slate-700/60 text-slate-300 placeholder:text-slate-600 text-xs h-7 px-2"
+                            />
+                            {filteredUsers.length > 0 && (
+                              <div className="absolute top-full left-0 right-0 z-10 mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-xl overflow-hidden">
+                                {filteredUsers.map((u) => (
+                                  <button
+                                    key={u.id}
+                                    type="button"
+                                    onClick={() => { setComposeTo(u.email); setUserSearch('') }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-700 transition-colors text-left"
+                                  >
+                                    <div className="w-6 h-6 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-xs font-bold text-indigo-300 shrink-0">
+                                      {u.username[0].toUpperCase()}
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-medium text-slate-200 truncate">{u.username}</p>
+                                      <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
+                                    </div>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Temat</label>
+                        <Input
+                          required
+                          placeholder="Temat wiadomości"
+                          value={composeSubject}
+                          onChange={(e) => setComposeSubject(e.target.value)}
+                          className="bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Treść</label>
+                        <textarea
+                          required
+                          rows={10}
+                          placeholder="Wpisz treść wiadomości…"
+                          value={composeBody}
+                          onChange={(e) => setComposeBody(e.target.value)}
+                          maxLength={10000}
+                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 resize-y focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all min-h-[180px]"
+                        />
+                        <p className="text-right text-xs text-slate-600">{composeBody.length} / 10 000</p>
+                      </div>
+
+                      <div className="flex justify-end">
+                        <Button
+                          type="submit"
+                          disabled={sendingEmail}
+                          className="bg-indigo-600 hover:bg-indigo-500 text-white gap-2"
+                        >
+                          {sendingEmail
+                            ? <Loader2 className="h-4 w-4 animate-spin" />
+                            : <Mail className="h-4 w-4" />}
+                          Wyślij wiadomość
+                        </Button>
+                      </div>
+                    </form>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Tips sidebar */}
+              <div className="space-y-3">
+                <Card className="bg-slate-900 border-slate-800">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-xs text-slate-400 uppercase tracking-wider">Wskazówki</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3 text-xs text-slate-500 leading-relaxed">
+                    <p>Email zostanie wysłany w imieniu <span className="text-slate-300">noreply@gorkaguesser.pl</span> z brandingiem GórkaGuesser.</p>
+                    <p>Możesz wpisać dowolny adres e-mail lub wybrać zarejestrowanego użytkownika z listy po lewej.</p>
+                    <p>Nowe linie w treści są automatycznie zamieniane na <code className="text-slate-400">{'<br>'}</code> w emailu.</p>
+                    <p className="text-amber-500/80">Pamiętaj — emaile wysłane tą drogą nie są zapisywane w systemie. Zachowaj kopię jeśli potrzebujesz historii.</p>
+                  </CardContent>
+                </Card>
+
+                <Card className="bg-slate-900 border-slate-800">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-xs text-slate-400 uppercase tracking-wider">Szybkie szablony</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {[
+                      { label: 'Odpowiedź na support', subject: 'Odpowiedź na Twoje zgłoszenie · GórkaGuesser', body: 'Cześć,\n\nDziękujemy za kontakt z zespołem GórkaGuesser.\n\n[Twoja odpowiedź]\n\nPozdrawiamy,\nZespół GórkaGuesser' },
+                      { label: 'Ostrzeżenie', subject: 'Ostrzeżenie na koncie · GórkaGuesser', body: 'Cześć,\n\nTwoje konto otrzymało ostrzeżenie z następującego powodu:\n\n[Powód]\n\nProsimy o przestrzeganie regulaminu. Kolejne naruszenia mogą skutkować banem.\n\nZespół GórkaGuesser' },
+                      { label: 'Info o aktualizacji', subject: 'Nowa aktualizacja GórkaGuesser!', body: 'Cześć,\n\nMamy świetne wiadomości — właśnie wylądowała nowa aktualizacja GórkaGuesser!\n\n[Co nowego]\n\nZapraszamy do gry!\nZespół GórkaGuesser' },
+                    ].map((t) => (
+                      <button
+                        key={t.label}
+                        type="button"
+                        onClick={() => { setComposeSubject(t.subject); setComposeBody(t.body) }}
+                        className="w-full text-left text-xs text-indigo-400 hover:text-indigo-300 py-1.5 px-2.5 rounded-lg hover:bg-indigo-500/10 transition-colors border border-transparent hover:border-indigo-500/20"
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </CardContent>
+                </Card>
+              </div>
+
+            </div>
           </TabsContent>
         )}
 
