@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, useEffect, useCallback } from 'react'
+import { useRef, useState, useEffect, useCallback, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { toast } from 'sonner'
@@ -9,7 +9,7 @@ import { motion } from 'framer-motion'
 
 const CODE_LENGTH = 6
 
-export default function VerifyEmailPage() {
+function VerifyEmailInner() {
   const router = useRouter()
   const params = useSearchParams()
   const email = params.get('email') ?? ''
@@ -211,5 +211,17 @@ export default function VerifyEmailPage() {
         </div>
       </motion.div>
     </div>
+  )
+}
+
+export default function VerifyEmailPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-slate-950">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
+      </div>
+    }>
+      <VerifyEmailInner />
+    </Suspense>
   )
 }
