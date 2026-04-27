@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.3.0] — 2026-04-27
+
+### Added
+- **Custom domain** — the game is now served at **gorkaguesser.pl** with transactional emails sent from `noreply@gorkaguesser.pl` via Resend SMTP
+- **Email verification on registration** — new accounts must verify their email with a 6-digit code before logging in; code is sent automatically after registration and the user is redirected to a dedicated OTP page with auto-advance inputs, paste support, and a 60-second resend cooldown
+- **Login guard for unverified accounts** — login is blocked for unverified users with an actionable error toast linking directly to the verify page
+- **Code-based email change** — changing your email in profile settings now sends a 6-digit code to the new address instead of a link; the profile page shows an inline code-entry step without leaving the page
+- **Admin email composer** — new *Email* tab in the admin panel with a full compose form: recipient field with live user search (filter by username or email), subject, body (up to 10 000 chars), quick-fill templates (support reply, warning, update announcement), and a branded HTML email using the GórkaGuesser dark theme
+- **Admin mass-notify** — *Powiadom wszystkich o weryfikacji e-mail* button in the Users tab sends an in-app notification and email blast to every account, asking users to update fake emails before the next update; shows count of notifications and emails sent
+- **Professional email templates** — all transactional emails (password reset, email verification, email change) redesigned with a dark-card layout, coloured accent bar per type, icon badge, prominent CTA, and branded footer; verification emails display the 6-digit code as large individual digit boxes
+
+### Changed
+- Password reset email uses an indigo accent; email change confirmation uses cyan; email verification uses indigo; admin mass-notify uses violet — colour distinguishes action type at a glance
+- Email change helper text updated from "a link will be sent" to "a 6-digit code will be sent"
+- Login error message updated to mention email verification as a possible reason for login failure
+
+### Fixed
+- `useSearchParams()` on `/verify-email` page wrapped in `<Suspense>` boundary — fixes Next.js 16 prerender build error
+
 ## [1.2.1] — 2026-04-25
 
 ### Added
