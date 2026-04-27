@@ -66,6 +66,9 @@ export default function ProfilePage() {
   const [emailOpen, setEmailOpen] = useState(false)
   const [changingEmail, setChangingEmail] = useState(false)
   const [newEmail, setNewEmail] = useState('')
+  const [emailCodeSent, setEmailCodeSent] = useState(false)
+  const [emailCode, setEmailCode] = useState('')
+  const [verifyingEmailCode, setVerifyingEmailCode] = useState(false)
   const avatarInputRef = useRef<HTMLInputElement>(null)
   const avatarGifInputRef = useRef<HTMLInputElement>(null)
   const bannerInputRef = useRef<HTMLInputElement>(null)
@@ -424,14 +427,40 @@ export default function ProfilePage() {
       })
       const j = await res.json()
       if (res.ok) {
-        toast.success('Wysłano link potwierdzający na nowy adres e-mail')
-        setEmailOpen(false)
-        setNewEmail('')
+        toast.success('Kod weryfikacyjny wysłany na nowy adres e-mail')
+        setEmailCodeSent(true)
+        setEmailCode('')
       } else {
         toast.error(j.error)
       }
     } finally {
       setChangingEmail(false)
+    }
+  }
+
+  async function handleVerifyEmailCode(e: React.FormEvent) {
+    e.preventDefault()
+    if (!emailCode.trim()) return
+    setVerifyingEmailCode(true)
+    try {
+      const res = await fetch('/api/profile/email/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: emailCode.trim() }),
+      })
+      const j = await res.json()
+      if (res.ok) {
+        toast.success('Adres e-mail został zmieniony!')
+        setEmailOpen(false)
+        setEmailCodeSent(false)
+        setNewEmail('')
+        setEmailCode('')
+        setProfile((p) => p ? { ...p, email: newEmail.trim() } : p)
+      } else {
+        toast.error(j.error)
+      }
+    } finally {
+      setVerifyingEmailCode(false)
     }
   }
 
@@ -1102,7 +1131,7 @@ export default function ProfilePage() {
       {/* ── CHANGE EMAIL (collapsible) ── */}
       <div className="rounded-xl border overflow-hidden" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
         <button
-          onClick={() => setEmailOpen(!emailOpen)}
+          onClick={() => { setEmailOpen(!emailOpen); setEmailCodeSent(false); setEmailCode('') }}
           className="w-full flex items-center justify-between px-5 py-4 text-sm font-medium text-slate-300 hover:bg-slate-800/50 transition-colors"
         >
           <div className="flex items-center gap-2">
@@ -1114,7 +1143,7 @@ export default function ProfilePage() {
             ? <ChevronUp className="h-4 w-4 text-slate-500" />
             : <ChevronDown className="h-4 w-4 text-slate-500" />}
         </button>
-        {emailOpen && (
+        {emailOpen && !emailCodeSent && (
           <form onSubmit={handleChangeEmail} className="px-5 pb-5 space-y-3 border-t border-slate-800">
             <div className="pt-4 space-y-3">
               <div className="space-y-1.5">
@@ -1128,7 +1157,7 @@ export default function ProfilePage() {
                   className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
                 />
               </div>
-              <p className="text-xs text-slate-500">Na nowy adres zostanie wysłany link potwierdzający. E-mail zmieni się po kliknięciu linku.</p>
+              <p className="text-xs text-slate-500">Na nowy adres zostanie wysłany 6-cyfrowy kod weryfikacyjny.</p>
             </div>
             <button
               type="submit"
@@ -1136,8 +1165,47 @@ export default function ProfilePage() {
               className="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 text-white font-semibold px-4 py-2 rounded-lg text-sm transition-all disabled:opacity-60"
             >
               {changingEmail && <Loader2 className="h-4 w-4 animate-spin" />}
-              Wyślij link potwierdzający
+              Wyślij kod weryfikacyjny
             </button>
+          </form>
+        )}
+        {emailOpen && emailCodeSent && (
+          <form onSubmit={handleVerifyEmailCode} className="px-5 pb-5 space-y-3 border-t border-slate-800">
+            <div className="pt-4 space-y-3">
+              <p className="text-xs text-slate-400">
+                Wysłaliśmy kod na <span className="text-slate-300 font-medium">{newEmail}</span>. Wpisz go poniżej, aby potwierdzić zmianę.
+              </p>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Kod weryfikacyjny</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  value={emailCode}
+                  onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, ''))}
+                  placeholder="000000"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 tracking-widest font-mono focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 transition-all"
+                />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => { setEmailCodeSent(false); setEmailCode('') }}
+                className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold px-4 py-2 rounded-lg text-sm transition-all"
+              >
+                Wróć
+              </button>
+              <button
+                type="submit"
+                disabled={verifyingEmailCode || emailCode.length < 6}
+                className="flex-1 flex items-center justify-center gap-2 bg-cyan-700 hover:bg-cyan-600 text-white font-semibold px-4 py-2 rounded-lg text-sm transition-all disabled:opacity-60"
+              >
+                {verifyingEmailCode && <Loader2 className="h-4 w-4 animate-spin" />}
+                Potwierdź zmianę
+              </button>
+            </div>
           </form>
         )}
       </div>

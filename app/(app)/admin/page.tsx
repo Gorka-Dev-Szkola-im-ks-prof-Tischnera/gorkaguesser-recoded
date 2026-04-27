@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useId, type ReactNode } from 'react'
 import { useSession } from 'next-auth/react'
 import Image from 'next/image'
 import { toast } from 'sonner'
-import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet, Save, ShieldOff, UserPen, Clock, TrendingUp, Activity, Trophy, ShoppingBag, Users2, Gamepad2, Coins } from 'lucide-react'
+import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet, Save, ShieldOff, UserPen, Clock, TrendingUp, Activity, Trophy, ShoppingBag, Users2, Gamepad2, Coins, Mail } from 'lucide-react'
 import LocationPicker from '@/features/moderation/LocationPicker'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import type { Floor } from '@/lib/constants'
@@ -183,6 +183,24 @@ export default function AdminPage() {
   const [pickerValue, setPickerValue] = useState<{ x: number; y: number; floor: Floor }>({ x: 100, y: 100, floor: 1 })
   const [pickerSet, setPickerSet] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+
+  const [notifying, setNotifying] = useState(false)
+
+  async function handleNotifyVerify() {
+    if (!confirm('Wyślesz powiadomienie in-app i e-mail do wszystkich użytkowników z prośbą o weryfikację adresu e-mail. Kontynuować?')) return
+    setNotifying(true)
+    try {
+      const res = await fetch('/api/admin/notify-verify', { method: 'POST' })
+      const j = await res.json()
+      if (res.ok) {
+        toast.success(`Powiadomiono ${j.notified} użytkowników (${j.emailsSent} emaili wysłanych)`)
+      } else {
+        toast.error(j.error ?? 'Błąd')
+      }
+    } finally {
+      setNotifying(false)
+    }
+  }
 
   // Codes tab
   const [codes, setCodes] = useState<AdminCode[]>([])
@@ -825,6 +843,20 @@ export default function AdminPage() {
           )}
         </TabsContent>
         <TabsContent value="users" className="space-y-3 mt-4">
+          {/* Notify button */}
+          <div className="flex justify-end">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleNotifyVerify}
+              disabled={notifying}
+              className="border-violet-700/50 text-violet-400 hover:text-violet-300 hover:border-violet-500/50 text-xs"
+            >
+              {notifying ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Mail className="h-3.5 w-3.5 mr-1.5" />}
+              Powiadom wszystkich o weryfikacji e-mail
+            </Button>
+          </div>
+
           {/* Modals */}
           {unbanTarget && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
