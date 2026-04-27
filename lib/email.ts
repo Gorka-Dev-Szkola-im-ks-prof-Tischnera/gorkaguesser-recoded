@@ -15,38 +15,146 @@ function createTransport() {
 const FROM = process.env.SMTP_FROM ?? 'GórkaGuesser <noreply@gorkaguesser.local>'
 const BASE_URL = process.env.NEXTAUTH_URL ?? 'http://localhost:3000'
 
+function baseTemplate(accentColor: string, iconBg: string, icon: string, heading: string, body: string, ctaHref: string, ctaLabel: string, expiry: string, preheader: string): string {
+  return `<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<title>${heading} · GórkaGuesser</title>
+</head>
+<body style="margin:0;padding:0;background:#060d1a;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${preheader}</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#060d1a;">
+    <tr>
+      <td align="center" style="padding:48px 16px;">
+        <table role="presentation" width="100%" style="max-width:540px;" cellspacing="0" cellpadding="0" border="0">
+
+          <!-- Logo -->
+          <tr>
+            <td align="center" style="padding-bottom:32px;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:11px 18px;">
+                    <span style="font-size:18px;font-weight:800;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;letter-spacing:-0.3px;">&#9968; GórkaGuesser</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Card -->
+          <tr>
+            <td style="background:#0f172a;border:1px solid #1e293b;border-radius:16px;overflow:hidden;">
+
+              <!-- Accent bar -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="height:4px;background:${accentColor};font-size:0;line-height:0;">&nbsp;</td>
+                </tr>
+              </table>
+
+              <!-- Body -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="padding:36px 40px 40px;">
+
+                    <!-- Icon badge -->
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:24px;">
+                      <tr>
+                        <td style="background:${iconBg};border-radius:12px;width:48px;height:48px;text-align:center;vertical-align:middle;font-size:22px;">
+                          ${icon}
+                        </td>
+                      </tr>
+                    </table>
+
+                    <!-- Heading -->
+                    <h1 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#f8fafc;line-height:1.3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${heading}</h1>
+
+                    <!-- Body text -->
+                    <p style="margin:0 0 32px;font-size:15px;color:#94a3b8;line-height:1.7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${body}</p>
+
+                    <!-- CTA Button -->
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td style="border-radius:10px;background:${accentColor};">
+                          <a href="${ctaHref}" style="display:inline-block;padding:14px 28px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;border-radius:10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${ctaLabel} &rarr;</a>
+                        </td>
+                      </tr>
+                    </table>
+
+                    <!-- Expiry note -->
+                    <p style="margin:20px 0 0;font-size:13px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">&#128274; Link wygasa po <strong style="color:#64748b;">${expiry}</strong>.</p>
+
+                    <!-- Divider + fallback link -->
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td style="border-top:1px solid #1e293b;padding-top:24px;margin-top:28px;">
+                          <p style="margin:28px 0 6px;font-size:12px;color:#334155;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Jeśli przycisk nie działa, skopiuj ten link do przeglądarki:</p>
+                          <p style="margin:0;font-size:12px;color:#4f46e5;word-break:break-all;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${ctaHref}</p>
+                        </td>
+                      </tr>
+                    </table>
+
+                  </td>
+                </tr>
+              </table>
+
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:28px 0 0;text-align:center;">
+              <p style="margin:0 0 6px;font-size:12px;color:#334155;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+                &copy; 2026 GórkaGuesser &nbsp;&middot;&nbsp;
+                <a href="${BASE_URL}" style="color:#4f46e5;text-decoration:none;">gorkaguesser.pl</a>
+              </p>
+              <p style="margin:0;font-size:11px;color:#1e293b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+                Ta wiadomość została wysłana automatycznie &mdash; nie odpowiadaj na nią.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`
+}
+
 export async function sendPasswordResetEmail(email: string, token: string) {
   const link = `${BASE_URL}/reset-password?token=${token}`
+  const html = baseTemplate(
+    '#4f46e5',
+    '#1e1b4b',
+    '&#128274;',
+    'Resetowanie hasła',
+    'Otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta w GórkaGuesser. Kliknij poniższy przycisk, aby ustawić nowe hasło.<br><br>Jeśli to nie Ty wysłałeś tę prośbę, możesz bezpiecznie zignorować tę wiadomość &mdash; Twoje hasło pozostanie bez zmian.',
+    link,
+    'Resetuj hasło',
+    '30 minut',
+    'Kliknij, aby zresetować swoje hasło w GórkaGuesser. Link wygasa po 30 minutach.',
+  )
   const transport = createTransport()
-  await transport.sendMail({
-    from: FROM,
-    to: email,
-    subject: 'GórkaGuesser — reset hasła',
-    html: `
-      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#0f172a;color:#e2e8f0;border-radius:16px">
-        <h1 style="font-size:24px;font-weight:800;color:#f8fafc;margin:0 0 8px">Resetowanie hasła</h1>
-        <p style="color:#94a3b8;margin:0 0 24px">Kliknij poniższy link, aby ustawić nowe hasło. Link wygasa po <strong style="color:#e2e8f0">30 minutach</strong>.</p>
-        <a href="${link}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:10px;font-size:15px">Resetuj hasło</a>
-        <p style="color:#475569;font-size:13px;margin:24px 0 0">Jeśli nie prosiłeś o reset hasła, zignoruj tę wiadomość.</p>
-      </div>
-    `,
-  })
+  await transport.sendMail({ from: FROM, to: email, subject: 'Resetowanie hasła · GórkaGuesser', html })
 }
 
 export async function sendEmailChangeEmail(email: string, token: string) {
   const link = `${BASE_URL}/confirm-email?token=${token}`
+  const html = baseTemplate(
+    '#0891b2',
+    '#082f49',
+    '&#9993;',
+    'Potwierdź nowy adres e-mail',
+    'Otrzymaliśmy prośbę o zmianę adresu e-mail na Twoim koncie w GórkaGuesser. Kliknij poniższy przycisk, aby potwierdzić nowy adres.<br><br>Jeśli to nie Ty wysłałeś tę prośbę, zignoruj tę wiadomość &mdash; Twój adres e-mail pozostanie bez zmian.',
+    link,
+    'Potwierdź adres e-mail',
+    '1 godzinę',
+    'Kliknij, aby potwierdzić nowy adres e-mail w GórkaGuesser. Link wygasa po 1 godzinie.',
+  )
   const transport = createTransport()
-  await transport.sendMail({
-    from: FROM,
-    to: email,
-    subject: 'GórkaGuesser — potwierdź zmianę e-mail',
-    html: `
-      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#0f172a;color:#e2e8f0;border-radius:16px">
-        <h1 style="font-size:24px;font-weight:800;color:#f8fafc;margin:0 0 8px">Zmiana adresu e-mail</h1>
-        <p style="color:#94a3b8;margin:0 0 24px">Kliknij poniższy link, aby potwierdzić nowy adres e-mail. Link wygasa po <strong style="color:#e2e8f0">1 godzinie</strong>.</p>
-        <a href="${link}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:10px;font-size:15px">Potwierdź e-mail</a>
-        <p style="color:#475569;font-size:13px;margin:24px 0 0">Jeśli nie prosiłeś o zmianę adresu e-mail, zignoruj tę wiadomość.</p>
-      </div>
-    `,
-  })
+  await transport.sendMail({ from: FROM, to: email, subject: 'Potwierdź zmianę e-mail · GórkaGuesser', html })
 }
