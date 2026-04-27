@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.3.1] — 2026-04-27
+
+### Added
+- **Email grace period** — unverified users can now log in and play for 3 days; a banner below the navbar shows days remaining with inline options to verify email or change email without leaving the page
+- **Inline verification in banner** — clicking "Wyślij kod" sends a 6-digit code and reveals an OTP input row directly in the banner; on success the page refreshes automatically
+- **Inline email change in banner** — "Zmień e-mail" enters a new address inline, sends a code to the new address, then confirms it — all without navigating away
+- **Soft-lock page `/verify-required`** — after the 3-day grace period expires, users are redirected to a dedicated page where they can only verify email, change email, log out, or contact support
+- **`POST /api/auth/send-verify`** — authenticated endpoint for sending a verification code to the logged-in user's email; rate-limited to one send per 58 seconds
+
+### Changed
+- Login is no longer blocked for unverified accounts — the verification gate moved to a persistent banner and soft-lock rather than a hard auth block
+- Proxy DB query consolidated: `isBanned`, `emailVerified`, and `createdAt` fetched in one round-trip instead of two separate queries
+
+### Fixed
+- Registration no longer leaves users stranded at the login page with a code and nowhere to enter it
+
 ## [1.3.0] — 2026-04-27
 
 ### Added
