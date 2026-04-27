@@ -1,22 +1,26 @@
-import nodemailer from 'nodemailer'
-
-function createTransport() {
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST ?? 'smtp.gmail.com',
-    port: Number(process.env.SMTP_PORT ?? 587),
-    secure: process.env.SMTP_SECURE === 'true',
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-    connectionTimeout: 10_000,
-    socketTimeout: 15_000,
-    greetingTimeout: 10_000,
-  })
-}
-
-const FROM = process.env.SMTP_FROM ?? 'GórkaGuesser <noreply@gorkaguesser.local>'
+const FROM = process.env.SMTP_FROM ?? 'GórkaGuesser <noreply@gorkaguesser.pl>'
 const BASE_URL = process.env.NEXTAUTH_URL ?? 'http://localhost:3000'
+
+async function sendViaResend(to: string, subject: string, html: string) {
+  // Use RESEND_API_KEY, fall back to SMTP_PASS for backwards compat
+  const apiKey = process.env.RESEND_API_KEY ?? process.env.SMTP_PASS
+  if (!apiKey) throw new Error('RESEND_API_KEY is not configured')
+
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ from: FROM, to, subject, html }),
+    signal: AbortSignal.timeout(15_000),
+  })
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(`Resend API ${res.status}: ${JSON.stringify(body)}`)
+  }
+}
 
 function footer() {
   return `
@@ -196,8 +200,8 @@ export async function sendPasswordResetEmail(email: string, token: string) {
     link, 'Resetuj hasło', '30 minut',
     'Kliknij, aby zresetować swoje hasło w GórkaGuesser. Link wygasa po 30 minutach.',
   )
-  const transport = createTransport()
-  await transport.sendMail({ from: FROM, to: email, subject: 'Resetowanie hasła · GórkaGuesser', html })
+  
+  await sendViaResend(email, 'Resetowanie hasła · GórkaGuesser', html)
 }
 
 export async function sendEmailVerificationEmail(email: string, code: string) {
@@ -208,8 +212,8 @@ export async function sendEmailVerificationEmail(email: string, code: string) {
     code, '30 minut',
     `Twój kod weryfikacyjny to ${code}. Wygasa po 30 minutach.`,
   )
-  const transport = createTransport()
-  await transport.sendMail({ from: FROM, to: email, subject: `${code} — kod weryfikacyjny · GórkaGuesser`, html })
+  
+  await sendViaResend(email, `${code} — kod weryfikacyjny · GórkaGuesser`, html)
 }
 
 export async function sendEmailChangeEmail(email: string, code: string) {
@@ -220,8 +224,8 @@ export async function sendEmailChangeEmail(email: string, code: string) {
     code, '1 godzinę',
     `Twój kod zmiany e-mail to ${code}. Wygasa po 1 godzinie.`,
   )
-  const transport = createTransport()
-  await transport.sendMail({ from: FROM, to: email, subject: `${code} — zmiana e-mail · GórkaGuesser`, html })
+  
+  await sendViaResend(email, `${code} — zmiana e-mail · GórkaGuesser`, html)
 }
 
 export async function sendVerifyReminderEmail(email: string) {
@@ -234,8 +238,8 @@ export async function sendVerifyReminderEmail(email: string) {
     'nigdy',
     'Zaktualizuj swój adres e-mail w ustawieniach GórkaGuesser przed kolejną aktualizacją.',
   )
-  const transport = createTransport()
-  await transport.sendMail({ from: FROM, to: email, subject: 'Zweryfikuj swój e-mail przed aktualizacją · GórkaGuesser', html })
+  
+  await sendViaResend(email, 'Zweryfikuj swój e-mail przed aktualizacją · GórkaGuesser', html)
 }
 
 export async function sendAdminEmail(to: string, subject: string, bodyHtml: string) {
@@ -299,6 +303,6 @@ export async function sendAdminEmail(to: string, subject: string, bodyHtml: stri
   </table>
 </body>
 </html>`
-  const transport = createTransport()
-  await transport.sendMail({ from: FROM, to, subject, html })
+  
+  await sendViaResend(to, subject, html)
 }
