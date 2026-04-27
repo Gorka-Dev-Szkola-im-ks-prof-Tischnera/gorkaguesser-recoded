@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { containsProfanity } from '@/lib/profanity'
+import { sendEmailVerificationEmail } from '@/lib/email'
 
 const schema = z.object({
   username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/, 'Tylko litery, cyfry i _'),
@@ -46,6 +47,9 @@ export async function POST(request: Request) {
     }
 
     const passwordHash = await bcrypt.hash(password, 12)
+    const verifyCode = String(Math.floor(100000 + Math.random() * 900000))
+    const verifyExpires = new Date(Date.now() + 30 * 60 * 1000)
+
     const user = await prisma.user.create({
       data: {
         username,
@@ -53,11 +57,16 @@ export async function POST(request: Request) {
         passwordHash,
         referralCode: username,
         referredById,
+        emailVerified: false,
+        emailVerifyCode: verifyCode,
+        emailVerifyExpires: verifyExpires,
       },
       select: { id: true, username: true, email: true },
     })
 
-    return NextResponse.json({ user }, { status: 201 })
+    await sendEmailVerificationEmail(email, verifyCode)
+
+    return NextResponse.json({ user, pendingVerification: true }, { status: 201 })
   } catch {
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }

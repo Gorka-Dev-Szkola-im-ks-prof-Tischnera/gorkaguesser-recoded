@@ -1,0 +1,3 @@
+ALTER TABLE "User" ADD COLUMN "emailVerified" BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE "User" ADD COLUMN "emailVerifyCode" TEXT;
+ALTER TABLE "User" ADD COLUMN "emailVerifyExpires" TIMESTAMP(3);

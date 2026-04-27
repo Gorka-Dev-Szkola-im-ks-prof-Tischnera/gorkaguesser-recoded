@@ -63,8 +63,8 @@ export default function RegisterPage() {
       if (!res.ok) {
         toast.error(json.error ?? 'Błąd rejestracji')
       } else {
-        toast.success('Konto utworzone! Możesz się zalogować.')
-        router.push('/login')
+        const email = data.get('email') as string
+        router.push(`/verify-email?email=${encodeURIComponent(email)}`)
       }
     } finally {
       setLoading(false)

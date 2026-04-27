@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { randomBytes } from 'crypto'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { sendEmailChangeEmail } from '@/lib/email'
 
-// Request email change (sends verification to new address)
+// Request email change — sends a 6-digit code to the new address
 export async function PATCH(req: NextRequest) {
   const session = await auth()
   if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -26,15 +25,15 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Ten adres e-mail jest już zajęty' }, { status: 409 })
     }
 
-    const token = randomBytes(32).toString('hex')
+    const code = String(Math.floor(100000 + Math.random() * 900000))
     const expires = new Date(Date.now() + 60 * 60 * 1000) // 1 hour
 
     await prisma.user.update({
       where: { id: Number(session.user.id) },
-      data: { pendingEmail: newEmail, emailChangeToken: token, emailChangeExpires: expires },
+      data: { pendingEmail: newEmail, emailChangeToken: code, emailChangeExpires: expires },
     })
 
-    await sendEmailChangeEmail(newEmail, token)
+    await sendEmailChangeEmail(newEmail, code)
 
     return NextResponse.json({ ok: true })
   } catch (err) {

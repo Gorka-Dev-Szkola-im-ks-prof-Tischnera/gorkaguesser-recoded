@@ -37,7 +37,10 @@ export default function LoginPage() {
         redirect: false,
       })
       if (result?.error) {
-        toast.error('Nieprawidłowa nazwa użytkownika lub hasło')
+        toast.error('Nieprawidłowe dane lub email niezweryfikowany — sprawdź skrzynkę pocztową', {
+          action: { label: 'Zweryfikuj', onClick: () => router.push('/verify-email') },
+          duration: 6000,
+        })
       } else {
         router.push('/')
         router.refresh()
