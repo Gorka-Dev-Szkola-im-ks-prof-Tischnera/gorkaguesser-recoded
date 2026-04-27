@@ -30,7 +30,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           isAdmin: user.isAdmin,
           isModerator: user.isModerator,
           isBanned: user.isBanned,
-          emailVerified: user.emailVerified,
+          isEmailVerified: user.emailVerified,
         }
       },
     }),
@@ -42,7 +42,7 @@ declare module 'next-auth' {
     isAdmin?: boolean
     isModerator?: boolean
     isBanned?: boolean
-    emailVerified?: boolean
+    isEmailVerified?: boolean
   }
   interface Session {
     user: {
@@ -50,7 +50,7 @@ declare module 'next-auth' {
       isAdmin: boolean
       isModerator: boolean
       isBanned: boolean
-      emailVerified: boolean
+      isEmailVerified: boolean
       name?: string | null
       email?: string | null
       image?: string | null
