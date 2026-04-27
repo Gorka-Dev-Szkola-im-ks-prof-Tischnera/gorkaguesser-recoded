@@ -38,6 +38,11 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true })
   } catch (err) {
     console.error('email change error', err)
-    return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
+    const msg = err instanceof Error ? err.message : String(err)
+    const isSmtp = msg.includes('ETIMEDOUT') || msg.includes('ECONNREFUSED') || msg.includes('timeout') || msg.includes('ENOTFOUND')
+    return NextResponse.json(
+      { error: isSmtp ? 'Nie można połączyć z serwerem email — sprawdź ustawienia SMTP na Railway' : 'Błąd serwera' },
+      { status: 500 },
+    )
   }
 }
