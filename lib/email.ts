@@ -36,7 +36,16 @@ function logoHeader() {
     </tr>`
 }
 
-function linkTemplate(accentColor: string, iconBg: string, icon: string, heading: string, body: string, ctaHref: string, ctaLabel: string, expiry: string | null, preheader: string): string {
+function footer(text = 'Otrzymałeś tę wiadomość, ponieważ jesteś użytkownikiem GórkaGuesser.') {
+  return `
+    <tr>
+      <td style="padding-top:28px;text-align:center;">
+        <p style="margin:0;font-size:12px;color:#4b5563;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${text}</p>
+      </td>
+    </tr>`
+}
+
+function shell(preheader: string, inner: string): string {
   return `<!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -71,8 +80,10 @@ function linkTemplate(opts: {
   ctaLabel: string
   expiry: string | null
   preheader: string
+  iconBg?: string
+  icon?: string
 }): string {
-  const { accentColor, heading, body, ctaHref, ctaLabel, expiry, preheader } = opts
+  const { accentColor, heading, body, ctaHref, ctaLabel, expiry, preheader, iconBg, icon } = opts
   const inner = `
     <tr>
       <td style="background:#130d2b;border:1px solid #2d1f5e;border-radius:20px;overflow:hidden;">
@@ -83,6 +94,12 @@ function linkTemplate(opts: {
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
           <tr>
             <td style="padding:36px 40px 40px;">
+              ${iconBg && icon ? `
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:24px;">
+                <tr>
+                  <td style="background:${iconBg};border-radius:12px;width:48px;height:48px;text-align:center;vertical-align:middle;font-size:22px;">${icon}</td>
+                </tr>
+              </table>` : ''}
               <h1 style="margin:0 0 14px;font-size:22px;font-weight:700;color:#f5f3ff;line-height:1.3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${heading}</h1>
               <p style="margin:0 0 32px;font-size:15px;color:#a1a1aa;line-height:1.75;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${body}</p>
 
@@ -98,33 +115,11 @@ function linkTemplate(opts: {
 
               ${expiry ? `<p style="margin:18px 0 0;font-size:13px;color:#6b7280;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Link wygasa po <strong style="color:#9ca3af;">${expiry}</strong>.</p>` : ''}
 
-              <!-- Fallback link -->
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
-                  <td style="padding:36px 40px 40px;">
-                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:24px;">
-                      <tr>
-                        <td style="background:${iconBg};border-radius:12px;width:48px;height:48px;text-align:center;vertical-align:middle;font-size:22px;">${icon}</td>
-                      </tr>
-                    </table>
-                    <h1 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#f8fafc;line-height:1.3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${heading}</h1>
-                    <p style="margin:0 0 32px;font-size:15px;color:#94a3b8;line-height:1.7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${body}</p>
-                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
-                      <tr>
-                        <td style="border-radius:10px;background:${accentColor};">
-                          <a href="${ctaHref}" style="display:inline-block;padding:14px 28px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;border-radius:10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${ctaLabel} &rarr;</a>
-                        </td>
-                      </tr>
-                    </table>
-                    ${expiry ? `<p style="margin:20px 0 0;font-size:13px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">&#128274; Link wygasa po <strong style="color:#64748b;">${expiry}</strong>.</p>` : ''}
-                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                      <tr>
-                        <td style="border-top:1px solid #1e293b;padding-top:24px;margin-top:28px;">
-                          <p style="margin:28px 0 6px;font-size:12px;color:#334155;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Jeśli przycisk nie działa, skopiuj ten link do przeglądarki:</p>
-                          <p style="margin:0;font-size:12px;color:#4f46e5;word-break:break-all;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${ctaHref}</p>
-                        </td>
-                      </tr>
-                    </table>
+                  <td style="border-top:1px solid #2d1f5e;padding-top:20px;margin-top:28px;">
+                    <p style="margin:24px 0 6px;font-size:12px;color:#4b5563;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Jeśli przycisk nie działa, skopiuj ten link do przeglądarki:</p>
+                    <p style="margin:0;font-size:12px;color:#4f46e5;word-break:break-all;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${ctaHref}</p>
                   </td>
                 </tr>
               </table>
@@ -229,16 +224,17 @@ export async function sendEmailChangeEmail(email: string, code: string) {
 }
 
 export async function sendVerifyReminderEmail(email: string) {
-  const html = linkTemplate(
-    '#7c3aed', '#2e1065', '&#127959;',
-    'Zweryfikuj swój adres e-mail',
-    'Zbliża się nowa aktualizacja GórkaGuesser! Prosimy o weryfikację adresu e-mail i aktualizację go w ustawieniach konta, jeśli podałeś fałszywy. Konta z niezweryfikowanymi adresami mogą zostać usunięte.',
-    `${BASE_URL}/profile`,
-    'Przejdź do ustawień',
-    null,
-    'Zaktualizuj swój adres e-mail w ustawieniach GórkaGuesser przed kolejną aktualizacją.',
-  )
-  
+  const html = linkTemplate({
+    accentColor: '#7c3aed',
+    iconBg: '#2e1065',
+    icon: '&#127959;',
+    heading: 'Zweryfikuj swój adres e-mail',
+    body: 'Zbliża się nowa aktualizacja GórkaGuesser! Prosimy o weryfikację adresu e-mail i aktualizację go w ustawieniach konta, jeśli podałeś fałszywy. Konta z niezweryfikowanymi adresami mogą zostać usunięte.',
+    ctaHref: `${BASE_URL}/profile`,
+    ctaLabel: 'Przejdź do ustawień',
+    expiry: null,
+    preheader: 'Zaktualizuj swój adres e-mail w ustawieniach GórkaGuesser przed kolejną aktualizacją.',
+  })
   await sendViaResend(email, 'Zweryfikuj swój e-mail przed aktualizacją · GórkaGuesser', html)
 }
 
