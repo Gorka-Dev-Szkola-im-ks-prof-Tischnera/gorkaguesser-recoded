@@ -23,8 +23,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const valid = await bcrypt.compare(credentials.password as string, user.passwordHash)
         if (!valid) return null
 
-        if (!user.emailVerified) return null
-
         return {
           id: String(user.id),
           name: user.username,
@@ -32,6 +30,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           isAdmin: user.isAdmin,
           isModerator: user.isModerator,
           isBanned: user.isBanned,
+          isEmailVerified: user.emailVerified,
         }
       },
     }),
@@ -43,6 +42,7 @@ declare module 'next-auth' {
     isAdmin?: boolean
     isModerator?: boolean
     isBanned?: boolean
+    isEmailVerified?: boolean
   }
   interface Session {
     user: {
@@ -50,6 +50,7 @@ declare module 'next-auth' {
       isAdmin: boolean
       isModerator: boolean
       isBanned: boolean
+      isEmailVerified: boolean
       name?: string | null
       email?: string | null
       image?: string | null
