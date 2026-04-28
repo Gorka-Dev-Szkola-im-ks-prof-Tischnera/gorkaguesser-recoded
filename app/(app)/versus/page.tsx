@@ -1423,6 +1423,9 @@ export default function VersusPage() {
   const [isMutedByHost, setIsMutedByHost] = useState(false)
   const [settingsSuggestion, setSettingsSuggestion] = useState<{ fromUsername: string; settings: Partial<Pick<RoomSettings, 'gamemode' | 'rounds' | 'timePerRound' | 'modifiers'>> } | null>(null)
   const roomCodeInputRef = useRef<HTMLInputElement>(null)
+  const [socketDisconnected, setSocketDisconnected] = useState(false)
+  const disconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const phaseRef = useRef<Phase>('browser')
 
   const guestParam = searchParams.get('guest')
   const username = session?.user?.name ?? guestParam ?? 'Gracz'
@@ -1431,6 +1434,9 @@ export default function VersusPage() {
   const myEntry = room?.players.find((p) => p.username === username)
   const isHost = room?.hostUsername === username
   const showHp = gamemode === 'health_loss' || room?.settings?.gamemode === 'health_loss'
+
+  // Keep phaseRef in sync so socket disconnect handler can read current phase without stale closure
+  useEffect(() => { phaseRef.current = phase }, [phase])
 
   // Prevent browser navigation during active game
   useEffect(() => {
@@ -1448,22 +1454,22 @@ export default function VersusPage() {
     if (timerRef.current) clearInterval(timerRef.current)
     if (phase !== 'playing' || timePerRound <= 0) { setTimeLeft(null); return }
 
-    const initial = roundEndsAtRef.current
-      ? Math.max(0, Math.round((roundEndsAtRef.current - Date.now()) / 1000))
-      : timePerRound
-    setTimeLeft(initial)
+    const compute = () => roundEndsAtRef.current !== null
+      ? Math.max(0, Math.ceil((roundEndsAtRef.current - Date.now()) / 1000))
+      : null
+    setTimeLeft(compute())
+
     timerRef.current = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev === null || prev <= 1) {
-          if (timerRef.current) clearInterval(timerRef.current)
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
+      const left = compute()
+      setTimeLeft(left)
+      if (left !== null && left <= 0 && timerRef.current) {
+        clearInterval(timerRef.current)
+        timerRef.current = null
+      }
+    }, 500)
     return () => { if (timerRef.current) clearInterval(timerRef.current) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase])
+  }, [phase, timePerRound])
 
   // Close room code input on outside click
   useEffect(() => {
@@ -1571,6 +1577,26 @@ export default function VersusPage() {
       setRoomCode(code)
       setPhase('lobby')
       setLobbyCountdownEndsAt(null)
+    })
+
+    socket.on('disconnect', (reason) => {
+      if (reason === 'io client disconnect') return
+      setSocketDisconnected(true)
+      disconnectTimerRef.current = setTimeout(() => {
+        setSocketDisconnected(false)
+        const p = phaseRef.current
+        if (p === 'playing' || p === 'lobby' || p === 'round-results') {
+          setPhase('browser')
+          setRoom(null)
+          setRoomCode('')
+          setError('Połączenie zostało przerwane. Dołącz ponownie do pokoju.')
+        }
+      }, 6000)
+    })
+
+    socket.on('connect', () => {
+      if (disconnectTimerRef.current) { clearTimeout(disconnectTimerRef.current); disconnectTimerRef.current = null }
+      setSocketDisconnected(false)
     })
 
     return () => { socket.disconnect() }
@@ -1943,6 +1969,14 @@ export default function VersusPage() {
       <div className="relative flex flex-col" style={{ height: 'calc(100dvh - 3.5rem)', background: '#030712' }}>
         <style>{`.slider-thumb::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;}.slider-thumb::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;border:none;}`}</style>
         <ArenaGridBG />
+        {socketDisconnected && (
+          <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm">
+            <div className="text-center p-6 rounded-2xl" style={{ background: '#0f0f1a', border: '1px solid rgba(239,68,68,0.4)' }}>
+              <div className="text-red-400 font-bold text-lg mb-2">Utracono połączenie</div>
+              <div className="text-slate-400 text-sm">Trwa ponowne łączenie…</div>
+            </div>
+          </div>
+        )}
         {showLeaveConfirm && (
           <LeaveConfirmModal onLeave={leaveRoom} onStay={() => setShowLeaveConfirm(false)} />
         )}
@@ -2456,6 +2490,15 @@ export default function VersusPage() {
           @keyframes fadeInUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
         `}</style>
 
+        {socketDisconnected && (
+          <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm">
+            <div className="text-center p-6 rounded-2xl" style={{ background: '#0f0f1a', border: '1px solid rgba(239,68,68,0.4)' }}>
+              <div className="text-red-400 font-bold text-lg mb-2">Utracono połączenie</div>
+              <div className="text-slate-400 text-sm">Trwa ponowne łączenie…</div>
+            </div>
+          </div>
+        )}
+
         {/* Top bar */}
         <div
           className="shrink-0 px-4 py-2.5 flex items-center justify-between gap-3"
@@ -2621,6 +2664,14 @@ export default function VersusPage() {
   return (
     <div className="fixed inset-0 z-[100] overflow-hidden bg-slate-950">
       {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.panoramaPath} className="h-full w-full" modifiers={activeModifiers} gamemode={restriction as 'standard' | 'no_move' | 'no_zoom' | 'no_move_no_zoom'} initialYaw={currentPanorama.initialYaw} />}
+      {socketDisconnected && (
+        <div className="absolute inset-0 z-[200] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm">
+          <div className="text-center p-6 rounded-2xl" style={{ background: '#0f0f1a', border: '1px solid rgba(239,68,68,0.4)' }}>
+            <div className="text-red-400 font-bold text-lg mb-2">Utracono połączenie</div>
+            <div className="text-slate-400 text-sm">Trwa ponowne łączenie…</div>
+          </div>
+        </div>
+      )}
       {showLeaveConfirm && (
         <div className="absolute inset-0 z-50">
           <LeaveConfirmModal

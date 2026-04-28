@@ -128,6 +128,7 @@ interface RoomData {
   settings: RoomSettings
   guessTimeout?: ReturnType<typeof setTimeout>
   countdownTimer?: ReturnType<typeof setTimeout>
+  resolveTimer?: ReturnType<typeof setTimeout>
   countdownEndsAt?: number
   roundEndsAt?: number
 }
@@ -178,7 +179,13 @@ const quickMatchQueue = new Map<string, { socketId: string; username: string }>(
 // ── Utilities ──────────────────────────────────────────────────────────────────
 
 function generateRoomCode(): string {
-  return randomBytes(3).toString('hex').toUpperCase()
+  let code: string
+  let attempts = 0
+  do {
+    code = randomBytes(3).toString('hex').toUpperCase()
+    attempts++
+  } while (rooms.has(code) && attempts < 10)
+  return code!
 }
 
 function sanitizeUsername(raw: unknown): string {
@@ -699,6 +706,15 @@ async function startRound(room: RoomData, code: string) {
     if ((extra as { id: number }[]).length > 0) room.panoramaIds.push((extra as { id: number }[])[0].id)
   }
 
+  const panoramaId = room.panoramaIds[room.currentRound - 1]
+  const sharedYaw = Math.random() * Math.PI * 2
+  const panorama = await prisma.panorama.findUnique({ where: { id: panoramaId } })
+  if (!panorama) {
+    io!.to(code).emit('error', 'Nie można załadować panoramy — przerywam rundę')
+    room.status = 'lobby'
+    return
+  }
+
   if (room.settings.timePerRound > 0) {
     const timeoutMs = room.settings.timePerRound * 1000
     room.roundEndsAt = Date.now() + timeoutMs
@@ -707,21 +723,16 @@ async function startRound(room: RoomData, code: string) {
     room.roundEndsAt = undefined
   }
 
-  const panoramaId = room.panoramaIds[room.currentRound - 1]
-  const sharedYaw = Math.random() * Math.PI * 2
-  prisma.panorama.findUnique({ where: { id: panoramaId } }).then((panorama) => {
-    if (!panorama) return
-    io!.to(code).emit('game_started', {
-      panorama: { id: panorama.id, panoramaPath: panorama.panoramaPath },
-      roundNumber: room.currentRound,
-      totalRounds: isEliminationMode ? 0 : room.panoramaIds.length,
-      gamemode: room.settings.gamemode,
-      restriction: room.settings.restriction,
-      timePerRound: room.settings.timePerRound,
-      modifiers: room.settings.modifiers,
-      roundEndsAt: room.roundEndsAt!,
-      initialYaw: sharedYaw,
-    })
+  io!.to(code).emit('game_started', {
+    panorama: { id: panorama.id, panoramaPath: panorama.panoramaPath },
+    roundNumber: room.currentRound,
+    totalRounds: isEliminationMode ? 0 : room.panoramaIds.length,
+    gamemode: room.settings.gamemode,
+    restriction: room.settings.restriction,
+    timePerRound: room.settings.timePerRound,
+    modifiers: room.settings.modifiers,
+    roundEndsAt: room.roundEndsAt ?? 0,
+    initialYaw: sharedYaw,
   })
 }
 
@@ -817,9 +828,9 @@ async function resolveRound(room: RoomData, code: string) {
   const gameOver = stillActive.length <= 1 || (!isEliminationMode && room.currentRound >= room.panoramaIds.length)
 
   if (gameOver) {
-    setTimeout(() => finishGame(room, code), 8000)
+    room.resolveTimer = setTimeout(() => { room.resolveTimer = undefined; finishGame(room, code) }, 8000)
   } else {
-    setTimeout(() => startRound(room, code), 5000)
+    room.resolveTimer = setTimeout(() => { room.resolveTimer = undefined; startRound(room, code) }, 5000)
   }
 }
 
@@ -839,28 +850,24 @@ async function finishGame(room: RoomData, code: string) {
 
   io!.to(code).emit('game_finished', final)
 
-  // Award economy to authenticated users
-  for (const entry of final) {
-    try {
-      const user = await prisma.user.findUnique({ where: { username: entry.username } })
-      if (!user) continue
-
-      const { newLevel, newXP } = handleLevelUp(user.level, user.experience, entry.xpEarned)
-
-      await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          coins: { increment: entry.coinsEarned },
-          gems: { increment: entry.gemsEarned },
-          experience: newXP,
-          level: newLevel,
-          gamesPlayed: { increment: 1 },
-          totalScore: { increment: entry.totalScore },
-          ...(entry.rank === 1 ? { wins: { increment: 1 }, versusWins: { increment: 1 } } : {}),
-        },
-      })
-    } catch {}
-  }
+  // Award economy to authenticated users — parallel to avoid N sequential DB round-trips
+  await Promise.allSettled(final.map(async (entry) => {
+    const user = await prisma.user.findUnique({ where: { username: entry.username } })
+    if (!user) return
+    const { newLevel, newXP } = handleLevelUp(user.level, user.experience, entry.xpEarned)
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        coins: { increment: entry.coinsEarned },
+        gems: { increment: entry.gemsEarned },
+        experience: newXP,
+        level: newLevel,
+        gamesPlayed: { increment: 1 },
+        totalScore: { increment: entry.totalScore },
+        ...(entry.rank === 1 ? { wins: { increment: 1 }, versusWins: { increment: 1 } } : {}),
+      },
+    })
+  }))
 
   // Reset room to lobby for play-again — players can start another game without re-joining
   room.players.forEach((p) => {
@@ -896,11 +903,20 @@ function cleanupPlayer(socketId: string, code: string | null) {
   if (room.players.size === 0) {
     if (room.countdownTimer) clearTimeout(room.countdownTimer)
     if (room.guessTimeout) clearTimeout(room.guessTimeout)
+    if (room.resolveTimer) clearTimeout(room.resolveTimer)
     rooms.delete(code)
     prisma.room.deleteMany({ where: { code } }).catch(() => {})
   } else {
     if (room.hostSocketId === socketId) {
       room.hostSocketId = room.players.keys().next().value ?? socketId
+    }
+    if (room.status === 'playing') {
+      const active = Array.from(room.players.values()).filter((p) => !p.eliminated)
+      if (active.length <= 1) {
+        if (room.guessTimeout) { clearTimeout(room.guessTimeout); room.guessTimeout = undefined }
+        resolveRound(room, code)
+        return
+      }
     }
     prisma.room.update({ where: { code }, data: { currentPlayers: room.players.size } }).catch(() => {})
     io?.to(code).emit('room_updated', getRoomState(room))
