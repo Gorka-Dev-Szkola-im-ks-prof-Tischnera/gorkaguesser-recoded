@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { MAX_AVATAR_SIZE_BYTES, ALLOWED_IMAGE_TYPES } from '@/lib/constants'
 import sharp from 'sharp'
-import { uploadFile } from '@/lib/storage'
+import { uploadFile } from '@/lib/s3'
 
 export async function POST(request: Request) {
   const session = await auth()

@@ -1,18 +1,11 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { writeFile } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
+import { requireAdmin } from '@/lib/adminAuth'
 
 export const dynamic = 'force-dynamic'
-
-async function requireAdmin() {
-  const session = await auth()
-  if (!session) return null
-  const user = await prisma.user.findUnique({ where: { id: parseInt(session.user.id) }, select: { isAdmin: true } })
-  return user?.isAdmin ? session : null
-}
 
 export async function GET() {
   const session = await requireAdmin()

@@ -1,19 +1,12 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { requireAdmin } from '@/lib/adminAuth'
 
 const schema = z.object({
   salePercent: z.number().int().min(1).max(90),
   saleEndsAt: z.string().datetime(),
 })
-
-async function requireAdmin() {
-  const session = await auth()
-  if (!session) return null
-  const user = await prisma.user.findUnique({ where: { id: parseInt(session.user.id) }, select: { isAdmin: true } })
-  return user?.isAdmin ? session : null
-}
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireAdmin()

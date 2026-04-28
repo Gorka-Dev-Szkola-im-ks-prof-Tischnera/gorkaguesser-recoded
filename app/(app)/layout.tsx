@@ -28,7 +28,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     frameEffect = frameItem?.frameEffect ?? null
   }
 
-  const dailyAvailable = !user.lastDailyClaimedAt || (Date.now() - user.lastDailyClaimedAt.getTime()) >= 24 * 60 * 60 * 1000
+  const nowUtc = new Date()
+  const todayUtcMidnight = new Date(Date.UTC(nowUtc.getUTCFullYear(), nowUtc.getUTCMonth(), nowUtc.getUTCDate()))
+  const dailyAvailable = !user.lastDailyClaimedAt || user.lastDailyClaimedAt < todayUtcMidnight
 
   return (
     <SessionProvider>

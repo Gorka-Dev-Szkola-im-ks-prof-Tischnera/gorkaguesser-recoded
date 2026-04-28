@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { requireAdmin } from '@/lib/adminAuth'
 
 function startOfToday() {
   const d = new Date()
@@ -16,8 +16,7 @@ function daysAgo(n: number) {
 }
 
 export async function GET() {
-  const session = await auth()
-  if (!session?.user.isAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
     const thirtyDaysAgo = daysAgo(30)

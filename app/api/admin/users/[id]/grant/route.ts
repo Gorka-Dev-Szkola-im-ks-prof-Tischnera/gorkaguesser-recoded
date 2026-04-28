@@ -1,13 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-
-async function requireAdmin() {
-  const session = await auth()
-  if (!session?.user?.isAdmin) return null
-  return session
-}
+import { requireAdmin } from '@/lib/adminAuth'
 
 const bodySchema = z.object({
   coins: z.number().int().min(-100000).max(100000).optional(),

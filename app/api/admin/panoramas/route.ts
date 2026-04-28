@@ -1,24 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { uploadPanorama } from '@/lib/r2'
-
-async function requireAdminOrMod() {
-  const session = await auth()
-  if (!session?.user?.id) return null
-  const user = await prisma.user.findUnique({ where: { id: parseInt(session.user.id) }, select: { isAdmin: true, isModerator: true } })
-  if (!user?.isAdmin && !user?.isModerator) return null
-  return session
-}
-
-async function requireAdmin() {
-  const session = await auth()
-  if (!session?.user?.id) return null
-  const user = await prisma.user.findUnique({ where: { id: parseInt(session.user.id) }, select: { isAdmin: true } })
-  if (!user?.isAdmin) return null
-  return session
-}
+import { uploadPanorama } from '@/lib/s3'
+import { requireAdmin, requireAdminOrMod } from '@/lib/adminAuth'
 
 export async function GET() {
   if (!(await requireAdminOrMod())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

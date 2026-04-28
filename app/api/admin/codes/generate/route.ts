@@ -1,18 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
+import { requireAdmin } from '@/lib/adminAuth'
 
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 
 function generateCode() {
   return Array.from({ length: 5 }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join('')
-}
-
-async function requireAdmin() {
-  const session = await auth()
-  if (!session?.user.isAdmin) return null
-  return session
 }
 
 const schema = z.object({

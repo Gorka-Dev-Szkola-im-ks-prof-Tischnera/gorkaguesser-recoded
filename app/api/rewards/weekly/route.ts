@@ -32,9 +32,10 @@ export async function POST() {
 
   const user = await prisma.user.findUnique({
     where: { id: parseInt(session.user.id) },
-    select: { lastWeeklyClaimedAt: true },
+    select: { lastWeeklyClaimedAt: true, isBanned: true },
   })
   if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  if (user.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
 
   const now = Date.now()
   const last = user.lastWeeklyClaimedAt?.getTime() ?? 0

@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma'
 
 const schema = z.object({
   currentPassword: z.string().min(1),
-  newPassword: z.string().min(6, 'Nowe hasło musi mieć min. 6 znaków'),
+  newPassword: z.string().min(8, 'Nowe hasło musi mieć min. 8 znaków'),
 })
 
 export async function POST(request: Request) {

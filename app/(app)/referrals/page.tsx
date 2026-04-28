@@ -72,7 +72,7 @@ export default function ReferralsPage() {
   const [copied, setCopied] = useState(false)
 
   const referralUrl = stats
-    ? `${typeof window !== 'undefined' ? window.location.origin : ''}/register/referal/${stats.referralCode}`
+    ? `${typeof window !== 'undefined' ? window.location.origin : ''}/register/referral/${stats.referralCode}`
     : ''
 
   useEffect(() => {
@@ -185,7 +185,7 @@ export default function ReferralsPage() {
           <p className="text-xs text-slate-500">
             Twój kod: <span className="text-indigo-400 font-medium">{stats.referralCode}</span>
             {' · '}link działa pod adresem{' '}
-            <span className="text-slate-400">/register/referal/{stats.referralCode}</span>
+            <span className="text-slate-400">/register/referral/{stats.referralCode}</span>
           </p>
         </CardContent>
       </Card>

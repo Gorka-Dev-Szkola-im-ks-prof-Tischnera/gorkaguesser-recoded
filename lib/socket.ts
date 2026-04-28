@@ -128,6 +128,7 @@ interface RoomData {
   settings: RoomSettings
   guessTimeout?: ReturnType<typeof setTimeout>
   countdownTimer?: ReturnType<typeof setTimeout>
+  resolveTimer?: ReturnType<typeof setTimeout>
   countdownEndsAt?: number
   roundEndsAt?: number
 }
@@ -178,7 +179,13 @@ const quickMatchQueue = new Map<string, { socketId: string; username: string }>(
 // ── Utilities ──────────────────────────────────────────────────────────────────
 
 function generateRoomCode(): string {
-  return randomBytes(3).toString('hex').toUpperCase()
+  let code: string
+  let attempts = 0
+  do {
+    code = randomBytes(3).toString('hex').toUpperCase()
+    attempts++
+  } while (rooms.has(code) && attempts < 10)
+  return code!
 }
 
 function sanitizeUsername(raw: unknown): string {
@@ -277,9 +284,15 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
     socket.on('create_room', async (data, cb) => {
       if (socket.data.roomCode) return
 
+      // Verify username exists and is not banned
+      const hostUsername = sanitizeUsername(data.username)
+      const dbUser = await prisma.user.findUnique({ where: { username: hostUsername }, select: { isBanned: true } })
+      if (!dbUser || dbUser.isBanned) { socket.emit('error', 'Konto zablokowane lub nieznane'); return }
+
       const totalRounds = Math.min(Math.max(1, data.rounds ?? ROUNDS_PER_GAME), 20)
-      const panoramas = await prisma.panorama.findMany({ where: { isActive: true } })
-      const selected = fisherYates(panoramas).slice(0, totalRounds)
+      const selected = await prisma.$queryRaw<{ id: number }[]>`
+        SELECT id FROM "Panorama" WHERE "isActive" = true AND NOT (x = 0 AND y = 0) ORDER BY RANDOM() LIMIT ${totalRounds}
+      `
       const code = generateRoomCode()
 
       const rawData = data as typeof data & { guessStress?: unknown; guessStressPercent?: unknown }
@@ -294,7 +307,6 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         guessStressPercent: typeof rawData.guessStressPercent === 'number' ? Math.min(75, Math.max(5, rawData.guessStressPercent)) : 25,
       }
 
-      const hostUsername = sanitizeUsername(data.username)
       const hostCosmetics = await getUserCosmetics(hostUsername)
 
       rooms.set(code, {
@@ -307,7 +319,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         ]]),
         status: 'lobby',
         currentRound: 0,
-        panoramaIds: selected.map((p) => p.id),
+        panoramaIds: (selected as { id: number }[]).map((p) => p.id),
         settings,
       })
 
@@ -350,6 +362,9 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       if (room.players.size >= room.settings.maxPlayers) return cb(false, 'Pokój pełny')
 
       const joinUsername = sanitizeUsername(data.username)
+      const joinDbUser = await prisma.user.findUnique({ where: { username: joinUsername }, select: { isBanned: true } })
+      if (!joinDbUser || joinDbUser.isBanned) return cb(false, 'Konto zablokowane lub nieznane')
+
       const joinCosmetics = await getUserCosmetics(joinUsername)
       room.players.set(socket.id, {
         socketId: socket.id,
@@ -537,8 +552,10 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         const newRounds = Math.min(Math.max(1, data.rounds), 20)
         room.settings.rounds = newRounds
         try {
-          const panos = await prisma.panorama.findMany({ where: { isActive: true } })
-          room.panoramaIds = fisherYates(panos).slice(0, newRounds).map((p) => p.id)
+          const selected = await prisma.$queryRaw<{ id: number }[]>`
+            SELECT id FROM "Panorama" WHERE "isActive" = true AND NOT (x = 0 AND y = 0) ORDER BY RANDOM() LIMIT ${newRounds}
+          `
+          room.panoramaIds = (selected as { id: number }[]).map((p) => p.id)
         } catch {}
       }
 
@@ -580,18 +597,24 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
     socket.on('quickMatch:join', async ({ username }) => {
       const sanitized = sanitizeUsername(username)
       quickMatchQueue.set(socket.id, { socketId: socket.id, username: sanitized })
-      io!.emit('quickMatch:queueCount', quickMatchQueue.size)
+      socket.join('quickMatchQueue')
+      io!.to('quickMatchQueue').emit('quickMatch:queueCount', quickMatchQueue.size)
 
       if (quickMatchQueue.size >= 2) {
         const entries = Array.from(quickMatchQueue.entries())
         const [[id1, p1], [id2, p2]] = entries.slice(0, 2) as [[string, { socketId: string; username: string }], [string, { socketId: string; username: string }]]
         quickMatchQueue.delete(id1)
         quickMatchQueue.delete(id2)
-        io!.emit('quickMatch:queueCount', quickMatchQueue.size)
+        const s1 = io!.sockets.sockets.get(id1)
+        const s2 = io!.sockets.sockets.get(id2)
+        s1?.leave('quickMatchQueue')
+        s2?.leave('quickMatchQueue')
+        io!.to('quickMatchQueue').emit('quickMatch:queueCount', quickMatchQueue.size)
 
         const code = generateRoomCode()
-        const panoramas = await prisma.panorama.findMany({ where: { isActive: true } })
-        const selected = fisherYates(panoramas).slice(0, 5)
+        const selected = await prisma.$queryRaw<{ id: number }[]>`
+          SELECT id FROM "Panorama" WHERE "isActive" = true AND NOT (x = 0 AND y = 0) ORDER BY RANDOM() LIMIT 5
+        `
         const settings: RoomSettings = { gamemode: 'standard', restriction: 'none', maxPlayers: 2, rounds: 5, timePerRound: 60, modifiers: [], guessStress: false, guessStressPercent: 25 }
 
         const [c1, c2] = await Promise.all([getUserCosmetics(p1.username), getUserCosmetics(p2.username)])
@@ -606,7 +629,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
           ]),
           status: 'lobby',
           currentRound: 0,
-          panoramaIds: selected.map((p) => p.id),
+          panoramaIds: (selected as { id: number }[]).map((p) => p.id),
           settings,
         })
 
@@ -640,7 +663,8 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
 
     socket.on('quickMatch:cancel', () => {
       quickMatchQueue.delete(socket.id)
-      io!.emit('quickMatch:queueCount', quickMatchQueue.size)
+      socket.leave('quickMatchQueue')
+      io!.to('quickMatchQueue').emit('quickMatch:queueCount', quickMatchQueue.size)
     })
 
     // ── Leave / Disconnect ────────────────────────────────────────────────────
@@ -653,7 +677,9 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
     })
 
     socket.on('disconnect', () => {
-      quickMatchQueue.delete(socket.id)
+      if (quickMatchQueue.delete(socket.id)) {
+        io!.to('quickMatchQueue').emit('quickMatch:queueCount', quickMatchQueue.size)
+      }
       cleanupPlayer(socket.id, socket.data.roomCode ?? null)
     })
   })
@@ -674,30 +700,39 @@ async function startRound(room: RoomData, code: string) {
 
   // For elimination modes that ran out of pre-selected panoramas, pick a new random one
   if (room.currentRound > room.panoramaIds.length && isEliminationMode) {
-    const all = await prisma.panorama.findMany({ where: { isActive: true } })
-    const pano = all[Math.floor(Math.random() * all.length)]
-    if (pano) room.panoramaIds.push(pano.id)
+    const extra = await prisma.$queryRaw<{ id: number }[]>`
+      SELECT id FROM "Panorama" WHERE "isActive" = true AND NOT (x = 0 AND y = 0) ORDER BY RANDOM() LIMIT 1
+    `
+    if ((extra as { id: number }[]).length > 0) room.panoramaIds.push((extra as { id: number }[])[0].id)
   }
-
-  const timeoutMs = room.settings.timePerRound > 0 ? room.settings.timePerRound * 1000 : 120_000
-  room.roundEndsAt = Date.now() + timeoutMs
-  room.guessTimeout = setTimeout(() => resolveRound(room, code), timeoutMs)
 
   const panoramaId = room.panoramaIds[room.currentRound - 1]
   const sharedYaw = Math.random() * Math.PI * 2
-  prisma.panorama.findUnique({ where: { id: panoramaId } }).then((panorama) => {
-    if (!panorama) return
-    io!.to(code).emit('game_started', {
-      panorama: { id: panorama.id, panoramaPath: panorama.panoramaPath },
-      roundNumber: room.currentRound,
-      totalRounds: isEliminationMode ? 0 : room.panoramaIds.length,
-      gamemode: room.settings.gamemode,
-      restriction: room.settings.restriction,
-      timePerRound: room.settings.timePerRound,
-      modifiers: room.settings.modifiers,
-      roundEndsAt: room.roundEndsAt!,
-      initialYaw: sharedYaw,
-    })
+  const panorama = await prisma.panorama.findUnique({ where: { id: panoramaId } })
+  if (!panorama) {
+    io!.to(code).emit('error', 'Nie można załadować panoramy — przerywam rundę')
+    room.status = 'lobby'
+    return
+  }
+
+  if (room.settings.timePerRound > 0) {
+    const timeoutMs = room.settings.timePerRound * 1000
+    room.roundEndsAt = Date.now() + timeoutMs
+    room.guessTimeout = setTimeout(() => resolveRound(room, code), timeoutMs)
+  } else {
+    room.roundEndsAt = undefined
+  }
+
+  io!.to(code).emit('game_started', {
+    panorama: { id: panorama.id, panoramaPath: panorama.panoramaPath },
+    roundNumber: room.currentRound,
+    totalRounds: isEliminationMode ? 0 : room.panoramaIds.length,
+    gamemode: room.settings.gamemode,
+    restriction: room.settings.restriction,
+    timePerRound: room.settings.timePerRound,
+    modifiers: room.settings.modifiers,
+    roundEndsAt: room.roundEndsAt ?? 0,
+    initialYaw: sharedYaw,
   })
 }
 
@@ -793,9 +828,9 @@ async function resolveRound(room: RoomData, code: string) {
   const gameOver = stillActive.length <= 1 || (!isEliminationMode && room.currentRound >= room.panoramaIds.length)
 
   if (gameOver) {
-    setTimeout(() => finishGame(room, code), 8000)
+    room.resolveTimer = setTimeout(() => { room.resolveTimer = undefined; finishGame(room, code) }, 8000)
   } else {
-    setTimeout(() => startRound(room, code), 5000)
+    room.resolveTimer = setTimeout(() => { room.resolveTimer = undefined; startRound(room, code) }, 5000)
   }
 }
 
@@ -815,28 +850,24 @@ async function finishGame(room: RoomData, code: string) {
 
   io!.to(code).emit('game_finished', final)
 
-  // Award economy to authenticated users
-  for (const entry of final) {
-    try {
-      const user = await prisma.user.findUnique({ where: { username: entry.username } })
-      if (!user) continue
-
-      const { newLevel, newXP } = handleLevelUp(user.level, user.experience, entry.xpEarned)
-
-      await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          coins: { increment: entry.coinsEarned },
-          gems: { increment: entry.gemsEarned },
-          experience: newXP,
-          level: newLevel,
-          gamesPlayed: { increment: 1 },
-          totalScore: { increment: entry.totalScore },
-          ...(entry.rank === 1 ? { wins: { increment: 1 }, versusWins: { increment: 1 } } : {}),
-        },
-      })
-    } catch {}
-  }
+  // Award economy to authenticated users — parallel to avoid N sequential DB round-trips
+  await Promise.allSettled(final.map(async (entry) => {
+    const user = await prisma.user.findUnique({ where: { username: entry.username } })
+    if (!user) return
+    const { newLevel, newXP } = handleLevelUp(user.level, user.experience, entry.xpEarned)
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        coins: { increment: entry.coinsEarned },
+        gems: { increment: entry.gemsEarned },
+        experience: newXP,
+        level: newLevel,
+        gamesPlayed: { increment: 1 },
+        totalScore: { increment: entry.totalScore },
+        ...(entry.rank === 1 ? { wins: { increment: 1 }, versusWins: { increment: 1 } } : {}),
+      },
+    })
+  }))
 
   // Reset room to lobby for play-again — players can start another game without re-joining
   room.players.forEach((p) => {
@@ -850,8 +881,10 @@ async function finishGame(room: RoomData, code: string) {
   room.status = 'lobby'
 
   try {
-    const panos = await prisma.panorama.findMany({ where: { isActive: true } })
-    room.panoramaIds = fisherYates(panos).slice(0, room.settings.rounds).map((p) => p.id)
+    const repicked = await prisma.$queryRaw<{ id: number }[]>`
+      SELECT id FROM "Panorama" WHERE "isActive" = true AND NOT (x = 0 AND y = 0) ORDER BY RANDOM() LIMIT ${room.settings.rounds}
+    `
+    room.panoramaIds = (repicked as { id: number }[]).map((p) => p.id)
   } catch {}
 
   prisma.room.update({ where: { code }, data: { status: 'waiting', currentPlayers: room.players.size } }).catch(() => {})
@@ -870,11 +903,20 @@ function cleanupPlayer(socketId: string, code: string | null) {
   if (room.players.size === 0) {
     if (room.countdownTimer) clearTimeout(room.countdownTimer)
     if (room.guessTimeout) clearTimeout(room.guessTimeout)
+    if (room.resolveTimer) clearTimeout(room.resolveTimer)
     rooms.delete(code)
     prisma.room.deleteMany({ where: { code } }).catch(() => {})
   } else {
     if (room.hostSocketId === socketId) {
       room.hostSocketId = room.players.keys().next().value ?? socketId
+    }
+    if (room.status === 'playing') {
+      const active = Array.from(room.players.values()).filter((p) => !p.eliminated)
+      if (active.length <= 1) {
+        if (room.guessTimeout) { clearTimeout(room.guessTimeout); room.guessTimeout = undefined }
+        resolveRound(room, code)
+        return
+      }
     }
     prisma.room.update({ where: { code }, data: { currentPlayers: room.players.size } }).catch(() => {})
     io?.to(code).emit('room_updated', getRoomState(room))

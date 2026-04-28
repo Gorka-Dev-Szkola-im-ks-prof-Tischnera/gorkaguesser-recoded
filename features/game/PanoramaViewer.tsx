@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useMemo } from 'react'
+import { useEffect, useRef, useMemo, useState } from 'react'
 import type { ModifierKey } from '@/lib/gameSettings'
 
 interface Props {
@@ -9,11 +9,15 @@ interface Props {
   modifiers?: ModifierKey[]
   gamemode?: 'standard' | 'no_move' | 'no_zoom' | 'no_move_no_zoom'
   initialYaw?: number
+  onError?: () => void
 }
 
-export default function PanoramaViewer({ panoramaPath, className = '', modifiers = [], gamemode = 'standard', initialYaw }: Props) {
+export default function PanoramaViewer({ panoramaPath, className = '', modifiers = [], gamemode = 'standard', initialYaw, onError }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<{ destroy: () => void; zoom: (v: number) => void } | null>(null)
+  const [hasError, setHasError] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [retryCount, setRetryCount] = useState(0)
 
   const noMove = gamemode === 'no_move' || gamemode === 'no_move_no_zoom'
   const noZoom = gamemode === 'no_zoom' || gamemode === 'no_move_no_zoom'
@@ -21,28 +25,50 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
   useEffect(() => {
     if (!containerRef.current) return
     let destroyed = false
+    setHasError(false)
+    setIsLoading(true)
 
     async function initViewer() {
       const { Viewer } = await import('@photo-sphere-viewer/core')
       await import('@photo-sphere-viewer/core/index.css')
       if (destroyed || !containerRef.current) return
 
-      const viewer = new Viewer({
-        container: containerRef.current,
-        panorama: panoramaPath,
-        defaultYaw: initialYaw ?? (Math.random() * Math.PI * 2),
-        defaultPitch: 0,
-        minFov: noZoom ? 70 : 30,
-        maxFov: noZoom ? 70 : 90,
-        navbar: false,
-        loadingImg: undefined,
-        touchmoveTwoFingers: false,
-        mousemove: !noMove,
-        mousewheel: !noZoom,
-        keyboard: !noMove,
-      } as any)
+      try {
+        const viewer = new Viewer({
+          container: containerRef.current,
+          panorama: panoramaPath,
+          defaultYaw: initialYaw ?? (Math.random() * Math.PI * 2),
+          defaultPitch: 0,
+          minFov: noZoom ? 70 : 30,
+          maxFov: noZoom ? 70 : 90,
+          navbar: false,
+          loadingImg: undefined,
+          touchmoveTwoFingers: false,
+          mousemove: !noMove,
+          mousewheel: !noZoom,
+          keyboard: !noMove,
+        } as any)
 
-      viewerRef.current = viewer as any
+        ;(viewer as any).addEventListener('ready', () => {
+          if (!destroyed) setIsLoading(false)
+        }, { once: true })
+
+        ;(viewer as any).addEventListener('error', () => {
+          if (!destroyed) {
+            setHasError(true)
+            setIsLoading(false)
+            onError?.()
+          }
+        }, { once: true })
+
+        viewerRef.current = viewer as any
+      } catch {
+        if (!destroyed) {
+          setHasError(true)
+          setIsLoading(false)
+          onError?.()
+        }
+      }
     }
 
     viewerRef.current?.destroy()
@@ -54,7 +80,7 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
       viewerRef.current?.destroy()
       viewerRef.current = null
     }
-  }, [panoramaPath, noMove, noZoom, initialYaw])
+  }, [panoramaPath, noMove, noZoom, initialYaw, retryCount])
 
   // Build CSS filter string for non-pixelation filters (grayscale/inverted)
   const cssFilterBasic = useMemo(() => {
@@ -109,6 +135,26 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
             zIndex: 5,
           }}
         />
+      )}
+
+      {/* Loading spinner */}
+      {isLoading && !hasError && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-900">
+          <div className="w-8 h-8 border-2 border-slate-600 border-t-indigo-400 rounded-full animate-spin" />
+        </div>
+      )}
+
+      {/* Error overlay */}
+      {hasError && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-900">
+          <p className="text-slate-400 text-sm font-medium text-center px-4">Nie udało się załadować panoramy</p>
+          <button
+            onClick={() => { setHasError(false); setRetryCount((c) => c + 1) }}
+            className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-sm transition-colors"
+          >
+            Spróbuj ponownie
+          </button>
+        </div>
       )}
     </div>
   )

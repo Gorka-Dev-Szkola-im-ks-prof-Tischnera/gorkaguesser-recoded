@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/notifications'
+
+const bodySchema = z.object({ reason: z.string().min(1, 'Podaj powód').max(500) })
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth()
@@ -10,10 +13,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   const { id } = await params
-  const { reason } = await req.json()
-  if (!reason?.trim()) return NextResponse.json({ error: 'Podaj powód' }, { status: 400 })
+  const body = bodySchema.safeParse(await req.json())
+  if (!body.success) return NextResponse.json({ error: body.error.issues[0].message }, { status: 400 })
+  const { reason } = body.data
 
   const userId = parseInt(id)
+  if (isNaN(userId)) return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
+
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { warnCount: true, isBanned: true, username: true } })
   if (!user) return NextResponse.json({ error: 'Nie znaleziono użytkownika' }, { status: 404 })
   if (user.isBanned) return NextResponse.json({ error: 'Użytkownik jest już zbanowany' }, { status: 409 })

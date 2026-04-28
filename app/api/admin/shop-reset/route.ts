@@ -1,16 +1,9 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { requireAdmin } from '@/lib/adminAuth'
 
 export async function POST() {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  const user = await prisma.user.findUnique({
-    where: { id: parseInt(session.user.id) },
-    select: { isAdmin: true },
-  })
-  if (!user?.isAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const today = new Date().toISOString().slice(0, 10)
 
