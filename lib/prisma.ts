@@ -3,13 +3,21 @@ import { PrismaPg } from '@prisma/adapter-pg'
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient | undefined }
 
-function createPrismaClient() {
-  const connectionString = process.env.DATABASE_URL
-  if (!connectionString) throw new Error('DATABASE_URL is not set')
-  // Keep pool small — 3 connections saves ~35 MB idle RAM vs the default of 10
-  const adapter = new PrismaPg({ connectionString, max: 3 })
-  return new PrismaClient({ adapter })
+function getOrCreatePrisma(): PrismaClient {
+  if (!globalForPrisma.prisma) {
+    const connectionString = process.env.DATABASE_URL
+    if (!connectionString) throw new Error('DATABASE_URL is not set')
+    // Keep pool small — 3 connections saves ~35 MB idle RAM vs the default of 10
+    const adapter = new PrismaPg({ connectionString, max: 3 })
+    globalForPrisma.prisma = new PrismaClient({ adapter })
+  }
+  return globalForPrisma.prisma
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient()
-globalForPrisma.prisma = prisma
+// Proxy defers client creation until first use so importing this module at
+// build time doesn't require DATABASE_URL to be present.
+export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_target, prop, receiver) {
+    return Reflect.get(getOrCreatePrisma(), prop, receiver)
+  },
+})

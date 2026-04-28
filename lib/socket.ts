@@ -633,8 +633,6 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
           settings,
         })
 
-        const s1 = io!.sockets.sockets.get(id1)
-        const s2 = io!.sockets.sockets.get(id2)
         if (s1) { s1.data.roomCode = code; s1.join(code) }
         if (s2) { s2.data.roomCode = code; s2.join(code) }
 
