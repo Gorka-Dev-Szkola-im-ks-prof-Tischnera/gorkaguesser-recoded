@@ -11,7 +11,20 @@ const schema = z.object({
   email: z.email('Nieprawidłowy email'),
   password: z.string().min(8, 'Hasło musi mieć min. 8 znaków'),
   referralCode: z.string().optional(),
+  captchaToken: z.string().min(1, 'Wymagana weryfikacja CAPTCHA'),
 })
+
+async function verifyCaptcha(token: string): Promise<boolean> {
+  const secret = process.env.RECAPTCHA_SECRET_KEY
+  if (!secret) return true // skip in dev if not configured
+  const res = await fetch('https://www.google.com/recaptcha/api/siteverify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ secret, response: token }).toString(),
+  })
+  const data = await res.json()
+  return data.success === true
+}
 
 export async function POST(request: Request) {
   try {
@@ -21,7 +34,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
     }
 
-    const { username, email, password, referralCode } = parsed.data
+    const { username, email, password, referralCode, captchaToken } = parsed.data
+
+    const captchaOk = await verifyCaptcha(captchaToken)
+    if (!captchaOk) {
+      return NextResponse.json({ error: 'Weryfikacja CAPTCHA nie powiodła się' }, { status: 400 })
+    }
 
     if (containsProfanity(username)) {
       return NextResponse.json({ error: 'Niedozwolona nazwa użytkownika' }, { status: 400 })

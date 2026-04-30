@@ -78,8 +78,9 @@ export async function GET(request: Request) {
 
     // Fetch caller's sort value in parallel with main queries to avoid a nested await
     const [total, users, callerUser] = await Promise.all([
-      prisma.user.count(),
+      prisma.user.count({ where: { isBanned: false } }),
       prisma.user.findMany({
+        where: { isBanned: false },
         orderBy: { [sort]: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
@@ -109,7 +110,7 @@ export async function GET(request: Request) {
     let callerEntry: (typeof users)[0] | null = null
     if (callerId && callerUser) {
       const allAbove = await prisma.user.count({
-        where: { [sort]: { gt: (callerUser as unknown as Record<string, number>)[sort] } },
+        where: { isBanned: false, [sort]: { gt: (callerUser as unknown as Record<string, number>)[sort] } },
       })
       callerRank = allAbove + 1
       callerEntry = users.find((u) => u.id === callerId) ?? null

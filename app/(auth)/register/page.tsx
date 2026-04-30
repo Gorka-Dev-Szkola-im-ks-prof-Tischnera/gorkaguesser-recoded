@@ -1,12 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { toast } from 'sonner'
 import { Eye, EyeOff, Loader2, MapPin, Swords, Trophy, CheckCircle2, XCircle, User, Lock, AtSign, Sparkles } from 'lucide-react'
 import { motion } from 'framer-motion'
+import ReCAPTCHA from 'react-google-recaptcha'
 
 const FEATURES = [
   { icon: MapPin, label: '5 rund' },
@@ -35,6 +36,7 @@ export default function RegisterPage() {
   const [confirmValue, setConfirmValue] = useState('')
   const [confirmTouched, setConfirmTouched] = useState(false)
   const [username, setUsername] = useState('')
+  const captchaRef = useRef<ReCAPTCHA>(null)
 
   const strength = getPasswordStrength(password)
   const confirmMatch = confirmTouched && confirmValue.length > 0
@@ -48,6 +50,11 @@ export default function RegisterPage() {
       toast.error('Hasła nie są identyczne')
       return
     }
+    const captchaToken = captchaRef.current?.getValue()
+    if (!captchaToken) {
+      toast.error('Potwierdź, że nie jesteś robotem')
+      return
+    }
     setLoading(true)
     try {
       const res = await fetch('/api/auth/register', {
@@ -57,11 +64,13 @@ export default function RegisterPage() {
           username: data.get('username'),
           email: data.get('email'),
           password: data.get('password'),
+          captchaToken,
         }),
       })
       const json = await res.json()
       if (!res.ok) {
         toast.error(json.error ?? 'Błąd rejestracji')
+        captchaRef.current?.reset()
       } else {
         const email = data.get('email') as string
         router.push(`/verify-email?email=${encodeURIComponent(email)}`)
@@ -345,6 +354,20 @@ export default function RegisterPage() {
                 {' '}i{' '}
                 <Link href="/privacy" target="_blank" className="text-indigo-400 hover:underline">Politykę prywatności</Link>
               </label>
+            </motion.div>
+
+            {/* reCAPTCHA */}
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.41 }}
+              className="flex justify-center"
+            >
+              <ReCAPTCHA
+                ref={captchaRef}
+                sitekey={process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ?? '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI'}
+                theme="dark"
+              />
             </motion.div>
 
             {/* Submit */}
