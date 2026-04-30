@@ -1,13 +1,13 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { toast } from 'sonner'
 import { Eye, EyeOff, Loader2, MapPin, Swords, Trophy, CheckCircle2, XCircle, User, Lock, AtSign, Sparkles } from 'lucide-react'
 import { motion } from 'framer-motion'
-import ReCAPTCHA from 'react-google-recaptcha'
+import { Turnstile } from '@marsidev/react-turnstile'
 
 const FEATURES = [
   { icon: MapPin, label: '5 rund' },
@@ -36,7 +36,7 @@ export default function RegisterPage() {
   const [confirmValue, setConfirmValue] = useState('')
   const [confirmTouched, setConfirmTouched] = useState(false)
   const [username, setUsername] = useState('')
-  const captchaRef = useRef<ReCAPTCHA>(null)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
 
   const strength = getPasswordStrength(password)
   const confirmMatch = confirmTouched && confirmValue.length > 0
@@ -50,7 +50,6 @@ export default function RegisterPage() {
       toast.error('Hasła nie są identyczne')
       return
     }
-    const captchaToken = captchaRef.current?.getValue()
     if (!captchaToken) {
       toast.error('Potwierdź, że nie jesteś robotem')
       return
@@ -70,7 +69,7 @@ export default function RegisterPage() {
       const json = await res.json()
       if (!res.ok) {
         toast.error(json.error ?? 'Błąd rejestracji')
-        captchaRef.current?.reset()
+        setCaptchaToken(null)
       } else {
         const email = data.get('email') as string
         router.push(`/verify-email?email=${encodeURIComponent(email)}`)
@@ -356,17 +355,19 @@ export default function RegisterPage() {
               </label>
             </motion.div>
 
-            {/* reCAPTCHA */}
+            {/* Cloudflare Turnstile — free, no usage caps */}
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: 0.41 }}
               className="flex justify-center"
             >
-              <ReCAPTCHA
-                ref={captchaRef}
-                sitekey={process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ?? '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI'}
-                theme="dark"
+              <Turnstile
+                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '1x00000000000000000000AA'}
+                onSuccess={(token) => setCaptchaToken(token)}
+                onExpire={() => setCaptchaToken(null)}
+                onError={() => setCaptchaToken(null)}
+                options={{ theme: 'dark' }}
               />
             </motion.div>
 
