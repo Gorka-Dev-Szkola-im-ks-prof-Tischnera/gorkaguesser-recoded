@@ -315,6 +315,10 @@ export default function AdminPage() {
   const [renameTarget, setRenameTarget] = useState<AdminUser | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [renaming, setRenaming] = useState(false)
+  const [banTarget, setBanTarget] = useState<AdminUser | null>(null)
+  const [banReason, setBanReason] = useState('')
+  const [banning, setBanning] = useState(false)
+  const [userListSearch, setUserListSearch] = useState('')
   const [resettingShop, setResettingShop] = useState(false)
   const [resettingSeason, setResettingSeason] = useState(false)
   const [lastSeasonReset, setLastSeasonReset] = useState<{ closedSeason: number; newSeason: number; snapshotCount: number } | null>(null)
@@ -327,8 +331,8 @@ export default function AdminPage() {
   useEffect(() => {
     fetch('/api/admin/panoramas').then((r) => r.json()).then(setPanoramas)
     fetch('/api/admin/stats').then((r) => r.json()).then(setStats)
-    fetch('/api/admin/users').then((r) => r.json()).then(setUsers)
-    fetch('/api/admin/cosmetics').then((r) => r.json()).then(setCosmetics)
+    fetch('/api/admin/users').then((r) => r.json()).then((d) => setUsers(Array.isArray(d) ? d : (d.users ?? [])))
+    fetch('/api/admin/cosmetics').then((r) => r.json()).then((d) => setCosmetics(Array.isArray(d) ? d : []))
     setCodesLoading(true)
     fetch('/api/admin/codes').then((r) => r.json()).then(setCodes).finally(() => setCodesLoading(false))
   }, [])
@@ -469,6 +473,30 @@ export default function AdminPage() {
       }
     } finally {
       setRenaming(false)
+    }
+  }
+
+  async function handleBan(e: React.FormEvent) {
+    e.preventDefault()
+    if (!banTarget) return
+    setBanning(true)
+    try {
+      const res = await fetch(`/api/moderate/users/${banTarget.id}/ban`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: banReason }),
+      })
+      const j = await res.json()
+      if (res.ok) {
+        setUsers((prev) => prev.map((u) => u.id === banTarget.id ? { ...u, isBanned: true, banReason } : u))
+        toast.success(`Zbanowano ${banTarget.username}`)
+        setBanTarget(null)
+        setBanReason('')
+      } else {
+        toast.error(j.error ?? 'Błąd')
+      }
+    } finally {
+      setBanning(false)
     }
   }
 
@@ -940,7 +968,45 @@ export default function AdminPage() {
             </div>
           )}
 
-          {users.map((u) => (
+          {banTarget && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+                <h2 className="font-bold text-lg text-rose-400">Zbanuj użytkownika</h2>
+                <p className="text-slate-400 text-sm">Banowanie: <span className="text-white font-semibold">{banTarget.username}</span></p>
+                <form onSubmit={handleBan} className="space-y-3">
+                  <Input
+                    value={banReason}
+                    onChange={(e) => setBanReason(e.target.value)}
+                    placeholder="Powód bana (wymagany)"
+                    minLength={1}
+                    maxLength={500}
+                    required
+                    className="bg-slate-800 border-slate-700"
+                  />
+                  <div className="flex gap-3">
+                    <Button type="button" variant="outline" onClick={() => { setBanTarget(null); setBanReason('') }} className="flex-1 border-slate-700">Anuluj</Button>
+                    <Button type="submit" disabled={banning} className="flex-1 bg-rose-600 hover:bg-rose-500">
+                      {banning ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Zbanuj'}
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* User search */}
+          <Input
+            value={userListSearch}
+            onChange={(e) => setUserListSearch(e.target.value)}
+            placeholder="Szukaj po nazwie lub emailu…"
+            className="bg-slate-800 border-slate-700"
+          />
+
+          {users.filter((u) => {
+            if (!userListSearch.trim()) return true
+            const q = userListSearch.toLowerCase()
+            return u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
+          }).map((u) => (
             <div key={u.id} className={`border rounded-xl p-3 flex items-center gap-3 flex-wrap ${u.isBanned ? 'bg-rose-950/20 border-rose-800/40' : 'bg-slate-900 border-slate-800/60'}`}>
               <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${u.isBanned ? 'bg-rose-500/20 border border-rose-500/30 text-rose-300' : 'bg-indigo-500/20 border border-indigo-500/30 text-indigo-300'}`}>
                 {u.username[0].toUpperCase()}
@@ -960,7 +1026,7 @@ export default function AdminPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                {u.isBanned && (
+                {u.isBanned ? (
                   <Button
                     size="sm"
                     variant="outline"
@@ -969,6 +1035,16 @@ export default function AdminPage() {
                   >
                     <ShieldOff className="h-3 w-3 mr-1" />
                     Odbanuj
+                  </Button>
+                ) : !u.isAdmin && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => { setBanTarget(u); setBanReason('') }}
+                    className="text-xs border-rose-700/50 text-rose-400 hover:text-rose-300 hover:border-rose-500/50"
+                  >
+                    <ShieldOff className="h-3 w-3 mr-1" />
+                    Banuj
                   </Button>
                 )}
                 <Button
@@ -1001,7 +1077,11 @@ export default function AdminPage() {
               </div>
             </div>
           ))}
-          {users.length === 0 && <p className="text-slate-400 text-center py-8">Brak użytkowników</p>}
+          {users.filter((u) => {
+            if (!userListSearch.trim()) return true
+            const q = userListSearch.toLowerCase()
+            return u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
+          }).length === 0 && <p className="text-slate-400 text-center py-8">Brak użytkowników</p>}
         </TabsContent>
 
         {/* ── COSMETICS TAB ── */}

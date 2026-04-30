@@ -7,6 +7,7 @@ import Image from 'next/image'
 import { toast } from 'sonner'
 import { Eye, EyeOff, Loader2, MapPin, Swords, Trophy, CheckCircle2, XCircle, User, Lock, AtSign, Sparkles } from 'lucide-react'
 import { motion } from 'framer-motion'
+import { Turnstile } from '@marsidev/react-turnstile'
 
 const FEATURES = [
   { icon: MapPin, label: '5 rund' },
@@ -35,6 +36,7 @@ export default function RegisterPage() {
   const [confirmValue, setConfirmValue] = useState('')
   const [confirmTouched, setConfirmTouched] = useState(false)
   const [username, setUsername] = useState('')
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
 
   const strength = getPasswordStrength(password)
   const confirmMatch = confirmTouched && confirmValue.length > 0
@@ -48,6 +50,10 @@ export default function RegisterPage() {
       toast.error('Hasła nie są identyczne')
       return
     }
+    if (!captchaToken) {
+      toast.error('Potwierdź, że nie jesteś robotem')
+      return
+    }
     setLoading(true)
     try {
       const res = await fetch('/api/auth/register', {
@@ -57,11 +63,13 @@ export default function RegisterPage() {
           username: data.get('username'),
           email: data.get('email'),
           password: data.get('password'),
+          captchaToken,
         }),
       })
       const json = await res.json()
       if (!res.ok) {
         toast.error(json.error ?? 'Błąd rejestracji')
+        setCaptchaToken(null)
       } else {
         const email = data.get('email') as string
         router.push(`/verify-email?email=${encodeURIComponent(email)}`)
@@ -345,6 +353,22 @@ export default function RegisterPage() {
                 {' '}i{' '}
                 <Link href="/privacy" target="_blank" className="text-indigo-400 hover:underline">Politykę prywatności</Link>
               </label>
+            </motion.div>
+
+            {/* Cloudflare Turnstile — free, no usage caps */}
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.41 }}
+              className="flex justify-center"
+            >
+              <Turnstile
+                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '1x00000000000000000000AA'}
+                onSuccess={(token) => setCaptchaToken(token)}
+                onExpire={() => setCaptchaToken(null)}
+                onError={() => setCaptchaToken(null)}
+                options={{ theme: 'dark' }}
+              />
             </motion.div>
 
             {/* Submit */}
