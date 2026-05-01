@@ -173,6 +173,10 @@ export default function AdminPage() {
   const [panoramas, setPanoramas] = useState<Panorama[]>([])
   const [stats, setStats] = useState<Stats | null>(null)
   const [users, setUsers] = useState<AdminUser[]>([])
+  const [usersTotal, setUsersTotal] = useState(0)
+  const [usersPage, setUsersPage] = useState(1)
+  const [usersLoading, setUsersLoading] = useState(false)
+  const USERS_PAGE_SIZE = 50
   const [uploading, setUploading] = useState(false)
   const [togglingMod, setTogglingMod] = useState<number | null>(null)
   const [grantTarget, setGrantTarget] = useState<AdminUser | null>(null)
@@ -328,14 +332,26 @@ export default function AdminPage() {
   const cosFileRef = useRef<HTMLInputElement>(null)
   const cosParticleFileRef = useRef<HTMLInputElement>(null)
 
+  async function fetchUsers(page: number) {
+    setUsersLoading(true)
+    try {
+      const d = await fetch(`/api/admin/users?page=${page}`).then((r) => r.json())
+      setUsers(Array.isArray(d) ? d : (d.users ?? []))
+      setUsersTotal(d.total ?? 0)
+      setUsersPage(page)
+    } finally {
+      setUsersLoading(false)
+    }
+  }
+
   useEffect(() => {
     fetch('/api/admin/panoramas').then((r) => r.json()).then(setPanoramas)
     fetch('/api/admin/stats').then((r) => r.json()).then(setStats)
-    fetch('/api/admin/users').then((r) => r.json()).then((d) => setUsers(Array.isArray(d) ? d : (d.users ?? [])))
+    fetchUsers(1)
     fetch('/api/admin/cosmetics').then((r) => r.json()).then((d) => setCosmetics(Array.isArray(d) ? d : []))
     setCodesLoading(true)
     fetch('/api/admin/codes').then((r) => r.json()).then(setCodes).finally(() => setCodesLoading(false))
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleGenerateCodes() {
     const count = parseInt(genCount)
@@ -910,8 +926,16 @@ export default function AdminPage() {
           )}
         </TabsContent>
         <TabsContent value="users" className="space-y-3 mt-4">
-          {/* Notify button */}
-          <div className="flex justify-end">
+          {/* Top bar: total count + notify button */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <p className="text-sm text-slate-400">
+              {usersTotal > 0 ? (
+                <>
+                  <span className="text-slate-200 font-medium">{usersTotal}</span> użytkowników
+                  {' · '}strona <span className="text-slate-200 font-medium">{usersPage}</span> z <span className="text-slate-200 font-medium">{Math.ceil(usersTotal / USERS_PAGE_SIZE)}</span>
+                </>
+              ) : 'Ładowanie…'}
+            </p>
             <Button
               variant="outline"
               size="sm"
@@ -1077,11 +1101,43 @@ export default function AdminPage() {
               </div>
             </div>
           ))}
-          {users.filter((u) => {
+          {usersLoading && (
+            <div className="flex justify-center py-6">
+              <Loader2 className="h-5 w-5 animate-spin text-indigo-400" />
+            </div>
+          )}
+          {!usersLoading && users.filter((u) => {
             if (!userListSearch.trim()) return true
             const q = userListSearch.toLowerCase()
             return u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
           }).length === 0 && <p className="text-slate-400 text-center py-8">Brak użytkowników</p>}
+
+          {/* Pagination */}
+          {usersTotal > USERS_PAGE_SIZE && !userListSearch.trim() && (
+            <div className="flex items-center justify-center gap-2 pt-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={usersPage <= 1 || usersLoading}
+                onClick={() => fetchUsers(usersPage - 1)}
+                className="border-slate-700 text-slate-300 hover:text-white disabled:opacity-40"
+              >
+                ← Poprzednia
+              </Button>
+              <span className="text-sm text-slate-400 tabular-nums px-2">
+                {usersPage} / {Math.ceil(usersTotal / USERS_PAGE_SIZE)}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={usersPage >= Math.ceil(usersTotal / USERS_PAGE_SIZE) || usersLoading}
+                onClick={() => fetchUsers(usersPage + 1)}
+                className="border-slate-700 text-slate-300 hover:text-white disabled:opacity-40"
+              >
+                Następna →
+              </Button>
+            </div>
+          )}
         </TabsContent>
 
         {/* ── COSMETICS TAB ── */}
