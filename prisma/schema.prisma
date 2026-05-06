@@ -84,6 +84,8 @@ model User {
   adRewards              AdReward[]
   createdCodes           RedeemCode[]     @relation("CreatedCodes")
   codeRedemptions        CodeRedemption[] @relation("CodeRedemptions")
+
+  @@index([displayName])
 }
 
 model Panorama {

@@ -8,7 +8,7 @@ import { sendEmailVerificationEmail } from '@/lib/email'
 
 const schema = z.object({
   username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/, 'Tylko litery, cyfry i _'),
-  displayName: z.string().min(1, 'Nazwa wyświetlana jest wymagana').max(32, 'Nazwa wyświetlana może mieć max. 32 znaki'),
+  displayName: z.string().trim().min(1, 'Nazwa wyświetlana jest wymagana').max(32, 'Nazwa wyświetlana może mieć max. 32 znaki').regex(/^[\p{L}\p{N}\p{M}_\- ]+$/u, 'Nazwa wyświetlana zawiera niedozwolone znaki'),
   email: z.email('Nieprawidłowy email'),
   password: z.string().min(8, 'Hasło musi mieć min. 8 znaków'),
   referralCode: z.string().optional(),

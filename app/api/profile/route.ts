@@ -56,7 +56,7 @@ const updateSchema = z.object({
   bio: z.string().max(300).optional(),
   instagram: z.string().max(50).optional(),
   discord: z.string().max(50).optional(),
-  displayName: z.string().min(1).max(32).optional(),
+  displayName: z.string().trim().min(1).max(32).regex(/^[\p{L}\p{N}\p{M}_\- ]+$/u, 'Nazwa wyświetlana zawiera niedozwolone znaki').optional(),
 })
 
 export async function PUT(request: Request) {

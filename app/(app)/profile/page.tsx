@@ -11,7 +11,7 @@ import {
   Gift, X, UserCheck, Check, Plus, ShoppingBag, Zap, Pencil, Mail,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
-import { signOut } from 'next-auth/react'
+import { signOut, useSession } from 'next-auth/react'
 import { getProfileTheme } from '@/lib/profileThemes'
 import { getFontFamily, FONT_FAMILIES } from '@/lib/shopFonts'
 import UploadConsentModal from '@/components/UploadConsentModal'
@@ -59,6 +59,7 @@ interface PendingFriend extends Friend { friendshipId: number }
 
 export default function ProfilePage() {
   const router = useRouter()
+  const { update: updateSession } = useSession()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [saving, setSaving] = useState(false)
   const [changingPw, setChangingPw] = useState(false)
@@ -142,7 +143,9 @@ export default function ProfilePage() {
       })
       if (res.ok) {
         toast.success('Profil zaktualizowany')
-        fetch('/api/profile').then((r) => r.json()).then(setProfile)
+        const newProfile = await fetch('/api/profile').then((r) => r.json())
+        setProfile(newProfile)
+        if (newProfile.displayName) updateSession({ displayName: newProfile.displayName })
         setEditOpen(false)
       } else {
         const j = await res.json()
