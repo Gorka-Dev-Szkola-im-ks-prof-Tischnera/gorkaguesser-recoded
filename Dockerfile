@@ -17,6 +17,10 @@ COPY . .
 # Dummy URL so lib/prisma.ts can initialize during next build.
 # Overridden at runtime by Railway's real DATABASE_URL env var.
 ENV DATABASE_URL="postgresql://build:placeholder@localhost/build"
+# NEXT_PUBLIC_* vars are baked into the JS bundle at build time.
+# Pass them from Railway's build args (set in Variables tab → available as build args).
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
+ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
 RUN npm run build
 
 ENV NODE_ENV=production
