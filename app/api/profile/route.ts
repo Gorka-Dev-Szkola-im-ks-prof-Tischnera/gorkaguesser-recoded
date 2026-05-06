@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { xpProgress } from '@/lib/levelUtils'
+import { containsProfanity } from '@/lib/profanity'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,7 +18,7 @@ export async function GET() {
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: {
-        id: true, username: true, email: true, bio: true, instagram: true, discord: true,
+        id: true, username: true, displayName: true, email: true, bio: true, instagram: true, discord: true,
         lastActiveAt: true,
         avatarUrl: true, bannerUrl: true, coins: true, gems: true, totalScore: true, level: true,
         experience: true, gamesPlayed: true, wins: true, versusWins: true,
@@ -55,6 +56,7 @@ const updateSchema = z.object({
   bio: z.string().max(300).optional(),
   instagram: z.string().max(50).optional(),
   discord: z.string().max(50).optional(),
+  displayName: z.string().trim().min(1).max(32).regex(/^[\p{L}\p{N}\p{M}_\- ]+$/u, 'Nazwa wyświetlana zawiera niedozwolone znaki').optional(),
 })
 
 export async function PUT(request: Request) {
@@ -66,10 +68,14 @@ export async function PUT(request: Request) {
     const parsed = updateSchema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
 
+    if (parsed.data.displayName && containsProfanity(parsed.data.displayName)) {
+      return NextResponse.json({ error: 'Niedozwolona nazwa wyświetlana' }, { status: 400 })
+    }
+
     const user = await prisma.user.update({
       where: { id: parseInt(session.user.id) },
       data: parsed.data,
-      select: { id: true, bio: true, instagram: true, discord: true },
+      select: { id: true, bio: true, instagram: true, discord: true, displayName: true },
     })
     return NextResponse.json(user)
   } catch {

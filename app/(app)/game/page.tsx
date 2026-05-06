@@ -153,6 +153,7 @@ export default function GamePage() {
   const mods: ModifierKey[] = activeSettings?.modifiers ?? []
   const isLowTime = timeLeft !== null && timeLeft <= 10
   const username = session?.user?.name ?? 'Gracz'
+  const displayName = session?.user?.displayName ?? username
 
   function handleGuess(x: number, y: number, floor: Floor, building: Building) {
     store.submitGuess(x, y, floor, building)

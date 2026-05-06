@@ -96,6 +96,7 @@ interface SocketData {
 interface PlayerState {
   socketId: string
   username: string
+  displayName: string
   avatarUrl?: string | null
   frameEffect?: string | null
   title?: string | null
@@ -146,6 +147,7 @@ interface RoomState {
 
 interface PlayerRoundResult {
   username: string
+  displayName: string
   avatarUrl?: string | null
   frameEffect?: string | null
   title?: string | null
@@ -162,6 +164,7 @@ interface PlayerRoundResult {
 
 interface PlayerFinalResult {
   username: string
+  displayName: string
   avatarUrl?: string | null
   frameEffect?: string | null
   totalScore: number
@@ -205,13 +208,13 @@ function fisherYates<T>(arr: T[]): T[] {
   return a
 }
 
-async function getUserCosmetics(username: string): Promise<{ avatarUrl: string | null; frameEffect: string | null; title: string | null }> {
+async function getUserCosmetics(username: string): Promise<{ displayName: string; avatarUrl: string | null; frameEffect: string | null; title: string | null }> {
   try {
     const user = await prisma.user.findUnique({
       where: { username },
-      select: { avatarUrl: true, equippedFrameId: true, equippedTitleId: true },
+      select: { displayName: true, avatarUrl: true, equippedFrameId: true, equippedTitleId: true },
     })
-    if (!user) return { avatarUrl: null, frameEffect: null, title: null }
+    if (!user) return { displayName: username, avatarUrl: null, frameEffect: null, title: null }
 
     // Batch both item lookups into one query instead of two sequential findUnique calls
     const ids = [user.equippedFrameId, user.equippedTitleId].filter((id): id is number => id != null)
@@ -221,13 +224,14 @@ async function getUserCosmetics(username: string): Promise<{ avatarUrl: string |
     const itemMap = new Map(items.map(i => [i.id, i]))
 
     return {
+      displayName: user.displayName || username,
       avatarUrl: user.avatarUrl ?? null,
       frameEffect: user.equippedFrameId ? ((itemMap.get(user.equippedFrameId) as { frameEffect: string | null } | undefined)?.frameEffect ?? null) : null,
       title: user.equippedTitleId ? (itemMap.get(user.equippedTitleId)?.name ?? null) : null,
     }
   } catch (e) {
     console.error('[getUserCosmetics] failed for', username, e)
-    return { avatarUrl: null, frameEffect: null, title: null }
+    return { displayName: username, avatarUrl: null, frameEffect: null, title: null }
   }
 }
 
@@ -784,6 +788,7 @@ async function resolveRound(room: RoomData, code: string) {
 
     results.push({
       username: player.username,
+      displayName: player.displayName,
       avatarUrl: player.avatarUrl,
       frameEffect: player.frameEffect,
       title: player.title,
@@ -811,7 +816,7 @@ async function resolveRound(room: RoomData, code: string) {
   // Include already-eliminated players in results list
   room.players.forEach((player) => {
     if (player.eliminated && !results.find((r) => r.username === player.username)) {
-      results.push({ username: player.username, avatarUrl: player.avatarUrl, frameEffect: player.frameEffect, title: player.title, score: 0, distance: null, wrongFloor: false, totalScore: player.score, hp: 0, eliminated: true })
+      results.push({ username: player.username, displayName: player.displayName, avatarUrl: player.avatarUrl, frameEffect: player.frameEffect, title: player.title, score: 0, distance: null, wrongFloor: false, totalScore: player.score, hp: 0, eliminated: true })
     }
   })
 
@@ -843,7 +848,7 @@ async function finishGame(room: RoomData, code: string) {
     const coinsEarned = Math.round(baseCoins * coinsMult)
     const xpEarned = Math.round(xpFromCoins(baseCoins) * xpMult)
     const gemsEarned = gemsFromScore(p.score, room.settings)
-    return { username: p.username, avatarUrl: p.avatarUrl ?? null, frameEffect: p.frameEffect ?? null, totalScore: p.score, coinsEarned, gemsEarned, xpEarned, rank: i + 1 }
+    return { username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl ?? null, frameEffect: p.frameEffect ?? null, totalScore: p.score, coinsEarned, gemsEarned, xpEarned, rank: i + 1 }
   })
 
   io!.to(code).emit('game_finished', final)

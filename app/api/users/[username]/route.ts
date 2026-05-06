@@ -12,6 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
     select: {
       id: true,
       username: true,
+      displayName: true,
       level: true,
       avatarUrl: true,
       bannerUrl: true,

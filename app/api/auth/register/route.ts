@@ -8,6 +8,7 @@ import { sendEmailVerificationEmail } from '@/lib/email'
 
 const schema = z.object({
   username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/, 'Tylko litery, cyfry i _'),
+  displayName: z.string().trim().min(1, 'Nazwa wyświetlana jest wymagana').max(32, 'Nazwa wyświetlana może mieć max. 32 znaki').regex(/^[\p{L}\p{N}\p{M}_\- ]+$/u, 'Nazwa wyświetlana zawiera niedozwolone znaki'),
   email: z.email('Nieprawidłowy email'),
   password: z.string().min(8, 'Hasło musi mieć min. 8 znaków'),
   referralCode: z.string().optional(),
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
     }
 
-    const { username, email, password, referralCode, captchaToken } = parsed.data
+    const { username, displayName, email, password, referralCode, captchaToken } = parsed.data
 
     const captchaOk = await verifyCaptcha(captchaToken)
     if (!captchaOk) {
@@ -43,6 +44,10 @@ export async function POST(request: Request) {
 
     if (containsProfanity(username)) {
       return NextResponse.json({ error: 'Niedozwolona nazwa użytkownika' }, { status: 400 })
+    }
+
+    if (containsProfanity(displayName)) {
+      return NextResponse.json({ error: 'Niedozwolona nazwa wyświetlana' }, { status: 400 })
     }
 
     const exists = await prisma.user.findFirst({
@@ -73,6 +78,7 @@ export async function POST(request: Request) {
     const user = await prisma.user.create({
       data: {
         username,
+        displayName,
         email,
         passwordHash,
         referralCode: username,
@@ -81,7 +87,7 @@ export async function POST(request: Request) {
         emailVerifyCode: verifyCodeHash,
         emailVerifyExpires: verifyExpires,
       },
-      select: { id: true, username: true, email: true },
+      select: { id: true, username: true, displayName: true, email: true },
     })
 
     await sendEmailVerificationEmail(email, verifyCode)

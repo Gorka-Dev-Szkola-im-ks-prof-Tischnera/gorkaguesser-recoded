@@ -36,6 +36,7 @@ export default function RegisterPage() {
   const [confirmValue, setConfirmValue] = useState('')
   const [confirmTouched, setConfirmTouched] = useState(false)
   const [username, setUsername] = useState('')
+  const [displayName, setDisplayName] = useState('')
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
 
   const strength = getPasswordStrength(password)
@@ -61,6 +62,7 @@ export default function RegisterPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: data.get('username'),
+          displayName: data.get('displayName'),
           email: data.get('email'),
           password: data.get('password'),
           captchaToken,
@@ -181,7 +183,7 @@ export default function RegisterPage() {
           </motion.div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Username */}
+            {/* Tag (username) */}
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -189,9 +191,12 @@ export default function RegisterPage() {
               className="space-y-1.5"
             >
               <div className="flex items-center justify-between">
-                <label htmlFor="username" className="text-sm font-medium text-slate-300">
-                  Nazwa użytkownika
-                </label>
+                <div>
+                  <label htmlFor="username" className="text-sm font-medium text-slate-300">
+                    Tag (login)
+                  </label>
+                  <p className="text-xs text-slate-500 mt-0.5">Używany do logowania. Nie można zmienić.</p>
+                </div>
                 <span className={`text-xs tabular-nums ${username.length > 18 ? 'text-rose-400' : 'text-slate-500'}`}>
                   {username.length}/20
                 </span>
@@ -209,6 +214,39 @@ export default function RegisterPage() {
                   autoFocus
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
+                  className="w-full h-11 rounded-lg bg-slate-900 border border-slate-700/60 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
+                />
+              </div>
+            </motion.div>
+
+            {/* Display Name */}
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.21 }}
+              className="space-y-1.5"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <label htmlFor="displayName" className="text-sm font-medium text-slate-300">
+                    Nazwa wyświetlana
+                  </label>
+                  <p className="text-xs text-slate-500 mt-0.5">Widoczna publicznie. Możesz ją zmienić.</p>
+                </div>
+                <span className={`text-xs tabular-nums ${displayName.length > 28 ? 'text-rose-400' : 'text-slate-500'}`}>
+                  {displayName.length}/32
+                </span>
+              </div>
+              <div className="relative">
+                <Sparkles className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
+                <input
+                  id="displayName"
+                  name="displayName"
+                  required
+                  minLength={1}
+                  maxLength={32}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
                   className="w-full h-11 rounded-lg bg-slate-900 border border-slate-700/60 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
                 />
               </div>

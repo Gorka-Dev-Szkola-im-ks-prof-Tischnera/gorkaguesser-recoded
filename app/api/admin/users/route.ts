@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
         orderBy: { createdAt: 'desc' },
         skip,
         take: PAGE_SIZE,
-        select: { id: true, username: true, email: true, isAdmin: true, isModerator: true, isBanned: true, banReason: true, createdAt: true, gamesPlayed: true, coins: true, gems: true },
+        select: { id: true, username: true, displayName: true, email: true, isAdmin: true, isModerator: true, isBanned: true, banReason: true, createdAt: true, gamesPlayed: true, coins: true, gems: true },
       }),
       prisma.user.count(),
     ])

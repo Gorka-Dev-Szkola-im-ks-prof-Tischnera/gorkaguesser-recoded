@@ -42,6 +42,7 @@ const MAP_THUMBNAIL_SRC = FLOOR_MAP_IMAGES['WF-1'][1] ?? '/maps/gg_floor_1.png'
 interface Player {
   socketId: string
   username: string
+  displayName: string
   avatarUrl?: string | null
   frameEffect?: string | null
   title?: string | null
@@ -75,6 +76,7 @@ interface RoomState {
 
 interface PlayerRoundResult {
   username: string
+  displayName: string
   avatarUrl?: string | null
   frameEffect?: string | null
   title?: string | null
@@ -91,6 +93,7 @@ interface PlayerRoundResult {
 
 interface PodiumEntry {
   username: string
+  displayName: string
   avatarUrl?: string | null
   frameEffect?: string | null
   totalScore: number
@@ -270,7 +273,7 @@ function RoundResultsMap({
               </svg>
               <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-full mb-0.5 whitespace-nowrap text-[9px] font-bold px-1 py-0.5 rounded"
                 style={{ background: color, color: 'white' }}>
-                {r.username}
+                {r.displayName || r.username}
               </div>
             </div>
           )
@@ -286,7 +289,7 @@ function RoundResultsMap({
         {results.filter((r) => r.guessX !== undefined).map((r, i) => (
           <div key={r.username} className="flex items-center gap-1.5 text-xs text-slate-400">
             <svg width="10" height="14" viewBox="0 0 28 38" fill="none"><path d="M14 0C6.268 0 0 6.268 0 14c0 9.625 12.6 22.75 13.15 23.325a1.2 1.2 0 001.7 0C15.4 36.75 28 23.625 28 14 28 6.268 21.732 0 14 0z" fill={PLAYER_COLORS[i % PLAYER_COLORS.length]} /></svg>
-            {r.username}
+            {r.displayName || r.username}
           </div>
         ))}
       </div>
@@ -533,7 +536,7 @@ function PlayerLobbyCard({
       <div className="flex-1 min-w-0 pr-6">
         <div className="flex items-center gap-1">
           <span className={`font-bold text-sm leading-tight truncate ${isCurrentUser ? 'text-indigo-400' : 'text-slate-100'}`}>
-            {player.username}
+            {player.displayName || player.username}
           </span>
           {isCurrentUser && <span className="text-[10px] text-slate-600 shrink-0">(ty)</span>}
         </div>
@@ -1243,7 +1246,7 @@ function GamePodium({ results, onPlayAgain, onLeave, username, gameId }: {
               <span className="text-3xl">{podiumMedals[pi]}</span>
               <UserAvatar username={player.username} avatarUrl={player.avatarUrl} frameEffect={player.frameEffect} size={48} />
               <span className={`font-bold text-sm text-center truncate max-w-full px-1 ${player.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
-                {player.username}
+                {player.displayName || player.username}
               </span>
               <span className="text-xs font-bold text-slate-400">{player.totalScore} pkt</span>
             </div>
@@ -1258,7 +1261,7 @@ function GamePodium({ results, onPlayAgain, onLeave, username, gameId }: {
             <div key={p.username} className="flex items-center gap-3 px-4 py-2.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
               <span className="text-slate-500 text-sm font-bold w-6 text-center">#{i + 4}</span>
               <UserAvatar username={p.username} avatarUrl={p.avatarUrl} frameEffect={p.frameEffect} size={28} />
-              <span className={`flex-1 text-sm font-semibold ${p.username === username ? 'text-indigo-400' : 'text-slate-300'}`}>{p.username}</span>
+              <span className={`flex-1 text-sm font-semibold ${p.username === username ? 'text-indigo-400' : 'text-slate-300'}`}>{p.displayName || p.username}</span>
               <span className="text-sm font-bold text-slate-200">{p.totalScore} pkt</span>
             </div>
           ))}
@@ -2611,7 +2614,7 @@ export default function VersusPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1 flex-wrap">
                         <span className={`text-sm font-semibold truncate ${r.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
-                          {r.username}
+                          {r.displayName || r.username}
                         </span>
                         {r.username === username && <span className="text-[10px] text-slate-600 shrink-0">(ty)</span>}
                         {r.title && (
@@ -2781,7 +2784,7 @@ export default function VersusPage() {
                 <UserAvatar username={p.username} avatarUrl={p.avatarUrl} frameEffect={p.frameEffect} size={24} />
                 <div className="flex-1 min-w-0">
                   <span className={`text-xs font-semibold block truncate ${p.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
-                    {p.username}
+                    {p.displayName || p.username}
                   </span>
                   {gamemode === 'health_loss' && !p.eliminated && (
                     <div className="flex items-center gap-1 mt-0.5">

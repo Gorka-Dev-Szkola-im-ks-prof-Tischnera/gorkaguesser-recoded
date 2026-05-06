@@ -10,6 +10,7 @@ datasource db {
 model User {
   id             Int             @id @default(autoincrement())
   username       String          @unique
+  displayName    String          @default("")
   email          String          @unique
   passwordHash   String
   bio            String          @default("")
@@ -83,6 +84,8 @@ model User {
   adRewards              AdReward[]
   createdCodes           RedeemCode[]     @relation("CreatedCodes")
   codeRedemptions        CodeRedemption[] @relation("CodeRedemptions")
+
+  @@index([displayName])
 }
 
 model Panorama {
@@ -321,6 +324,7 @@ model SeasonLeaderboardEntry {
   season      Season   @relation(fields: [seasonId], references: [id])
   userId      Int
   username    String
+  displayName String   @default("")
   avatarUrl   String?
   level       Int
   totalScore  Int

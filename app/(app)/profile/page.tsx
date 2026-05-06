@@ -11,7 +11,7 @@ import {
   Gift, X, UserCheck, Check, Plus, ShoppingBag, Zap, Pencil, Mail,
 } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
-import { signOut } from 'next-auth/react'
+import { signOut, useSession } from 'next-auth/react'
 import { getProfileTheme } from '@/lib/profileThemes'
 import { getFontFamily, FONT_FAMILIES } from '@/lib/shopFonts'
 import UploadConsentModal from '@/components/UploadConsentModal'
@@ -26,6 +26,7 @@ interface InventoryItem { itemId: number; quantity: number; isEquipped: boolean;
 interface Profile {
   id: number
   username: string
+  displayName: string
   email: string
   bio: string
   instagram: string
@@ -53,11 +54,12 @@ interface Profile {
 }
 
 interface ShopItem { id: number; name: string; icon: string; imageUrl?: string | null; price: number; currency: string }
-interface Friend { id: number; username: string; avatarUrl: string | null; level: number; isOnline: boolean }
+interface Friend { id: number; username: string; displayName: string; avatarUrl: string | null; level: number; isOnline: boolean }
 interface PendingFriend extends Friend { friendshipId: number }
 
 export default function ProfilePage() {
   const router = useRouter()
+  const { update: updateSession } = useSession()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [saving, setSaving] = useState(false)
   const [changingPw, setChangingPw] = useState(false)
@@ -136,11 +138,14 @@ export default function ProfilePage() {
           bio: data.get('bio'),
           instagram: data.get('instagram'),
           discord: data.get('discord'),
+          displayName: data.get('displayName'),
         }),
       })
       if (res.ok) {
         toast.success('Profil zaktualizowany')
-        fetch('/api/profile').then((r) => r.json()).then(setProfile)
+        const newProfile = await fetch('/api/profile').then((r) => r.json())
+        setProfile(newProfile)
+        if (newProfile.displayName) updateSession({ displayName: newProfile.displayName })
         setEditOpen(false)
       } else {
         const j = await res.json()
@@ -525,10 +530,10 @@ export default function ProfilePage() {
             </Link>
           )}
 
-          {/* Username in banner */}
+          {/* Display name + tag in banner */}
           <div className="absolute bottom-4 left-[132px] right-3 min-w-0">
             <div className="flex items-center gap-2 flex-wrap min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold text-white drop-shadow truncate">{profile.username}</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-white drop-shadow truncate">{profile.displayName || profile.username}</h1>
               {(profile.isAdmin || profile.isModerator) && (
                 <span className={`text-xs font-bold px-1.5 py-0.5 rounded-md ${profile.isAdmin ? 'bg-rose-600 text-white' : 'bg-indigo-600 text-white'}`}>
                   {profile.isAdmin ? 'ADMIN' : 'MOD'}
@@ -539,7 +544,7 @@ export default function ProfilePage() {
                 <TitleBadge name={profile.equippedTitle.name} icon={profile.equippedTitle.icon} effect={profile.equippedTitle.titleEffect} size="md" />
               )}
             </div>
-            <p className="text-slate-400 text-sm truncate">{profile.email}</p>
+            <p className="text-slate-400 text-sm truncate">@{profile.username} · {profile.email}</p>
           </div>
         </div>
 
@@ -918,14 +923,14 @@ export default function ProfilePage() {
               <div key={p.id} className="flex items-center gap-3 rounded-xl px-3 py-2" style={{ backgroundColor: theme.innerBg }}>
                 <div className="w-8 h-8 rounded-full bg-slate-700 overflow-hidden shrink-0">
                   {p.avatarUrl ? (
-                    <Image src={p.avatarUrl} alt={p.username} width={32} height={32} className="object-cover" unoptimized />
+                    <Image src={p.avatarUrl} alt={p.displayName || p.username} width={32} height={32} className="object-cover" unoptimized />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-slate-300 text-sm font-black">
-                      {p.username[0].toUpperCase()}
+                      {(p.displayName || p.username)[0].toUpperCase()}
                     </div>
                   )}
                 </div>
-                <span className="flex-1 text-sm font-medium text-slate-200">{p.username}</span>
+                <span className="flex-1 text-sm font-medium text-slate-200">{p.displayName || p.username}</span>
                 <div className="flex items-center gap-1.5">
                   <button
                     onClick={() => respondFriendRequest(p.id, 'accept')}
@@ -961,10 +966,10 @@ export default function ProfilePage() {
                 <div className="relative w-7 h-7 shrink-0">
                   <div className="w-7 h-7 rounded-full bg-slate-700 overflow-hidden">
                     {f.avatarUrl ? (
-                      <Image src={f.avatarUrl} alt={f.username} width={28} height={28} className="object-cover" unoptimized />
+                      <Image src={f.avatarUrl} alt={f.displayName || f.username} width={28} height={28} className="object-cover" unoptimized />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-slate-300 text-xs font-black">
-                        {f.username[0].toUpperCase()}
+                        {(f.displayName || f.username)[0].toUpperCase()}
                       </div>
                     )}
                   </div>
@@ -973,7 +978,7 @@ export default function ProfilePage() {
                   />
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-slate-200 leading-none">{f.username}</p>
+                  <p className="text-xs font-semibold text-slate-200 leading-none">{f.displayName || f.username}</p>
                   <p className="text-[10px] text-slate-500 mt-0.5">Lv. {f.level}</p>
                 </div>
               </Link>
@@ -1029,6 +1034,16 @@ export default function ProfilePage() {
 
         {editOpen && (
           <form onSubmit={handleSaveProfile} className="space-y-4 pt-2 border-t border-slate-800">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Nazwa wyświetlana</label>
+              <input
+                name="displayName"
+                defaultValue={profile.displayName || profile.username}
+                maxLength={32}
+                placeholder="Twoja nazwa widoczna publicznie"
+                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
+              />
+            </div>
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Bio</label>
               <textarea
