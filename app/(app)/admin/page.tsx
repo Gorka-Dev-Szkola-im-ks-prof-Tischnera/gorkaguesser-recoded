@@ -56,7 +56,7 @@ interface Stats {
     guesses: number
   }[]
 }
-interface AdminUser { id: number; username: string; email: string; isAdmin: boolean; isModerator: boolean; isBanned: boolean; banReason: string | null; createdAt: string; gamesPlayed: number; coins: number; gems: number }
+interface AdminUser { id: number; username: string; displayName: string; email: string; isAdmin: boolean; isModerator: boolean; isBanned: boolean; banReason: string | null; createdAt: string; gamesPlayed: number; coins: number; gems: number }
 interface AdminCosmetic { id: number; name: string; description: string; icon: string; imageUrl: string | null; category: string; itemType: string; rarity: string; isPermanent: boolean; price: number; currency: string; onSale: boolean; salePercent: number; saleEndsAt: string | null; isActive: boolean; isDailyFree: boolean; requiresItemId: number | null; particleColor: string | null; particleImageUrl: string | null; titleEffect: string | null }
 interface AdminCode { id: number; code: string; type: string; coins: number; gems: number; isActive: boolean; createdAt: string; expiresAt: string | null; _count: { redemptions: number }; redemptions: { userId: number; user: { username: string }; redeemedAt: string }[] }
 
@@ -1033,11 +1033,12 @@ export default function AdminPage() {
           }).map((u) => (
             <div key={u.id} className={`border rounded-xl p-3 flex items-center gap-3 flex-wrap ${u.isBanned ? 'bg-rose-950/20 border-rose-800/40' : 'bg-slate-900 border-slate-800/60'}`}>
               <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${u.isBanned ? 'bg-rose-500/20 border border-rose-500/30 text-rose-300' : 'bg-indigo-500/20 border border-indigo-500/30 text-indigo-300'}`}>
-                {u.username[0].toUpperCase()}
+                {(u.displayName || u.username)[0].toUpperCase()}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-medium text-slate-200 truncate">{u.username}</span>
+                  <span className="font-medium text-slate-200 truncate">{u.displayName || u.username}</span>
+                  <span className="text-xs text-slate-500">@{u.username}</span>
                   {u.isAdmin && <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded px-1 py-0.5">ADMIN</span>}
                   {u.isModerator && <span className="text-[10px] font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded px-1 py-0.5">MOD</span>}
                   {u.isBanned && <span className="text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded px-1 py-0.5">ZBANOWANY</span>}
@@ -1673,10 +1674,10 @@ export default function AdminPage() {
                                     className="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-700 transition-colors text-left"
                                   >
                                     <div className="w-6 h-6 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-xs font-bold text-indigo-300 shrink-0">
-                                      {u.username[0].toUpperCase()}
+                                      {(u.displayName || u.username)[0].toUpperCase()}
                                     </div>
                                     <div className="min-w-0">
-                                      <p className="text-xs font-medium text-slate-200 truncate">{u.username}</p>
+                                      <p className="text-xs font-medium text-slate-200 truncate">{u.displayName || u.username}</p>
                                       <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
                                     </div>
                                   </button>

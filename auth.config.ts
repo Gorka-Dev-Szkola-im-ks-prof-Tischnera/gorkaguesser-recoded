@@ -10,6 +10,7 @@ export const authConfig = {
         token.isModerator = (user as { isModerator?: boolean }).isModerator ?? false
         token.isBanned = (user as { isBanned?: boolean }).isBanned ?? false
         token.isEmailVerified = (user as { isEmailVerified?: boolean }).isEmailVerified ?? true
+        token.displayName = (user as { displayName?: string }).displayName ?? (token.name as string ?? '')
       }
       return token
     },
@@ -20,6 +21,7 @@ export const authConfig = {
         session.user.isModerator = token.isModerator as boolean
         session.user.isBanned = token.isBanned as boolean
         session.user.isEmailVerified = token.isEmailVerified as boolean
+        session.user.displayName = (token.displayName as string) || (token.name as string) || ''
       }
       return session
     },

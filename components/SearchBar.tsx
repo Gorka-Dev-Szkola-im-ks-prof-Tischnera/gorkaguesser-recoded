@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 interface SearchResult {
   id: number
   username: string
+  displayName: string
   avatarUrl: string | null
   level: number
 }
@@ -198,14 +199,14 @@ export function SearchBar({ variant = 'inline' }: SearchBarProps) {
               >
                 <div className="w-8 h-8 rounded-full bg-slate-700 overflow-hidden shrink-0 flex items-center justify-center">
                   {u.avatarUrl ? (
-                    <Image src={u.avatarUrl} alt={u.username} width={32} height={32} className="object-cover" unoptimized />
+                    <Image src={u.avatarUrl} alt={u.displayName || u.username} width={32} height={32} className="object-cover" unoptimized />
                   ) : (
-                    <span className="text-xs font-bold text-slate-300">{u.username[0].toUpperCase()}</span>
+                    <span className="text-xs font-bold text-slate-300">{(u.displayName || u.username)[0].toUpperCase()}</span>
                   )}
                 </div>
                 <div className="flex-1 text-left min-w-0">
-                  <p className="text-sm font-medium text-slate-100 truncate">{u.username}</p>
-                  <p className="text-xs text-slate-500">Poziom {u.level}</p>
+                  <p className="text-sm font-medium text-slate-100 truncate">{u.displayName || u.username}</p>
+                  <p className="text-xs text-slate-500">@{u.username} · Poziom {u.level}</p>
                 </div>
               </button>
             ))}

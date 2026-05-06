@@ -15,10 +15,13 @@ export async function GET(request: Request) {
 
   const users = await prisma.user.findMany({
     where: {
-      username: { contains: q },
+      OR: [
+        { username: { contains: q, mode: 'insensitive' } },
+        { displayName: { contains: q, mode: 'insensitive' } },
+      ],
       isBanned: false,
     },
-    select: { id: true, username: true, avatarUrl: true, level: true },
+    select: { id: true, username: true, displayName: true, avatarUrl: true, level: true },
     take: 8,
     orderBy: { username: 'asc' },
   })

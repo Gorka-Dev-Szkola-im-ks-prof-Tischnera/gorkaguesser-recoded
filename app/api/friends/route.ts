@@ -15,8 +15,8 @@ export async function GET() {
       ],
     },
     include: {
-      requester: { select: { id: true, username: true, avatarUrl: true, level: true, lastActiveAt: true } },
-      addressee: { select: { id: true, username: true, avatarUrl: true, level: true, lastActiveAt: true } },
+      requester: { select: { id: true, username: true, displayName: true, avatarUrl: true, level: true, lastActiveAt: true } },
+      addressee: { select: { id: true, username: true, displayName: true, avatarUrl: true, level: true, lastActiveAt: true } },
     },
     orderBy: { createdAt: 'desc' },
   })

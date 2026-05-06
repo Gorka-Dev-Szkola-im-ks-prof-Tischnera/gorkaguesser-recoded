@@ -17,11 +17,13 @@ interface Props {
   item: WishlistItem
   receiverId: number
   receiverUsername: string
+  receiverDisplayName?: string
   onClose: () => void
   onGifted: () => void
 }
 
-export default function GiftModal({ item, receiverId, receiverUsername, onClose, onGifted }: Props) {
+export default function GiftModal({ item, receiverId, receiverUsername, receiverDisplayName, onClose, onGifted }: Props) {
+  const receiverLabel = receiverDisplayName || receiverUsername
   const [balance, setBalance] = useState<{ coins: number; gems: number } | null>(null)
   const [sending, setSending] = useState(false)
 
@@ -45,7 +47,7 @@ export default function GiftModal({ item, receiverId, receiverUsername, onClose,
       })
       const j = await res.json()
       if (res.ok) {
-        toast.success(`Podarowałeś ${item.name} użytkownikowi ${receiverUsername}!`)
+        toast.success(`Podarowałeś ${item.name} użytkownikowi ${receiverLabel}!`)
         onGifted()
       } else {
         toast.error(j.error)
@@ -88,7 +90,7 @@ export default function GiftModal({ item, receiverId, receiverUsername, onClose,
 
         {/* Recipient */}
         <p className="text-sm text-slate-400">
-          Dla: <span className="font-semibold text-slate-200">{receiverUsername}</span>
+          Dla: <span className="font-semibold text-slate-200">{receiverLabel}</span>
         </p>
 
         {/* Balance */}

@@ -51,6 +51,7 @@ export async function GET(request: Request) {
         users: entries.map((e) => ({
           id: e.userId,
           username: e.username,
+          displayName: e.displayName || e.username,
           avatarUrl: e.avatarUrl,
           frameEffect: null,
           level: e.level,
@@ -87,6 +88,7 @@ export async function GET(request: Request) {
         select: {
           id: true,
           username: true,
+          displayName: true,
           avatarUrl: true,
           level: true,
           totalScore: true,
@@ -131,6 +133,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       users: users.map((u, i) => ({
         ...u,
+        displayName: u.displayName || u.username,
         rank: (page - 1) * limit + i + 1,
         frameEffect: u.equippedFrameId ? cosmMap.get(u.equippedFrameId)?.frameEffect ?? null : null,
         themeName: u.equippedThemeId ? cosmMap.get(u.equippedThemeId)?.name ?? null : null,

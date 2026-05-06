@@ -28,6 +28,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return {
           id: String(user.id),
           name: user.username,
+          displayName: user.displayName || user.username,
           email: user.email,
           isAdmin: user.isAdmin,
           isModerator: user.isModerator,
@@ -45,6 +46,7 @@ declare module 'next-auth' {
     isModerator?: boolean
     isBanned?: boolean
     isEmailVerified?: boolean
+    displayName?: string
   }
   interface Session {
     user: {
@@ -53,6 +55,7 @@ declare module 'next-auth' {
       isModerator: boolean
       isBanned: boolean
       isEmailVerified: boolean
+      displayName: string
       name?: string | null
       email?: string | null
       image?: string | null

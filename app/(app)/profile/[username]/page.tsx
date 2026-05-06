@@ -19,6 +19,7 @@ interface EquippedItem { id: number; name: string; icon: string; imageUrl: strin
 interface PublicProfile {
   id: number
   username: string
+  displayName: string
   level: number
   avatarUrl: string | null
   bannerUrl: string | null
@@ -161,7 +162,7 @@ export default function PublicProfilePage() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
           <div className="absolute bottom-4 left-[132px] right-3 min-w-0">
             <div className="flex items-center gap-2 flex-wrap min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold text-white drop-shadow truncate">{profile.username}</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-white drop-shadow truncate">{profile.displayName || profile.username}</h1>
               {profile.isAdmin && (
                 <span className="flex items-center gap-1 text-[11px] font-bold bg-rose-600 text-white px-2 py-0.5 rounded-md">
                   <Shield className="h-3 w-3" />
@@ -178,7 +179,10 @@ export default function PublicProfilePage() {
                 <TitleBadge name={profile.equippedTitle.name} icon={profile.equippedTitle.icon} effect={profile.equippedTitle.titleEffect} size="md" />
               )}
             </div>
-            <span className="text-xs font-bold px-2 py-0.5 rounded-full mt-1 inline-block" style={{ backgroundColor: theme.badgeBg, color: theme.badgeText }}>Lv. {profile.level}</span>
+            <div className="flex items-center gap-2 mt-0.5">
+              <span className="text-xs font-bold px-2 py-0.5 rounded-full inline-block" style={{ backgroundColor: theme.badgeBg, color: theme.badgeText }}>Lv. {profile.level}</span>
+              <span className="text-xs text-slate-400">@{profile.username}</span>
+            </div>
           </div>
         </div>
 
@@ -419,6 +423,7 @@ export default function PublicProfilePage() {
           item={giftTarget}
           receiverId={profile.id}
           receiverUsername={profile.username}
+          receiverDisplayName={profile.displayName || profile.username}
           onClose={() => setGiftTarget(null)}
           onGifted={() => setGiftTarget(null)}
         />

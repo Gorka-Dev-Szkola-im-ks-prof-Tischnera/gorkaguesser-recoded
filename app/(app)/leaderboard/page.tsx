@@ -13,6 +13,7 @@ type SortField = 'level' | 'totalScore' | 'coins' | 'gamesPlayed'
 interface Entry {
   id: number
   username: string
+  displayName: string
   avatarUrl: string | null
   frameEffect: string | null
   level: number
@@ -215,7 +216,7 @@ export default function LeaderboardPage() {
                     <div className={`relative rounded-full overflow-visible ${user.frameEffect ? '' : `ring-2 ${c.ring} ring-offset-2 ring-offset-slate-950`}`}>
                       <Avatar user={user} size={40} />
                     </div>
-                    <Link href={`/profile/${user.username}`} className="relative font-bold text-xs sm:text-sm truncate max-w-full px-1 transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.username}</Link>
+                    <Link href={`/profile/${user.username}`} className="relative font-bold text-xs sm:text-sm truncate max-w-full px-1 transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.displayName}</Link>
                     {user.titleName && (
                       <div className="relative">
                         <TitleBadge name={user.titleName} icon={user.titleIcon} effect={user.titleEffect} size="sm" />
@@ -271,7 +272,7 @@ export default function LeaderboardPage() {
                     <div className="relative"><Avatar user={user} size={32} /></div>
                     <div className="relative min-w-0">
                       <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
-                        <Link href={`/profile/${user.username}`} className="font-semibold truncate text-sm transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.username}</Link>
+                        <Link href={`/profile/${user.username}`} className="font-semibold truncate text-sm transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.displayName}</Link>
                         {user.titleName && <TitleBadge name={user.titleName} icon={user.titleIcon} effect={user.titleEffect} size="sm" />}
                         {user.isAdmin && <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded px-1 py-0.5 leading-none">ADMIN</span>}
                         {user.isModerator && <span className="text-[10px] font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded px-1 py-0.5 leading-none">MOD</span>}
@@ -292,7 +293,7 @@ export default function LeaderboardPage() {
             <div className="bg-indigo-600/10 border border-indigo-500/30 rounded-xl px-4 py-3 flex items-center gap-3">
               <span className="text-indigo-400 font-bold text-sm w-10">#{data.callerRank}</span>
               <Avatar user={data.callerEntry} size={32} />
-              <span className="text-slate-300 text-sm flex-1 truncate">{data.callerEntry.username}</span>
+              <span className="text-slate-300 text-sm flex-1 truncate">{data.callerEntry.displayName}</span>
               <span className="text-sm font-bold text-slate-200 whitespace-nowrap">{sortConf.getValue(data.callerEntry)}</span>
             </div>
           )}
