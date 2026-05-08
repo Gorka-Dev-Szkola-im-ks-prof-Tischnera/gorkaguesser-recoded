@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { signIn } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { toast } from 'sonner'
@@ -19,7 +19,16 @@ const FEATURES = [
 ]
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  )
+}
+
+function LoginForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [guestModal, setGuestModal] = useState(false)
@@ -42,7 +51,10 @@ export default function LoginPage() {
           duration: 6000,
         })
       } else {
-        router.push('/')
+        const raw = searchParams.get('callbackUrl') ?? '/'
+        // Only follow same-origin relative paths to prevent open redirects
+        const destination = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/'
+        router.push(destination)
         router.refresh()
       }
     } finally {

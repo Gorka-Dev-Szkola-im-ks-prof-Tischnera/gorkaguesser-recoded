@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.0] — 2026-05-08
+
+### Added
+- **Display names (nicknames)** — every account now has a separate public display name and a permanent login tag. The display name appears everywhere (leaderboard, versus, profiles, search, friend list); the tag (`@username`) is only shown on your own profile. Display names can be changed at any time from profile settings; tags are immutable. Existing accounts automatically received their tag as their initial display name.
+- **Display name on registration** — the registration form now asks for both a Tag (login credential, permanent) and a Display Name (public nickname, changeable), with clear Polish labels explaining the difference.
+- **Search by display name** — user search now matches both the tag and the display name.
+
+### Fixed
+- **Bot verification (Cloudflare Turnstile)** — the CAPTCHA widget now renders correctly on the registration and login pages in production. The build argument `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is now properly forwarded to the Docker build step so the widget key is baked into the JS bundle.
+
 ## [1.3.1] — 2026-04-27
 
 ### Added
