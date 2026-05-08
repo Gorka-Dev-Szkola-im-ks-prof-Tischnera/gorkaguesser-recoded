@@ -46,10 +46,7 @@ function LoginForm() {
         redirect: false,
       })
       if (result?.error) {
-        toast.error('Nieprawidłowe dane lub email niezweryfikowany — sprawdź skrzynkę pocztową', {
-          action: { label: 'Zweryfikuj', onClick: () => router.push('/verify-email') },
-          duration: 6000,
-        })
+        toast.error('Nieprawidłowa nazwa użytkownika lub hasło')
       } else {
         const raw = searchParams.get('callbackUrl') ?? '/'
         // Only follow same-origin relative paths to prevent open redirects

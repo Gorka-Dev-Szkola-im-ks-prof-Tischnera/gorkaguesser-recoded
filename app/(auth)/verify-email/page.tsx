@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect, useCallback, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Loader2, Mail, RefreshCw, CheckCircle2 } from 'lucide-react'
@@ -12,7 +13,8 @@ const CODE_LENGTH = 6
 function VerifyEmailInner() {
   const router = useRouter()
   const params = useSearchParams()
-  const email = params.get('email') ?? ''
+  const { data: session } = useSession()
+  const email = params.get('email') || session?.user?.email || ''
 
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(''))
   const [loading, setLoading] = useState(false)
