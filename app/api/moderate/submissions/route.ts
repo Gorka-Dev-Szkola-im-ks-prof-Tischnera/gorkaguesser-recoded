@@ -1,16 +1,9 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
+import { requireAdminOrMod } from '@/lib/adminAuth'
 import { prisma } from '@/lib/prisma'
 
-async function requireMod() {
-  const session = await auth()
-  if (!session?.user?.id) return null
-  if (!session.user.isAdmin && !session.user.isModerator) return null
-  return session
-}
-
 export async function GET() {
-  if (!(await requireMod())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!(await requireAdminOrMod())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
     const submissions = await prisma.panorama.findMany({
