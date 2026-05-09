@@ -33,6 +33,11 @@ export async function POST(request: Request) {
 
     if (!file || !metaRaw) return NextResponse.json({ error: 'Brak pliku lub metadanych' }, { status: 400 })
 
+    const MAX_SIZE = 50 * 1024 * 1024
+    const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+    if (file.size > MAX_SIZE) return NextResponse.json({ error: 'Plik za duży (max 50 MB)' }, { status: 400 })
+    if (!ALLOWED_TYPES.includes(file.type)) return NextResponse.json({ error: 'Nieobsługiwany format (jpg/png/webp)' }, { status: 400 })
+
     const meta = createSchema.safeParse(JSON.parse(metaRaw))
     if (!meta.success) return NextResponse.json({ error: meta.error.issues[0].message }, { status: 400 })
 

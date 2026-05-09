@@ -1,14 +1,13 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { auth } from '@/lib/auth'
+import { requireAdminOrMod } from '@/lib/adminAuth'
 import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/notifications'
 
 const bodySchema = z.object({ reason: z.string().min(1, 'Podaj powód').max(500) })
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth()
-  if (!session?.user.isAdmin && !session?.user.isModerator) {
+  if (!(await requireAdminOrMod())) {
     return NextResponse.json({ error: 'Brak dostępu' }, { status: 403 })
   }
 

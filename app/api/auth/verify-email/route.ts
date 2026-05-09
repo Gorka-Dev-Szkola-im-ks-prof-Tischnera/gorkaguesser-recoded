@@ -37,6 +37,11 @@ export async function POST(req: NextRequest) {
 
     // Resend flow
     if (body.resend) {
+      // Enforce cooldown: reject if previous code was sent less than 58 seconds ago
+      const cooldownThreshold = new Date(Date.now() + (30 * 60 - 58) * 1000)
+      if (user.emailVerifyExpires && user.emailVerifyExpires > cooldownThreshold) {
+        return NextResponse.json({ error: 'Poczekaj przed ponownym wysłaniem' }, { status: 429 })
+      }
       const newCode = String(Math.floor(100000 + Math.random() * 900000))
       const newCodeHash = createHash('sha256').update(newCode).digest('hex')
       const newExpires = new Date(Date.now() + 30 * 60 * 1000)

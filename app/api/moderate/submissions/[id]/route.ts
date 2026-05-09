@@ -1,15 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { auth } from '@/lib/auth'
+import { requireAdminOrMod } from '@/lib/adminAuth'
 import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/notifications'
-
-async function requireMod() {
-  const session = await auth()
-  if (!session?.user?.id) return null
-  if (!session.user.isAdmin && !session.user.isModerator) return null
-  return session
-}
 
 const bodySchema = z.object({
   action: z.enum(['approve', 'reject']),
@@ -21,7 +14,7 @@ const bodySchema = z.object({
 })
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await requireMod()
+  const session = await requireAdminOrMod()
   if (!session) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const { id } = await params

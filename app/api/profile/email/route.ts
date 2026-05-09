@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createHash } from 'crypto'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { sendEmailChangeEmail } from '@/lib/email'
@@ -26,11 +27,12 @@ export async function PATCH(req: NextRequest) {
     }
 
     const code = String(Math.floor(100000 + Math.random() * 900000))
+    const codeHash = createHash('sha256').update(code).digest('hex')
     const expires = new Date(Date.now() + 60 * 60 * 1000) // 1 hour
 
     await prisma.user.update({
       where: { id: Number(session.user.id) },
-      data: { pendingEmail: newEmail, emailChangeToken: code, emailChangeExpires: expires },
+      data: { pendingEmail: newEmail, emailChangeToken: codeHash, emailChangeExpires: expires },
     })
 
     await sendEmailChangeEmail(newEmail, code)
@@ -40,9 +42,7 @@ export async function PATCH(req: NextRequest) {
     console.error('email change error', err)
     const msg = err instanceof Error ? err.message : String(err)
     const isSmtp = msg.includes('ETIMEDOUT') || msg.includes('ECONNREFUSED') || msg.includes('timeout') || msg.includes('ENOTFOUND')
-    return NextResponse.json(
-      { error: isSmtp ? 'Nie można połączyć z serwerem email — sprawdź ustawienia SMTP na Railway' : 'Błąd serwera' },
-      { status: 500 },
-    )
+    if (isSmtp) console.error('SMTP connection failure — check email configuration')
+    return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }
