@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import Image from 'next/image'
@@ -404,6 +405,7 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
 
 export default function ShopPage() {
   const router = useRouter()
+  const { data: session } = useSession()
   const [shopData, setShopData] = useState<ShopData | null>(null)
   const [balance, setBalance] = useState<Balance>({ coins: 0, gems: 0 })
   const [loading, setLoading] = useState(true)
@@ -492,6 +494,10 @@ export default function ShopPage() {
   }
 
   async function handleBuy(item: ShopItem) {
+    if (!session) {
+      router.push('/login?callbackUrl=/shop')
+      return
+    }
     setBuying(item.id)
     try {
       const res = await fetch('/api/shop/buy', {
