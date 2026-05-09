@@ -2,10 +2,10 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, Trophy, ShoppingBag, Star, User } from 'lucide-react'
+import { Home, Trophy, ShoppingBag, Star, User, LogIn } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const TABS = [
+const AUTH_TABS = [
   { href: '/home', label: 'Główna', icon: Home },
   { href: '/leaderboard', label: 'Ranking', icon: Trophy },
   { href: '/shop', label: 'Sklep', icon: ShoppingBag },
@@ -13,17 +13,26 @@ const TABS = [
   { href: '/profile', label: 'Profil', icon: User },
 ]
 
+const GUEST_TABS = [
+  { href: '/home', label: 'Główna', icon: Home },
+  { href: '/leaderboard', label: 'Ranking', icon: Trophy },
+  { href: '/shop', label: 'Sklep', icon: ShoppingBag },
+  { href: '/login', label: 'Zaloguj', icon: LogIn },
+]
+
 interface MobileNavProps {
   dailyAvailable?: boolean
+  isAuthenticated?: boolean
 }
 
-export default function MobileNav({ dailyAvailable }: MobileNavProps) {
+export default function MobileNav({ dailyAvailable, isAuthenticated }: MobileNavProps) {
   const pathname = usePathname()
+  const tabs = isAuthenticated ? AUTH_TABS : GUEST_TABS
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-slate-950/95 backdrop-blur-sm border-t border-slate-800">
       <div className="flex">
-        {TABS.map(({ href, label, icon: Icon }) => {
+        {tabs.map(({ href, label, icon: Icon }) => {
           const active = pathname === href
           const showBadge = href === '/level-rewards' && dailyAvailable
           return (

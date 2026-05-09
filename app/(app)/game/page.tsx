@@ -45,7 +45,7 @@ function scoreColor(score: number) {
 
 export default function GamePage() {
   const store = useGameStore()
-  const { data: session } = useSession()
+  const { data: session, status } = useSession()
   const [showMap, setShowMap] = useState(false)
   const [showSettings, setShowSettings] = useState(true)
   const [showOriginal, setShowOriginal] = useState(false)
@@ -61,6 +61,10 @@ export default function GamePage() {
     isPlaying,
     () => { store.reset(); router.push('/home') }
   )
+
+  useEffect(() => {
+    if (status === 'unauthenticated') router.replace('/login?callbackUrl=/game')
+  }, [status, router])
 
   useEffect(() => {
     if (store.phase === 'finished') store.reset()
@@ -111,6 +115,14 @@ export default function GamePage() {
     setActiveSettings(settings)
     setShowSettings(false)
     store.startGame(settings)
+  }
+
+  if (status === 'loading' || status === 'unauthenticated') {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
+      </div>
+    )
   }
 
   if (store.phase === 'finished') {

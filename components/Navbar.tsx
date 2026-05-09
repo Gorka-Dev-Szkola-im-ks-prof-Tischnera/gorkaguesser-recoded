@@ -6,7 +6,7 @@ import { UserAvatar } from '@/components/UserAvatar'
 import { SearchBar } from '@/components/SearchBar'
 import { usePathname } from 'next/navigation'
 import { signOut } from 'next-auth/react'
-import { Home, Trophy, ShoppingBag, Star, User, LogOut, Shield } from 'lucide-react'
+import { Home, Trophy, ShoppingBag, Star, User, LogOut, Shield, LogIn, UserPlus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import NotificationBell from '@/features/notifications/NotificationBell'
 
@@ -29,9 +29,10 @@ interface NavbarProps {
   unreadCount: number
   dailyAvailable?: boolean
   frameEffect?: string | null
+  isAuthenticated: boolean
 }
 
-export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmin, isModerator, unreadCount, dailyAvailable, frameEffect }: NavbarProps) {
+export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmin, isModerator, unreadCount, dailyAvailable, frameEffect, isAuthenticated }: NavbarProps) {
   const pathname = usePathname()
 
   return (
@@ -86,58 +87,74 @@ export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmi
           })}
         </div>
 
-        {/* Right: stats + avatar */}
+        {/* Right: stats + avatar (authenticated) OR login/register (guest) */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Coins */}
-          <Link href="/earn" className="group hidden sm:flex items-center gap-1.5 bg-slate-800/80 hover:bg-slate-800 rounded-lg px-2.5 py-1.5 transition-colors">
-            <Image src="/icons/Coins_money.png" alt="coins" width={16} height={16} className="w-4 h-4 object-contain" />
-            <span className="text-sm font-semibold text-amber-400 tabular-nums">{coins.toLocaleString()}</span>
-            <span className="max-w-0 overflow-hidden opacity-0 group-hover:max-w-[1rem] group-hover:opacity-100 transition-all duration-150 text-xs font-bold text-amber-400 leading-none">+</span>
-          </Link>
-          {/* Gems */}
-          <Link href="/earn" className="group hidden sm:flex items-center gap-1.5 bg-slate-800/80 hover:bg-slate-800 rounded-lg px-2.5 py-1.5 transition-colors">
-            <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain" />
-            <span className="text-sm font-semibold text-cyan-400 tabular-nums">{gems}</span>
-            <span className="max-w-0 overflow-hidden opacity-0 group-hover:max-w-[1rem] group-hover:opacity-100 transition-all duration-150 text-xs font-bold text-cyan-400 leading-none">+</span>
-          </Link>
-          {/* Level */}
-          <div className="hidden sm:flex items-center bg-indigo-500/20 border border-indigo-500/30 rounded-lg px-2.5 py-1.5">
-            <span className="text-xs font-bold text-indigo-300">Lv.{level}</span>
-          </div>
-
-          {/* Notification bell */}
-          <NotificationBell initialUnreadCount={unreadCount} />
-
-          {/* Search */}
-          <SearchBar variant="navbar" />
-
-          {/* Avatar → profile */}
-          <Link href="/profile" className={`transition-all rounded-full ${frameEffect ? '' : 'ring-2 ring-slate-700 hover:ring-indigo-500/60'}`}>
-            <UserAvatar avatarUrl={avatarUrl} username={username} size={32} frameEffect={frameEffect} />
-          </Link>
-
-          {/* Moderation link (admin or moderator) */}
-          {(isAdmin || isModerator) && (
-            <Link
-              href="/moderate"
-              title="Moderacja"
-              className={cn(
-                'hidden lg:flex items-center justify-center w-8 h-8 rounded-lg transition-colors',
-                pathname === '/moderate' ? 'text-indigo-400 bg-slate-800' : 'text-slate-500 hover:text-indigo-400 hover:bg-slate-800',
+          {isAuthenticated ? (
+            <>
+              {/* Coins */}
+              <Link href="/earn" className="group hidden sm:flex items-center gap-1.5 bg-slate-800/80 hover:bg-slate-800 rounded-lg px-2.5 py-1.5 transition-colors">
+                <Image src="/icons/Coins_money.png" alt="coins" width={16} height={16} className="w-4 h-4 object-contain" />
+                <span className="text-sm font-semibold text-amber-400 tabular-nums">{coins.toLocaleString()}</span>
+                <span className="max-w-0 overflow-hidden opacity-0 group-hover:max-w-[1rem] group-hover:opacity-100 transition-all duration-150 text-xs font-bold text-amber-400 leading-none">+</span>
+              </Link>
+              {/* Gems */}
+              <Link href="/earn" className="group hidden sm:flex items-center gap-1.5 bg-slate-800/80 hover:bg-slate-800 rounded-lg px-2.5 py-1.5 transition-colors">
+                <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain" />
+                <span className="text-sm font-semibold text-cyan-400 tabular-nums">{gems}</span>
+                <span className="max-w-0 overflow-hidden opacity-0 group-hover:max-w-[1rem] group-hover:opacity-100 transition-all duration-150 text-xs font-bold text-cyan-400 leading-none">+</span>
+              </Link>
+              {/* Level */}
+              <div className="hidden sm:flex items-center bg-indigo-500/20 border border-indigo-500/30 rounded-lg px-2.5 py-1.5">
+                <span className="text-xs font-bold text-indigo-300">Lv.{level}</span>
+              </div>
+              {/* Notification bell */}
+              <NotificationBell initialUnreadCount={unreadCount} />
+              {/* Search */}
+              <SearchBar variant="navbar" />
+              {/* Avatar → profile */}
+              <Link href="/profile" className={`transition-all rounded-full ${frameEffect ? '' : 'ring-2 ring-slate-700 hover:ring-indigo-500/60'}`}>
+                <UserAvatar avatarUrl={avatarUrl} username={username} size={32} frameEffect={frameEffect} />
+              </Link>
+              {/* Moderation link (admin or moderator) */}
+              {(isAdmin || isModerator) && (
+                <Link
+                  href="/moderate"
+                  title="Moderacja"
+                  className={cn(
+                    'hidden lg:flex items-center justify-center w-8 h-8 rounded-lg transition-colors',
+                    pathname === '/moderate' ? 'text-indigo-400 bg-slate-800' : 'text-slate-500 hover:text-indigo-400 hover:bg-slate-800',
+                  )}
+                >
+                  <Shield className="h-4 w-4" />
+                </Link>
               )}
-            >
-              <Shield className="h-4 w-4" />
-            </Link>
+              {/* Logout (desktop) */}
+              <button
+                onClick={() => signOut({ callbackUrl: '/login' })}
+                title="Wyloguj"
+                className="hidden lg:flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="flex items-center gap-1.5 text-sm font-medium text-slate-300 hover:text-slate-100 px-3 py-1.5 rounded-lg hover:bg-slate-800 transition-colors"
+              >
+                <LogIn className="h-4 w-4" />
+                <span className="hidden sm:inline">Zaloguj się</span>
+              </Link>
+              <Link
+                href="/register"
+                className="flex items-center gap-1.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 rounded-lg transition-colors"
+              >
+                <UserPlus className="h-4 w-4" />
+                <span className="hidden sm:inline">Zarejestruj się</span>
+              </Link>
+            </>
           )}
-
-          {/* Logout (desktop) */}
-          <button
-            onClick={() => signOut({ callbackUrl: '/login' })}
-            title="Wyloguj"
-            className="hidden lg:flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800 transition-colors"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
         </div>
 
       </div>

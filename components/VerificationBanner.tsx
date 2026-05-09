@@ -14,6 +14,8 @@ export default function VerificationBanner({ daysLeft, email }: { daysLeft: numb
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(''))
   const [newEmail, setNewEmail] = useState('')
   const [changeDigits, setChangeDigits] = useState<string[]>(Array(CODE_LENGTH).fill(''))
+  const [resending, setResending] = useState(false)
+  const [resendCooldown, setResendCooldown] = useState(0)
   const inputRefs = useRef<(HTMLInputElement | null)[]>([])
   const changeInputRefs = useRef<(HTMLInputElement | null)[]>([])
 
@@ -36,6 +38,12 @@ export default function VerificationBanner({ daysLeft, email }: { daysLeft: numb
     setDismissed(true)
   }, [])
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const t = setTimeout(() => setResendCooldown((c) => c - 1), 1000)
+    return () => clearTimeout(t)
+  }, [resendCooldown])
+
   const handleSendCode = useCallback(async () => {
     setStep('sending')
     try {
@@ -43,6 +51,7 @@ export default function VerificationBanner({ daysLeft, email }: { daysLeft: numb
       const j = await res.json()
       if (res.ok) {
         setDigits(Array(CODE_LENGTH).fill(''))
+        setResendCooldown(58)
         setStep('code_entry')
       } else {
         toast.error(j.error ?? 'Nie udało się wysłać kodu')
@@ -53,6 +62,28 @@ export default function VerificationBanner({ daysLeft, email }: { daysLeft: numb
       setStep('idle')
     }
   }, [])
+
+  const handleResend = useCallback(async () => {
+    if (resendCooldown > 0 || resending) return
+    setResending(true)
+    try {
+      const res = await fetch('/api/auth/send-verify', { method: 'POST' })
+      const j = await res.json()
+      if (res.ok) {
+        toast.success('Wysłano nowy kod')
+        setDigits(Array(CODE_LENGTH).fill(''))
+        setResendCooldown(58)
+        inputRefs.current[0]?.focus()
+      } else {
+        toast.error(j.error ?? 'Nie udało się wysłać kodu')
+        if (res.status === 429) setResendCooldown(58)
+      }
+    } catch {
+      toast.error('Błąd sieci')
+    } finally {
+      setResending(false)
+    }
+  }, [resendCooldown, resending])
 
   const handleDigitChange = useCallback((refs: React.MutableRefObject<(HTMLInputElement | null)[]>, setter: React.Dispatch<React.SetStateAction<string[]>>) => (index: number, value: string) => {
     const char = value.replace(/\D/g, '').slice(-1)
@@ -272,12 +303,14 @@ export default function VerificationBanner({ daysLeft, email }: { daysLeft: numb
               </div>
               <button
                 type="button"
-                onClick={handleSendCode}
-                disabled={step === 'verifying'}
-                className="flex items-center gap-1 text-xs text-violet-400 hover:text-violet-300 transition-colors"
+                onClick={handleResend}
+                disabled={step === 'verifying' || resending || resendCooldown > 0}
+                className="flex items-center gap-1 text-xs text-violet-400 hover:text-violet-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Wyślij ponownie
+                {resending
+                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  : <RefreshCw className="h-3.5 w-3.5" />}
+                {resendCooldown > 0 ? `Wyślij ponownie (${resendCooldown}s)` : 'Wyślij ponownie'}
               </button>
             </div>
           </form>

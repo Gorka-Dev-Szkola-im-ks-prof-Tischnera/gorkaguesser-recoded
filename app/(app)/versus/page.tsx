@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { useSession } from 'next-auth/react'
-import { useSearchParams } from 'next/navigation'
+import { useSearchParams, useRouter } from 'next/navigation'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
 import { FLOOR_MAP_IMAGES } from '@/lib/constants'
@@ -15,7 +15,7 @@ import {
   LogOut, MoreVertical, Target, Heart, Trophy,
   Star, ShieldAlert, UserX, Gift, Settings, Play, UserPlus,
   Grid2x2, Contrast, CloudFog, Crop, ZoomIn, FlipHorizontal, SunMoon,
-  PlayCircle, CheckCircle, ArrowRight,
+  PlayCircle, CheckCircle, ArrowRight, Loader2,
 } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -1384,6 +1384,7 @@ function QuickMatchPanel({ queueCount, onCancel }: { queueCount: number; onCance
 
 export default function VersusPage() {
   const { data: session, status: sessionStatus } = useSession()
+  const router = useRouter()
   const searchParams = useSearchParams()
   const socketRef = useRef<Socket | null>(null)
   const hasAutoJoinedRef = useRef(false)
@@ -1437,6 +1438,11 @@ export default function VersusPage() {
   const myEntry = room?.players.find((p) => p.username === username)
   const isHost = room?.hostUsername === username
   const showHp = gamemode === 'health_loss' || room?.settings?.gamemode === 'health_loss'
+
+  // Redirect guests to login
+  useEffect(() => {
+    if (sessionStatus === 'unauthenticated') router.replace('/login?callbackUrl=/versus')
+  }, [sessionStatus, router])
 
   // Keep phaseRef in sync so socket disconnect handler can read current phase without stale closure
   useEffect(() => { phaseRef.current = phase }, [phase])
@@ -1741,6 +1747,16 @@ export default function VersusPage() {
   }
 
   const xpBonus = room ? Math.round((room.players.length - 1) * 10) : 0
+
+  // ── Auth guard ───────────────────────────────────────────────────────────────
+
+  if (sessionStatus === 'loading' || sessionStatus === 'unauthenticated') {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
+      </div>
+    )
+  }
 
   // ── Browser ──────────────────────────────────────────────────────────────────
 
