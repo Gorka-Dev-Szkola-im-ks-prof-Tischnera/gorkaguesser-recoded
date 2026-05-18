@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState } from 'react'
+import { Suspense, useState, useEffect } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -34,6 +34,12 @@ function LoginForm() {
   const [guestModal, setGuestModal] = useState(false)
   const [privacyModal, setPrivacyModal] = useState(false)
   const [betaExpanded, setBetaExpanded] = useState(false)
+
+  useEffect(() => {
+    if (searchParams.get('verified') === '1') {
+      toast.success('E-mail zweryfikowany! Możesz się teraz zalogować.')
+    }
+  }, [searchParams])
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
