@@ -82,6 +82,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           rounds: settings?.rounds ?? ROUNDS_PER_GAME,
           gamemode: settings?.gamemode ?? 'standard',
           modifiers: settings?.modifiers ?? [],
+          timePerRound: settings?.timePerRound ?? 0,
         }),
       })
       const data = await res.json()

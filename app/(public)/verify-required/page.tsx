@@ -49,7 +49,7 @@ export default async function VerifyRequiredPage() {
 
             <p className="mt-4 text-xs text-slate-600">
               Potrzebujesz pomocy?{' '}
-              <a href="/support" className="text-violet-400 hover:text-violet-300 transition-colors">
+              <a href="/contact" className="text-violet-400 hover:text-violet-300 transition-colors">
                 Skontaktuj się z nami
               </a>
             </p>
