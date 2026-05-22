@@ -9,8 +9,7 @@ import { toast } from 'sonner'
 import { Eye, EyeOff, Loader2, MapPin, Swords, Trophy, User, Lock, Sparkles, UserX, XCircle, ChevronDown, ChevronUp, Info } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 
-// ── Remove this constant (set to false) to hide the beta notice when no longer needed ──
-const SHOW_BETA_NOTICE = true
+const SHOW_BETA_NOTICE = false
 
 const FEATURES = [
   { icon: MapPin, label: '5 rund' },

@@ -57,14 +57,25 @@ export async function POST(request: Request) {
         level: true, experience: true, isBanned: true,
         gamesPlayed: true, totalPlaytimeMs: true,
         referredById: true, referralQualified: true, referralSelfRewarded: true,
+        xpBoostActiveUntil: true, xpBoostMultiplier: true,
+        coinsBoostActiveUntil: true, coinsBoostMultiplier: true,
       },
     })
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })
     if (user.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
 
-    const { newLevel, newXP, levelsGained } = handleLevelUp(user.level, user.experience, xpEarned)
+    const now = new Date()
+    const xpBoostFactor = (user.xpBoostActiveUntil && user.xpBoostActiveUntil > now)
+      ? user.xpBoostMultiplier : 1.0
+    const coinsBoostFactor = (user.coinsBoostActiveUntil && user.coinsBoostActiveUntil > now)
+      ? user.coinsBoostMultiplier : 1.0
 
-    const completedAt = new Date()
+    const finalXpEarned = Math.round(xpEarned * xpBoostFactor)
+    const finalCoinsEarned = Math.round(coinsEarned * coinsBoostFactor)
+
+    const { newLevel, newXP, levelsGained } = handleLevelUp(user.level, user.experience, finalXpEarned)
+
+    const completedAt = now
     const playedMs = completedAt.getTime() - gameSession.createdAt.getTime()
 
     // Build quest progress updates before the transaction
@@ -73,12 +84,11 @@ export async function POST(request: Request) {
         userId,
         completed: false,
         claimedAt: null,
-        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
       },
       include: { quest: true },
     })
 
-    const now = new Date()
     const questUpdates = activeQuests.flatMap((uq) => {
       const q = uq.quest
       if (q.requirementType === 'reach_level') {
@@ -123,12 +133,12 @@ export async function POST(request: Request) {
     await prisma.$transaction([
       prisma.gameSession.update({
         where: { id: sessionId },
-        data: { status: 'completed', totalScore, coinsEarned, gemsEarned, xpEarned, completedAt },
+        data: { status: 'completed', totalScore, coinsEarned: finalCoinsEarned, gemsEarned, xpEarned: finalXpEarned, completedAt },
       }),
       prisma.user.update({
         where: { id: userId },
         data: {
-          coins: { increment: justQualified && !user.referralSelfRewarded ? coinsEarned + REFERRAL_COINS : coinsEarned },
+          coins: { increment: justQualified && !user.referralSelfRewarded ? finalCoinsEarned + REFERRAL_COINS : finalCoinsEarned },
           gems: { increment: justQualified && !user.referralSelfRewarded ? gemsEarned + REFERRAL_GEMS : gemsEarned },
           totalScore: { increment: totalScore },
           experience: newXP,
@@ -144,9 +154,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       totalScore,
-      coinsEarned,
+      coinsEarned: finalCoinsEarned,
       gemsEarned,
-      xpEarned,
+      xpEarned: finalXpEarned,
       newLevel,
       levelsGained,
       rounds: gameSession.rounds.map((r) => ({

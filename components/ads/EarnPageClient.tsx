@@ -264,8 +264,102 @@ export default function EarnPageClient() {
               <ArrowLeft className="h-4 w-4" /> Powrót
             </button>
             <h1 className="text-3xl font-extrabold text-slate-50">Zdobywaj walutę</h1>
-            <p className="text-slate-500 text-sm mt-1">Obejrzyj reklamy, aby odebrać monety i gemy. Limit: 3 reklamy dziennie na walutę.</p>
+            <p className="text-slate-500 text-sm mt-1">Obejrzyj krótkie reklamy, aby odebrać monety i gemy. Limit: 3 reklamy dziennie na walutę.</p>
           </div>
+
+          {/* How to earn guide */}
+          <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-5">
+            <h2 className="text-lg font-bold text-slate-100">Jak zdobywać walutę w GórkaGuesser?</h2>
+            <p className="text-sm text-slate-400 leading-relaxed">
+              GórkaGuesser oferuje kilka sposobów na zdobycie monet i gemów – waluty, które możesz
+              wydać w sklepie na ekskluzywne kosmetyki, ramki profilu, motywy i boostery.
+              Poniżej znajdziesz pełny przewodnik po wszystkich metodach.
+            </p>
+
+            <div className="space-y-4">
+              <div className="flex gap-3">
+                <span className="text-2xl shrink-0">🎮</span>
+                <div>
+                  <p className="text-sm font-semibold text-slate-200">Grając w GórkaGuesser</p>
+                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                    Każda ukończona gra nagradza cię monetami i gemami proporcjonalnie do zdobytego wyniku.
+                    Im dokładniej zgadujesz lokalizacje, tym więcej zarabiasz. Tryb Versus z trudnymi modyfikatorami
+                    (Bez Zoomu, Nie Ruszaj Się, Hardcore) daje dodatkowe gemy.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <span className="text-2xl shrink-0">📺</span>
+                <div>
+                  <p className="text-sm font-semibold text-slate-200">Oglądanie reklam (ta strona)</p>
+                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                    Możesz obejrzeć do 3 krótkich reklam dziennie dla monet i 3 dla gemów.
+                    Nagrody są stopniowane: pierwsza reklama daje najmniej, trzecia – najwięcej.
+                    Między reklamami obowiązuje 10-minutowa przerwa. Nagrody resetują się codziennie o północy UTC.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <span className="text-2xl shrink-0">📅</span>
+                <div>
+                  <p className="text-sm font-semibold text-slate-200">Codzienne nagrody i questy</p>
+                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                    Loguj się codziennie, aby odebrać dzienną nagrodę – im dłuższa passa logowania,
+                    tym lepsza nagroda. Codzienne i tygodniowe questy nagradzają XP, monety i gemy
+                    za osiągnięcie określonych celów w grze.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <span className="text-2xl shrink-0">🏆</span>
+                <div>
+                  <p className="text-sm font-semibold text-slate-200">Karnet Sezonowy (Battle Pass)</p>
+                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                    Grając regularnie zdobywasz XP i przechodzisz przez poziomy karnetu.
+                    Na każdym poziomie czeka nagroda: monety, gemy, ramka profilu, motyw tła lub booster.
+                    Sezon Lato 2026 oferuje 25 nagród na poziomach 5–50.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <span className="text-2xl shrink-0">👥</span>
+                <div>
+                  <p className="text-sm font-semibold text-slate-200">System poleceń</p>
+                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                    Zaproś znajomych do GórkaGuesser używając swojego unikalnego linku polecającego.
+                    Gdy zaproszony gracz ukończy 10 gier lub zagra przez godzinę, oboje otrzymacie
+                    bonus 50 monet i 10 gemów.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <span className="text-2xl shrink-0">🏷️</span>
+                <div>
+                  <p className="text-sm font-semibold text-slate-200">Kody promocyjne</p>
+                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                    Administratorzy GórkaGuesser czasami udostępniają jednorazowe kody promocyjne
+                    na Discord lub w mediach społecznościowych. Każdy kod można wykorzystać tylko raz.
+                    Wpisz swój kod w sekcji poniżej.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-slate-800/60 border border-slate-700/50 p-4">
+              <p className="text-xs text-slate-400 leading-relaxed">
+                <span className="font-semibold text-slate-300">Na co wydać walutę?</span>{' '}
+                W sklepie GórkaGuesser znajdziesz ramki avatara, motywy profilu, tytuły, czcionki
+                oraz boostery XP i Coinów. Boostery aktywujesz z poziomu swojego profilu – działają
+                przez określony czas i automatycznie wygasają. Kosmetyki są trwałe i możesz je
+                zakładać i zdejmować w dowolnym momencie.
+              </p>
+            </div>
+          </section>
 
           {/* Coins section */}
           <section className="space-y-4">

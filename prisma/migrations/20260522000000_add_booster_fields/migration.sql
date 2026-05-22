@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN "xpBoostActiveUntil" TIMESTAMP(3),
+ADD COLUMN "xpBoostMultiplier" DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+ADD COLUMN "coinsBoostActiveUntil" TIMESTAMP(3),
+ADD COLUMN "coinsBoostMultiplier" DOUBLE PRECISION NOT NULL DEFAULT 1.0;

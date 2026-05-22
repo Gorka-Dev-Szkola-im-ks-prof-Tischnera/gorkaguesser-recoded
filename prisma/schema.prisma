@@ -56,6 +56,10 @@ model User {
   bannerUnlocked   Boolean         @default(false)
   bannerBlurBg     Boolean         @default(false)
   totalPlaytimeMs  BigInt          @default(0)
+  xpBoostActiveUntil    DateTime?
+  xpBoostMultiplier     Float       @default(1.0)
+  coinsBoostActiveUntil DateTime?
+  coinsBoostMultiplier  Float       @default(1.0)
   // referral system
   referralCode             String?  @unique  // = username by default, used in /register/referal/[code]
   referredById             Int?

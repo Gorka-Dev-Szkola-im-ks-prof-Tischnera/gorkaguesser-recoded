@@ -187,8 +187,8 @@ type TierState = 'empty' | 'locked' | 'claimable' | 'claimed'
 const TIERS = Array.from({ length: 100 }, (_, i) => i + 1)
 
 // Season dates — half school year
-const SEASON_START = 'Wrzesień 2026'
-const SEASON_END = 'Luty 2027'
+const SEASON_START = 'Maj 2026'
+const SEASON_END = 'Sierpień 2026'
 
 function getTierState(reward: BattlePassReward | undefined): TierState {
   if (!reward) return 'empty'
@@ -617,8 +617,10 @@ export default function BattlePassPage() {
               <span className="text-indigo-300 text-xs font-black tracking-[0.2em] uppercase">Battle Pass</span>
             </div>
             <div>
-              <h1 className="text-3xl font-black text-white tracking-tight leading-none">Sezon 1</h1>
-              <p className="text-slate-400 text-sm mt-1 font-medium">GórkaGuesser — Szkoła Górka</p>
+              <h1 className="text-3xl font-black text-white tracking-tight leading-none">
+                Sezon: <span className="text-amber-400">Lato 2026</span>
+              </h1>
+              <p className="text-slate-400 text-sm mt-1 font-medium">GórkaGuesser — Oficjalna Premiera</p>
             </div>
             <div className="flex items-center gap-2 text-slate-500 text-xs">
               <Calendar className="h-3.5 w-3.5 shrink-0" />

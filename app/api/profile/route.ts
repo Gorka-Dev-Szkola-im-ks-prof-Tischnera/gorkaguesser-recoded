@@ -24,6 +24,8 @@ export async function GET() {
         experience: true, gamesPlayed: true, wins: true, versusWins: true,
         isAdmin: true, isModerator: true, createdAt: true,
         equippedFrameId: true, equippedThemeId: true, equippedTitleId: true, equippedFontId: true, bannerUnlocked: true, bannerBlurBg: true,
+        xpBoostActiveUntil: true, xpBoostMultiplier: true,
+        coinsBoostActiveUntil: true, coinsBoostMultiplier: true,
         inventory: {
           include: { item: { select: { id: true, name: true, icon: true, imageUrl: true, category: true, itemType: true } } },
           orderBy: { purchasedAt: 'desc' },
