@@ -855,13 +855,30 @@ async function finishGame(room: RoomData, code: string) {
 
   // Award economy to authenticated users — parallel to avoid N sequential DB round-trips
   await Promise.allSettled(final.map(async (entry) => {
-    const user = await prisma.user.findUnique({ where: { username: entry.username } })
+    const user = await prisma.user.findUnique({
+      where: { username: entry.username },
+      select: {
+        id: true, level: true, experience: true,
+        xpBoostActiveUntil: true, xpBoostMultiplier: true,
+        coinsBoostActiveUntil: true, coinsBoostMultiplier: true,
+      },
+    })
     if (!user) return
-    const { newLevel, newXP } = handleLevelUp(user.level, user.experience, entry.xpEarned)
+
+    const now = new Date()
+    const xpBoostFactor = (user.xpBoostActiveUntil && user.xpBoostActiveUntil > now)
+      ? user.xpBoostMultiplier : 1.0
+    const coinsBoostFactor = (user.coinsBoostActiveUntil && user.coinsBoostActiveUntil > now)
+      ? user.coinsBoostMultiplier : 1.0
+
+    const finalXpEarned = Math.round(entry.xpEarned * xpBoostFactor)
+    const finalCoinsEarned = Math.round(entry.coinsEarned * coinsBoostFactor)
+
+    const { newLevel, newXP } = handleLevelUp(user.level, user.experience, finalXpEarned)
     await prisma.user.update({
       where: { id: user.id },
       data: {
-        coins: { increment: entry.coinsEarned },
+        coins: { increment: finalCoinsEarned },
         gems: { increment: entry.gemsEarned },
         experience: newXP,
         level: newLevel,

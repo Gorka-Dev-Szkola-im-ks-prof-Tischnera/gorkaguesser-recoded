@@ -4,6 +4,40 @@ import Footer from '@/components/Footer'
 
 const CHANGELOG_ENTRIES = [
   {
+    version: '1.0.0',
+    date: '22 maja 2026',
+    status: 'release',
+    sections: [
+      {
+        title: 'Oficjalna Premiera – Koniec Bety',
+        icon: Sparkles,
+        color: 'text-amber-400',
+        items: [
+          'GórkaGuesser wychodzi z fazy Otwartej Bety – witaj w oficjalnej wersji!',
+          'Sezon Lato 2026 – nowy karnet sezonowy z 25 nagrodami',
+          '5 nowych ramek profilowych z motywem letnim (Letnia, Srebrna Letnia, Złota, Diamentowa, Energetyczna)',
+          '5 nowych motywów tła profilu (Letni, Zachód Słońca, Niebiański, Neonowy Letni, Kosmiczny Letni)',
+          'Boostery XP i Coinów są teraz w pełni funkcjonalne – aktywuj je z ekwipunku na profilu',
+          'XP Boost x2 (24h) podwaja zdobywane doświadczenie przez 24 godziny',
+          'Coins Boost x1.5 (12h) zwiększa zarobki monet o 50% przez 12 godzin',
+          'Aktywne boostery wyświetlane z licznikiem czasu na profilu',
+        ]
+      },
+      {
+        title: 'Rebalans systemu poziomów',
+        icon: Wrench,
+        color: 'text-emerald-400',
+        items: [
+          'Mnożnik XP na poziom zmieniony z 1.5× na 1.07× – progresja jest teraz znacznie płynniejsza',
+          'XP zdobywane za każdą monetę podwojone (0.5 → 1.0 XP/monetę)',
+          'Osiągnięcie poziomu 50 wymaga teraz ok. 250 gier (wcześniej matematycznie niemożliwe)',
+          'Osiągnięcie poziomu 13 wymaga teraz ok. 15 gier zamiast ponad 100',
+          'Wszystkie konta graczy zostały przeliczone na nową skalę poziomów',
+        ]
+      },
+    ]
+  },
+  {
     version: '1.2.0',
     date: '25 kwietnia 2026',
     status: 'release',

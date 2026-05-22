@@ -38,6 +38,10 @@ interface Profile {
   totalScore: number
   level: number
   experience: number
+  xpBoostActiveUntil: string | null
+  xpBoostMultiplier: number
+  coinsBoostActiveUntil: string | null
+  coinsBoostMultiplier: number
   gamesPlayed: number
   wins: number
   versusWins: number
@@ -56,6 +60,57 @@ interface Profile {
 interface ShopItem { id: number; name: string; icon: string; imageUrl?: string | null; price: number; currency: string }
 interface Friend { id: number; username: string; displayName: string; avatarUrl: string | null; level: number; isOnline: boolean }
 interface PendingFriend extends Friend { friendshipId: number }
+
+function BoostCard({ inv, onActivated }: { inv: InventoryItem; onActivated: () => void }) {
+  const [activating, setActivating] = useState(false)
+
+  async function handleActivate() {
+    setActivating(true)
+    try {
+      const res = await fetch('/api/boost/activate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ itemId: inv.item.id }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        const expires = new Date(data.expiresAt)
+        const label = expires.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
+        toast.success(`Boost aktywowany do ${label}!`)
+        onActivated()
+      } else {
+        toast.error(data.error ?? 'Nie udało się aktywować.')
+      }
+    } catch {
+      toast.error('Błąd połączenia.')
+    } finally {
+      setActivating(false)
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-2 rounded-xl px-3 py-2 bg-slate-800/60 border border-slate-700/50">
+      <div className="w-8 h-8 bg-slate-700 rounded-lg flex items-center justify-center overflow-hidden shrink-0">
+        {inv.item.imageUrl ? (
+          <Image src={inv.item.imageUrl} alt={inv.item.name} width={32} height={32} className="object-contain" unoptimized />
+        ) : (
+          <span className="text-lg">{inv.item.icon}</span>
+        )}
+      </div>
+      <div className="flex flex-col min-w-0">
+        <span className="text-xs font-medium text-slate-200 truncate">{inv.item.name}</span>
+        <span className="text-[10px] text-indigo-400 font-bold">x{inv.quantity}</span>
+      </div>
+      <button
+        onClick={handleActivate}
+        disabled={activating}
+        className="text-xs font-semibold px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white transition-all flex items-center gap-1 shrink-0"
+      >
+        {activating ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Aktywuj'}
+      </button>
+    </div>
+  )
+}
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -692,6 +747,32 @@ export default function ProfilePage() {
         </p>
       </div>
 
+      {/* ── ACTIVE BOOSTS ── */}
+      {(
+        (profile.xpBoostActiveUntil && new Date(profile.xpBoostActiveUntil) > new Date()) ||
+        (profile.coinsBoostActiveUntil && new Date(profile.coinsBoostActiveUntil) > new Date())
+      ) && (
+        <div className="rounded-xl p-4 border border-indigo-500/30 bg-indigo-500/5">
+          <p className="text-xs font-bold text-indigo-300 uppercase tracking-wider mb-2">Aktywne Boostery</p>
+          <div className="flex flex-wrap gap-2">
+            {profile.xpBoostActiveUntil && new Date(profile.xpBoostActiveUntil) > new Date() && (
+              <div className="flex items-center gap-1.5 text-xs bg-slate-800 border border-indigo-500/30 rounded-lg px-2.5 py-1.5">
+                <span>🚀</span>
+                <span className="text-indigo-300 font-semibold">XP ×{profile.xpBoostMultiplier}</span>
+                <span className="text-slate-500">do {new Date(profile.xpBoostActiveUntil).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}</span>
+              </div>
+            )}
+            {profile.coinsBoostActiveUntil && new Date(profile.coinsBoostActiveUntil) > new Date() && (
+              <div className="flex items-center gap-1.5 text-xs bg-slate-800 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
+                <span>💰</span>
+                <span className="text-amber-300 font-semibold">Coins ×{profile.coinsBoostMultiplier}</span>
+                <span className="text-slate-500">do {new Date(profile.coinsBoostActiveUntil).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ── STATS GRID ── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
@@ -784,28 +865,10 @@ export default function ProfilePage() {
           {/* Consumables */}
           {profile.inventory.filter((i) => i.item.itemType === 'consumable' || i.item.category === 'boost').length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Konsumable</p>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Boostery</p>
               <div className="flex flex-wrap gap-2">
                 {profile.inventory.filter((i) => i.item.itemType === 'consumable' || i.item.category === 'boost').map((inv) => (
-                  <div key={inv.itemId} className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ backgroundColor: theme.innerBg }}>
-                    <div className="w-8 h-8 bg-slate-700 rounded-lg flex items-center justify-center overflow-hidden shrink-0">
-                      {inv.item.imageUrl ? (
-                        <Image src={inv.item.imageUrl} alt={inv.item.name} width={32} height={32} className="object-contain" unoptimized />
-                      ) : (
-                        <span className="text-lg">{inv.item.icon}</span>
-                      )}
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="text-xs font-medium text-slate-200">{inv.item.name}</span>
-                      <span className="text-[10px] text-indigo-400 font-bold">x{inv.quantity}</span>
-                    </div>
-                    <button
-                      onClick={() => toast.info('Funkcja aktywacji wkrótce!')}
-                      className="text-xs font-semibold px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-all"
-                    >
-                      Użyj
-                    </button>
-                  </div>
+                  <BoostCard key={inv.itemId} inv={inv} onActivated={() => fetch('/api/profile').then((r) => r.json()).then(setProfile)} />
                 ))}
               </div>
             </div>

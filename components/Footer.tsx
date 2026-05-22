@@ -118,11 +118,11 @@ export default function Footer() {
               className="object-contain opacity-50"
             />
             <p className="text-xs text-slate-600">
-              © {new Date().getFullYear()} GórkaGuesser v0.1.0
+              © {new Date().getFullYear()} GórkaGuesser v1.0.0
             </p>
             <div className="w-px h-3 bg-slate-700/40" />
-            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-500/30 text-violet-300">
-              OTWARTA BETA
+            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/30 text-amber-300">
+              LATO 2026
             </span>
           </div>
           <p className="text-xs text-slate-700">

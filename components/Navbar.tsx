@@ -50,8 +50,8 @@ export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmi
           />
           <div className="flex items-center gap-2">
             <span className="font-bold text-lg text-indigo-400 hidden sm:inline">GórkaGuesser</span>
-            <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-violet-500/30 border border-violet-500/50 text-violet-300 shrink-0">
-              BETA
+            <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-amber-500/30 border border-amber-500/50 text-amber-300 shrink-0">
+              LATO 2026
             </span>
           </div>
         </Link>

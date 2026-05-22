@@ -4,48 +4,46 @@ import { useEffect, useState } from 'react'
 import { X, Sparkles, AlertCircle, Bug, Wrench } from 'lucide-react'
 import Link from 'next/link'
 
-const CURRENT_VERSION = '0.1.0'
+const CURRENT_VERSION = '1.0.0'
 
 const PATCH_NOTES = {
-  version: '0.1.0',
-  date: '16 Kwietnia 2026',
-  title: 'Otwarta Beta',
+  version: '1.0.0',
+  date: '22 Maja 2026',
+  title: 'Oficjalna Premiera – Lato 2026',
   entries: [
     {
       type: 'new' as const,
       label: 'Nowości',
       items: [
-        'GórkaGuesser wchodzi w fazę Otwartej Bety!',
-        'Tryb Solo – 5 rund, zdobywaj XP i monety',
-        'Tryb Versus – multiplayer do 10 graczy',
-        'System poziomów i nagród',
-        'Sklep z kosmetykami',
-        'Karnet sezonowy',
-        'System questów',
-        'Rankingi sezonowe',
-        'System znajomych i powiadomień',
-        'Panel moderacji i zgłoszeń',
+        'GórkaGuesser wychodzi z Bety – witaj w oficjalnej wersji!',
+        'Sezon Lato 2026 – nowy karnet z 25 nagrodami',
+        '5 nowych ramek profilowych z motywem letnim',
+        '5 nowych motywów tła profilu (letnie)',
+        'Boostery XP i Coinów są teraz w pełni funkcjonalne',
+        'Nowy, zbalansowany system poziomów – level 50 jest teraz osiągalny',
+        'Migracja postępu – twoje poziomy zostały przeliczone według nowego systemu',
       ]
     },
     {
       type: 'info' as const,
-      label: 'Ważne',
+      label: 'Zmiany balansu',
       items: [
-        'Aplikacja jest w fazie beta – mogą wystąpić błędy',
-        'Niektóre funkcje są jeszcze w budowie',
-        'Postęp z wersji beta może zostać zresetowany przed premierą',
-        'Możesz zgłaszać błędy w sekcji kontaktu',
+        'Mnożnik XP na poziom zmieniony z 1.5× na 1.07× – znacznie łatwiejsza progresja',
+        'XP za coin podwojone – więcej XP za każdą rozgrywkę',
+        'Osiągnięcie poziomu 50 wymaga teraz ok. 250 gier (wcześniej matematycznie niemożliwe)',
+        'Istniejący postęp graczy został przeliczony na nową skalę',
       ]
     },
     {
-      type: 'bug' as const,
-      label: 'Znane problemy',
+      type: 'new' as const,
+      label: 'Boostery',
       items: [
-        'Niektóre linki mogą nie działać w fazie beta',
-        'Sklep i karnet – trwa uzupełnianie zawartości',
-        'Chat wersusów mogą mieć problemy z formatowaniem długich wiadomości',
+        'XP Boost x2 (24h) – aktywuj z ekwipunku na profilu',
+        'Coins Boost x1.5 (12h) – aktywuj z ekwipunku na profilu',
+        'Darmowy XP Boost (2h) – codziennie za darmo w sklepie',
+        'Aktywne boostery są teraz wyświetlane z licznikiem czasu',
       ]
-    }
+    },
   ]
 }
 
@@ -91,7 +89,7 @@ export default function PatchNotesModal() {
               <span className="text-xs text-slate-500 font-medium">{PATCH_NOTES.date}</span>
             </div>
             <h2 className="text-xl font-black text-slate-100">{PATCH_NOTES.title}</h2>
-            <p className="text-sm text-slate-400 mt-1">Witaj w GórkaGuesser! 🎉</p>
+            <p className="text-sm text-slate-400 mt-1">Witaj w oficjalnej wersji GórkaGuesser!</p>
           </div>
           <button onClick={dismiss} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors mt-0.5 shrink-0">
             <X className="h-4 w-4" />
