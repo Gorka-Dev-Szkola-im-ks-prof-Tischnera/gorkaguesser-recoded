@@ -1,0 +1,85 @@
+import { NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+import { requireAdmin } from '@/lib/adminAuth'
+import { z } from 'zod'
+
+const PlayerSchema = z.object({
+  id: z.number().int().optional(),
+  username: z.string().min(1),
+  email: z.string().email().optional(),
+  level: z.number().int().min(1).default(1),
+  experience: z.number().int().min(0).default(0),
+  totalScore: z.number().int().min(0).default(0),
+  gamesPlayed: z.number().int().min(0).default(0),
+  wins: z.number().int().min(0).default(0),
+  versusWins: z.number().int().min(0).optional(),
+  versusWinStreak: z.number().int().min(0).optional(),
+  versusBestStreak: z.number().int().min(0).optional(),
+  trophies: z.number().int().min(0).optional(),
+  trophyTier: z.string().optional(),
+  coins: z.number().int().min(0).optional(),
+  gems: z.number().int().min(0).optional(),
+})
+
+const ImportBodySchema = z.object({
+  players: z.array(PlayerSchema).min(1),
+  restoreCoins: z.boolean().optional().default(false),
+  restoreGems: z.boolean().optional().default(false),
+})
+
+export async function POST(request: Request) {
+  if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+
+  let body: z.infer<typeof ImportBodySchema>
+  try {
+    const raw = await request.json()
+    body = ImportBodySchema.parse(raw)
+  } catch {
+    return NextResponse.json({ error: 'Nieprawidłowy format danych' }, { status: 400 })
+  }
+
+  const { players, restoreCoins, restoreGems } = body
+
+  let updated = 0
+  let skipped = 0
+  const errors: string[] = []
+
+  for (const p of players) {
+    try {
+      const where = p.username ? { username: p.username } : undefined
+      if (!where) { skipped++; continue }
+
+      const existing = await prisma.user.findUnique({ where, select: { id: true } })
+      if (!existing) { skipped++; continue }
+
+      const data: Record<string, number | string> = {
+        level: p.level,
+        experience: p.experience,
+        totalScore: p.totalScore,
+        gamesPlayed: p.gamesPlayed,
+        wins: p.wins,
+      }
+
+      if (p.versusWins !== undefined) data.versusWins = p.versusWins
+      if (p.versusWinStreak !== undefined) data.versusWinStreak = p.versusWinStreak
+      if (p.versusBestStreak !== undefined) data.versusBestStreak = p.versusBestStreak
+      if (p.trophies !== undefined) data.trophies = p.trophies
+      if (p.trophyTier !== undefined) data.trophyTier = p.trophyTier
+      if (restoreCoins && p.coins !== undefined) data.coins = p.coins
+      if (restoreGems && p.gems !== undefined) data.gems = p.gems
+
+      await prisma.user.update({ where, data })
+      updated++
+    } catch (err) {
+      errors.push(`${p.username}: ${err instanceof Error ? err.message : 'błąd'}`)
+    }
+  }
+
+  return NextResponse.json({
+    success: true,
+    updated,
+    skipped,
+    errors: errors.slice(0, 20),
+    total: players.length,
+  })
+}
