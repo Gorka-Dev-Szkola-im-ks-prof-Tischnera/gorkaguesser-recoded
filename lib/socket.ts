@@ -4,6 +4,7 @@ import { Server as SocketIOServer } from 'socket.io'
 import { prisma } from './prisma'
 import { calculateRoundScore, coinsFromScore, xpFromCoins } from './scoreUtils'
 import { handleLevelUp } from './levelUtils'
+import { buildQuestProgressUpdates } from './questProgress'
 import { ROUNDS_PER_GAME } from './constants'
 import { calcXpBoost, calcCoinsBoost, calcGemsBoostFromRestriction, calcGemsBoostFromTime, MODIFIERS, type ModifierKey } from './gameSettings'
 
@@ -875,18 +876,33 @@ async function finishGame(room: RoomData, code: string) {
     const finalCoinsEarned = Math.round(entry.coinsEarned * coinsBoostFactor)
 
     const { newLevel, newXP } = handleLevelUp(user.level, user.experience, finalXpEarned)
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        coins: { increment: finalCoinsEarned },
-        gems: { increment: entry.gemsEarned },
-        experience: newXP,
-        level: newLevel,
-        gamesPlayed: { increment: 1 },
-        totalScore: { increment: entry.totalScore },
-        ...(entry.rank === 1 ? { wins: { increment: 1 }, versusWins: { increment: 1 } } : {}),
-      },
-    })
+
+    const questUpdates = await buildQuestProgressUpdates(user.id, {
+      sessionScore: entry.totalScore,
+      newLevel,
+      xpEarned: finalXpEarned,
+      coinsEarned: finalCoinsEarned,
+      gemsEarned: entry.gemsEarned,
+      isVersus: true,
+      won: entry.rank === 1,
+      modifierCount: room.settings.modifiers.length,
+    }, now)
+
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: user.id },
+        data: {
+          coins: { increment: finalCoinsEarned },
+          gems: { increment: entry.gemsEarned },
+          experience: newXP,
+          level: newLevel,
+          gamesPlayed: { increment: 1 },
+          totalScore: { increment: entry.totalScore },
+          ...(entry.rank === 1 ? { wins: { increment: 1 }, versusWins: { increment: 1 } } : {}),
+        },
+      }),
+      ...questUpdates,
+    ])
   }))
 
   // Reset room to lobby for play-again — players can start another game without re-joining

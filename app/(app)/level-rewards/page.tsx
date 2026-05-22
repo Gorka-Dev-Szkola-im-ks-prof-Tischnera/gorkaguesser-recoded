@@ -184,7 +184,8 @@ interface PageData {
 
 type TierState = 'empty' | 'locked' | 'claimable' | 'claimed'
 
-const TIERS = Array.from({ length: 100 }, (_, i) => i + 1)
+const TIERS = Array.from({ length: 50 }, (_, i) => i + 1)
+const MAX_TIER = 50
 
 // Season dates — half school year
 const SEASON_START = 'Maj 2026'
@@ -198,7 +199,7 @@ function getTierState(reward: BattlePassReward | undefined): TierState {
 }
 
 function nodeSize(tier: number) {
-  if (tier === 50 || tier === 100) return 'w-[116px] h-[116px]'
+  if (tier === MAX_TIER) return 'w-[116px] h-[116px]'
   if (tier % 10 === 0) return 'w-[104px] h-[104px]'
   if (tier % 5 === 0) return 'w-[92px] h-[92px]'
   return 'w-[80px] h-[80px]'
@@ -207,8 +208,7 @@ function nodeSize(tier: number) {
 function nodeBorder(tier: number, state: TierState) {
   if (state === 'claimed') return 'border-2 border-emerald-500/40 bg-slate-900/80'
   if (state === 'claimable') {
-    if (tier === 100) return 'border-2 border-amber-400 bg-slate-900 shadow-[0_0_18px_rgba(251,191,36,0.35)]'
-    if (tier === 50) return 'border-2 border-rose-400 bg-slate-900 shadow-[0_0_14px_rgba(244,63,94,0.3)]'
+    if (tier === MAX_TIER) return 'border-2 border-amber-400 bg-slate-900 shadow-[0_0_18px_rgba(251,191,36,0.35)]'
     if (tier % 10 === 0) return 'border-2 border-indigo-400 bg-slate-900 shadow-[0_0_12px_rgba(129,140,248,0.25)]'
     if (tier % 5 === 0) return 'border-2 border-indigo-400/70 bg-slate-900'
     return 'border-2 border-indigo-400/50 bg-slate-900'
@@ -222,10 +222,10 @@ function nodeBorder(tier: number, state: TierState) {
 }
 
 function RewardIcon({ reward, tier, dim }: { reward: BattlePassReward; tier: number; dim: boolean }) {
-  const imgCls = `object-contain ${tier === 50 || tier === 100 ? 'w-12 h-12' : tier % 10 === 0 ? 'w-10 h-10' : 'w-8 h-8'} ${dim ? 'opacity-20' : ''}`
+  const imgCls = `object-contain ${tier === MAX_TIER ? 'w-12 h-12' : tier % 10 === 0 ? 'w-10 h-10' : 'w-8 h-8'} ${dim ? 'opacity-20' : ''}`
   if (reward.rewardType === 'coins') return <Image src="/icons/Coins_money.png" alt="" width={36} height={36} className={imgCls} />
   if (reward.rewardType === 'gems') return <Image src="/icons/Diamond_Gems.png" alt="" width={36} height={36} className={imgCls} />
-  const iconSize = tier === 50 || tier === 100 ? 'text-4xl' : tier % 10 === 0 ? 'text-3xl' : 'text-2xl'
+  const iconSize = tier === MAX_TIER ? 'text-4xl' : tier % 10 === 0 ? 'text-3xl' : 'text-2xl'
   return <span className={`${iconSize} ${dim ? 'opacity-20' : ''}`}>{reward.icon}</span>
 }
 
@@ -247,7 +247,7 @@ function TierNode({
 
   const tierNumColor =
     state === 'claimed' ? 'text-emerald-500/60' :
-    state === 'claimable' ? (tier === 100 ? 'text-amber-400' : tier === 50 ? 'text-rose-400' : 'text-indigo-300') :
+    state === 'claimable' ? (tier === MAX_TIER ? 'text-amber-400' : 'text-indigo-300') :
     tier % 10 === 0 ? 'text-slate-500' : 'text-slate-700'
 
   const valueLabel =
@@ -268,11 +268,10 @@ function TierNode({
       {/* Tier number */}
       <span className={`text-[10px] font-bold tabular-nums leading-none ${tierNumColor}`}>{tier}</span>
 
-      {/* Special label above 50/100 */}
+      {/* Special label above milestones */}
       <div className="h-3 flex items-center justify-center">
-        {tier === 100 && <span className="text-[8px] font-black text-amber-400 tracking-wide">★ MAX</span>}
-        {tier === 50 && <span className="text-[8px] font-black text-rose-400 tracking-wide">POŁOWA</span>}
-        {tier % 10 === 0 && tier !== 50 && tier !== 100 && (
+        {tier === MAX_TIER && <span className="text-[8px] font-black text-amber-400 tracking-wide">★ MAX</span>}
+        {tier % 10 === 0 && tier !== MAX_TIER && (
           <span className="text-[8px] font-bold text-indigo-400/60">✦</span>
         )}
       </div>
@@ -320,8 +319,7 @@ function TierNode({
             onClick={(e) => { e.stopPropagation(); onClaim(reward) }}
             disabled={claiming === reward.id}
             className={`flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-lg transition-all disabled:opacity-50 whitespace-nowrap ${
-              tier === 100 ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' :
-              tier === 50 ? 'bg-rose-500 hover:bg-rose-400 text-white' :
+              tier === MAX_TIER ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' :
               'bg-indigo-600 hover:bg-indigo-500 text-white'
             }`}
           >
@@ -371,17 +369,15 @@ function PreviewModal({
       >
         {/* Header bar */}
         <div className={`px-5 py-3 flex items-center justify-between ${
-          tier === 100 ? 'bg-amber-500/10 border-b border-amber-500/20' :
-          tier === 50 ? 'bg-rose-500/10 border-b border-rose-500/20' :
+          tier === MAX_TIER ? 'bg-amber-500/10 border-b border-amber-500/20' :
           tier % 10 === 0 ? 'bg-indigo-500/10 border-b border-indigo-500/20' :
           'bg-slate-800/60 border-b border-slate-700/60'
         }`}>
           <div className="flex items-center gap-2">
             <span className={`text-xs font-black tracking-wider ${
-              tier === 100 ? 'text-amber-400' : tier === 50 ? 'text-rose-400' : 'text-indigo-300'
+              tier === MAX_TIER ? 'text-amber-400' : 'text-indigo-300'
             }`}>POZIOM {tier}</span>
-            {tier === 100 && <span className="text-[10px] font-black text-amber-400 bg-amber-500/20 px-1.5 py-0.5 rounded">★ MAX</span>}
-            {tier === 50 && <span className="text-[10px] font-black text-rose-400 bg-rose-500/20 px-1.5 py-0.5 rounded">POŁOWA SEZONU</span>}
+            {tier === MAX_TIER && <span className="text-[10px] font-black text-amber-400 bg-amber-500/20 px-1.5 py-0.5 rounded">★ MAX — FINAŁ SEZONU</span>}
           </div>
           <button onClick={onClose} className="text-slate-500 hover:text-slate-300 transition-colors">
             <X className="h-4 w-4" />
@@ -454,8 +450,7 @@ function PreviewModal({
                   onClick={() => { onClaim(reward); onClose() }}
                   disabled={claiming === reward.id}
                   className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition-all disabled:opacity-50 ${
-                    tier === 100 ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' :
-                    tier === 50 ? 'bg-rose-500 hover:bg-rose-400 text-white' :
+                    tier === MAX_TIER ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' :
                     'bg-indigo-600 hover:bg-indigo-500 text-white'
                   }`}
                 >
@@ -588,7 +583,7 @@ export default function BattlePassPage() {
   const claimableCount = data?.rewards.filter((r) => r.claimable).length ?? 0
   const claimedCount = data?.rewards.filter((r) => r.claimed).length ?? 0
   const totalRewards = data?.rewards.length ?? 0
-  const progressPct = Math.min((userLevel / 100) * 100, 100)
+  const progressPct = Math.min((userLevel / MAX_TIER) * 100, 100)
   const scrollTargetTier = data?.rewards.find((r) => r.claimable)?.requiredLevel ?? userLevel
 
   return (
@@ -626,7 +621,7 @@ export default function BattlePassPage() {
               <Calendar className="h-3.5 w-3.5 shrink-0" />
               <span>{SEASON_START} <ChevronRight className="inline h-3 w-3" /> {SEASON_END}</span>
               <span className="text-slate-700">·</span>
-              <span>~100 dni szkolnych</span>
+              <span>50 poziomów</span>
             </div>
 
             {/* Progress */}
@@ -634,7 +629,7 @@ export default function BattlePassPage() {
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-300 font-semibold">
                   Poziom <span className="text-indigo-300 font-black">{userLevel}</span>
-                  <span className="text-slate-600"> / 100</span>
+                  <span className="text-slate-600"> / {MAX_TIER}</span>
                 </span>
                 {claimableCount > 0 ? (
                   <span className="text-emerald-400 font-semibold">
@@ -702,7 +697,7 @@ export default function BattlePassPage() {
                         />
                       </div>
 
-                      {idx < 99 && (
+                      {idx < MAX_TIER - 1 && (
                         <div
                           className={`h-0.5 flex-shrink-0 rounded-full ${
                             tier % 10 === 0 ? 'w-6' : tier % 5 === 0 ? 'w-5' : 'w-4'
