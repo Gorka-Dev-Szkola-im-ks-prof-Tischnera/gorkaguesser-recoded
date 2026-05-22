@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useId, type ReactNode } from 'react'
 import { useSession } from 'next-auth/react'
 import Image from 'next/image'
 import { toast } from 'sonner'
-import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet, Save, ShieldOff, UserPen, Clock, TrendingUp, Activity, Trophy, ShoppingBag, Users2, Gamepad2, Coins, Mail } from 'lucide-react'
+import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet, Save, ShieldOff, UserPen, Clock, TrendingUp, Activity, Trophy, ShoppingBag, Users2, Gamepad2, Coins, Mail, Download, FileUp } from 'lucide-react'
 import LocationPicker from '@/features/moderation/LocationPicker'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import type { Floor } from '@/lib/constants'
@@ -326,6 +326,13 @@ export default function AdminPage() {
   const [resettingShop, setResettingShop] = useState(false)
   const [resettingSeason, setResettingSeason] = useState(false)
   const [lastSeasonReset, setLastSeasonReset] = useState<{ closedSeason: number; newSeason: number; snapshotCount: number } | null>(null)
+  const [exportingZip, setExportingZip] = useState(false)
+  const [importFile, setImportFile] = useState<File | null>(null)
+  const [importRestoreCoins, setImportRestoreCoins] = useState(false)
+  const [importRestoreGems, setImportRestoreGems] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [importResult, setImportResult] = useState<{ updated: number; skipped: number; total: number; errors: string[] } | null>(null)
+  const importFileRef = useRef<HTMLInputElement>(null)
   const [cosImagePreview, setCosImagePreview] = useState<string | null>(null)
   const [cosParticlePreview, setCosParticlePreview] = useState<string | null>(null)
   const [cosCategory, setCosCategory] = useState<string>('avatar_frame')
@@ -630,6 +637,52 @@ export default function AdminPage() {
     } else {
       toast.error(j.error)
     }
+  }
+
+  async function handleExportZip() {
+    setExportingZip(true)
+    try {
+      const res = await fetch('/api/admin/season-export')
+      if (!res.ok) { toast.error('Błąd eksportu'); return }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      const cd = res.headers.get('Content-Disposition') ?? ''
+      const match = cd.match(/filename="([^"]+)"/)
+      a.href = url
+      a.download = match?.[1] ?? 'gorkaguesser-backup.zip'
+      a.click()
+      URL.revokeObjectURL(url)
+      toast.success('Plik ZIP pobrany')
+    } catch { toast.error('Błąd połączenia') }
+    finally { setExportingZip(false) }
+  }
+
+  async function handleImportPlayers(e: React.FormEvent) {
+    e.preventDefault()
+    if (!importFile) { toast.error('Wybierz plik players.json'); return }
+    setImporting(true)
+    setImportResult(null)
+    try {
+      const text = await importFile.text()
+      let parsed: { players?: unknown }
+      try { parsed = JSON.parse(text) } catch { toast.error('Nieprawidłowy plik JSON'); return }
+      const players = Array.isArray(parsed) ? parsed : (parsed.players ?? [])
+      if (!Array.isArray(players) || players.length === 0) { toast.error('Brak graczy w pliku'); return }
+      const res = await fetch('/api/admin/import-players', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ players, restoreCoins: importRestoreCoins, restoreGems: importRestoreGems }),
+      })
+      const j = await res.json()
+      if (res.ok) {
+        setImportResult(j)
+        toast.success(`Zaimportowano ${j.updated} graczy (pominięto ${j.skipped})`)
+      } else {
+        toast.error(j.error ?? 'Błąd importu')
+      }
+    } catch { toast.error('Błąd przetwarzania pliku') }
+    finally { setImporting(false) }
   }
 
   return (
@@ -1396,7 +1449,112 @@ export default function AdminPage() {
         </TabsContent>
 
         {/* ── SEASON TAB ── */}
-        <TabsContent value="season" className="mt-4">
+        <TabsContent value="season" className="mt-4 space-y-4">
+
+          {/* Export card */}
+          <Card className="border-slate-800 bg-slate-900">
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Download className="h-4 w-4 text-indigo-400" />
+                Eksport sezonu (ZIP)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-slate-400">
+                Pobiera archiwum ZIP z danymi wszystkich graczy i historią sezonów.
+                Zawiera plik <code className="text-slate-300 bg-slate-800 px-1 rounded">players.json</code> do późniejszego importu
+                oraz wyniki każdego zakończonego sezonu.
+              </p>
+              <Button
+                variant="outline"
+                disabled={exportingZip}
+                onClick={handleExportZip}
+                className="gap-2 border-indigo-700/50 text-indigo-400 hover:text-indigo-300 hover:border-indigo-500/50"
+              >
+                {exportingZip ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                Pobierz kopię zapasową (.zip)
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Import card */}
+          <Card className="border-slate-800 bg-slate-900">
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <FileUp className="h-4 w-4 text-emerald-400" />
+                Import graczy
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-slate-400">
+                Przywraca statystyki graczy z pliku <code className="text-slate-300 bg-slate-800 px-1 rounded">players.json</code> pobranego
+                wcześniej jako ZIP. Gracze są dopasowywani po nazwie użytkownika — konta, których nie ma w bazie, są pomijane.
+              </p>
+              <form onSubmit={handleImportPlayers} className="space-y-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Plik players.json</label>
+                  <input
+                    ref={importFileRef}
+                    type="file"
+                    accept=".json,application/json"
+                    required
+                    onChange={(e) => { setImportFile(e.target.files?.[0] ?? null); setImportResult(null) }}
+                    className="block w-full text-sm text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-700 file:text-slate-200 hover:file:bg-slate-600 file:cursor-pointer cursor-pointer"
+                  />
+                </div>
+                <div className="flex items-center gap-4 flex-wrap">
+                  <label className="flex items-center gap-2 cursor-pointer text-sm">
+                    <input
+                      type="checkbox"
+                      checked={importRestoreCoins}
+                      onChange={(e) => setImportRestoreCoins(e.target.checked)}
+                      className="accent-amber-500"
+                    />
+                    <span className="text-slate-300">Przywróć monety 🪙</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer text-sm">
+                    <input
+                      type="checkbox"
+                      checked={importRestoreGems}
+                      onChange={(e) => setImportRestoreGems(e.target.checked)}
+                      className="accent-cyan-500"
+                    />
+                    <span className="text-slate-300">Przywróć gemy 💎</span>
+                  </label>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Zawsze przywracane: poziom, XP, wynik, liczba gier, wygrane, trofea.<br />
+                  Monety i gemy domyślnie pominięte (zaznacz powyżej jeśli chcesz je też przywrócić).
+                </p>
+                <Button
+                  type="submit"
+                  disabled={importing || !importFile}
+                  className="gap-2 bg-emerald-700 hover:bg-emerald-600 text-white"
+                >
+                  {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
+                  Importuj graczy
+                </Button>
+              </form>
+              {importResult && (
+                <div className="rounded-xl border border-slate-700 bg-slate-950 p-4 space-y-1.5 text-sm">
+                  <p className="font-semibold text-slate-200">Wynik importu</p>
+                  <p className="text-emerald-400">Zaktualizowano: <span className="font-bold">{importResult.updated}</span></p>
+                  <p className="text-slate-400">Pominięto (nie znaleziono): <span className="font-bold">{importResult.skipped}</span></p>
+                  <p className="text-slate-500 text-xs">Plik zawierał {importResult.total} rekordów</p>
+                  {importResult.errors.length > 0 && (
+                    <div className="mt-2 space-y-0.5">
+                      <p className="text-rose-400 text-xs font-semibold">Błędy ({importResult.errors.length}):</p>
+                      {importResult.errors.map((e, i) => (
+                        <p key={i} className="text-rose-500 text-xs font-mono">{e}</p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Season reset card */}
           <Card className="border-slate-800 bg-slate-900">
             <CardHeader>
               <CardTitle className="text-base">Reset sezonu</CardTitle>
@@ -1408,6 +1566,9 @@ export default function AdminPage() {
                 są zachowywane. Odebrane nagrody z Battle Passa są kasowane (można je
                 zdobyć ponownie).
               </p>
+              <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+                Zalecane: najpierw pobierz kopię zapasową ZIP powyżej, a dopiero potem wykonaj reset.
+              </p>
               <Button
                 variant="destructive"
                 disabled={resettingSeason}
@@ -1415,7 +1576,11 @@ export default function AdminPage() {
                   if (!confirm('Na pewno? Ta operacja jest nieodwracalna i zresetuje poziomy wszystkich graczy.')) return
                   setResettingSeason(true)
                   try {
-                    const res = await fetch('/api/admin/season-reset', { method: 'POST' })
+                    const res = await fetch('/api/admin/season-reset', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ confirm: true }),
+                    })
                     const j = await res.json()
                     if (res.ok) {
                       toast.success(`Sezon ${j.closedSeason} zakończony. Sezon ${j.newSeason} rozpoczęty.`)
