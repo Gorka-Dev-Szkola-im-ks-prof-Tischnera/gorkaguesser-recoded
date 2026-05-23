@@ -1,9 +1,15 @@
+import { execSync } from 'node:child_process'
 import { PrismaClient } from '../lib/generated/prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import bcrypt from 'bcryptjs'
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! })
 const prisma = new PrismaClient({ adapter })
+
+// Sibling seed scripts, run in dependency order:
+//   shop (boosters + base items) → battle-pass rewards (references boosters and
+//   owns the level 1–50 track) → quests.
+const SEEDS = ['prisma/shopSeed.ts', 'prisma/seedSummerRewards.ts', 'prisma/seedQuests.ts']
 
 async function main() {
   console.log('🌱 Seeding database...')
@@ -24,26 +30,14 @@ async function main() {
     },
   })
 
-  // Level rewards
-  const rewards = [
-    { name: 'Bonus Startowy', description: 'Za osiągnięcie poziomu 2', icon: '🎁', requiredLevel: 2, rewardType: 'coins', rewardValue: 100 },
-    { name: 'Pierwsze Diamenty', description: 'Za osiągnięcie poziomu 3', icon: '💎', requiredLevel: 3, rewardType: 'gems', rewardValue: 10 },
-    { name: 'Bonus Coinów', description: 'Za osiągnięcie poziomu 5', icon: '💰', requiredLevel: 5, rewardType: 'coins', rewardValue: 500 },
-    { name: 'Więcej Diamentów', description: 'Za osiągnięcie poziomu 10', icon: '💎', requiredLevel: 10, rewardType: 'gems', rewardValue: 25 },
-    { name: 'Duży Bonus', description: 'Za osiągnięcie poziomu 15', icon: '🎉', requiredLevel: 15, rewardType: 'coins', rewardValue: 1000 },
-    { name: 'Mega Nagroda', description: 'Za osiągnięcie poziomu 20', icon: '🏆', requiredLevel: 20, rewardType: 'coins', rewardValue: 2000 },
-    { name: 'Legenda', description: 'Za osiągnięcie poziomu 25', icon: '👑', requiredLevel: 25, rewardType: 'gems', rewardValue: 50 },
-    { name: 'Mistrz GórkaGuesser', description: 'Za osiągnięcie poziomu 30', icon: '⭐', requiredLevel: 30, rewardType: 'coins', rewardValue: 5000 },
-  ]
-
-  for (const r of rewards) {
-    const existing = await prisma.levelReward.findFirst({ where: { requiredLevel: r.requiredLevel } })
-    if (!existing) {
-      await prisma.levelReward.create({ data: r })
-    }
+  // The battle-pass track (levels 1–50) is owned by seedSummerRewards.ts, so
+  // level rewards are no longer defined inline here.
+  for (const seed of SEEDS) {
+    console.log(`\n▶ Running ${seed}…`)
+    execSync(`npx tsx ${seed}`, { stdio: 'inherit', env: process.env })
   }
 
-  console.log('✅ Seed complete')
+  console.log('\n✅ Seed complete')
 }
 
 main()

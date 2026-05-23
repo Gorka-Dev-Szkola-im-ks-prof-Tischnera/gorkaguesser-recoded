@@ -20,23 +20,41 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
     const claimedIds = new Set(claimed.map((c) => c.rewardId))
+
+    // Pull cosmetic metadata for item rewards so the battle pass can render a
+    // real preview (frame ring / theme swatch) instead of just an emoji.
+    const itemIds = rewards.map((r) => r.rewardItemId).filter((id): id is number => id != null)
+    const items = itemIds.length
+      ? await prisma.shopItem.findMany({
+          where: { id: { in: itemIds } },
+          select: { id: true, category: true, frameEffect: true, name: true },
+        })
+      : []
+    const itemById = new Map(items.map((it) => [it.id, it]))
+
     return NextResponse.json({
       userLevel: user.level,
       userXP: user.experience,
-      rewards: rewards.map((r) => ({
-        id: r.id,
-        name: r.name,
-        description: r.description,
-        icon: r.icon,
-        requiredLevel: r.requiredLevel,
-        rewardType: r.rewardType,
-        rewardValue: r.rewardValue,
-        rewardItemId: r.rewardItemId ?? null,
-        isMilestone: r.requiredLevel % 5 === 0,
-        isMajor: r.requiredLevel % 10 === 0,
-        claimed: claimedIds.has(r.id),
-        claimable: !claimedIds.has(r.id) && user.level >= r.requiredLevel,
-      })),
+      rewards: rewards.map((r) => {
+        const item = r.rewardItemId != null ? itemById.get(r.rewardItemId) : undefined
+        return {
+          id: r.id,
+          name: r.name,
+          description: r.description,
+          icon: r.icon,
+          requiredLevel: r.requiredLevel,
+          rewardType: r.rewardType,
+          rewardValue: r.rewardValue,
+          rewardItemId: r.rewardItemId ?? null,
+          itemCategory: item?.category ?? null,
+          frameEffect: item?.frameEffect ?? null,
+          themeName: item?.category === 'profile_theme' ? (item?.name ?? null) : null,
+          isMilestone: r.requiredLevel % 5 === 0,
+          isMajor: r.requiredLevel % 10 === 0,
+          claimed: claimedIds.has(r.id),
+          claimable: !claimedIds.has(r.id) && user.level >= r.requiredLevel,
+        }
+      }),
     })
   } catch {
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
