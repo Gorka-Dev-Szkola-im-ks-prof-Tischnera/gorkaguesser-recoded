@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { toast } from 'sonner'
-import { Eye, EyeOff, Loader2, MapPin, Swords, Trophy, User, Lock, Sparkles, UserX, XCircle, ChevronDown, ChevronUp, Info } from 'lucide-react'
+import { Eye, EyeOff, Loader2, MapPin, Swords, Trophy, User, Lock, Sparkles, UserX, XCircle, ChevronDown, ChevronUp, Info, ArrowLeft } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 const SHOW_BETA_NOTICE = false
@@ -66,6 +66,15 @@ function LoginForm() {
 
   return (
     <div className="min-h-screen flex bg-slate-950">
+
+      {/* Back to home (accessible without an account) */}
+      <Link
+        href="/"
+        className="absolute top-4 left-4 z-30 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900/70 hover:bg-slate-800 border border-slate-700/60 text-slate-300 hover:text-white text-sm font-medium backdrop-blur-sm transition-colors"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Strona główna
+      </Link>
 
       {/* ── LEFT PORTAL PANEL (desktop only) ── */}
       <div className="hidden lg:flex lg:relative lg:w-[55%] overflow-hidden">

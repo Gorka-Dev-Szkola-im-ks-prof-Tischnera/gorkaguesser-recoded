@@ -63,7 +63,7 @@ export default function GamePage() {
   )
 
   useEffect(() => {
-    if (status === 'unauthenticated') router.replace('/login?callbackUrl=/game')
+    if (status === 'unauthenticated') router.replace('/guest-game')
   }, [status, router])
 
   useEffect(() => {

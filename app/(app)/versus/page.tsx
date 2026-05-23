@@ -1439,10 +1439,12 @@ export default function VersusPage() {
   const isHost = room?.hostUsername === username
   const showHp = gamemode === 'health_loss' || room?.settings?.gamemode === 'health_loss'
 
-  // Redirect guests to login
-  useEffect(() => {
-    if (sessionStatus === 'unauthenticated') router.replace('/login?callbackUrl=/versus')
-  }, [sessionStatus, router])
+  // Guests may browse the Versus lobby; account-only actions prompt login.
+  function requireAccount(): boolean {
+    if (sessionStatus === 'authenticated' || guestParam) return true
+    router.push('/login?callbackUrl=/versus')
+    return false
+  }
 
   // Keep phaseRef in sync so socket disconnect handler can read current phase without stale closure
   useEffect(() => { phaseRef.current = phase }, [phase])
@@ -1642,6 +1644,7 @@ export default function VersusPage() {
   }
 
   function createRoom(opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; restriction: string; rounds: number; timePerRound: number; modifiers: ModifierKey[]; guessStress: boolean; guessStressPercent: number }) {
+    if (!requireAccount()) return
     socketRef.current?.emit('create_room', { username, ...opts }, (code: string) => {
       setRoomCode(code)
       setPhase('lobby')
@@ -1650,6 +1653,7 @@ export default function VersusPage() {
   }
 
   function joinRoom(code: string) {
+    if (!requireAccount()) return
     setError('')
     socketRef.current?.emit('join_room', { roomCode: code, username }, (ok: boolean, err?: string) => {
       if (ok) { setRoomCode(code); setPhase('lobby') }
@@ -1736,6 +1740,7 @@ export default function VersusPage() {
   }
 
   function handleQuickMatch() {
+    if (!requireAccount()) return
     setPhase('quick-match')
     setQuickMatchQueueCount(1)
     socketRef.current?.emit('quickMatch:join', { username })
@@ -1750,7 +1755,7 @@ export default function VersusPage() {
 
   // ── Auth guard ───────────────────────────────────────────────────────────────
 
-  if (sessionStatus === 'loading' || sessionStatus === 'unauthenticated') {
+  if (sessionStatus === 'loading') {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />

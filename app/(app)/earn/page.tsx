@@ -4,6 +4,6 @@ import EarnPageClient from '@/components/ads/EarnPageClient'
 
 export default async function EarnPage() {
   const session = await auth()
-  if (!session) redirect('/login')
+  if (!session) redirect('/')
   return <EarnPageClient />
 }

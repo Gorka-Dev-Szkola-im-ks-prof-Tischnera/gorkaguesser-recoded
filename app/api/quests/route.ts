@@ -17,54 +17,83 @@ function getWeeklyExpiresAt(): Date {
   return d
 }
 
+// How many quests are randomly drawn from each rotating pool per window.
+const DAILY_COUNT = 3
+const WEEKLY_COUNT = 6
+
+function sample<T>(arr: T[], n: number): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a.slice(0, n)
+}
+
 export async function GET() {
   const session = await auth()
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const userId = Number(session.user.id)
 
   const activeQuests = await prisma.quest.findMany({ where: { isActive: true } })
+  const byType = {
+    daily: activeQuests.filter((q) => q.type === 'daily'),
+    weekly: activeQuests.filter((q) => q.type === 'weekly'),
+    permanent: activeQuests.filter((q) => q.type === 'permanent'),
+  }
 
   const dailyExpiresAt = getDailyExpiresAt()
   const weeklyExpiresAt = getWeeklyExpiresAt()
 
-  const results = []
-  for (const quest of activeQuests) {
-    const expiresAt = quest.type === 'daily' ? dailyExpiresAt
-      : quest.type === 'weekly' ? weeklyExpiresAt
-      : null
+  // Ensure a UserQuest exists for every permanent quest (achievements never rotate).
+  for (const quest of byType.permanent) {
+    const existing = await prisma.userQuest.findFirst({ where: { userId, questId: quest.id, expiresAt: null } })
+    if (!existing) await prisma.userQuest.create({ data: { userId, questId: quest.id, expiresAt: null } })
+  }
 
-    let userQuest = expiresAt
-      ? await prisma.userQuest.findUnique({
-          where: { userId_questId_expiresAt: { userId, questId: quest.id, expiresAt } },
-        })
-      : await prisma.userQuest.findFirst({
-          where: { userId, questId: quest.id, expiresAt: null },
-        })
-
-    if (!userQuest) {
-      userQuest = await prisma.userQuest.create({
-        data: { userId, questId: quest.id, expiresAt },
+  // For a rotating window: if the player has no quests assigned yet for this
+  // exact window, draw a random subset from the active pool and assign them.
+  async function ensureWindow(pool: typeof activeQuests, expiresAt: Date, count: number) {
+    const assigned = await prisma.userQuest.count({ where: { userId, expiresAt } })
+    if (assigned === 0 && pool.length > 0) {
+      const picked = sample(pool, count)
+      await prisma.userQuest.createMany({
+        data: picked.map((q) => ({ userId, questId: q.id, expiresAt })),
+        skipDuplicates: true,
       })
     }
-
-    results.push({
-      id: userQuest.id,
-      questId: quest.id,
-      title: quest.title,
-      description: quest.description,
-      type: quest.type,
-      difficulty: quest.difficulty,
-      requirementType: quest.requirementType,
-      requirementValue: quest.requirementValue,
-      progress: userQuest.progress,
-      completed: userQuest.completed,
-      claimed: userQuest.claimedAt !== null,
-      rewardXp: quest.rewardXp,
-      rewardCoins: quest.rewardCoins,
-      rewardGems: quest.rewardGems,
-      expiresAt: userQuest.expiresAt?.toISOString() ?? null,
-    })
   }
+  await ensureWindow(byType.daily, dailyExpiresAt, DAILY_COUNT)
+  await ensureWindow(byType.weekly, weeklyExpiresAt, WEEKLY_COUNT)
+
+  // Gather everything currently assigned to the player for the active windows.
+  const userQuests = await prisma.userQuest.findMany({
+    where: {
+      userId,
+      OR: [{ expiresAt: null }, { expiresAt: dailyExpiresAt }, { expiresAt: weeklyExpiresAt }],
+    },
+    include: { quest: true },
+  })
+
+  const results = userQuests
+    .filter((uq) => uq.quest.isActive)
+    .map((uq) => ({
+      id: uq.id,
+      questId: uq.questId,
+      title: uq.quest.title,
+      description: uq.quest.description,
+      type: uq.quest.type,
+      difficulty: uq.quest.difficulty,
+      requirementType: uq.quest.requirementType,
+      requirementValue: uq.quest.requirementValue,
+      progress: uq.progress,
+      completed: uq.completed,
+      claimed: uq.claimedAt !== null,
+      rewardXp: uq.quest.rewardXp,
+      rewardCoins: uq.quest.rewardCoins,
+      rewardGems: uq.quest.rewardGems,
+      expiresAt: uq.expiresAt?.toISOString() ?? null,
+    }))
 
   return NextResponse.json({
     quests: results,

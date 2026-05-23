@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { coinsFromScore, xpFromCoins } from '@/lib/scoreUtils'
 import { handleLevelUp } from '@/lib/levelUtils'
 import { calcXpBoost, calcCoinsBoost, calcGemsBoostFromRestriction, calcGemsBoostFromTime, type ModifierKey } from '@/lib/gameSettings'
+import { buildQuestProgressUpdates } from '@/lib/questProgress'
 
 const schema = z.object({
   sessionId: z.number().int().positive(),
@@ -79,42 +80,16 @@ export async function POST(request: Request) {
     const playedMs = completedAt.getTime() - gameSession.createdAt.getTime()
 
     // Build quest progress updates before the transaction
-    const activeQuests = await prisma.userQuest.findMany({
-      where: {
-        userId,
-        completed: false,
-        claimedAt: null,
-        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-      },
-      include: { quest: true },
-    })
-
-    const questUpdates = activeQuests.flatMap((uq) => {
-      const q = uq.quest
-      if (q.requirementType === 'reach_level') {
-        return [prisma.userQuest.update({
-          where: { id: uq.id },
-          data: newLevel >= q.requirementValue
-            ? { progress: newLevel, completed: true, completedAt: now }
-            : { progress: newLevel },
-        })]
-      }
-      const increment =
-        q.requirementType === 'play_games' ? 1 :
-        q.requirementType === 'score_total' ? totalScore :
-        q.requirementType === 'win_games' ? (totalScore > 0 ? 1 : 0) : 0
-      if (increment === 0) return []
-      const newProgress = Math.min(uq.progress + increment, q.requirementValue)
-      const nowComplete = newProgress >= q.requirementValue
-      return [prisma.userQuest.update({
-        where: { id: uq.id },
-        data: {
-          progress: newProgress,
-          completed: nowComplete,
-          completedAt: nowComplete && !uq.completed ? now : uq.completedAt,
-        },
-      })]
-    })
+    const questUpdates = await buildQuestProgressUpdates(userId, {
+      sessionScore: totalScore,
+      newLevel,
+      xpEarned: finalXpEarned,
+      coinsEarned: finalCoinsEarned,
+      gemsEarned,
+      isVersus: false,
+      won: totalScore > 0,
+      modifierCount: mods.length,
+    }, now)
 
     // Check referral qualification after this game
     const newGamesPlayed = user.gamesPlayed + 1

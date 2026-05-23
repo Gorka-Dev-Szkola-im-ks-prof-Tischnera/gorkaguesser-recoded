@@ -12,7 +12,7 @@ interface Props {
 
 export default async function SearchPage({ searchParams }: Props) {
   const session = await auth()
-  if (!session) redirect('/login')
+  if (!session) redirect('/')
 
   const { q = '' } = await searchParams
   const query = q.trim()

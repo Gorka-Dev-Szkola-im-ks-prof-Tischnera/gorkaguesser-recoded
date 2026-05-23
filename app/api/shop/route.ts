@@ -68,23 +68,27 @@ async function getOrCreateDailyState(permanentIds: number[], rotatableItems: Arr
 
 export async function GET() {
   const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  // Guests may browse the catalogue (read-only); purchase/equip stays gated.
+  const userId = session ? parseInt(session.user.id) : null
 
   try {
-    const userId = parseInt(session.user.id)
     const todayStart = new Date(todayString() + 'T00:00:00.000Z')
     const now = new Date()
 
-    const [allItems, ownedRows, claimedToday, user] = await Promise.all([
+    const [allItems, ownedRows, claimedToday, dbUser] = await Promise.all([
       prisma.shopItem.findMany({ where: { isActive: true }, orderBy: { category: 'asc' } }),
-      prisma.userInventory.findMany({ where: { userId }, select: { itemId: true, quantity: true, isEquipped: true } }),
-      prisma.dailyFreeClaim.findMany({
-        where: { userId, claimedAt: { gte: todayStart } },
-        select: { itemId: true },
-      }),
-      prisma.user.findUnique({ where: { id: userId }, select: { level: true, gamesPlayed: true, totalScore: true, dailyStreak: true, createdAt: true } }),
+      userId
+        ? prisma.userInventory.findMany({ where: { userId }, select: { itemId: true, quantity: true, isEquipped: true } })
+        : Promise.resolve([] as { itemId: number; quantity: number; isEquipped: boolean }[]),
+      userId
+        ? prisma.dailyFreeClaim.findMany({ where: { userId, claimedAt: { gte: todayStart } }, select: { itemId: true } })
+        : Promise.resolve([] as { itemId: number }[]),
+      userId
+        ? prisma.user.findUnique({ where: { id: userId }, select: { level: true, gamesPlayed: true, totalScore: true, dailyStreak: true, createdAt: true } })
+        : Promise.resolve(null),
     ])
-    if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (userId && !dbUser) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const user = dbUser ?? { level: 0, gamesPlayed: 0, totalScore: 0, dailyStreak: 0, createdAt: new Date() }
     const accountAgeDays = Math.floor((Date.now() - user.createdAt.getTime()) / 86_400_000)
 
     // Items excluded from the rotation pool (handled separately)

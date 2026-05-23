@@ -79,6 +79,7 @@ export default async function RootPage() {
               desc: 'Eksploruj każdy zakątek szkoły w trybie panoramicznym i szukaj wskazówek.',
               color: 'text-indigo-400',
               bg: 'bg-indigo-500/10',
+              href: '/guest-game',
             },
             {
               icon: Trophy,
@@ -86,6 +87,7 @@ export default async function RootPage() {
               desc: 'Walcz o pierwsze miejsce w globalnym rankingu i zbieraj nagrody za poziomy.',
               color: 'text-amber-400',
               bg: 'bg-amber-500/10',
+              href: '/leaderboard',
             },
             {
               icon: Swords,
@@ -93,6 +95,7 @@ export default async function RootPage() {
               desc: 'Rywalizuj z innymi graczami w czasie rzeczywistym w trybie na żywo.',
               color: 'text-rose-400',
               bg: 'bg-rose-500/10',
+              href: '/versus',
             },
             {
               icon: ShoppingBag,
@@ -100,18 +103,20 @@ export default async function RootPage() {
               desc: 'Zdobywaj monety i gemy, personalizuj profil ramkami, motywami i tytułami.',
               color: 'text-violet-400',
               bg: 'bg-violet-500/10',
+              href: '/shop',
             },
-          ].map(({ icon: Icon, title, desc, color, bg }) => (
-            <div
+          ].map(({ icon: Icon, title, desc, color, bg, href }) => (
+            <Link
               key={title}
-              className="flex flex-col gap-3 p-5 rounded-2xl border border-slate-800 bg-slate-900/50"
+              href={href}
+              className="flex flex-col gap-3 p-5 rounded-2xl border border-slate-800 bg-slate-900/50 transition-all hover:border-slate-700 hover:bg-slate-900 hover:scale-[1.02]"
             >
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${bg}`}>
                 <Icon className={`h-5 w-5 ${color}`} />
               </div>
               <h3 className="font-semibold text-slate-100">{title}</h3>
               <p className="text-sm text-slate-400 leading-relaxed">{desc}</p>
-            </div>
+            </Link>
           ))}
         </div>
       </section>
