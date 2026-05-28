@@ -7,6 +7,8 @@ import Image from 'next/image'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Loader2, Check, Lock, Star, X, Calendar, ChevronRight, Zap, Trophy, Infinity } from 'lucide-react'
 import DailyRewardCard from '@/features/daily-rewards/DailyRewardCard'
+import { UserAvatar } from '@/components/UserAvatar'
+import { getProfileTheme } from '@/lib/profileThemes'
 
 // ── Quest types ────────────────────────────────────────────────────
 interface QuestData {
@@ -170,6 +172,9 @@ interface BattlePassReward {
   rewardType: string
   rewardValue: number
   rewardItemId: number | null
+  itemCategory: string | null
+  frameEffect: string | null
+  themeName: string | null
   isMilestone: boolean
   isMajor: boolean
   claimed: boolean
@@ -225,6 +230,28 @@ function RewardIcon({ reward, tier, dim }: { reward: BattlePassReward; tier: num
   const imgCls = `object-contain ${tier === MAX_TIER ? 'w-12 h-12' : tier % 10 === 0 ? 'w-10 h-10' : 'w-8 h-8'} ${dim ? 'opacity-20' : ''}`
   if (reward.rewardType === 'coins') return <Image src="/icons/Coins_money.png" alt="" width={36} height={36} className={imgCls} />
   if (reward.rewardType === 'gems') return <Image src="/icons/Diamond_Gems.png" alt="" width={36} height={36} className={imgCls} />
+
+  // Cosmetic frame → render the actual avatar ring preview.
+  if (reward.frameEffect) {
+    const px = tier === MAX_TIER ? 52 : tier % 10 === 0 ? 44 : 36
+    return (
+      <div className={dim ? 'opacity-30' : ''}>
+        <UserAvatar username="GG" size={px} frameEffect={reward.frameEffect} />
+      </div>
+    )
+  }
+  // Cosmetic background → render a swatch of the theme.
+  if (reward.itemCategory === 'profile_theme' && reward.themeName) {
+    const px = tier === MAX_TIER ? 48 : tier % 10 === 0 ? 40 : 32
+    const theme = getProfileTheme(reward.themeName)
+    return (
+      <div
+        className={`rounded-lg border border-white/15 ${dim ? 'opacity-30' : ''}`}
+        style={{ width: px, height: px, ...theme.backgroundStyle }}
+      />
+    )
+  }
+
   const iconSize = tier === MAX_TIER ? 'text-4xl' : tier % 10 === 0 ? 'text-3xl' : 'text-2xl'
   return <span className={`${iconSize} ${dim ? 'opacity-20' : ''}`}>{reward.icon}</span>
 }
@@ -403,6 +430,10 @@ function PreviewModal({
                     <Image src="/icons/Coins_money.png" alt="" width={40} height={40} className="w-10 h-10 object-contain" />
                   ) : reward.rewardType === 'gems' ? (
                     <Image src="/icons/Diamond_Gems.png" alt="" width={40} height={40} className="w-10 h-10 object-contain" />
+                  ) : reward.frameEffect ? (
+                    <UserAvatar username="GG" size={52} frameEffect={reward.frameEffect} />
+                  ) : reward.itemCategory === 'profile_theme' && reward.themeName ? (
+                    <div className="w-12 h-12 rounded-xl border border-white/15" style={getProfileTheme(reward.themeName).backgroundStyle} />
                   ) : (
                     <span className="text-4xl">{reward.icon}</span>
                   )}
@@ -430,7 +461,11 @@ function PreviewModal({
                   </>
                 )}
                 {reward.rewardType === 'item' && (
-                  <span className="text-slate-300 text-sm">Przedmiot trafia do twojego ekwipunku</span>
+                  <span className="text-slate-300 text-sm">
+                    {reward.frameEffect ? 'Ramka awatara — trafia do ekwipunku' :
+                     reward.itemCategory === 'profile_theme' ? 'Motyw profilu — trafia do ekwipunku' :
+                     'Przedmiot trafia do twojego ekwipunku'}
+                  </span>
                 )}
               </div>
 
