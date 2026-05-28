@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
       .replace(/>/g, '&gt;')
       .replace(/\n/g, '<br>')
 
-    await sendAdminEmail(to.trim(), subject.trim(), bodyHtml)
+    await sendAdminEmail(to.trim(), subject.trim().replace(/[\r\n]/g, ' '), bodyHtml)
 
     return NextResponse.json({ ok: true })
   } catch (err) {

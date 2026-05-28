@@ -49,6 +49,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Nieprawidłowe dane' }, { status: 400 })
   }
 
+  if (details !== undefined && details !== null) {
+    if (typeof details !== 'string' || details.length > 1000) {
+      return NextResponse.json({ error: 'Szczegóły mogą mieć maksymalnie 1000 znaków' }, { status: 400 })
+    }
+  }
+
   const reporterId = parseInt(session.user.id)
   if (reporterId === reportedId) {
     return NextResponse.json({ error: 'Nie możesz zgłosić siebie' }, { status: 400 })

@@ -30,10 +30,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'CODE_EXPIRED' }, { status: 410 })
   }
 
-  if (redeemCode.type === 'one_time' && redeemCode.redemptions.length >= 1) {
-    return NextResponse.json({ error: 'ALREADY_USED' }, { status: 409 })
-  }
-
   if (redeemCode.redemptions.some((r) => r.userId === userId)) {
     return NextResponse.json({ error: 'ALREADY_REDEEMED' }, { status: 409 })
   }
@@ -42,10 +38,17 @@ export async function POST(req: NextRequest) {
   const isOneTime = redeemCode.type === 'one_time'
 
   const updatedUser = await prisma.$transaction(async (tx) => {
-    await tx.codeRedemption.create({ data: { codeId: redeemCode.id, userId } })
     if (isOneTime) {
-      await tx.redeemCode.update({ where: { id: redeemCode.id }, data: { isActive: false } })
+      // Atomically deactivate — if count === 0 another request already claimed it
+      const claimed = await tx.redeemCode.updateMany({
+        where: { id: redeemCode.id, isActive: true },
+        data: { isActive: false },
+      })
+      if (claimed.count === 0) {
+        throw Object.assign(new Error('ALREADY_USED'), { code: 'ALREADY_USED' })
+      }
     }
+    await tx.codeRedemption.create({ data: { codeId: redeemCode.id, userId } })
     return tx.user.update({
       where: { id: userId },
       data: {
@@ -54,7 +57,14 @@ export async function POST(req: NextRequest) {
       },
       select: { coins: true, gems: true },
     })
+  }).catch((err: Error & { code?: string }) => {
+    if (err.code === 'ALREADY_USED') return null
+    throw err
   })
+
+  if (!updatedUser) {
+    return NextResponse.json({ error: 'ALREADY_USED' }, { status: 409 })
+  }
 
   return NextResponse.json({
     success: true,

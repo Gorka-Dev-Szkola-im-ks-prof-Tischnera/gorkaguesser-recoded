@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createHash } from 'crypto'
+import { createHash, randomInt } from 'crypto'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
     }
 
     const passwordHash = await bcrypt.hash(password, 12)
-    const verifyCode = String(Math.floor(100000 + Math.random() * 900000))
+    const verifyCode = String(randomInt(100000, 1000000))
     const verifyCodeHash = createHash('sha256').update(verifyCode).digest('hex')
     const verifyExpires = new Date(Date.now() + 30 * 60 * 1000)
 

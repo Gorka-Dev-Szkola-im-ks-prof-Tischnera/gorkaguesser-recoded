@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createHash } from 'crypto'
+import { createHash, randomInt } from 'crypto'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { sendEmailChangeEmail } from '@/lib/email'
@@ -26,7 +26,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Ten adres e-mail jest już zajęty' }, { status: 409 })
     }
 
-    const code = String(Math.floor(100000 + Math.random() * 900000))
+    const code = String(randomInt(100000, 1000000))
     const codeHash = createHash('sha256').update(code).digest('hex')
     const expires = new Date(Date.now() + 60 * 60 * 1000) // 1 hour
 

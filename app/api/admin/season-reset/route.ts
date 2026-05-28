@@ -1,20 +1,31 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/adminAuth'
 
 export async function POST(request: Request) {
-  if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const session = await requireAdmin()
+  if (!session) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const bodySchema = z.object({
     snapshotTop: z.number().int().min(10).max(500).optional(),
     confirm: z.literal(true),
+    password: z.string().min(1),
   })
   let body: z.infer<typeof bodySchema>
   try {
     body = bodySchema.parse(await request.json())
   } catch {
-    return NextResponse.json({ error: 'confirm: true wymagane w body' }, { status: 400 })
+    return NextResponse.json({ error: 'confirm: true i password wymagane w body' }, { status: 400 })
+  }
+
+  const adminUser = await prisma.user.findUnique({
+    where: { id: parseInt(session.user.id) },
+    select: { passwordHash: true },
+  })
+  if (!adminUser || !(await bcrypt.compare(body.password, adminUser.passwordHash))) {
+    return NextResponse.json({ error: 'Nieprawidłowe hasło' }, { status: 403 })
   }
   const snapshotTop = body.snapshotTop ?? 100
 
