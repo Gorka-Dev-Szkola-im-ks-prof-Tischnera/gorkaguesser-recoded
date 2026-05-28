@@ -180,6 +180,36 @@ interface PlayerFinalResult {
 const rooms = new Map<string, RoomData>()
 const quickMatchQueue = new Map<string, { socketId: string; username: string }>()
 
+// Hard cap on rounds for any single game. Elimination modes (health_loss /
+// best_score) keep picking new panoramas each round, so without a ceiling a
+// stuck game would grow room.panoramaIds — and re-arm its timer chain — forever.
+const MAX_ROUNDS = 50
+
+// Count players in a room whose socket is still connected. A room with zero
+// connected players is dead and must be torn down, even if a 'disconnect' event
+// never fired — network drops, killed tabs and backgrounded mobile clients can
+// silently orphan a room and leave its self-rescheduling timers running.
+function connectedPlayerCount(room: RoomData): number {
+  if (!io) return room.players.size
+  let n = 0
+  for (const p of room.players.values()) {
+    if (io.sockets.sockets.has(p.socketId)) n++
+  }
+  return n
+}
+
+// Fully tear a room down: clear every pending timer and drop the map entry so
+// the RoomData (players Map, mutedUsernames Set, panoramaIds array) is GC-able.
+function destroyRoom(code: string): void {
+  const room = rooms.get(code)
+  if (!room) return
+  if (room.countdownTimer) clearTimeout(room.countdownTimer)
+  if (room.guessTimeout) clearTimeout(room.guessTimeout)
+  if (room.resolveTimer) clearTimeout(room.resolveTimer)
+  rooms.delete(code)
+  prisma.room.deleteMany({ where: { code } }).catch(() => {})
+}
+
 // ── Utilities ──────────────────────────────────────────────────────────────────
 
 function generateRoomCode(): string {
@@ -282,6 +312,20 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
 
   // Clear stale DB rooms from any previous server run — in-memory state was lost
   prisma.room.deleteMany({ where: { status: { in: ['waiting', 'playing'] } } }).catch(() => {})
+
+  // Janitor: every 60s, evict any room with zero connected players and prune
+  // queue entries whose socket is gone. This is the safety net that caps
+  // in-memory state regardless of any missed 'disconnect' — without it,
+  // orphaned rooms keep their timer chains alive and RAM climbs at zero traffic.
+  // Created exactly once thanks to the `if (io) return io` guard above.
+  setInterval(() => {
+    for (const [code, room] of rooms) {
+      if (connectedPlayerCount(room) === 0) destroyRoom(code)
+    }
+    for (const id of quickMatchQueue.keys()) {
+      if (!io!.sockets.sockets.has(id)) quickMatchQueue.delete(id)
+    }
+  }, 60_000).unref()
 
   io.on('connection', (socket) => {
     // ── Create Room ───────────────────────────────────────────────────────────
@@ -693,6 +737,12 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
 // ── Round Management ───────────────────────────────────────────────────────────
 
 async function startRound(room: RoomData, code: string) {
+  // Bail out if the room is gone or everyone has disconnected — this is what
+  // stops the resolveRound→startRound timer chain from looping on a dead room.
+  if (!rooms.has(code) || connectedPlayerCount(room) === 0) { destroyRoom(code); return }
+  // Safety ceiling so a runaway elimination game can't loop forever.
+  if (room.currentRound >= MAX_ROUNDS) { finishGame(room, code); return }
+
   room.currentRound++
   room.status = 'playing'
   prisma.room.update({ where: { code }, data: { status: 'playing' } }).catch(() => {})
@@ -740,13 +790,25 @@ async function startRound(room: RoomData, code: string) {
 }
 
 async function resolveRound(room: RoomData, code: string) {
+  // Tear down instead of resolving if the room is gone or everyone left.
+  if (!rooms.has(code) || connectedPlayerCount(room) === 0) { destroyRoom(code); return }
   // Guard: prevent double-resolution from concurrent timer + all-guessed paths
   if (room.status !== 'playing') return
   room.status = 'results'
   if (room.guessTimeout) { clearTimeout(room.guessTimeout); room.guessTimeout = undefined }
 
   const panorama = await prisma.panorama.findUnique({ where: { id: room.panoramaIds[room.currentRound - 1] } })
-  if (!panorama) return
+  if (!panorama) {
+    // Don't leave the room frozen in 'results' with no timer armed — that would
+    // strand it in the rooms map forever. Reset to lobby so it can recover (and
+    // become eligible for the janitor sweep once empty).
+    if (room.resolveTimer) { clearTimeout(room.resolveTimer); room.resolveTimer = undefined }
+    room.status = 'lobby'
+    room.currentRound = 0
+    io!.to(code).emit('error', 'Nie można załadować panoramy — przerywam rundę')
+    io!.to(code).emit('room_updated', getRoomState(room))
+    return
+  }
 
   const results: PlayerRoundResult[] = []
   const activePlayers = Array.from(room.players.values()).filter((p) => !p.eliminated)
@@ -937,11 +999,7 @@ function cleanupPlayer(socketId: string, code: string | null) {
   room.players.delete(socketId)
 
   if (room.players.size === 0) {
-    if (room.countdownTimer) clearTimeout(room.countdownTimer)
-    if (room.guessTimeout) clearTimeout(room.guessTimeout)
-    if (room.resolveTimer) clearTimeout(room.resolveTimer)
-    rooms.delete(code)
-    prisma.room.deleteMany({ where: { code } }).catch(() => {})
+    destroyRoom(code)
   } else {
     if (room.hostSocketId === socketId) {
       room.hostSocketId = room.players.keys().next().value ?? socketId

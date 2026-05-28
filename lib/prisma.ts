@@ -7,8 +7,9 @@ function getOrCreatePrisma(): PrismaClient {
   if (!globalForPrisma.prisma) {
     const connectionString = process.env.DATABASE_URL
     if (!connectionString) throw new Error('DATABASE_URL is not set')
-    // Keep pool small — 3 connections saves ~35 MB idle RAM vs the default of 10
-    const adapter = new PrismaPg({ connectionString, max: 3 })
+    // Keep pool small — 3 connections saves ~35 MB idle RAM vs the default of 10.
+    // idleTimeoutMillis lets idle sockets close so memory returns to the OS at zero traffic.
+    const adapter = new PrismaPg({ connectionString, max: 3, idleTimeoutMillis: 30_000 })
     globalForPrisma.prisma = new PrismaClient({ adapter })
   }
   return globalForPrisma.prisma
