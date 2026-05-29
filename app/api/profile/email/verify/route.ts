@@ -2,19 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createHash } from 'crypto'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { createRateLimitStore, checkRateLimit } from '@/lib/rateLimit'
 
-const attemptMap = new Map<string, { count: number; resetAt: number }>()
+const attemptMap = createRateLimitStore()
 const ATTEMPT_LIMIT = 5
 const ATTEMPT_WINDOW_MS = 10 * 60 * 1000
 
 function checkAttemptLimit(key: string): boolean {
-  const now = Date.now()
-  for (const [k, v] of attemptMap) { if (v.resetAt < now) attemptMap.delete(k) }
-  const entry = attemptMap.get(key)
-  if (!entry) { attemptMap.set(key, { count: 1, resetAt: now + ATTEMPT_WINDOW_MS }); return true }
-  if (entry.count >= ATTEMPT_LIMIT) return false
-  entry.count++
-  return true
+  return checkRateLimit(attemptMap, key, ATTEMPT_LIMIT, ATTEMPT_WINDOW_MS)
 }
 
 export async function POST(req: NextRequest) {

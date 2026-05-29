@@ -2,33 +2,17 @@ import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes, createHash } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { sendPasswordResetEmail } from '@/lib/email'
+import { createRateLimitStore, checkRateLimit } from '@/lib/rateLimit'
 
-// Simple in-memory rate limiter: max 3 requests per IP per 10 minutes.
-// NOTE: per-instance only — replace with Redis/DB-backed store for multi-replica deployments.
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>()
+// Max 3 requests per IP per 10 minutes.
+const rateLimitMap = createRateLimitStore()
 const RATE_LIMIT = 3
 const RATE_WINDOW_MS = 10 * 60 * 1000
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now()
-  // Prune expired entries to prevent unbounded map growth
-  for (const [k, v] of rateLimitMap) {
-    if (v.resetAt < now) rateLimitMap.delete(k)
-  }
-  const entry = rateLimitMap.get(ip)
-  if (!entry) {
-    rateLimitMap.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS })
-    return true
-  }
-  if (entry.count >= RATE_LIMIT) return false
-  entry.count++
-  return true
-}
 
 export async function POST(req: NextRequest) {
   try {
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? req.headers.get('x-real-ip') ?? 'unknown'
-    if (!checkRateLimit(ip)) {
+    if (!checkRateLimit(rateLimitMap, ip, RATE_LIMIT, RATE_WINDOW_MS)) {
       return NextResponse.json({ error: 'Za dużo prób. Spróbuj ponownie za 10 minut.' }, { status: 429 })
     }
 

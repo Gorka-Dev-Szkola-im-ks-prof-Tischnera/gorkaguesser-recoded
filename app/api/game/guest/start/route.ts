@@ -1,19 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { ROUNDS_PER_GAME } from '@/lib/constants'
+import { createRateLimitStore, checkRateLimit } from '@/lib/rateLimit'
 
-const guestRateMap = new Map<string, { count: number; resetAt: number }>()
+const guestRateMap = createRateLimitStore()
 const GUEST_LIMIT = 10
 const GUEST_WINDOW_MS = 60 * 1000
 
 function checkGuestRate(ip: string): boolean {
-  const now = Date.now()
-  for (const [k, v] of guestRateMap) { if (v.resetAt < now) guestRateMap.delete(k) }
-  const entry = guestRateMap.get(ip)
-  if (!entry) { guestRateMap.set(ip, { count: 1, resetAt: now + GUEST_WINDOW_MS }); return true }
-  if (entry.count >= GUEST_LIMIT) return false
-  entry.count++
-  return true
+  return checkRateLimit(guestRateMap, ip, GUEST_LIMIT, GUEST_WINDOW_MS)
 }
 
 export async function GET(request: NextRequest) {

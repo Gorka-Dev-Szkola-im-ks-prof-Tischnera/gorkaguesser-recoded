@@ -2,27 +2,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createHash, randomInt } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { sendEmailVerificationEmail } from '@/lib/email'
+import { createRateLimitStore, checkRateLimit } from '@/lib/rateLimit'
 
-// Rate limit: max 5 code attempts per email per 10 minutes
-// NOTE: in-memory — per-instance only. Adequate for single-server deployments;
-// replace with Redis if running multiple replicas.
-const attemptMap = new Map<string, { count: number; resetAt: number }>()
+// Max 5 code attempts per email per 10 minutes.
+const attemptMap = createRateLimitStore()
 const ATTEMPT_LIMIT = 5
 const ATTEMPT_WINDOW_MS = 10 * 60 * 1000
 
 function checkAttemptLimit(key: string): boolean {
-  const now = Date.now()
-  for (const [k, v] of attemptMap) {
-    if (v.resetAt < now) attemptMap.delete(k)
-  }
-  const entry = attemptMap.get(key)
-  if (!entry) {
-    attemptMap.set(key, { count: 1, resetAt: now + ATTEMPT_WINDOW_MS })
-    return true
-  }
-  if (entry.count >= ATTEMPT_LIMIT) return false
-  entry.count++
-  return true
+  return checkRateLimit(attemptMap, key, ATTEMPT_LIMIT, ATTEMPT_WINDOW_MS)
 }
 
 export async function POST(req: NextRequest) {
