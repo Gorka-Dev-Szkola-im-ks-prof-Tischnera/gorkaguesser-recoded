@@ -54,7 +54,7 @@ export async function POST(request: Request) {
         const cropY = Math.round(parseFloat(cropYStr))
         const cropW = Math.round(parseFloat(cropWStr))
         const cropH = Math.round(parseFloat(cropHStr))
-        if (cropW > 0 && cropH > 0) {
+        if (cropX >= 0 && cropY >= 0 && cropW > 0 && cropH > 0) {
           buffer = Buffer.from(await sharp(buffer, { animated: true })
             .extract({ left: cropX, top: cropY, width: cropW, height: cropH })
             .resize(1400, 350, { fit: 'fill' })
@@ -66,7 +66,13 @@ export async function POST(request: Request) {
 
     const blurBg = formData.get('blurBg') === 'true'
 
-    const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
+    const MIME_TO_EXT: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/gif': 'gif',
+      'image/webp': 'webp',
+    }
+    const ext = MIME_TO_EXT[file.type] ?? 'jpg'
     const key = `banners/banner-${session.user.id}-${Date.now()}.${ext}`
     const bannerUrl = await uploadFile(key, buffer, file.type)
     await prisma.user.update({

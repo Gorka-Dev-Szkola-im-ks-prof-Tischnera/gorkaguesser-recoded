@@ -34,9 +34,20 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       data.limitedUntil = raw ? new Date(raw) : null
     }
 
+    const MIME_TO_EXT: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+      'image/gif': 'gif',
+      'image/svg+xml': 'svg',
+    }
+    const MAX_FILE_SIZE = 5 * 1024 * 1024
+
     const imageFile = form.get('imageFile') as File | null
     if (imageFile && imageFile.size > 0) {
-      const ext = imageFile.name.split('.').pop() ?? 'png'
+      if (imageFile.size > MAX_FILE_SIZE) return NextResponse.json({ error: 'Plik jest za duży (max 5 MB)' }, { status: 400 })
+      if (!MIME_TO_EXT[imageFile.type]) return NextResponse.json({ error: 'Niedozwolony typ pliku' }, { status: 400 })
+      const ext = MIME_TO_EXT[imageFile.type]
       const filename = `${randomUUID()}.${ext}`
       const buffer = Buffer.from(await imageFile.arrayBuffer())
       const savePath = path.join(process.cwd(), 'public', 'cosmetics', filename)
@@ -46,7 +57,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     const particleFile = form.get('particleFile') as File | null
     if (particleFile && particleFile.size > 0) {
-      const ext = particleFile.name.split('.').pop() ?? 'png'
+      if (particleFile.size > MAX_FILE_SIZE) return NextResponse.json({ error: 'Plik jest za duży (max 5 MB)' }, { status: 400 })
+      if (!MIME_TO_EXT[particleFile.type]) return NextResponse.json({ error: 'Niedozwolony typ pliku' }, { status: 400 })
+      const ext = MIME_TO_EXT[particleFile.type]
       const filename = `particle_${randomUUID()}.${ext}`
       const buffer = Buffer.from(await particleFile.arrayBuffer())
       const savePath = path.join(process.cwd(), 'public', 'cosmetics', filename)

@@ -51,15 +51,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Brakujące wymagane pola' }, { status: 400 })
     }
 
-    const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml']
-    const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'])
+    const MIME_TO_EXT: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+      'image/gif': 'gif',
+      'image/svg+xml': 'svg',
+    }
     const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5 MB
 
     function validateImageFile(file: File): string | null {
       if (file.size > MAX_FILE_SIZE) return 'Plik jest za duży (max 5 MB)'
-      if (!ALLOWED_MIME_TYPES.includes(file.type)) return 'Niedozwolony typ pliku'
-      const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
-      if (!ALLOWED_EXTENSIONS.has(ext)) return 'Niedozwolone rozszerzenie pliku'
+      if (!MIME_TO_EXT[file.type]) return 'Niedozwolony typ pliku'
       return null
     }
 
@@ -68,7 +71,7 @@ export async function POST(request: Request) {
     if (imageFile && imageFile.size > 0) {
       const fileError = validateImageFile(imageFile)
       if (fileError) return NextResponse.json({ error: fileError }, { status: 400 })
-      const ext = imageFile.name.split('.').pop()!.toLowerCase()
+      const ext = MIME_TO_EXT[imageFile.type]
       const filename = `${randomUUID()}.${ext}`
       const buffer = Buffer.from(await imageFile.arrayBuffer())
       const savePath = path.join(process.cwd(), 'public', 'cosmetics', filename)
@@ -77,12 +80,16 @@ export async function POST(request: Request) {
     }
 
     // Handle particle image upload
+    const PARTICLE_URL_ALLOWLIST = /^\/cosmetics\/[\w\-.]+$/
+    if (particleImageUrl && !PARTICLE_URL_ALLOWLIST.test(particleImageUrl)) {
+      return NextResponse.json({ error: 'Niedozwolony adres URL cząsteczki' }, { status: 400 })
+    }
     let resolvedParticleImageUrl: string | null = particleImageUrl || null
     const particleFile = form.get('particleFile') as File | null
     if (particleFile && particleFile.size > 0) {
       const fileError = validateImageFile(particleFile)
       if (fileError) return NextResponse.json({ error: fileError }, { status: 400 })
-      const ext = particleFile.name.split('.').pop()!.toLowerCase()
+      const ext = MIME_TO_EXT[particleFile.type]
       const filename = `particle_${randomUUID()}.${ext}`
       const buffer = Buffer.from(await particleFile.arrayBuffer())
       const savePath = path.join(process.cwd(), 'public', 'cosmetics', filename)

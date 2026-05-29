@@ -9,7 +9,7 @@ export const authConfig = {
         token.isAdmin = (user as { isAdmin?: boolean }).isAdmin ?? false
         token.isModerator = (user as { isModerator?: boolean }).isModerator ?? false
         token.isBanned = (user as { isBanned?: boolean }).isBanned ?? false
-        token.isEmailVerified = (user as { isEmailVerified?: boolean }).isEmailVerified ?? true
+        token.isEmailVerified = (user as { isEmailVerified?: boolean }).isEmailVerified ?? false
         token.displayName = (user as { displayName?: string }).displayName ?? (token.name as string ?? '')
       }
       if (trigger === 'update' && (session as { displayName?: string })?.displayName) {

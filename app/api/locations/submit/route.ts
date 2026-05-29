@@ -37,9 +37,14 @@ export async function POST(request: Request) {
     const meta = metaSchema.safeParse(JSON.parse(metaRaw))
     if (!meta.success) return NextResponse.json({ error: meta.error.issues[0].message }, { status: 400 })
 
+    const MIME_TO_EXT: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+    }
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
-    const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
+    const ext = MIME_TO_EXT[file.type] ?? 'jpg'
     const filename = `panorama-${Date.now()}.${ext}`
     const panoramaPath = await uploadPanorama(buffer, filename, file.type)
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createHash } from 'crypto'
+import { createHash, randomInt } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { sendEmailVerificationEmail } from '@/lib/email'
 
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
       if (user.emailVerifyExpires && user.emailVerifyExpires > cooldownThreshold) {
         return NextResponse.json({ error: 'Poczekaj przed ponownym wysłaniem' }, { status: 429 })
       }
-      const newCode = String(Math.floor(100000 + Math.random() * 900000))
+      const newCode = String(randomInt(100000, 1000000))
       const newCodeHash = createHash('sha256').update(newCode).digest('hex')
       const newExpires = new Date(Date.now() + 30 * 60 * 1000)
       await prisma.user.update({

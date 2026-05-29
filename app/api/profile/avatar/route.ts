@@ -54,7 +54,7 @@ export async function POST(request: Request) {
         const cropY = Math.round(parseFloat(cropYStr))
         const cropW = Math.round(parseFloat(cropWStr))
         const cropH = Math.round(parseFloat(cropHStr))
-        if (cropW > 0 && cropH > 0) {
+        if (cropX >= 0 && cropY >= 0 && cropW > 0 && cropH > 0) {
           buffer = Buffer.from(await sharp(buffer, { animated: true })
             .extract({ left: cropX, top: cropY, width: cropW, height: cropH })
             .resize(256, 256, { fit: 'fill' })
@@ -64,7 +64,13 @@ export async function POST(request: Request) {
       }
     }
 
-    const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
+    const MIME_TO_EXT: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/gif': 'gif',
+      'image/webp': 'webp',
+    }
+    const ext = MIME_TO_EXT[file.type] ?? 'jpg'
     const key = `avatars/avatar-${session.user.id}-${Date.now()}.${ext}`
     const avatarUrl = await uploadFile(key, buffer, file.type)
     await prisma.user.update({
