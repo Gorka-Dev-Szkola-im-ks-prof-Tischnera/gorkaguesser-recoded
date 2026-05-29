@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { createRateLimitStore, checkRateLimit } from '@/lib/rateLimit'
 
 const contactSchema = z.object({
   name: z.string().max(100).optional(),
@@ -10,16 +11,10 @@ const contactSchema = z.object({
   message: z.string().min(1, 'Brak wiadomości').max(5000),
 })
 
-const contactRateMap = new Map<string, { count: number; resetAt: number }>()
+const contactRateMap = createRateLimitStore()
 
 function checkContactRate(key: string, limit: number, windowMs: number): boolean {
-  const now = Date.now()
-  for (const [k, v] of contactRateMap) { if (v.resetAt < now) contactRateMap.delete(k) }
-  const entry = contactRateMap.get(key)
-  if (!entry) { contactRateMap.set(key, { count: 1, resetAt: now + windowMs }); return true }
-  if (entry.count >= limit) return false
-  entry.count++
-  return true
+  return checkRateLimit(contactRateMap, key, limit, windowMs)
 }
 
 // POST /api/contact — create a new thread + first message
