@@ -1,21 +1,22 @@
 'use client'
 
 import Link from 'next/link'
-import Image from 'next/image'
 import { UserAvatar } from '@/components/UserAvatar'
 import { SearchBar } from '@/components/SearchBar'
+import ThemeToggle from '@/components/ThemeToggle'
 import { usePathname } from 'next/navigation'
 import { signOut } from 'next-auth/react'
-import { Home, Trophy, ShoppingBag, Star, User, LogOut, Shield, LogIn, UserPlus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import NotificationBell from '@/features/notifications/NotificationBell'
+import { ggArt, ggIcon } from '@/lib/ggAssets'
+import { GGChip, GGNum } from '@/components/gg'
 
 const NAV_ITEMS = [
-  { href: '/home', label: 'Główna', icon: Home },
-  { href: '/leaderboard', label: 'Ranking', icon: Trophy },
-  { href: '/shop', label: 'Sklep', icon: ShoppingBag },
-  { href: '/level-rewards', label: 'Karnet', icon: Star },
-  { href: '/profile', label: 'Profil', icon: User },
+  { href: '/home', label: 'Główna' },
+  { href: '/leaderboard', label: 'Ranking' },
+  { href: '/shop', label: 'Sklep' },
+  { href: '/level-rewards', label: 'Karnet' },
+  { href: '/profile', label: 'Profil' },
 ]
 
 interface NavbarProps {
@@ -32,33 +33,76 @@ interface NavbarProps {
   isAuthenticated: boolean
 }
 
-export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmin, isModerator, unreadCount, dailyAvailable, frameEffect, isAuthenticated }: NavbarProps) {
+/** Currency pill — coin / gem counters that deep-link to the earn page. */
+function CurrencyPill({
+  icon,
+  value,
+  tone,
+  size = 17,
+}: {
+  icon: string | null
+  value: number
+  tone: string
+  size?: number
+}) {
+  return (
+    <Link
+      href="/earn"
+      title="Zdobywaj więcej"
+      className="hidden items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-2.5 py-1 shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 sm:flex"
+    >
+      {icon && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={icon} alt="" aria-hidden draggable={false} style={{ width: size }} />
+      )}
+      <GGNum className={cn('text-sm', tone)}>{value.toLocaleString('pl-PL')}</GGNum>
+      <span className="text-xs font-bold leading-none opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+        +
+      </span>
+    </Link>
+  )
+}
+
+export default function Navbar({
+  coins,
+  gems,
+  level,
+  avatarUrl,
+  username,
+  isAdmin,
+  isModerator,
+  unreadCount,
+  dailyAvailable,
+  frameEffect,
+  isAuthenticated,
+}: NavbarProps) {
   const pathname = usePathname()
+  const logo = ggArt('logoMark')
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-slate-800/60 bg-slate-950/90 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 h-14 gap-4">
+    <nav className="sticky top-0 z-50 border-b-4 border-[var(--gg-edge)] bg-[var(--gg-deep)]">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4">
 
-        {/* Logo */}
-        <Link href="/home" className="flex items-center gap-2 hover:opacity-80 transition-opacity shrink-0 group">
-          <Image
-            src="/logo/GG_Logo_Notxt_nobg.png"
-            alt="GórkaGuesser"
-            width={28}
-            height={28}
-            className="h-7 w-7 object-contain"
-          />
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-lg text-indigo-400 hidden sm:inline">GórkaGuesser</span>
-            <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-amber-500/30 border border-amber-500/50 text-amber-300 shrink-0">
-              LATO 2026
-            </span>
-          </div>
+        {/* Logo + season tag */}
+        <Link href="/home" className="flex shrink-0 items-center gap-2.5 no-underline">
+          {logo && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={logo}
+              alt="GórkaGuesser"
+              draggable={false}
+              className="h-8 w-auto -rotate-2"
+              style={{ filter: 'drop-shadow(3px 3px 0 rgb(0 0 0 / 0.45))' }}
+            />
+          )}
+          <GGChip tone="yellow" className="hidden rotate-2 px-2 py-0.5 text-[9px] sm:inline-flex">
+            LATO 2026
+          </GGChip>
         </Link>
 
-        {/* Center nav (desktop only) */}
-        <div className="hidden lg:flex items-center gap-0.5 flex-1 justify-center">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        {/* Centre nav */}
+        <div className="hidden flex-1 items-center justify-center gap-1.5 lg:flex">
+          {NAV_ITEMS.map(({ href, label }) => {
             const active = pathname === href
             const showBadge = href === '/level-rewards' && dailyAvailable
             return (
@@ -66,97 +110,93 @@ export default function Navbar({ coins, gems, level, avatarUrl, username, isAdmi
                 key={href}
                 href={href}
                 className={cn(
-                  'relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
+                  'relative px-3.5 py-1.5 font-ui text-sm font-bold uppercase tracking-[1px] no-underline transition-colors',
                   active
-                    ? 'text-slate-100 bg-slate-800'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50',
+                    ? '-rotate-[1.5deg] border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_rgb(0_0_0_/_0.4)]'
+                    : 'text-[#C2B2D8] hover:text-[var(--gg-yellow)]',
                 )}
               >
-                <span className="relative">
-                  <Icon className="h-4 w-4" />
-                  {showBadge && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-rose-500" />
-                  )}
-                </span>
                 {label}
-                {active && (
-                  <span className="absolute bottom-0 left-3 right-3 h-0.5 bg-indigo-500 rounded-full" />
+                {showBadge && (
+                  <span
+                    className="absolute right-1 top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)]"
+                    style={{ animation: 'ggpulse 1.6s infinite' }}
+                  />
                 )}
               </Link>
             )
           })}
         </div>
 
-        {/* Right: stats + avatar (authenticated) OR login/register (guest) */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right rail */}
+        <div className="flex shrink-0 items-center gap-2">
           {isAuthenticated ? (
             <>
-              {/* Coins */}
-              <Link href="/earn" className="group hidden sm:flex items-center gap-1.5 bg-slate-800/80 hover:bg-slate-800 rounded-lg px-2.5 py-1.5 transition-colors">
-                <Image src="/icons/Coins_money.png" alt="coins" width={16} height={16} className="w-4 h-4 object-contain" />
-                <span className="text-sm font-semibold text-amber-400 tabular-nums">{coins.toLocaleString()}</span>
-                <span className="max-w-0 overflow-hidden opacity-0 group-hover:max-w-[1rem] group-hover:opacity-100 transition-all duration-150 text-xs font-bold text-amber-400 leading-none">+</span>
-              </Link>
-              {/* Gems */}
-              <Link href="/earn" className="group hidden sm:flex items-center gap-1.5 bg-slate-800/80 hover:bg-slate-800 rounded-lg px-2.5 py-1.5 transition-colors">
-                <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain" />
-                <span className="text-sm font-semibold text-cyan-400 tabular-nums">{gems}</span>
-                <span className="max-w-0 overflow-hidden opacity-0 group-hover:max-w-[1rem] group-hover:opacity-100 transition-all duration-150 text-xs font-bold text-cyan-400 leading-none">+</span>
-              </Link>
-              {/* Level */}
-              <div className="hidden sm:flex items-center bg-indigo-500/20 border border-indigo-500/30 rounded-lg px-2.5 py-1.5">
-                <span className="text-xs font-bold text-indigo-300">Lv.{level}</span>
-              </div>
-              {/* Notification bell */}
+              <CurrencyPill icon={ggArt('coin')} value={coins} tone="text-[var(--gg-yellow)]" />
+              <CurrencyPill icon={ggArt('gem')} value={gems} tone="text-[var(--gg-cyan)]" size={15} />
+
+              <span className="hidden -rotate-2 items-center border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-2.5 py-1 shadow-[2px_2px_0_rgb(0_0_0_/_0.5)] sm:flex">
+                <GGNum className="text-[13px] text-white">LVL {level}</GGNum>
+              </span>
+
               <NotificationBell initialUnreadCount={unreadCount} />
-              {/* Search */}
               <SearchBar variant="navbar" />
-              {/* Avatar → profile */}
-              <Link href="/profile" className={`transition-all rounded-full ${frameEffect ? '' : 'ring-2 ring-slate-700 hover:ring-indigo-500/60'}`}>
+              <ThemeToggle />
+
+              <Link href="/profile" className="no-underline">
                 <UserAvatar avatarUrl={avatarUrl} username={username} size={32} frameEffect={frameEffect} />
               </Link>
-              {/* Moderation link (admin or moderator) */}
+
               {(isAdmin || isModerator) && (
                 <Link
                   href="/moderate"
                   title="Moderacja"
-                  className={cn(
-                    'hidden lg:flex items-center justify-center w-8 h-8 rounded-lg transition-colors',
-                    pathname === '/moderate' ? 'text-indigo-400 bg-slate-800' : 'text-slate-500 hover:text-indigo-400 hover:bg-slate-800',
-                  )}
+                  className="hidden lg:block"
+                  aria-label="Moderacja"
                 >
-                  <Shield className="h-4 w-4" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={ggIcon('ui', 'shield')}
+                    alt=""
+                    aria-hidden
+                    draggable={false}
+                    className="w-6 opacity-85 transition-transform duration-150 hover:scale-110"
+                  />
                 </Link>
               )}
-              {/* Logout (desktop) */}
+
               <button
                 onClick={() => signOut({ callbackUrl: '/login' })}
                 title="Wyloguj"
-                className="hidden lg:flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                aria-label="Wyloguj"
+                className="hidden cursor-pointer p-1 opacity-70 transition-opacity hover:opacity-100 lg:block"
               >
-                <LogOut className="h-4 w-4" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/gg/icons/svg/log-out.svg" alt="" aria-hidden className="w-[17px] invert" />
               </button>
             </>
           ) : (
             <>
+              <ThemeToggle />
               <Link
                 href="/login"
-                className="flex items-center gap-1.5 text-sm font-medium text-slate-300 hover:text-slate-100 px-3 py-1.5 rounded-lg hover:bg-slate-800 transition-colors"
+                className="gg-chrome inline-flex items-center gap-1.5 px-4 py-2 font-display text-[13px] uppercase tracking-[1px] no-underline"
               >
-                <LogIn className="h-4 w-4" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/gg/icons/svg/log-in.svg" alt="" aria-hidden className="w-3.5" />
                 <span className="hidden sm:inline">Zaloguj się</span>
               </Link>
               <Link
                 href="/register"
-                className="flex items-center gap-1.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 rounded-lg transition-colors"
+                className="-rotate-1 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-4 py-2 font-display text-[13px] uppercase tracking-[1px] text-white no-underline shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5"
+                style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
               >
-                <UserPlus className="h-4 w-4" />
                 <span className="hidden sm:inline">Zarejestruj się</span>
+                <span className="sm:hidden">Rejestracja</span>
               </Link>
             </>
           )}
         </div>
-
       </div>
     </nav>
   )

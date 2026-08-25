@@ -10,13 +10,15 @@ const TILT: Record<GGTilt, string> = {
   r2: 'rotate-[1.5deg]',
 }
 
-export interface GGSurfaceProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface GGSurfaceProps extends React.HTMLAttributes<HTMLElement> {
   /** `flat` drops the halo ring for dense/nested surfaces. */
   variant?: 'default' | 'flat' | 'deep' | 'sketch'
   tilt?: GGTilt
   /** Adds the hover/active offset-shadow motion. */
   interactive?: boolean
+  /** Render as a different element — `Link` and `a` are the common cases. */
   as?: React.ElementType
+  href?: string
 }
 
 /**

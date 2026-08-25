@@ -2,7 +2,8 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Gamepad2, ArrowRight, LogIn, Loader2, Hash } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
+import { ggIcon } from '@/lib/ggAssets'
 
 interface Props {
   username: string
@@ -69,18 +70,22 @@ export default function HomeHero({ username, rank }: Props) {
   }
 
   return (
-    <div className="flex flex-wrap gap-3 pt-1 items-center">
+    <div className="flex flex-wrap items-center gap-3 pt-1">
       {/* Quick Play CTA */}
       <button
         onClick={() => router.push('/queue')}
-        className="group relative inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-6 py-2.5 rounded-xl transition-all duration-200 shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 hover:-translate-y-0.5"
+        className="group relative inline-flex -rotate-[0.8deg] items-center gap-2 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-purple)] px-5 py-2.5 font-display text-sm uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+        style={{ textShadow: '2px 2px 0 #2C0A63' }}
       >
         {activeRooms > 0 && (
-          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 shadow shadow-emerald-400/50" style={{ animation: 'pulse 2s ease-in-out infinite' }} />
+          <span
+            className="absolute -right-1.5 -top-1.5 h-3 w-3 rounded-full border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)]"
+            style={{ animation: 'ggpulse 1.6s ease-in-out infinite' }}
+          />
         )}
-        <Gamepad2 className="h-4 w-4" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ggIcon('ui', 'play')} alt="" aria-hidden draggable={false} className="w-4" />
         Szybka gra
-        <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
       </button>
 
       {/* Room code — collapsed by default, expands on icon click */}
@@ -90,14 +95,19 @@ export default function HomeHero({ username, rank }: Props) {
             type="button"
             onClick={toggleCode}
             title="Dołącz przez kod pokoju"
-            className={`flex items-center justify-center w-9 h-9 rounded-xl border transition-all duration-200 ${codeExpanded ? 'bg-indigo-600/20 border-indigo-500/50 text-indigo-400' : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}
+            aria-expanded={codeExpanded}
+            className={`flex h-9 w-9 items-center justify-center border-2 border-[var(--gg-edge)] font-mono text-sm font-bold shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 ${
+              codeExpanded
+                ? 'bg-[var(--gg-yellow)] text-[#141118]'
+                : 'bg-[var(--gg-card)] text-[var(--gg-ink)]'
+            }`}
           >
-            <Hash className="h-4 w-4" />
+            #
           </button>
 
           <div
             className="overflow-hidden transition-all duration-300"
-            style={{ maxWidth: codeExpanded ? '220px' : '0px', opacity: codeExpanded ? 1 : 0 }}
+            style={{ maxWidth: codeExpanded ? '240px' : '0px', opacity: codeExpanded ? 1 : 0 }}
           >
             <div className="flex items-center gap-2 pl-1">
               <input
@@ -108,21 +118,23 @@ export default function HomeHero({ username, rank }: Props) {
                 onKeyDown={(e) => e.key === 'Escape' && setCodeExpanded(false)}
                 maxLength={8}
                 placeholder="KOD POKOJU"
-                className="w-28 bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono font-bold tracking-widest text-slate-200 placeholder:text-slate-600 placeholder:font-normal placeholder:tracking-wide focus:outline-none focus:border-indigo-500/60 transition-colors uppercase"
+                className="w-32 border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-1.5 font-mono text-sm font-bold uppercase tracking-widest text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] outline-none placeholder:font-normal placeholder:tracking-wide placeholder:text-[var(--gg-meta)] focus:border-[var(--gg-pink)]"
               />
               <button
                 type="submit"
                 disabled={joiningRoom}
-                className="flex items-center gap-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 font-semibold px-3 py-2 rounded-xl border border-slate-700 hover:border-slate-600 text-sm transition-all disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3 py-1.5 font-ui text-sm font-bold uppercase tracking-[0.5px] text-[var(--gg-lime-ink)] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-60"
               >
-                {joiningRoom ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogIn className="h-3.5 w-3.5 text-violet-400" />}
+                {joiningRoom && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Dołącz
               </button>
             </div>
           </div>
         </form>
         {roomError && codeExpanded && (
-          <p className="absolute top-full left-0 mt-1 text-xs text-rose-400 whitespace-nowrap">{roomError}</p>
+          <p className="absolute left-0 top-full mt-1 whitespace-nowrap font-mono text-xs font-bold text-[var(--gg-pink)]">
+            {roomError}
+          </p>
         )}
       </div>
     </div>

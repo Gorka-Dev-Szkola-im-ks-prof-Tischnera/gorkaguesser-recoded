@@ -108,7 +108,7 @@ export function GGButton({
       <Tag
         className={cn(
           base,
-          'overflow-hidden rounded-[4px] border-[3px] border-dashed border-[var(--gg-sketch)]',
+          'overflow-hidden rounded-[4px] border-[3px] border-dashed border-white/85',
           'bg-[#1B1524] font-display uppercase tracking-[1.5px] text-white',
           'shadow-[6px_8px_0_var(--gg-shadow)]',
           'hover:translate-x-[-2px] hover:translate-y-[-3px] active:translate-x-[2px] active:translate-y-[3px]',

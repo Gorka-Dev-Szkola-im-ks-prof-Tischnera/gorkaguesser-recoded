@@ -69,6 +69,7 @@
     "@types/socket.io": "^3.0.1",
     "eslint": "^9",
     "eslint-config-next": "16.2.1",
+    "playwright": "^1.62.1",
     "prisma": "^7.5.0",
     "tailwindcss": "^4",
     "typescript": "^5"
