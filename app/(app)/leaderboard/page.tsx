@@ -113,12 +113,12 @@ export default function LeaderboardPage() {
 
       {/* Header */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center">
-          <Trophy className="h-5 w-5 text-amber-400" />
+        <div className="flex h-11 w-11 -rotate-2 items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] shadow-[2px_2px_0_var(--gg-shadow)]">
+          <Trophy className="h-5 w-5 text-[#141118]" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold">Tablica wyników</h1>
-          <p className="text-slate-400 text-sm">{data ? `${data.total} ${isHistorical ? 'wpisów' : 'graczy'}` : 'Ładowanie…'}</p>
+          <h1 className="font-display text-3xl uppercase tracking-[1px]" style={{ textShadow: '3px 3px 0 var(--gg-numshadow)' }}>Tablica wyników</h1>
+          <p className="gg-meta mt-1">{data ? `${data.total} ${isHistorical ? 'wpisów' : 'graczy'}` : 'Ładowanie…'}</p>
         </div>
       </div>
 
@@ -127,7 +127,7 @@ export default function LeaderboardPage() {
         <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button
             onClick={() => { setSelectedSeasonId('current'); setPage(1) }}
-            className={`flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+            className={`flex-shrink-0 border-2 border-[var(--gg-edge)] px-4 py-1.5 font-ui text-sm font-bold uppercase tracking-[0.5px] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform hover:-translate-y-0.5 ${
               selectedSeasonId === 'current'
                 ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20'
                 : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
@@ -139,7 +139,7 @@ export default function LeaderboardPage() {
             <button
               key={s.id}
               onClick={() => { setSelectedSeasonId(s.id); setPage(1) }}
-              className={`flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+              className={`flex-shrink-0 border-2 border-[var(--gg-edge)] px-4 py-1.5 font-ui text-sm font-bold uppercase tracking-[0.5px] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform hover:-translate-y-0.5 ${
                 selectedSeasonId === s.id
                   ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20'
                   : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
@@ -168,7 +168,7 @@ export default function LeaderboardPage() {
             <button
               key={s.key}
               onClick={() => { setSort(s.key); setPage(1) }}
-              className={`flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+              className={`flex-shrink-0 border-2 border-[var(--gg-edge)] px-4 py-1.5 font-ui text-sm font-bold uppercase tracking-[0.5px] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform hover:-translate-y-0.5 ${
                 sort === s.key
                   ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20'
                   : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
@@ -184,7 +184,7 @@ export default function LeaderboardPage() {
       {!data && (
         <div className="space-y-2">
           {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="h-14 rounded-xl bg-slate-800/60 animate-pulse" />
+            <div key={i} className="h-14 animate-pulse rounded-[4px] border-2 border-[var(--gg-edge)] bg-[var(--gg-card)]" />
           ))}
         </div>
       )}
@@ -201,7 +201,7 @@ export default function LeaderboardPage() {
                 return (
                   <div
                     key={user.id}
-                    className={`relative bg-gradient-to-b ${c.bg} border ${c.border} rounded-2xl p-2 sm:p-4 flex flex-col items-center gap-1 sm:gap-2 overflow-hidden ${c.pt}`}
+                    className={`relative bg-gradient-to-b ${c.bg} border ${c.border} rounded-[4px] p-2 sm:p-4 flex flex-col items-center gap-1 sm:gap-2 overflow-hidden shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)] ${c.pt}`}
                   >
                     {user.themeName && (() => {
                       const theme = getProfileTheme(user.themeName)
@@ -224,8 +224,8 @@ export default function LeaderboardPage() {
                     )}
                     {(user.isAdmin || user.isModerator) && (
                       <div className="relative flex gap-1 flex-wrap justify-center">
-                        {user.isAdmin && <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded px-1 py-0.5 leading-none">ADMIN</span>}
-                        {user.isModerator && <span className="text-[10px] font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded px-1 py-0.5 leading-none">MOD</span>}
+                        {user.isAdmin && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none tracking-[1px] text-white">ADMIN</span>}
+                        {user.isModerator && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none tracking-[1px] text-[#141118]">MOD</span>}
                       </div>
                     )}
                     <p className={`relative text-xs font-semibold ${c.text}`}>{sortConf.getValue(user)}</p>
@@ -237,13 +237,13 @@ export default function LeaderboardPage() {
 
           {/* Rankings list */}
           {listUsers.length > 0 && (
-            <div className="bg-slate-900 rounded-2xl overflow-hidden border border-slate-800/40">
+            <div className="gg-surface overflow-hidden">
               {listUsers.map((user, i) => {
                 const isMe = data.callerEntry?.id === user.id
                 return (
                   <div
                     key={user.id}
-                    className={`relative grid items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b border-slate-800/50 last:border-0 transition-colors ${
+                    className={`relative grid items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b-2 border-dashed border-[var(--gg-rule)] last:border-0 transition-colors ${
                       isMe
                         ? 'bg-indigo-500/10 border-l-2 border-l-indigo-500'
                         : i % 2 === 1 ? 'bg-slate-800/20' : ''
@@ -266,7 +266,7 @@ export default function LeaderboardPage() {
                         />
                       )
                     })()}
-                    <span className={`relative text-sm font-bold text-center ${user.rank <= 3 ? 'text-amber-400' : 'text-slate-500'}`}>
+                    <span className={`relative text-center font-num text-base ${user.rank <= 3 ? 'text-[var(--gg-yellow)]' : 'text-slate-500'}`}>
                       #{user.rank}
                     </span>
                     <div className="relative"><Avatar user={user} size={32} /></div>
@@ -274,12 +274,12 @@ export default function LeaderboardPage() {
                       <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
                         <Link href={`/profile/${user.username}`} className="font-semibold truncate text-sm transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.displayName || user.username}</Link>
                         {user.titleName && <TitleBadge name={user.titleName} icon={user.titleIcon} effect={user.titleEffect} size="sm" />}
-                        {user.isAdmin && <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded px-1 py-0.5 leading-none">ADMIN</span>}
-                        {user.isModerator && <span className="text-[10px] font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded px-1 py-0.5 leading-none">MOD</span>}
+                        {user.isAdmin && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none tracking-[1px] text-white">ADMIN</span>}
+                        {user.isModerator && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none tracking-[1px] text-[#141118]">MOD</span>}
                       </div>
                       <p className="text-xs text-slate-500">Lv. {user.level}</p>
                     </div>
-                    <span className="relative text-sm font-bold text-slate-200 text-right whitespace-nowrap">
+                    <span className="relative whitespace-nowrap text-right font-num text-base text-slate-200">
                       {sortConf.getValue(user)}
                     </span>
                   </div>
@@ -290,8 +290,8 @@ export default function LeaderboardPage() {
 
           {/* My rank if not in view — hidden for historical */}
           {!isHistorical && data.callerRank && !data.users.find((u) => u.id === data.callerEntry?.id) && data.callerEntry && (
-            <div className="bg-indigo-600/10 border border-indigo-500/30 rounded-xl px-4 py-3 flex items-center gap-3">
-              <span className="text-indigo-400 font-bold text-sm w-10">#{data.callerRank}</span>
+            <div className="flex items-center gap-3 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-purple)] px-4 py-3 shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]">
+              <span className="w-10 font-num text-base text-white">#{data.callerRank}</span>
               <Avatar user={data.callerEntry} size={32} />
               <span className="text-slate-300 text-sm flex-1 truncate">{data.callerEntry.displayName || data.callerEntry.username}</span>
               <span className="text-sm font-bold text-slate-200 whitespace-nowrap">{sortConf.getValue(data.callerEntry)}</span>
@@ -304,7 +304,7 @@ export default function LeaderboardPage() {
               <button
                 onClick={() => setPage(page - 1)}
                 disabled={page <= 1}
-                className="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-slate-400 hover:bg-slate-700 hover:text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                className="flex h-9 w-9 items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -312,7 +312,7 @@ export default function LeaderboardPage() {
               <button
                 onClick={() => setPage(page + 1)}
                 disabled={page >= data.pages}
-                className="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-slate-400 hover:bg-slate-700 hover:text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                className="flex h-9 w-9 items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
