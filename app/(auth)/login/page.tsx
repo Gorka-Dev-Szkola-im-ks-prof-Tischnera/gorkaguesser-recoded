@@ -70,7 +70,7 @@ function LoginForm() {
       {/* Back to home (accessible without an account) */}
       <Link
         href="/"
-        className="absolute top-4 left-4 z-30 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900/70 hover:bg-slate-800 border border-slate-700/60 text-slate-300 hover:text-white text-sm font-medium backdrop-blur-sm transition-colors"
+        className="absolute top-4 left-4 z-30 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900/70 hover:bg-slate-800 border-2 border-[var(--gg-edge)] text-slate-300 hover:text-white text-sm font-medium backdrop-blur-sm transition-colors"
       >
         <ArrowLeft className="h-4 w-4" />
         Strona główna
@@ -116,7 +116,7 @@ function LoginForm() {
             {FEATURES.map(({ icon: Icon, label }) => (
               <div
                 key={label}
-                className="flex items-center gap-1.5 bg-slate-800/70 backdrop-blur-sm border border-slate-700/50 text-slate-300 text-xs font-medium px-3 py-1.5 rounded-full"
+                className="flex items-center gap-1.5 bg-slate-800/70 backdrop-blur-sm border-2 border-[var(--gg-edge)] text-slate-300 text-xs font-medium px-3 py-1.5 rounded-full"
               >
                 <Icon className="h-3 w-3 text-indigo-400" />
                 {label}
@@ -346,7 +346,7 @@ function LoginForm() {
             onClick={() => setGuestModal(false)}
           >
             <motion.div
-              className="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-6 space-y-5"
+              className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl max-w-sm w-full p-6 space-y-5"
               initial={{ scale: 0.95, opacity: 0, y: 8 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 8 }}
@@ -385,7 +385,7 @@ function LoginForm() {
                 </button>
                 <button
                   onClick={() => setGuestModal(false)}
-                  className="w-full h-11 rounded-lg border border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-600 text-sm transition-colors"
+                  className="w-full h-11 rounded-lg border-2 border-[var(--gg-edge)] text-slate-400 hover:text-slate-200 text-sm transition-colors"
                 >
                   ← Powrót
                 </button>
@@ -406,7 +406,7 @@ function LoginForm() {
             onClick={() => setPrivacyModal(false)}
           >
             <motion.div
-              className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 max-h-[80vh] overflow-y-auto space-y-5"
+              className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl max-w-lg w-full p-6 max-h-[80vh] overflow-y-auto space-y-5"
               initial={{ scale: 0.95, opacity: 0, y: 8 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 8 }}

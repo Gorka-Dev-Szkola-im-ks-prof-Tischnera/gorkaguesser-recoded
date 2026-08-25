@@ -15,7 +15,7 @@ export function LeaveWarningModal({ isOpen, onCancel, onLeave }: LeaveWarningMod
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full mx-4 shadow-2xl">
+      <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 max-w-sm w-full mx-4 shadow-2xl">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center shrink-0">
             <AlertTriangle className="h-5 w-5 text-amber-400" />

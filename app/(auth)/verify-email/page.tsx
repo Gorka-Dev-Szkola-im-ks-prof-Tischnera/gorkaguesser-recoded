@@ -125,7 +125,7 @@ function VerifyEmailInner() {
           <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center">
             <CheckCircle2 className="h-8 w-8 text-emerald-400" />
           </div>
-          <h2 className="text-xl font-bold text-slate-100">E-mail zweryfikowany!</h2>
+          <h2 className="font-display text-xl uppercase tracking-[1px] text-slate-100">E-mail zweryfikowany!</h2>
           <p className="text-slate-400 text-sm">Przekierowanie do logowania…</p>
         </motion.div>
       </div>
@@ -141,7 +141,7 @@ function VerifyEmailInner() {
         className="w-full max-w-md"
       >
         {/* Card */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+        <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl overflow-hidden shadow-2xl">
           {/* Accent bar */}
           <div className="h-1 bg-indigo-600" />
 

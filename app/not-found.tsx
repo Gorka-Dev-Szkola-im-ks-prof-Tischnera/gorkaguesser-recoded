@@ -17,7 +17,7 @@ export default function NotFound() {
         </div>
 
         <div className="space-y-2">
-          <h1 className="text-2xl font-extrabold text-slate-50">Nie znaleziono strony</h1>
+          <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-50">Nie znaleziono strony</h1>
           <p className="text-slate-400 text-sm">Ta lokacja nie istnieje lub nie masz do niej dostępu.</p>
         </div>
 

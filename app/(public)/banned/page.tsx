@@ -26,10 +26,10 @@ export default async function BannedPage() {
         </div>
 
         <div className="space-y-2">
-          <h1 className="text-2xl font-extrabold text-slate-50">Konto zablokowane</h1>
+          <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-50">Konto zablokowane</h1>
           <p className="text-slate-400 text-sm">Twoje konto w GórkaGuesser zostało zablokowane.</p>
           {banReason && (
-            <div className="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 mt-4 text-left">
+            <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-xl px-4 py-3 mt-4 text-left">
               <p className="text-slate-500 text-xs font-medium mb-1">Powód:</p>
               <p className="text-slate-300 text-sm">{banReason}</p>
             </div>
@@ -48,7 +48,7 @@ export default async function BannedPage() {
         >
           <button
             type="submit"
-            className="w-full h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-sm font-semibold transition-colors"
+            className="w-full h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border-2 border-[var(--gg-edge)] text-slate-300 text-sm font-semibold transition-colors"
           >
             Wyloguj się
           </button>

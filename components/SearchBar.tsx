@@ -105,7 +105,7 @@ export function SearchBar({ variant = 'inline' }: SearchBarProps) {
                   onChange={handleChange}
                   onKeyDown={handleKeyDown}
                   placeholder="Szukaj gracza..."
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-8 pr-8 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-indigo-500 transition-colors"
+                  className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl pl-8 pr-8 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-indigo-500 transition-colors"
                 />
                 {loading ? (
                   <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500 animate-spin" />
@@ -133,7 +133,7 @@ export function SearchBar({ variant = 'inline' }: SearchBarProps) {
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              className="absolute right-0 top-full mt-2 w-64 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50"
+              className="absolute right-0 top-full mt-2 w-64 bg-slate-900 border-2 border-[var(--gg-edge)] rounded-xl shadow-2xl overflow-hidden z-50"
             >
               {results.map((u) => (
                 <button
@@ -172,7 +172,7 @@ export function SearchBar({ variant = 'inline' }: SearchBarProps) {
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           placeholder="Szukaj gracza..."
-          className="w-full bg-slate-800/80 border border-slate-700 hover:border-slate-600 rounded-xl pl-9 pr-9 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-indigo-500 transition-colors backdrop-blur-sm"
+          className="w-full bg-slate-800/80 border-2 border-[var(--gg-edge)] rounded-xl pl-9 pr-9 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-indigo-500 transition-colors backdrop-blur-sm"
         />
         {loading ? (
           <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 animate-spin" />
@@ -189,7 +189,7 @@ export function SearchBar({ variant = 'inline' }: SearchBarProps) {
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            className="absolute top-full mt-1.5 w-full bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50"
+            className="absolute top-full mt-1.5 w-full bg-slate-900 border-2 border-[var(--gg-edge)] rounded-xl shadow-2xl overflow-hidden z-50"
           >
             {results.map((u) => (
               <button

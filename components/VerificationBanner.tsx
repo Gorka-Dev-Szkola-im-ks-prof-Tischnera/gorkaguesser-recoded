@@ -239,7 +239,7 @@ export default function VerificationBanner({ daysLeft, email }: { daysLeft: numb
               </button>
               <button
                 onClick={() => setStep('changing_email')}
-                className="text-xs font-medium text-slate-300 hover:text-slate-100 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 transition-colors"
+                className="text-xs font-medium text-slate-300 hover:text-slate-100 px-3 py-1.5 rounded-lg border-2 border-[var(--gg-edge)] hover:border-slate-500 transition-colors"
               >
                 Zmień e-mail
               </button>

@@ -86,7 +86,7 @@ export default function DailyRewardCard({ compact = false }: { compact?: boolean
   }
 
   if (!data) return (
-    <div className={`bg-slate-900 border border-slate-800 rounded-2xl flex items-center justify-center ${compact ? 'h-14 px-4' : 'p-5 h-32'}`}>
+    <div className={`bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl flex items-center justify-center ${compact ? 'h-14 px-4' : 'p-5 h-32'}`}>
       <Loader2 className="h-5 w-5 animate-spin text-indigo-400" />
     </div>
   )
@@ -129,7 +129,7 @@ export default function DailyRewardCard({ compact = false }: { compact?: boolean
   }
 
   return (
-    <div className="relative bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+    <div className="relative bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-4">
 
       {/* Floating reward animations */}
       <AnimatePresence>
@@ -244,7 +244,7 @@ export default function DailyRewardCard({ compact = false }: { compact?: boolean
           Odbierz {data.totalCoins} monet{data.gemsOnClaim > 0 ? ` + ${data.gemsOnClaim} gemów` : ''}
         </button>
       ) : (
-        <div className="w-full h-11 rounded-xl bg-slate-800 border border-slate-700 text-slate-500 font-medium flex items-center justify-center gap-2 text-sm">
+        <div className="w-full h-11 rounded-xl bg-slate-800 border-2 border-[var(--gg-edge)] text-slate-500 font-medium flex items-center justify-center gap-2 text-sm">
           Następna za: <Countdown target={data.nextAvailableAt!} />
         </div>
       )}

@@ -100,7 +100,7 @@ export default function ReferralRegisterPage() {
           <p className="text-slate-300 text-lg italic mb-12 leading-relaxed">Dołącz do zabawy!</p>
           <div className="flex gap-3">
             {FEATURES.map(({ icon: Icon, label }) => (
-              <div key={label} className="flex items-center gap-1.5 bg-slate-800/70 backdrop-blur-sm border border-slate-700/50 text-slate-300 text-xs font-medium px-3 py-1.5 rounded-full">
+              <div key={label} className="flex items-center gap-1.5 bg-slate-800/70 backdrop-blur-sm border-2 border-[var(--gg-edge)] text-slate-300 text-xs font-medium px-3 py-1.5 rounded-full">
                 <Icon className="h-3 w-3 text-indigo-400" />
                 {label}
               </div>

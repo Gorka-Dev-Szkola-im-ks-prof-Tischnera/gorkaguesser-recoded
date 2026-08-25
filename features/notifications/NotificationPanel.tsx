@@ -56,7 +56,7 @@ export default function NotificationPanel({ notifications, onMarkOne, onClearAll
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -8, scale: 0.97 }}
       transition={{ duration: 0.15 }}
-      className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-1rem)] max-h-[50dvh] sm:max-h-[28rem] overflow-y-auto bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl z-50"
+      className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-1rem)] max-h-[50dvh] sm:max-h-[28rem] overflow-y-auto bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl shadow-2xl z-50"
     >
       <div className="px-4 py-3 border-b border-slate-800 flex items-center gap-2 sticky top-0 bg-slate-900 z-10">
         <Bell className="h-4 w-4 text-slate-400" />

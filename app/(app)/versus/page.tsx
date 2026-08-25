@@ -665,7 +665,7 @@ function RoomCard({ room, onJoin }: { room: RoomInfo; onJoin: (code: string) => 
         <span className={`text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${
           waiting ? 'text-emerald-400 bg-emerald-400/10 border border-emerald-400/20'
           : playing ? 'text-amber-400 bg-amber-400/10 border border-amber-400/20'
-          : 'text-slate-500 bg-slate-700/40 border border-slate-700/40'
+          : 'text-slate-500 bg-slate-700/40 border-2 border-[var(--gg-edge)]'
         }`}>
           {waiting ? 'Czeka' : playing ? 'W grze' : 'Skończona'}
         </span>
@@ -1219,7 +1219,7 @@ function GamePodium({ results, onPlayAgain, onLeave, username, gameId }: {
   return (
     <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center gap-6 px-4 overflow-y-auto py-8">
       <div className="text-center">
-        <h1 className="text-3xl font-black text-slate-100">Koniec gry!</h1>
+        <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-100">Koniec gry!</h1>
         <p className="text-slate-500 text-sm mt-1">Wyniki końcowe</p>
         {sorted.length > 1 && (
           <div className="flex items-center justify-center gap-1.5 mt-2">
@@ -1858,7 +1858,7 @@ export default function VersusPage() {
                       <span className="text-slate-600 ml-1">za każde zaproszenie</span>
                     </div>
                     <div className="flex gap-2">
-                      <div className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 font-mono text-[10px] text-slate-400 truncate select-all">
+                      <div className="flex-1 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-2 py-1.5 font-mono text-[10px] text-slate-400 truncate select-all">
                         {typeof window !== 'undefined' ? window.location.origin : ''}/register/referral/{session?.user?.name ?? ''}
                       </div>
                       <button

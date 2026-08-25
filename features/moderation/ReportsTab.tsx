@@ -269,13 +269,13 @@ export default function ReportsTab() {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-slate-900 border border-slate-800/60 rounded-2xl p-12 text-center">
+        <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-12 text-center">
           <p className="text-3xl mb-3">🛡️</p>
           <p className="text-slate-300 font-semibold">Brak zgłoszeń</p>
         </div>
       ) : (
         filtered.map((r) => (
-          <div key={r.id} className="bg-slate-900 border border-slate-800/60 rounded-2xl p-4 space-y-3">
+          <div key={r.id} className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-4 space-y-3">
             {/* Header row */}
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">

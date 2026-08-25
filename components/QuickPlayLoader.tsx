@@ -87,7 +87,7 @@ export default function QuickPlayLoader({ onCancel, onReady }: Props) {
       {/* Cancel button */}
       <button
         onClick={handleCancel}
-        className="absolute top-5 right-5 z-10 p-2 rounded-full bg-slate-800/80 border border-slate-700 text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors"
+        className="absolute top-5 right-5 z-10 p-2 rounded-full bg-slate-800/80 border-2 border-[var(--gg-edge)] text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors"
       >
         <X className="h-5 w-5" />
       </button>

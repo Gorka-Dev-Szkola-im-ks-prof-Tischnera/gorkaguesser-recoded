@@ -90,7 +90,7 @@ export default function QueuePage() {
       {/* Cancel */}
       <button
         onClick={handleCancel}
-        className="absolute top-6 right-6 z-10 p-2.5 rounded-full bg-slate-800/80 border border-slate-700 text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors"
+        className="absolute top-6 right-6 z-10 p-2.5 rounded-full bg-slate-800/80 border-2 border-[var(--gg-edge)] text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors"
       >
         <X className="h-5 w-5" />
       </button>
@@ -102,7 +102,7 @@ export default function QueuePage() {
             <Swords className="h-4 w-4" />
             <span>Szybka gra</span>
           </div>
-          <h1 className="text-3xl font-black text-slate-50">Matchmaking</h1>
+          <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-50">Matchmaking</h1>
           <p className="text-slate-400 text-sm mt-1">Szukamy dla Ciebie pokoju…</p>
         </div>
 
@@ -169,7 +169,7 @@ export default function QueuePage() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => { cancelledRef.current = true; router.push('/game') }}
-            className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-semibold px-4 py-2.5 rounded-xl text-sm transition-colors"
+            className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border-2 border-[var(--gg-edge)] text-slate-300 font-semibold px-4 py-2.5 rounded-xl text-sm transition-colors"
           >
             <Gamepad2 className="h-4 w-4 text-slate-500" />
             Graj solo od razu

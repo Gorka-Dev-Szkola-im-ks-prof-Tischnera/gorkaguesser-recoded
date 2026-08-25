@@ -263,12 +263,12 @@ export default function EarnPageClient() {
             >
               <ArrowLeft className="h-4 w-4" /> Powrót
             </button>
-            <h1 className="text-3xl font-extrabold text-slate-50">Zdobywaj walutę</h1>
+            <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-50">Zdobywaj walutę</h1>
             <p className="text-slate-500 text-sm mt-1">Obejrzyj krótkie reklamy, aby odebrać monety i gemy. Limit: 3 reklamy dziennie na walutę.</p>
           </div>
 
           {/* How to earn guide */}
-          <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-5">
+          <section className="rounded-2xl border-2 border-[var(--gg-edge)] bg-slate-900 p-6 space-y-5">
             <h2 className="text-lg font-bold text-slate-100">Jak zdobywać walutę w GórkaGuesser?</h2>
             <p className="text-sm text-slate-400 leading-relaxed">
               GórkaGuesser oferuje kilka sposobów na zdobycie monet i gemów – waluty, które możesz
@@ -350,7 +350,7 @@ export default function EarnPageClient() {
               </div>
             </div>
 
-            <div className="rounded-xl bg-slate-800/60 border border-slate-700/50 p-4">
+            <div className="rounded-xl bg-slate-800/60 border-2 border-[var(--gg-edge)] p-4">
               <p className="text-xs text-slate-400 leading-relaxed">
                 <span className="font-semibold text-slate-300">Na co wydać walutę?</span>{' '}
                 W sklepie GórkaGuesser znajdziesz ramki avatara, motywy profilu, tytuły, czcionki
@@ -415,14 +415,14 @@ export default function EarnPageClient() {
               <Tag className="w-5 h-5 text-indigo-400" />
               <h2 className="text-lg font-bold text-slate-100">Kod promocyjny</h2>
             </div>
-            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4">
+            <div className="rounded-2xl border-2 border-[var(--gg-edge)] bg-slate-900 p-5 space-y-4">
               <p className="text-sm text-slate-400">Masz kod? Wpisz go poniżej i odbierz nagrodę.</p>
               <div className="flex gap-2">
                 <input
                   value={codeInput}
                   onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
                   placeholder="AB3CK"
-                  className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm font-mono font-bold text-slate-100 placeholder:text-slate-600 placeholder:font-normal focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 tracking-widest uppercase transition-all"
+                  className="flex-1 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl px-4 py-2.5 text-sm font-mono font-bold text-slate-100 placeholder:text-slate-600 placeholder:font-normal focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 tracking-widest uppercase transition-all"
                   maxLength={8}
                   onKeyDown={(e) => e.key === 'Enter' && handleRedeem()}
                 />

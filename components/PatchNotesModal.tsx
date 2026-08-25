@@ -78,7 +78,7 @@ export default function PatchNotesModal() {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-slate-900 border border-slate-700/60 rounded-2xl w-full max-w-lg shadow-2xl max-h-[85vh] flex flex-col">
+      <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl w-full max-w-lg shadow-2xl max-h-[85vh] flex flex-col">
         {/* Header */}
         <div className="flex items-start justify-between px-6 py-5 border-b border-slate-800/60">
           <div className="flex-1">
@@ -88,7 +88,7 @@ export default function PatchNotesModal() {
               </span>
               <span className="text-xs text-slate-500 font-medium">{PATCH_NOTES.date}</span>
             </div>
-            <h2 className="text-xl font-black text-slate-100">{PATCH_NOTES.title}</h2>
+            <h2 className="font-display text-xl uppercase tracking-[1px] text-slate-100">{PATCH_NOTES.title}</h2>
             <p className="text-sm text-slate-400 mt-1">Witaj w oficjalnej wersji GórkaGuesser!</p>
           </div>
           <button onClick={dismiss} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors mt-0.5 shrink-0">

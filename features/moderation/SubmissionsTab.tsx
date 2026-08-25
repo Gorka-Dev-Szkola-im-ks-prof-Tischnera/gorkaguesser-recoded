@@ -77,7 +77,7 @@ export default function SubmissionsTab() {
   )
 
   if (submissions.length === 0) return (
-    <div className="bg-slate-900 border border-slate-800/60 rounded-2xl p-12 text-center mt-4">
+    <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-12 text-center mt-4">
       <p className="text-4xl mb-3">🎉</p>
       <p className="text-slate-300 font-semibold">Brak oczekujących lokacji</p>
       <p className="text-slate-500 text-sm mt-1">Wszystko sprawdzone!</p>
@@ -91,7 +91,7 @@ export default function SubmissionsTab() {
         const open = editOpen[s.id] ?? false
         const busy = acting[s.id] ?? false
         return (
-          <div key={s.id} className="bg-slate-900 border border-slate-800/60 rounded-2xl overflow-hidden">
+          <div key={s.id} className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl overflow-hidden">
             <div className="flex gap-4 p-4">
               {/* Thumbnail */}
               <div className="w-24 h-16 rounded-lg overflow-hidden bg-slate-800 shrink-0 relative">
@@ -116,7 +116,7 @@ export default function SubmissionsTab() {
                   {new Date(s.createdAt).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' })}
                 </p>
                 {s.notes && (
-                  <p className="text-xs bg-slate-800/60 border border-slate-700/50 rounded-lg px-2.5 py-1.5 text-slate-400 mt-1">
+                  <p className="text-xs bg-slate-800/60 border-2 border-[var(--gg-edge)] rounded-lg px-2.5 py-1.5 text-slate-400 mt-1">
                     <span className="text-slate-600 font-medium">Uwagi: </span>{s.notes}
                   </p>
                 )}
@@ -184,7 +184,7 @@ export default function SubmissionsTab() {
                   <input
                     value={e.name}
                     onChange={(ev) => setEdit(s.id, { name: ev.target.value })}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-200 outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-1.5 text-sm text-slate-200 outline-none focus:border-indigo-500"
                   />
                 </div>
                 <div>

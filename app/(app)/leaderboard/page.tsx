@@ -153,7 +153,7 @@ export default function LeaderboardPage() {
 
       {/* Date range banner for historical season */}
       {isHistorical && data?.season && (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/60 border border-slate-700/40 text-xs text-slate-400">
+        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/60 border-2 border-[var(--gg-edge)] text-xs text-slate-400">
           <Calendar className="h-3.5 w-3.5 text-slate-500 shrink-0" />
           <span>
             Sezon {data.season.number} · {formatDate(data.season.startedAt)} – {formatDate(data.season.endedAt)}

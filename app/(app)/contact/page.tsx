@@ -92,7 +92,7 @@ function ThreadView({ threadId, onBack }: { threadId: number; onBack: () => void
   if (!thread) return <div className="flex justify-center py-12"><div className="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" /></div>
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+    <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6">
       <div className="flex items-start justify-between gap-3 mb-4 pb-4 border-b border-slate-800">
         <div>
           <button onClick={onBack} className="text-xs text-slate-500 hover:text-white mb-2 transition-colors">← Powrót</button>
@@ -127,7 +127,7 @@ function ThreadView({ threadId, onBack }: { threadId: number; onBack: () => void
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply() } }}
             placeholder="Napisz odpowiedź..."
             rows={2}
-            className="flex-1 px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500 resize-none"
+            className="flex-1 px-3 py-2 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500 resize-none"
           />
           <button onClick={sendReply} disabled={sending || !reply.trim()}
             className="px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:bg-slate-700 disabled:text-slate-500 text-white self-end transition-colors">
@@ -231,7 +231,7 @@ export default function ContactPage() {
               <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1">Znajdź nas</h2>
               {CONTACT_CARDS.map(({ icon: Icon, label, value, href, iconBg, iconColor }) => (
                 <a key={label} href={href}
-                  className="flex items-start gap-3 p-4 rounded-xl border border-slate-800 bg-slate-900 hover:border-slate-700 transition-colors group">
+                  className="flex items-start gap-3 p-4 rounded-xl border-2 border-[var(--gg-edge)] bg-slate-900 transition-colors group">
                   <div className={`w-9 h-9 rounded-lg ${iconBg} flex items-center justify-center flex-shrink-0 mt-0.5`}>
                     <Icon className={`w-4 h-4 ${iconColor}`} />
                   </div>
@@ -251,14 +251,14 @@ export default function ContactPage() {
 
             {/* Right — form */}
             <div className="lg:col-span-2">
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8">
+              <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 sm:p-8">
                 {sent ? (
                   <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
                     <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center">
                       <CheckCircle className="w-8 h-8 text-emerald-400" />
                     </div>
                     <div>
-                      <h3 className="text-xl font-bold text-white mb-2">Wiadomość wysłana!</h3>
+                      <h3 className="font-display text-xl uppercase tracking-[1px] text-white mb-2">Wiadomość wysłana!</h3>
                       <p className="text-slate-400 text-sm max-w-sm">
                         {session ? 'Możesz śledzić swoją rozmowę poniżej.' : 'Odpiszemy na Twój adres email w ciągu 24–48 godzin.'}
                       </p>
@@ -337,7 +337,7 @@ export default function ContactPage() {
               <div className="space-y-2">
                 {threads.map(t => (
                   <button key={t.id} onClick={() => setActiveThreadId(t.id)}
-                    className="w-full text-left p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 transition-all flex items-center gap-3">
+                    className="w-full text-left p-4 rounded-xl bg-slate-900 border-2 border-[var(--gg-edge)] transition-all flex items-center gap-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-0.5">
                         <span className={`text-xs px-1.5 py-0.5 rounded border ${STATUS_STYLES[t.status]}`}>{STATUS_LABELS[t.status]}</span>

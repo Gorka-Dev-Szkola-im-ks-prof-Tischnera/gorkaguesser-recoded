@@ -42,7 +42,7 @@ export default function PrivacyPage() {
         </button>
 
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-50">Polityka prywatności</h1>
+          <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-50">Polityka prywatności</h1>
           <p className="text-slate-500 text-sm mt-1">Ostatnia aktualizacja: kwiecień 2026</p>
         </div>
 
@@ -104,7 +104,7 @@ export default function PrivacyPage() {
             </p>
 
             {/* Cookie preference manager */}
-            <div className="mt-4 rounded-xl border border-slate-700/60 bg-slate-900/50 p-4 space-y-4">
+            <div className="mt-4 rounded-xl border-2 border-[var(--gg-edge)] bg-slate-900/50 p-4 space-y-4">
               <p className="text-slate-200 font-medium text-sm">Twoje preferencje plików cookie</p>
 
               {/* Necessary – always on */}

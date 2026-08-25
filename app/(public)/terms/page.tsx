@@ -12,7 +12,7 @@ export default function TermsPage() {
         </button>
 
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-50">Warunki korzystania</h1>
+          <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-50">Warunki korzystania</h1>
           <p className="text-slate-500 text-sm mt-1">Ostatnia aktualizacja: marzec 2026</p>
         </div>
 

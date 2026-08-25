@@ -89,7 +89,7 @@ function BoostCard({ inv, onActivated }: { inv: InventoryItem; onActivated: () =
   }
 
   return (
-    <div className="flex items-center gap-2 rounded-xl px-3 py-2 bg-slate-800/60 border border-slate-700/50">
+    <div className="flex items-center gap-2 rounded-xl px-3 py-2 bg-slate-800/60 border-2 border-[var(--gg-edge)]">
       <div className="w-8 h-8 bg-slate-700 rounded-lg flex items-center justify-center overflow-hidden shrink-0">
         {inv.item.imageUrl ? (
           <Image src={inv.item.imageUrl} alt={inv.item.name} width={32} height={32} className="object-contain" unoptimized />
@@ -621,7 +621,7 @@ export default function ProfilePage() {
 
           {/* Avatar popup */}
           {showAvatarPopup && (
-            <div className="absolute top-full mt-2 left-0 z-30 bg-slate-800 border border-slate-700 rounded-xl shadow-xl py-1 min-w-[200px]">
+            <div className="absolute top-full mt-2 left-0 z-30 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl shadow-xl py-1 min-w-[200px]">
               <button
                 onClick={() => triggerUpload('avatar')}
                 className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-700 transition-colors"
@@ -663,7 +663,7 @@ export default function ProfilePage() {
       {/* Avatar crop modal */}
       {cropSrc && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 space-y-4 max-w-sm w-full shadow-2xl">
+          <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 space-y-4 max-w-sm w-full shadow-2xl">
             <h2 className="font-bold text-slate-100">Przytnij zdjęcie profilowe</h2>
             {croppingFile?.type === 'image/gif' && (
               <p className="text-xs text-indigo-400">GIF zostanie przycięty z zachowaniem animacji.</p>
@@ -692,7 +692,7 @@ export default function ProfilePage() {
       {/* Banner crop modal */}
       {bannerCropSrc && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 space-y-4 max-w-2xl w-full shadow-2xl">
+          <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 space-y-4 max-w-2xl w-full shadow-2xl">
             <h2 className="font-bold text-slate-100">Przytnij baner</h2>
             {bannerCroppingFile?.type === 'image/gif' && (
               <p className="text-xs text-indigo-400">GIF zostanie przycięty z zachowaniem animacji.</p>
@@ -887,7 +887,7 @@ export default function ProfilePage() {
           {wishlist.length < 10 && (
             <button
               onClick={openShopPicker}
-              className="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-2.5 py-1.5 rounded-lg transition-colors"
+              className="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border-2 border-[var(--gg-edge)] px-2.5 py-1.5 rounded-lg transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />
               Dodaj
@@ -930,7 +930,7 @@ export default function ProfilePage() {
       {/* Shop picker modal */}
       {showShopPicker && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm">
-          <div className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-2xl max-h-[80vh] flex flex-col">
+          <div className="relative w-full max-w-md bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 space-y-4 shadow-2xl max-h-[80vh] flex flex-col">
             <button onClick={() => setShowShopPicker(false)} className="absolute top-4 right-4 text-slate-500 hover:text-slate-300 transition-colors">
               <X className="h-4 w-4" />
             </button>
@@ -1104,7 +1104,7 @@ export default function ProfilePage() {
                 defaultValue={profile.displayName || profile.username}
                 maxLength={32}
                 placeholder="Twoja nazwa widoczna publicznie"
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
+                className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
               />
             </div>
             <div className="space-y-1.5">
@@ -1115,7 +1115,7 @@ export default function ProfilePage() {
                 maxLength={300}
                 rows={3}
                 placeholder="Napisz coś o sobie…"
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 resize-none transition-all"
+                className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 resize-none transition-all"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -1125,7 +1125,7 @@ export default function ProfilePage() {
                   name="instagram"
                   defaultValue={profile.instagram}
                   placeholder="@username"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
+                  className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
                 />
               </div>
               <div className="space-y-1.5">
@@ -1134,7 +1134,7 @@ export default function ProfilePage() {
                   name="discord"
                   defaultValue={profile.discord}
                   placeholder="username"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
+                  className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
                 />
               </div>
             </div>
@@ -1189,7 +1189,7 @@ export default function ProfilePage() {
                     type="password"
                     required
                     minLength={minLength}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
+                    className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
                   />
                 </div>
               ))}
@@ -1232,7 +1232,7 @@ export default function ProfilePage() {
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
                   placeholder="nowy@email.com"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
+                  className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
                 />
               </div>
               <p className="text-xs text-slate-500">Na nowy adres zostanie wysłany 6-cyfrowy kod weryfikacyjny.</p>
@@ -1263,7 +1263,7 @@ export default function ProfilePage() {
                   value={emailCode}
                   onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, ''))}
                   placeholder="000000"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 tracking-widest font-mono focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 transition-all"
+                  className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100 tracking-widest font-mono focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 transition-all"
                 />
               </div>
             </div>
