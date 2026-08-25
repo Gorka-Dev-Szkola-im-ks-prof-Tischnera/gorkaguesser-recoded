@@ -176,7 +176,7 @@ export default function RegisterPage() {
             transition={{ duration: 0.4, delay: 0.1 }}
           >
             <div className="flex items-center gap-2 mb-1">
-              <h1 className="text-3xl font-bold text-slate-50">Rejestracja</h1>
+              <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-50">Rejestracja</h1>
               <Sparkles className="h-5 w-5 text-violet-400 mb-0.5 shrink-0" />
             </div>
             <p className="text-slate-400 text-sm mb-8">Stwórz konto i zagraj</p>
@@ -214,7 +214,7 @@ export default function RegisterPage() {
                   autoFocus
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="w-full h-11 rounded-lg bg-slate-900 border border-slate-700/60 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
+                  className="gg-field h-11 pl-10 pr-4 text-sm"
                 />
               </div>
             </motion.div>
@@ -247,7 +247,7 @@ export default function RegisterPage() {
                   maxLength={32}
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full h-11 rounded-lg bg-slate-900 border border-slate-700/60 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
+                  className="gg-field h-11 pl-10 pr-4 text-sm"
                 />
               </div>
             </motion.div>
@@ -269,7 +269,7 @@ export default function RegisterPage() {
                   name="email"
                   type="email"
                   required
-                  className="w-full h-11 rounded-lg bg-slate-900 border border-slate-700/60 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
+                  className="gg-field h-11 pl-10 pr-4 text-sm"
                 />
               </div>
             </motion.div>
@@ -294,7 +294,7 @@ export default function RegisterPage() {
                   minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full h-11 rounded-lg bg-slate-900 border border-slate-700/60 pl-10 pr-11 text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
+                  className="gg-field h-11 pl-10 pr-11 text-sm"
                 />
                 <button
                   type="button"
@@ -419,7 +419,7 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-11 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-lg shadow-indigo-500/20 hover:shadow-indigo-500/30 transition-all duration-200 flex items-center justify-center gap-2"
+                className="gg-submit h-11 text-sm"
               >
                 {loading ? (
                   <><Loader2 className="h-4 w-4 animate-spin" /> Tworzenie konta…</>

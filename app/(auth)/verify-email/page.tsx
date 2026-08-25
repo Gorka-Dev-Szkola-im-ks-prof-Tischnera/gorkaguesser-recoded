@@ -151,7 +151,7 @@ function VerifyEmailInner() {
               <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center mb-4">
                 <Mail className="h-7 w-7 text-indigo-400" />
               </div>
-              <h1 className="text-2xl font-bold text-slate-100 mb-2">Zweryfikuj e-mail</h1>
+              <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-100 mb-2">Zweryfikuj e-mail</h1>
               <p className="text-slate-400 text-sm leading-relaxed">
                 Wysłaliśmy 6-cyfrowy kod na<br />
                 <span className="text-slate-300 font-medium">{email || 'Twój adres e-mail'}</span>

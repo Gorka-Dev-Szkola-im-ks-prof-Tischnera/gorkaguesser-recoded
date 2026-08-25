@@ -409,6 +409,58 @@
   transform: translateY(-2px);
 }
 
+/* ── Forms ────────────────────────────────────────────────────────────────
+   Inputs are die-cut too: hard edge, hard offset shadow, pink focus.
+   ─────────────────────────────────────────────────────────────────────────── */
+@utility gg-field {
+  width: 100%;
+  border: 2px solid var(--gg-edge);
+  border-radius: 3px;
+  background: var(--gg-card);
+  color: var(--gg-ink);
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+  outline: none;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+.gg-field::placeholder {
+  color: var(--gg-meta);
+}
+.gg-field:focus {
+  border-color: var(--gg-pink);
+  box-shadow: 2px 2px 0 var(--gg-shadow), 0 0 0 3px rgb(255 61 154 / 0.25);
+}
+
+@utility gg-submit {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 3px solid var(--gg-edge);
+  border-radius: 4px;
+  background: var(--gg-pink);
+  color: #fff;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  text-shadow: 2px 2px 0 var(--gg-pink-deep);
+  box-shadow: 0 0 0 2px var(--gg-halo), 4px 5px 0 var(--gg-shadow);
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.gg-submit:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 0 0 0 2px var(--gg-halo), 6px 8px 0 var(--gg-shadow);
+}
+.gg-submit:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 2px var(--gg-halo), 1px 2px 0 var(--gg-shadow);
+}
+.gg-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Icon art is drawn for the dark wall; invert it when the wall goes light. */
 @utility gg-inkart {
   filter: var(--gg-inkart);
