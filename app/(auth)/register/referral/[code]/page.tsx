@@ -100,7 +100,7 @@ export default function ReferralRegisterPage() {
           <p className="text-slate-300 text-lg italic mb-12 leading-relaxed">Dołącz do zabawy!</p>
           <div className="flex gap-3">
             {FEATURES.map(({ icon: Icon, label }) => (
-              <div key={label} className="flex items-center gap-1.5 bg-slate-800/70 backdrop-blur-sm border border-slate-700/50 text-slate-300 text-xs font-medium px-3 py-1.5 rounded-full">
+              <div key={label} className="flex items-center gap-1.5 bg-slate-800/70 backdrop-blur-sm border-2 border-[var(--gg-edge)] text-slate-300 text-xs font-medium px-3 py-1.5 rounded-full">
                 <Icon className="h-3 w-3 text-indigo-400" />
                 {label}
               </div>
@@ -165,7 +165,7 @@ export default function ReferralRegisterPage() {
 
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 }}>
             <div className="flex items-center gap-2 mb-1">
-              <h1 className="text-3xl font-bold text-slate-50">Rejestracja</h1>
+              <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-50">Rejestracja</h1>
               <Sparkles className="h-5 w-5 text-violet-400 mb-0.5 shrink-0" />
             </div>
             <p className="text-slate-400 text-sm mb-6">Stwórz konto i zagraj</p>
@@ -183,7 +183,7 @@ export default function ReferralRegisterPage() {
               </div>
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-                <input id="username" name="username" required minLength={3} maxLength={20} pattern="[a-zA-Z0-9_]+" title="Tylko litery, cyfry i _" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} className="w-full h-11 rounded-lg bg-slate-900 border border-slate-700/60 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200" />
+                <input id="username" name="username" required minLength={3} maxLength={20} pattern="[a-zA-Z0-9_]+" title="Tylko litery, cyfry i _" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} className="gg-field h-11 pl-10 pr-4 text-sm" />
               </div>
             </motion.div>
 
@@ -198,7 +198,7 @@ export default function ReferralRegisterPage() {
               </div>
               <div className="relative">
                 <Sparkles className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-                <input id="displayName" name="displayName" required minLength={1} maxLength={32} value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="w-full h-11 rounded-lg bg-slate-900 border border-slate-700/60 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200" />
+                <input id="displayName" name="displayName" required minLength={1} maxLength={32} value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="gg-field h-11 pl-10 pr-4 text-sm" />
               </div>
             </motion.div>
 
@@ -207,7 +207,7 @@ export default function ReferralRegisterPage() {
               <label htmlFor="email" className="text-sm font-medium text-slate-300">Email</label>
               <div className="relative">
                 <AtSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-                <input id="email" name="email" type="email" required className="w-full h-11 rounded-lg bg-slate-900 border border-slate-700/60 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200" />
+                <input id="email" name="email" type="email" required className="gg-field h-11 pl-10 pr-4 text-sm" />
               </div>
             </motion.div>
 
@@ -216,7 +216,7 @@ export default function ReferralRegisterPage() {
               <label htmlFor="password" className="text-sm font-medium text-slate-300">Hasło</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-                <input id="password" name="password" type={showPassword ? 'text' : 'password'} required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full h-11 rounded-lg bg-slate-900 border border-slate-700/60 pl-10 pr-11 text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200" />
+                <input id="password" name="password" type={showPassword ? 'text' : 'password'} required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className="gg-field h-11 pl-10 pr-11 text-sm" />
                 <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors" tabIndex={-1}>
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>

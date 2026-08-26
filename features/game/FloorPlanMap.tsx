@@ -320,7 +320,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
   const showGuessPin = !result && guessPin
 
   return (
-    <div className={`flex flex-col bg-slate-900 rounded-xl overflow-hidden border border-slate-700/50 select-none ${className}`}>
+    <div className={`flex flex-col bg-slate-900 rounded-xl overflow-hidden border-2 border-[var(--gg-edge)] select-none ${className}`}>
 
       {/* Header row — scrollable on mobile so floor/building tabs don't overflow */}
       <div className="flex items-center gap-1 px-2 py-1.5 border-b border-slate-700/60 bg-slate-800/60 shrink-0 overflow-x-auto">
@@ -450,19 +450,19 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
             <button
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); zoomAt(1.3) }}
-              className="w-9 h-9 sm:w-7 sm:h-7 bg-slate-800/90 border border-slate-700 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
+              className="w-9 h-9 sm:w-7 sm:h-7 bg-slate-800/90 border-2 border-[var(--gg-edge)] rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
               <ZoomIn className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             </button>
             <button
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); zoomAt(0.77) }}
-              className="w-9 h-9 sm:w-7 sm:h-7 bg-slate-800/90 border border-slate-700 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
+              className="w-9 h-9 sm:w-7 sm:h-7 bg-slate-800/90 border-2 border-[var(--gg-edge)] rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
               <ZoomOut className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             </button>
             <button
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); resetView() }}
-              className="w-9 h-9 sm:w-7 sm:h-7 bg-slate-800/90 border border-slate-700 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
+              className="w-9 h-9 sm:w-7 sm:h-7 bg-slate-800/90 border-2 border-[var(--gg-edge)] rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
               <Maximize2 className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
             </button>
           </div>

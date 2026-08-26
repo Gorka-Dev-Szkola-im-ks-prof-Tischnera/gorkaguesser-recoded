@@ -1,134 +1,103 @@
 import Link from 'next/link'
-import Image from 'next/image'
-import { MessageCircle, Trophy, ShoppingBag, Gift, Home, User, Mail } from 'lucide-react'
+import { ggArt, ggIcon } from '@/lib/ggAssets'
+import { GGChip } from '@/components/gg'
 
 const NAV_LINKS = [
-  { href: '/home', label: 'Główna', icon: Home },
-  { href: '/leaderboard', label: 'Ranking', icon: Trophy },
-  { href: '/shop', label: 'Sklep', icon: ShoppingBag },
-  { href: '/level-rewards', label: 'Nagrody', icon: Gift },
-  { href: '/profile', label: 'Profil', icon: User },
+  { href: '/home', label: 'Główna' },
+  { href: '/leaderboard', label: 'Ranking' },
+  { href: '/shop', label: 'Sklep' },
+  { href: '/level-rewards', label: 'Karnet' },
+  { href: '/profile', label: 'Profil' },
 ]
 
 const INFO_LINKS = [
-  { href: '/changelog', label: 'Changelog' },
+  { href: '/changelog', label: 'Lista zmian' },
   { href: '/contact', label: 'Zgłoś błąd' },
   { href: '/regulamin', label: 'Regulamin' },
   { href: '/terms', label: 'Warunki korzystania' },
   { href: '/privacy', label: 'Polityka prywatności' },
 ]
 
-export default function Footer() {
+function ColumnHeading({ children, tone }: { children: React.ReactNode; tone: string }) {
   return (
-    <footer className="bg-slate-900 border-t border-slate-800 mt-16">
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+    <span className="font-num text-[13px] tracking-[3px] uppercase" style={{ color: tone }}>
+      {children}
+    </span>
+  )
+}
 
-          {/* Brand column */}
-          <div className="flex flex-col gap-3">
-            <Link href="/home" className="flex items-center gap-2.5 group w-fit">
-              <Image
-                src="/logo/GG_Logo_Notxt_nobg.png"
-                alt="GórkaGuesser"
-                width={32}
-                height={32}
-                className="object-contain"
-              />
-              <span className="font-bold text-lg text-white tracking-tight">
-                Górka<span className="text-violet-400">Guesser</span>
-              </span>
+export default function Footer() {
+  const logo = ggArt('logo')
+
+  return (
+    <footer className="mt-16 border-t-4 border-[var(--gg-edge)] bg-[var(--gg-deep)] px-5 pb-20 pt-9 sm:px-[clamp(1.25rem,4vw,2.75rem)]">
+      <div className="mx-auto grid max-w-[1180px] grid-cols-[repeat(auto-fit,minmax(220px,1fr))] items-start gap-8">
+
+        {/* Brand */}
+        <div className="flex flex-col items-start gap-3">
+          {logo && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={logo}
+              alt="GórkaGuesser"
+              draggable={false}
+              className="w-[150px] -rotate-2"
+              style={{ filter: 'drop-shadow(3px 4px 0 rgb(0 0 0 / 0.45))' }}
+            />
+          )}
+          <p className="m-0 max-w-xs font-ui text-[13px] leading-relaxed text-[#B7A8C9]">
+            Zgadnij, gdzie w szkole zostało zrobione zdjęcie. 88 panoram i licznik rośnie.
+          </p>
+        </div>
+
+        {/* Navigation */}
+        <div className="flex flex-col gap-2">
+          <ColumnHeading tone="var(--gg-lime)">Nawigacja</ColumnHeading>
+          {NAV_LINKS.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              className="font-mono text-xs text-[#C2B2D8] no-underline hover:text-[var(--gg-yellow)]"
+            >
+              {label}
             </Link>
-            <p className="text-sm text-slate-400 leading-relaxed max-w-xs">
-              Zgaduj lokalizacje. Zdobywaj punkty.<br />
-              Rządź rankingiem.
-            </p>
-            <p className="text-xs text-slate-600">
-              Gra dla miłośników Szkoły Górki.
-            </p>
-          </div>
+          ))}
+        </div>
 
-          {/* Navigation column */}
-          <div>
-            <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3">
-              Nawigacja
-            </h3>
-            <ul className="flex flex-col gap-1.5">
-              {NAV_LINKS.map(({ href, label, icon: Icon }) => (
-                <li key={href}>
-                  <Link
-                    href={href}
-                    className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors group"
-                  >
-                    <Icon className="w-3.5 h-3.5 text-slate-600 group-hover:text-violet-400 transition-colors" />
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+        {/* Info */}
+        <div className="flex flex-col gap-2">
+          <ColumnHeading tone="var(--gg-cyan)">Info</ColumnHeading>
+          {INFO_LINKS.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              className="font-mono text-xs text-[#C2B2D8] no-underline hover:text-[var(--gg-yellow)]"
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
 
-          {/* Info column */}
-          <div>
-            <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3">
-              Informacje
-            </h3>
-            <ul className="flex flex-col gap-1.5 mb-5">
-              {INFO_LINKS.map(({ href, label }) => (
-                <li key={label}>
-                  <Link
-                    href={href}
-                    className="text-sm text-slate-400 hover:text-white transition-colors"
-                  >
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-
-            <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2.5">
-              Społeczność
-            </h3>
-            <ul className="flex flex-col gap-1.5">
-              <li>
-                <a href="#" className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors">
-                  <MessageCircle className="w-3.5 h-3.5 text-slate-600" />
-                  Discord
-                </a>
-              </li>
-              <li>
-                <a href="/contact" className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors">
-                  <Mail className="w-3.5 h-3.5 text-slate-600" />
-                  Napisz do nas
-                </a>
-              </li>
-            </ul>
-          </div>
+        {/* Community */}
+        <div className="flex flex-col items-start gap-2.5">
+          <ColumnHeading tone="var(--gg-pink)">Społeczność</ColumnHeading>
+          <span className="font-ui text-[13px] text-[#B7A8C9]">
+            Wbijaj na Discorda i zgłaszaj własne lokacje.
+          </span>
+          <a href="/discord" className="no-underline">
+            <GGChip tone="lime" tilt className="px-3 py-1.5 text-[11px] tracking-[1px]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ggIcon('emoji', 'alien')} alt="" aria-hidden draggable={false} className="w-4" />
+              Discord
+            </GGChip>
+          </a>
         </div>
       </div>
 
-      {/* Bottom bar */}
-      <div className="border-t border-slate-800">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Image
-              src="/logo/GG_Logo_Notxt_nobg.png"
-              alt="GórkaGuesser"
-              width={18}
-              height={18}
-              className="object-contain opacity-50"
-            />
-            <p className="text-xs text-slate-600">
-              © {new Date().getFullYear()} GórkaGuesser v1.0.0
-            </p>
-            <div className="w-px h-3 bg-slate-700/40" />
-            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/30 text-amber-300">
-              LATO 2026
-            </span>
-          </div>
-          <p className="text-xs text-slate-700">
-            Zbudowane z ❤️ dla Szkoły Górki
-          </p>
-        </div>
+      <div className="mx-auto mt-7 flex max-w-[1180px] justify-center">
+        <GGChip tone="yellow" className="rotate-1 px-3.5 py-1 tracking-[2px] shadow-[3px_3px_0_rgb(0_0_0_/_0.4)]">
+          © {new Date().getFullYear()} Górka Guesser · Zrobione na Górce
+        </GGChip>
       </div>
     </footer>
   )

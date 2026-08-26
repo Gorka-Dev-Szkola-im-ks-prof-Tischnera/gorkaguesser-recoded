@@ -689,7 +689,7 @@ export default function AdminPage() {
     <div className="mx-auto max-w-4xl px-4 py-8 space-y-6">
       <div className="flex items-center gap-3">
         <Settings className="h-6 w-6 text-indigo-400" />
-        <h1 className="text-2xl font-bold">{isModOnly ? 'Panel moderatora' : 'Panel admina'}</h1>
+        <h1 className="font-display text-2xl uppercase tracking-[1px]">{isModOnly ? 'Panel moderatora' : 'Panel admina'}</h1>
       </div>
 
       <Tabs defaultValue="panoramas">
@@ -951,8 +951,8 @@ export default function AdminPage() {
                             <td className="py-2">
                               <span className="text-slate-300 font-medium">{p.name}</span>
                               <div className="flex items-center gap-1 mt-0.5">
-                                <span className="text-[10px] bg-slate-800 text-slate-400 border border-slate-700 rounded px-1 py-0.5">{p.building}</span>
-                                <span className="text-[10px] bg-slate-800 text-slate-500 border border-slate-700 rounded px-1 py-0.5">P{p.floor}</span>
+                                <span className="text-[10px] bg-slate-800 text-slate-400 border-2 border-[var(--gg-edge)] rounded px-1 py-0.5">{p.building}</span>
+                                <span className="text-[10px] bg-slate-800 text-slate-500 border-2 border-[var(--gg-edge)] rounded px-1 py-0.5">P{p.floor}</span>
                               </div>
                             </td>
                             <td className="py-2 text-right">
@@ -1004,7 +1004,7 @@ export default function AdminPage() {
           {/* Modals */}
           {unbanTarget && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+              <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
                 <h2 className="font-bold text-lg">Odbanuj użytkownika</h2>
                 <p className="text-slate-400 text-sm">Czy na pewno chcesz odbanować <span className="text-white font-semibold">{unbanTarget.username}</span>?</p>
                 {unbanTarget.banReason && <p className="text-xs text-rose-400 bg-rose-500/10 rounded-lg px-3 py-2">Powód bana: {unbanTarget.banReason}</p>}
@@ -1020,7 +1020,7 @@ export default function AdminPage() {
 
           {renameTarget && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+              <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
                 <h2 className="font-bold text-lg">Zmień nick</h2>
                 <p className="text-slate-400 text-sm">Aktualny nick: <span className="text-white font-semibold">{renameTarget.username}</span></p>
                 <form onSubmit={handleRename} className="space-y-3">
@@ -1047,7 +1047,7 @@ export default function AdminPage() {
 
           {banTarget && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+              <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
                 <h2 className="font-bold text-lg text-rose-400">Zbanuj użytkownika</h2>
                 <p className="text-slate-400 text-sm">Banowanie: <span className="text-white font-semibold">{banTarget.username}</span></p>
                 <form onSubmit={handleBan} className="space-y-3">
@@ -1227,7 +1227,7 @@ export default function AdminPage() {
           {/* Add/Edit modal */}
           {(showAddCosmetic || editingCosmetic) && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-lg space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
+              <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 w-full max-w-lg space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
                 <div className="flex items-center justify-between">
                   <h2 className="font-bold text-lg">{editingCosmetic ? 'Edytuj kosmetyk' : 'Dodaj kosmetyk'}</h2>
                   <button onClick={() => { setShowAddCosmetic(false); setEditingCosmetic(null); setCosImagePreview(null); setCosParticlePreview(null); setCosCategory('avatar_frame') }} className="text-slate-500 hover:text-slate-300 transition-colors">
@@ -1250,7 +1250,7 @@ export default function AdminPage() {
                     </div>
                     <div className="space-y-1.5">
                       <Label>Kategoria</Label>
-                      <select name="category" required value={cosCategory} onChange={(e) => setCosCategory(e.target.value)} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100">
+                      <select name="category" required value={cosCategory} onChange={(e) => setCosCategory(e.target.value)} className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100">
                         <option value="avatar_frame">Ramka avatara</option>
                         <option value="profile_theme">Motyw profilu</option>
                         <option value="boost">Boost</option>
@@ -1262,7 +1262,7 @@ export default function AdminPage() {
                     </div>
                     <div className="space-y-1.5">
                       <Label>Typ przedmiotu</Label>
-                      <select name="itemType" required defaultValue={editingCosmetic?.itemType ?? 'cosmetic'} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100">
+                      <select name="itemType" required defaultValue={editingCosmetic?.itemType ?? 'cosmetic'} className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100">
                         <option value="cosmetic">Kosmetyk</option>
                         <option value="consumable">Konsumable</option>
                         <option value="unlock">Odblokowanie</option>
@@ -1274,7 +1274,7 @@ export default function AdminPage() {
                     </div>
                     <div className="space-y-1.5">
                       <Label>Waluta</Label>
-                      <select name="currency" required defaultValue={editingCosmetic?.currency ?? 'coins'} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100">
+                      <select name="currency" required defaultValue={editingCosmetic?.currency ?? 'coins'} className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100">
                         <option value="coins">Monety</option>
                         <option value="gems">Gemy</option>
                       </select>
@@ -1290,7 +1290,7 @@ export default function AdminPage() {
                     </div>
                     <div className="space-y-1.5">
                       <Label>Rzadkość</Label>
-                      <select name="rarity" defaultValue={editingCosmetic?.rarity ?? 'common'} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100">
+                      <select name="rarity" defaultValue={editingCosmetic?.rarity ?? 'common'} className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100">
                         <option value="common">Zwykły</option>
                         <option value="uncommon">Niezwykły</option>
                         <option value="rare">Rzadki</option>
@@ -1302,7 +1302,7 @@ export default function AdminPage() {
                     {cosCategory === 'title' && (
                       <div className="space-y-1.5">
                         <Label>Efekt tytułu</Label>
-                        <select name="titleEffect" defaultValue={editingCosmetic?.titleEffect ?? ''} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100">
+                        <select name="titleEffect" defaultValue={editingCosmetic?.titleEffect ?? ''} className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100">
                           <option value="">Brak efektu</option>
                           <option value="glow">Glow (świecący)</option>
                           <option value="shiny">Shiny (lśniący)</option>
@@ -1315,7 +1315,7 @@ export default function AdminPage() {
                       <Label>Kolor cząsteczek (hex)</Label>
                       <div className="flex gap-2">
                         <Input name="particleColor" defaultValue={editingCosmetic?.particleColor ?? ''} placeholder="#a78bfa" className="bg-slate-800 border-slate-700 flex-1" />
-                        <input type="color" defaultValue={editingCosmetic?.particleColor ?? '#a78bfa'} onChange={(e) => { const el = document.querySelector('input[name=particleColor]') as HTMLInputElement; if (el) el.value = e.target.value }} className="h-10 w-12 rounded-lg bg-slate-800 border border-slate-700 cursor-pointer" />
+                        <input type="color" defaultValue={editingCosmetic?.particleColor ?? '#a78bfa'} onChange={(e) => { const el = document.querySelector('input[name=particleColor]') as HTMLInputElement; if (el) el.value = e.target.value }} className="h-10 w-12 rounded-lg bg-slate-800 border-2 border-[var(--gg-edge)] cursor-pointer" />
                       </div>
                     </div>
                     <div className="col-span-2 space-y-1.5">
@@ -1387,7 +1387,7 @@ export default function AdminPage() {
           {/* Sale modal */}
           {saleTarget && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+              <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
                 <div className="flex items-center justify-between">
                   <h2 className="font-bold">Ustaw wyprzedaż — {saleTarget.name}</h2>
                   <button onClick={() => setSaleTarget(null)} className="text-slate-500 hover:text-slate-300 transition-colors"><X className="h-4 w-4" /></button>
@@ -1410,7 +1410,7 @@ export default function AdminPage() {
           {/* Cosmetics list */}
           <div className="space-y-2">
             {cosmetics.map((c) => (
-              <div key={c.id} className={`bg-slate-900 border border-slate-800/60 rounded-xl p-3 flex items-center gap-3 ${!c.isActive ? 'opacity-50' : ''}`}>
+              <div key={c.id} className={`bg-slate-900 border-2 border-[var(--gg-edge)] rounded-xl p-3 flex items-center gap-3 ${!c.isActive ? 'opacity-50' : ''}`}>
                 <div className="w-10 h-10 bg-slate-800 rounded-lg flex items-center justify-center overflow-hidden shrink-0">
                   {c.imageUrl ? (
                     <Image src={c.imageUrl} alt={c.name} width={40} height={40} className="object-contain" unoptimized />
@@ -1421,7 +1421,7 @@ export default function AdminPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-medium text-slate-200 text-sm truncate">{c.name}</span>
-                    <span className="text-[10px] bg-slate-800 text-slate-400 border border-slate-700 px-1 py-0.5 rounded">{c.category}</span>
+                    <span className="text-[10px] bg-slate-800 text-slate-400 border-2 border-[var(--gg-edge)] px-1 py-0.5 rounded">{c.category}</span>
                     {c.onSale && <span className="text-[10px] bg-rose-900/50 text-rose-300 border border-rose-800 px-1 py-0.5 rounded">-{c.salePercent}%</span>}
                     {c.isDailyFree && <span className="text-[10px] bg-emerald-900/50 text-emerald-300 border border-emerald-800 px-1 py-0.5 rounded">Gratis</span>}
                   </div>
@@ -1536,7 +1536,7 @@ export default function AdminPage() {
                 </Button>
               </form>
               {importResult && (
-                <div className="rounded-xl border border-slate-700 bg-slate-950 p-4 space-y-1.5 text-sm">
+                <div className="rounded-xl border-2 border-[var(--gg-edge)] bg-slate-950 p-4 space-y-1.5 text-sm">
                   <p className="font-semibold text-slate-200">Wynik importu</p>
                   <p className="text-emerald-400">Zaktualizowano: <span className="font-bold">{importResult.updated}</span></p>
                   <p className="text-slate-400">Pominięto (nie znaleziono): <span className="font-bold">{importResult.skipped}</span></p>
@@ -1665,7 +1665,7 @@ export default function AdminPage() {
                         Kopiuj wszystkie
                       </Button>
                     </div>
-                    <div className="flex flex-wrap gap-1.5 p-3 rounded-xl bg-slate-950 border border-slate-800 max-h-40 overflow-y-auto">
+                    <div className="flex flex-wrap gap-1.5 p-3 rounded-xl bg-slate-950 border-2 border-[var(--gg-edge)] max-h-40 overflow-y-auto">
                       {generatedCodes.map((c) => (
                         <span key={c} onClick={() => navigator.clipboard.writeText(c)} title="Kliknij, aby skopiować" className="font-mono text-xs font-bold text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-2 py-1 rounded-lg cursor-pointer hover:bg-indigo-500/20 transition-colors select-all">
                           {c}
@@ -1690,7 +1690,7 @@ export default function AdminPage() {
                   </div>
                   <div className="space-y-1.5">
                     <Label>Typ</Label>
-                    <div className="flex rounded-lg overflow-hidden border border-slate-700">
+                    <div className="flex rounded-lg overflow-hidden border-2 border-[var(--gg-edge)]">
                       <button onClick={() => setManualType('one_time')} className={`flex-1 py-2 text-xs font-semibold transition-colors ${manualType === 'one_time' ? 'bg-amber-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-slate-200'}`}>
                         Jednorazowy
                       </button>
@@ -1830,7 +1830,7 @@ export default function AdminPage() {
                               className="bg-slate-800/60 border-slate-700/60 text-slate-300 placeholder:text-slate-600 text-xs h-7 px-2"
                             />
                             {filteredUsers.length > 0 && (
-                              <div className="absolute top-full left-0 right-0 z-10 mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-xl overflow-hidden">
+                              <div className="absolute top-full left-0 right-0 z-10 mt-1 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg shadow-xl overflow-hidden">
                                 {filteredUsers.map((u) => (
                                   <button
                                     key={u.id}
@@ -1873,7 +1873,7 @@ export default function AdminPage() {
                           value={composeBody}
                           onChange={(e) => setComposeBody(e.target.value)}
                           maxLength={10000}
-                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 resize-y focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all min-h-[180px]"
+                          className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 resize-y focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all min-h-[180px]"
                         />
                         <p className="text-right text-xs text-slate-600">{composeBody.length} / 10 000</p>
                       </div>
@@ -1941,7 +1941,7 @@ export default function AdminPage() {
       {/* Grant currency modal — outside Tabs so it renders on any tab */}
       {grantTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+          <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-bold text-slate-100">Dodaj walutę</h2>
@@ -2019,7 +2019,7 @@ export default function AdminPage() {
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   maxLength={100}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/60"
+                  className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/60"
                 />
               </div>
               <div className="space-y-1.5">

@@ -64,13 +64,13 @@ export default function WeeklyRewardCard() {
   const todayIdx = (new Date().getDay() + 6) % 7
 
   if (!data) return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center justify-center h-32">
+    <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 flex items-center justify-center h-32">
       <Loader2 className="h-6 w-6 animate-spin text-indigo-400" />
     </div>
   )
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+    <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-4">
       {/* Header */}
       <div className="flex items-center gap-2">
         <CalendarDays className="h-5 w-5 text-indigo-400" />
@@ -131,7 +131,7 @@ export default function WeeklyRewardCard() {
           Odbierz nagrodę tygodniową
         </button>
       ) : (
-        <div className="w-full h-11 rounded-xl bg-slate-800 border border-slate-700 text-slate-500 font-medium flex items-center justify-center gap-2 text-sm">
+        <div className="w-full h-11 rounded-xl bg-slate-800 border-2 border-[var(--gg-edge)] text-slate-500 font-medium flex items-center justify-center gap-2 text-sm">
           Następna za: <Countdown target={data.nextAvailableAt!} />
         </div>
       )}

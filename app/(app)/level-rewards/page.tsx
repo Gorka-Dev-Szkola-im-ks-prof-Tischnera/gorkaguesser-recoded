@@ -71,7 +71,7 @@ function QuestCard({ quest, onClaim, claiming }: { quest: QuestData; onClaim: (i
   const isClaiming = claiming === quest.id
 
   return (
-    <div className={`relative bg-slate-900 border border-slate-800 border-l-4 ${diff.border} rounded-2xl p-4 flex flex-col gap-3 transition-all duration-200 ${
+    <div className={`relative bg-slate-900 border-2 border-[var(--gg-edge)] border-l-4 ${diff.border} rounded-2xl p-4 flex flex-col gap-3 transition-all duration-200 ${
       quest.claimed ? 'opacity-50' : quest.completed ? 'ring-1 ring-emerald-500/40 shadow-emerald-500/10 shadow-lg' : ''
     }`}>
       {/* Top row */}
@@ -220,10 +220,10 @@ function nodeBorder(tier: number, state: TierState) {
   }
   if (state === 'locked') {
     if (tier % 10 === 0) return 'border-2 border-slate-700 bg-slate-900/60'
-    if (tier % 5 === 0) return 'border border-slate-700/80 bg-slate-900/50'
-    return 'border border-slate-800 bg-slate-900/30'
+    if (tier % 5 === 0) return 'border-2 border-[var(--gg-edge)] bg-slate-900/50'
+    return 'border-2 border-[var(--gg-edge)] bg-slate-900/30'
   }
-  return 'border border-slate-800/40 bg-slate-900/10'
+  return 'border-2 border-[var(--gg-edge)] bg-slate-900/10'
 }
 
 function RewardIcon({ reward, tier, dim }: { reward: BattlePassReward; tier: number; dim: boolean }) {
@@ -392,7 +392,7 @@ function PreviewModal({
         exit={{ scale: 0.9, opacity: 0, y: 8 }}
         transition={{ type: 'spring', damping: 22, stiffness: 300 }}
         onClick={(e) => e.stopPropagation()}
-        className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden"
+        className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden"
       >
         {/* Header bar */}
         <div className={`px-5 py-3 flex items-center justify-between ${
@@ -424,7 +424,7 @@ function PreviewModal({
                 <div className={`w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 ${
                   state === 'claimed' ? 'bg-emerald-500/10 border border-emerald-500/30' :
                   state === 'claimable' ? 'bg-indigo-500/10 border border-indigo-500/30' :
-                  'bg-slate-800 border border-slate-700'
+                  'bg-slate-800 border-2 border-[var(--gg-edge)]'
                 }`}>
                   {reward.rewardType === 'coins' ? (
                     <Image src="/icons/Coins_money.png" alt="" width={40} height={40} className="w-10 h-10 object-contain" />
@@ -647,7 +647,7 @@ export default function BattlePassPage() {
               <span className="text-indigo-300 text-xs font-black tracking-[0.2em] uppercase">Battle Pass</span>
             </div>
             <div>
-              <h1 className="text-3xl font-black text-white tracking-tight leading-none">
+              <h1 className="font-display text-3xl uppercase tracking-[1px] text-white tracking-tight leading-none">
                 Sezon: <span className="text-amber-400">Lato 2026</span>
               </h1>
               <p className="text-slate-400 text-sm mt-1 font-medium">GórkaGuesser — Oficjalna Premiera</p>
@@ -757,10 +757,10 @@ export default function BattlePassPage() {
           {/* Header + tabs */}
           <div className="flex items-start justify-between flex-wrap gap-4">
             <div>
-              <h2 className="text-xl font-bold text-white">Zadania</h2>
+              <h2 className="font-display text-xl uppercase tracking-[1px] text-white">Zadania</h2>
               <p className="text-slate-500 text-sm mt-0.5">Zdobywaj XP i nagrody za aktywność</p>
             </div>
-            <div className="flex gap-1 bg-slate-900 rounded-xl p-1 border border-slate-800">
+            <div className="flex gap-1 bg-slate-900 rounded-xl p-1 border-2 border-[var(--gg-edge)]">
               {(['daily', 'weekly', 'permanent'] as const).map((type) => {
                 const cfg = QUEST_TYPE_CONFIG[type]
                 const Icon = cfg.icon

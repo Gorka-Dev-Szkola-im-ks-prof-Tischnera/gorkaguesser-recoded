@@ -198,7 +198,7 @@ export default function MessagesTab({ defaultThreadId }: { defaultThreadId?: num
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply() } }}
               placeholder="Napisz odpowiedź... (Enter = wyślij)"
               rows={2}
-              className="flex-1 px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+              className="flex-1 px-3 py-2 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
             />
             <button onClick={sendReply} disabled={sending || !reply.trim()}
               className="px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-700 disabled:text-slate-500 text-white transition-colors self-end py-2">
@@ -230,7 +230,7 @@ export default function MessagesTab({ defaultThreadId }: { defaultThreadId?: num
         </div>
       ) : threads.map(t => (
         <button key={t.id} onClick={() => openThread(t.id)}
-          className="w-full text-left p-4 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/50 hover:border-slate-600 transition-all">
+          className="w-full text-left p-4 rounded-xl bg-slate-800/60 hover:bg-slate-800 border-2 border-[var(--gg-edge)] transition-all">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 mb-1">

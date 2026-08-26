@@ -154,7 +154,7 @@ export default function VerifyRequiredClient({ email }: { email: string }) {
         <button
           onClick={() => setStep('changing_email')}
           disabled={step === 'sending'}
-          className="w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 border border-slate-700 text-slate-300 font-semibold py-3 rounded-xl text-sm transition-colors"
+          className="w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 border-2 border-[var(--gg-edge)] text-slate-300 font-semibold py-3 rounded-xl text-sm transition-colors"
         >
           Zmień adres e-mail
         </button>

@@ -71,7 +71,7 @@ export default function LocationPicker({ value, onChange }: Props) {
   }, [pan, zoom])
 
   return (
-    <div className="flex flex-col bg-slate-900 rounded-lg overflow-hidden border border-slate-700">
+    <div className="flex flex-col bg-slate-900 rounded-lg overflow-hidden border-2 border-[var(--gg-edge)]">
       {/* Floor tabs */}
       <div className="flex border-b border-slate-700">
         {FLOORS.map((floor) => (

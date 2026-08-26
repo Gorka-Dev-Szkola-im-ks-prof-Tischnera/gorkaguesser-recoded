@@ -137,7 +137,7 @@ export default function ReferralsPage() {
           <UserPlus className="h-5 w-5 text-amber-400" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-slate-100">Program poleceń</h1>
+          <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-100">Program poleceń</h1>
           <p className="text-slate-400 text-sm">Zapraszaj znajomych i zdobywajcie nagrody razem</p>
         </div>
       </div>
@@ -170,7 +170,7 @@ export default function ReferralsPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex items-center gap-2">
-            <div className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 font-mono text-xs text-slate-300 truncate select-all">
+            <div className="flex-1 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2.5 font-mono text-xs text-slate-300 truncate select-all">
               {referralUrl}
             </div>
             <Button
@@ -249,7 +249,7 @@ export default function ReferralsPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             {pendingQualify.map(u => (
-              <div key={u.id} className="border border-slate-800 rounded-xl p-3">
+              <div key={u.id} className="border-2 border-[var(--gg-edge)] rounded-xl p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <div className="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-300">

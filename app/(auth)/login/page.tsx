@@ -70,7 +70,7 @@ function LoginForm() {
       {/* Back to home (accessible without an account) */}
       <Link
         href="/"
-        className="absolute top-4 left-4 z-30 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900/70 hover:bg-slate-800 border border-slate-700/60 text-slate-300 hover:text-white text-sm font-medium backdrop-blur-sm transition-colors"
+        className="absolute top-4 left-4 z-30 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900/70 hover:bg-slate-800 border-2 border-[var(--gg-edge)] text-slate-300 hover:text-white text-sm font-medium backdrop-blur-sm transition-colors"
       >
         <ArrowLeft className="h-4 w-4" />
         Strona główna
@@ -116,7 +116,7 @@ function LoginForm() {
             {FEATURES.map(({ icon: Icon, label }) => (
               <div
                 key={label}
-                className="flex items-center gap-1.5 bg-slate-800/70 backdrop-blur-sm border border-slate-700/50 text-slate-300 text-xs font-medium px-3 py-1.5 rounded-full"
+                className="flex items-center gap-1.5 bg-slate-800/70 backdrop-blur-sm border-2 border-[var(--gg-edge)] text-slate-300 text-xs font-medium px-3 py-1.5 rounded-full"
               >
                 <Icon className="h-3 w-3 text-indigo-400" />
                 {label}
@@ -179,7 +179,7 @@ function LoginForm() {
             transition={{ duration: 0.4, delay: 0.1 }}
           >
             <div className="flex items-center gap-2 mb-1">
-              <h1 className="text-3xl font-bold text-slate-50">Zaloguj się</h1>
+              <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-50">Zaloguj się</h1>
               <Sparkles className="h-5 w-5 text-indigo-400 mb-0.5 shrink-0" />
             </div>
             <p className="text-slate-400 text-sm mb-8">Witaj z powrotem</p>
@@ -204,7 +204,7 @@ function LoginForm() {
                   required
                   autoComplete="username"
                   autoFocus
-                  className="w-full h-11 rounded-lg bg-slate-900 border border-slate-700/60 pl-10 pr-4 text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
+                  className="gg-field h-11 pl-10 pr-4 text-sm"
                 />
               </div>
             </motion.div>
@@ -227,7 +227,7 @@ function LoginForm() {
                   type={showPassword ? 'text' : 'password'}
                   required
                   autoComplete="current-password"
-                  className="w-full h-11 rounded-lg bg-slate-900 border border-slate-700/60 pl-10 pr-11 text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
+                  className="gg-field h-11 pl-10 pr-11 text-sm"
                 />
                 <button
                   type="button"
@@ -250,7 +250,7 @@ function LoginForm() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-11 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-lg shadow-indigo-500/20 hover:shadow-indigo-500/30 transition-all duration-200 flex items-center justify-center gap-2"
+                className="gg-submit h-11 text-sm"
               >
                 {loading ? (
                 <><Loader2 className="h-4 w-4 animate-spin" /> Logowanie…</>
@@ -346,7 +346,7 @@ function LoginForm() {
             onClick={() => setGuestModal(false)}
           >
             <motion.div
-              className="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-6 space-y-5"
+              className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl max-w-sm w-full p-6 space-y-5"
               initial={{ scale: 0.95, opacity: 0, y: 8 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 8 }}
@@ -379,13 +379,13 @@ function LoginForm() {
               <div className="flex flex-col gap-2 pt-1">
                 <button
                   onClick={() => router.push('/guest-game')}
-                  className="w-full h-11 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition-colors"
+                  className="gg-submit h-11 text-sm"
                 >
                   Okej, rozumiem!
                 </button>
                 <button
                   onClick={() => setGuestModal(false)}
-                  className="w-full h-11 rounded-lg border border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-600 text-sm transition-colors"
+                  className="w-full h-11 rounded-lg border-2 border-[var(--gg-edge)] text-slate-400 hover:text-slate-200 text-sm transition-colors"
                 >
                   ← Powrót
                 </button>
@@ -406,7 +406,7 @@ function LoginForm() {
             onClick={() => setPrivacyModal(false)}
           >
             <motion.div
-              className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 max-h-[80vh] overflow-y-auto space-y-5"
+              className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl max-w-lg w-full p-6 max-h-[80vh] overflow-y-auto space-y-5"
               initial={{ scale: 0.95, opacity: 0, y: 8 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 8 }}

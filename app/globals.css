@@ -4,129 +4,466 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-}
+/* ══════════════════════════════════════════════════════════════════════════
+   GÓRKA GUESSER — design system
+   Y2K × graffiti × wlepki. Ciemna ściana z siatką jako baza, spray i naklejki
+   na wierzchu. Zero okrągłych „AI-kafelków" — ostre kanty, die-cut, taśma.
+   ══════════════════════════════════════════════════════════════════════════ */
 
+/* ── Surfaces & ink ──────────────────────────────────────────────────────── */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --gg-body: #f4efe3;
+  --gg-paper: #f6f2e7;
+  --gg-card: #fdfbf6;
+  --gg-deep: #141118;
+  --gg-track: #efe9dc;
+
+  --gg-ink: #141118;
+  --gg-muted: #5c5448;
+  --gg-meta: #8a7f6e;
+  --gg-rule: #b7ab98;
+  --gg-link: #7b2ff2;
+
+  --gg-edge: #141118;
+  --gg-halo: #ffffff;
+  --gg-sketch: #141118;
+  --gg-shadow: rgb(20 17 24 / 0.18);
+  --gg-grid: rgb(46 91 255 / 0.055);
+  --gg-trackhi: rgb(255 255 255 / 0.8);
+  --gg-tealtxt: #0fa394;
+  --gg-numshadow: #ffd02e;
+  --gg-inkart: none;
+
+  /* Accents — identical in both schemes; the design shouts the same either way */
+  --gg-pink: #ff3d9a;
+  --gg-pink-deep: #9c0055;
+  --gg-yellow: #ffd02e;
+  --gg-purple: #7b2ff2;
+  --gg-lime: #8fd41f;
+  --gg-lime-ink: #2f4a08;
+  --gg-cyan: #22c9e0;
+  --gg-orange: #ff6b1a;
+
+  --radius: 4px;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --gg-body: #0f0a17;
+  --gg-paper: #150f21;
+  --gg-card: #241b33;
+  --gg-deep: #0b0713;
+  --gg-track: #352849;
+
+  --gg-ink: #f5edff;
+  --gg-muted: #c2b2d8;
+  --gg-meta: #9587ae;
+  --gg-rule: #5e4f7c;
+  --gg-link: #c9a6ff;
+
+  --gg-edge: #141118;
+  --gg-halo: #f3ecde;
+  --gg-sketch: #9587ae;
+  --gg-shadow: rgb(0 0 0 / 0.5);
+  --gg-grid: rgb(178 140 255 / 0.07);
+  --gg-trackhi: rgb(255 255 255 / 0.12);
+  --gg-tealtxt: #3bdcc6;
+  --gg-numshadow: #7b2ff2;
+  --gg-inkart: invert(1);
 }
 
+/* ── Tailwind scale remap ─────────────────────────────────────────────────
+   The app applies ~3,600 hand-written `slate-*`/`indigo-*`/… utilities and
+   almost never touches the shadcn token layer. Rebinding the built-in scales
+   here re-skins every one of those call sites at once, and — because the
+   values stay as `var()` references — they re-resolve when `.dark` flips.
+   This MUST NOT be an `@theme inline` block: `inline` bakes the literal value
+   into each utility, which would freeze the palette in light mode.
+   ─────────────────────────────────────────────────────────────────────────── */
+@theme {
+  --font-display: "Zupiter", "Space Grotesk", system-ui, sans-serif;
+  --font-num: "Palamecia", "Space Mono", ui-monospace, monospace;
+  --font-ui: "Pakenham", "Space Grotesk", system-ui, sans-serif;
+  --font-hand: "Gwibble", "Pakenham", system-ui, cursive;
+  --font-sans: "Space Grotesk", system-ui, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, monospace;
+  --font-heading: "Zupiter", "Space Grotesk", system-ui, sans-serif;
+
+  /* slate → the surface/ink ramp */
+  --color-slate-950: var(--gg-body);
+  --color-slate-900: var(--gg-paper);
+  --color-slate-800: var(--gg-card);
+  --color-slate-700: var(--gg-track);
+  --color-slate-600: var(--gg-rule);
+  --color-slate-500: var(--gg-meta);
+  --color-slate-400: var(--gg-meta);
+  --color-slate-300: var(--gg-muted);
+  --color-slate-200: var(--gg-muted);
+  --color-slate-100: var(--gg-ink);
+  --color-slate-50: var(--gg-ink);
+
+  /* indigo / violet → brand purple */
+  --color-indigo-950: #24094a;
+  --color-indigo-900: #360d6e;
+  --color-indigo-800: #4a1296;
+  --color-indigo-700: #5d18bd;
+  --color-indigo-600: var(--gg-purple);
+  --color-indigo-500: var(--gg-purple);
+  --color-indigo-400: #9d63f6;
+  --color-indigo-300: #b78ef8;
+  --color-indigo-200: #d0b6fb;
+  --color-indigo-100: #e6dbfd;
+  --color-violet-900: #360d6e;
+  --color-violet-800: #4a1296;
+  --color-violet-700: #5d18bd;
+  --color-violet-600: var(--gg-purple);
+  --color-violet-500: var(--gg-purple);
+  --color-violet-400: #9d63f6;
+  --color-violet-300: #b78ef8;
+  --color-violet-200: #d0b6fb;
+
+  /* amber → coins / season yellow */
+  --color-amber-900: #6b4f00;
+  --color-amber-800: #8f6a00;
+  --color-amber-700: #b38500;
+  --color-amber-600: #d9a400;
+  --color-amber-500: var(--gg-yellow);
+  --color-amber-400: var(--gg-yellow);
+  --color-amber-300: #ffdd63;
+  --color-amber-200: #ffe792;
+  --color-amber-100: #fff2c2;
+  --color-yellow-500: var(--gg-yellow);
+  --color-yellow-400: var(--gg-yellow);
+  --color-yellow-300: #ffdd63;
+
+  /* cyan → gems */
+  --color-cyan-900: #0a4d58;
+  --color-cyan-800: #0d6675;
+  --color-cyan-700: #118093;
+  --color-cyan-600: #16a0b4;
+  --color-cyan-500: var(--gg-cyan);
+  --color-cyan-400: var(--gg-cyan);
+  --color-cyan-300: #5cd9e9;
+  --color-cyan-200: #96e8f2;
+
+  /* rose / red → danger, low score, the loud pink */
+  --color-rose-900: #5c0032;
+  --color-rose-800: var(--gg-pink-deep);
+  --color-rose-700: #c40070;
+  --color-rose-600: #e01286;
+  --color-rose-500: var(--gg-pink);
+  --color-rose-400: var(--gg-pink);
+  --color-rose-300: #ff7ab9;
+  --color-rose-200: #ffaed3;
+  --color-red-600: #e01286;
+  --color-red-500: var(--gg-pink);
+  --color-red-400: var(--gg-pink);
+
+  /* emerald / green → success, high score */
+  --color-emerald-900: #22380a;
+  --color-emerald-800: #35550f;
+  --color-emerald-700: #497515;
+  --color-emerald-600: #6da91a;
+  --color-emerald-500: var(--gg-lime);
+  --color-emerald-400: var(--gg-lime);
+  --color-emerald-300: #abe25c;
+  --color-emerald-200: #c9ed96;
+  --color-green-500: var(--gg-lime);
+  --color-green-400: var(--gg-lime);
+
+  /* orange → streaks / boosts */
+  --color-orange-600: #d9500a;
+  --color-orange-500: var(--gg-orange);
+  --color-orange-400: var(--gg-orange);
+
+  /* Flatten the radius scale — the design is die-cut, not rounded.
+     `rounded-full` is untouched: avatars and pills still need it. */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 6px;
+  --radius-3xl: 8px;
+  --radius-4xl: 10px;
+}
+
+/* shadcn's token layer, rebound onto GG so `components/ui/*` follows along */
+@theme inline {
+  --color-background: var(--gg-body);
+  --color-foreground: var(--gg-ink);
+  --color-card: var(--gg-card);
+  --color-card-foreground: var(--gg-ink);
+  --color-popover: var(--gg-card);
+  --color-popover-foreground: var(--gg-ink);
+  --color-primary: var(--gg-pink);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--gg-card);
+  --color-secondary-foreground: var(--gg-ink);
+  --color-muted: var(--gg-track);
+  --color-muted-foreground: var(--gg-meta);
+  --color-accent: var(--gg-purple);
+  --color-accent-foreground: #ffffff;
+  --color-destructive: var(--gg-pink);
+  --color-border: var(--gg-edge);
+  --color-input: var(--gg-rule);
+  --color-ring: var(--gg-purple);
+  --color-chart-1: var(--gg-pink);
+  --color-chart-2: var(--gg-yellow);
+  --color-chart-3: var(--gg-purple);
+  --color-chart-4: var(--gg-lime);
+  --color-chart-5: var(--gg-cyan);
+  --color-sidebar: var(--gg-deep);
+  --color-sidebar-foreground: var(--gg-ink);
+  --color-sidebar-primary: var(--gg-pink);
+  --color-sidebar-primary-foreground: #ffffff;
+  --color-sidebar-accent: var(--gg-card);
+  --color-sidebar-accent-foreground: var(--gg-ink);
+  --color-sidebar-border: var(--gg-edge);
+  --color-sidebar-ring: var(--gg-purple);
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────────── */
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
-    @apply font-sans;
+    font-family: var(--font-sans);
   }
+  body {
+    color: var(--gg-ink);
+    /* Grid paper: the wall everything else is stuck to. */
+    background-color: var(--gg-paper);
+    background-image:
+      linear-gradient(var(--gg-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--gg-grid) 1px, transparent 1px);
+    background-size: 26px 26px;
+  }
+  a {
+    color: var(--gg-link);
+  }
+  a:hover {
+    color: var(--gg-pink);
+  }
+  ::selection {
+    background: var(--gg-yellow);
+    color: #141118;
+  }
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--gg-body);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--gg-pink);
+    border: 3px solid var(--gg-body);
+  }
+}
+
+/* ── Keyframes ────────────────────────────────────────────────────────────
+   Hoisted here from the eleven TSX files that each carried their own <style>
+   tag; several were duplicated verbatim between pages.
+   ─────────────────────────────────────────────────────────────────────────── */
+@keyframes ggfloat {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+  50% { transform: translateY(-10px) rotate(calc(var(--r, 0deg) + 3deg)); }
+}
+@keyframes ggpulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+@keyframes ggmarq {
+  to { transform: translateX(-50%); }
+}
+@keyframes ggspin {
+  to { transform: rotate(360deg); }
+}
+@keyframes ggbob {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-12px) rotate(3deg); }
+}
+@keyframes ggblink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.2; transform: scale(0.86); }
+}
+@keyframes ggbar {
+  0% { left: -46%; }
+  100% { left: 100%; }
+}
+@keyframes ggshake {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-14deg); }
+  40% { transform: rotate(12deg); }
+  60% { transform: rotate(-8deg); }
+  80% { transform: rotate(5deg); }
+}
+@keyframes ggslideup {
+  from { transform: translateY(18px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes ggfadeinup {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ── Component recipe ─────────────────────────────────────────────────────
+   Hard black edge + cream halo ring + hard offset shadow. Every panel, card
+   and stat tile in the design is a variation of this one rule.
+   ─────────────────────────────────────────────────────────────────────────── */
+@utility gg-surface {
+  border: 3px solid var(--gg-edge);
+  border-radius: 4px;
+  background: var(--gg-card);
+  box-shadow:
+    0 0 0 3px var(--gg-halo),
+    5px 6px 0 var(--gg-shadow);
+}
+
+@utility gg-surface-flat {
+  border: 2px solid var(--gg-edge);
+  border-radius: 3px;
+  background: var(--gg-card);
+  box-shadow: 3px 3px 0 var(--gg-shadow);
+}
+
+@utility gg-lift {
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+.gg-lift:hover {
+  transform: translate(-2px, -3px);
+}
+.gg-lift:active {
+  transform: translate(2px, 3px);
+}
+
+/* Slight rotations — nothing in this design is perfectly square to the page. */
+@utility gg-tilt-l { transform: rotate(-1deg); }
+@utility gg-tilt-r { transform: rotate(0.8deg); }
+@utility gg-tilt-l2 { transform: rotate(-2deg); }
+@utility gg-tilt-r2 { transform: rotate(1.5deg); }
+
+@utility gg-graph {
+  background:
+    linear-gradient(var(--gg-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--gg-grid) 1px, transparent 1px),
+    var(--gg-card);
+  background-size: 26px 26px, 26px 26px, auto;
+}
+
+/* Micro-label: Space Mono, uppercase, wide tracking. Used for every caption. */
+@utility gg-meta {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--gg-meta);
+}
+
+/* Barber-pole XP fill */
+@utility gg-xp-fill {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--gg-pink) 0 12px,
+    var(--gg-orange) 12px 24px
+  );
+  box-shadow:
+    inset 0 2px 3px rgb(255 255 255 / 0.5),
+    inset 0 -2px 3px rgb(0 0 0 / 0.4);
+}
+
+/* Y2K chrome — the login/secondary button and any "premium" surface */
+@utility gg-chrome {
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #d6dbe6 30%,
+    #98a1b4 50%,
+    #edf0f6 54%,
+    #b7bfce 100%
+  );
+  border: 2px solid #5e6678;
+  border-radius: 999px;
+  color: #141118;
+  box-shadow:
+    inset 0 2px 2px #fff,
+    inset 0 -5px 8px rgb(30 40 60 / 0.35),
+    5px 7px 0 var(--gg-shadow);
+  transition: filter 0.15s, transform 0.12s;
+}
+.gg-chrome:hover {
+  filter: saturate(1.5) hue-rotate(-18deg) brightness(1.06);
+  transform: translateY(-2px);
+}
+
+/* ── Forms ────────────────────────────────────────────────────────────────
+   Inputs are die-cut too: hard edge, hard offset shadow, pink focus.
+   ─────────────────────────────────────────────────────────────────────────── */
+@utility gg-field {
+  width: 100%;
+  border: 2px solid var(--gg-edge);
+  border-radius: 3px;
+  background: var(--gg-card);
+  color: var(--gg-ink);
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+  outline: none;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+.gg-field::placeholder {
+  color: var(--gg-meta);
+}
+.gg-field:focus {
+  border-color: var(--gg-pink);
+  box-shadow: 2px 2px 0 var(--gg-shadow), 0 0 0 3px rgb(255 61 154 / 0.25);
+}
+
+@utility gg-submit {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 3px solid var(--gg-edge);
+  border-radius: 4px;
+  background: var(--gg-pink);
+  color: #fff;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  text-shadow: 2px 2px 0 var(--gg-pink-deep);
+  box-shadow: 0 0 0 2px var(--gg-halo), 4px 5px 0 var(--gg-shadow);
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.gg-submit:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 0 0 0 2px var(--gg-halo), 6px 8px 0 var(--gg-shadow);
+}
+.gg-submit:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 2px var(--gg-halo), 1px 2px 0 var(--gg-shadow);
+}
+.gg-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Icon art is drawn for the dark wall; invert it when the wall goes light. */
+@utility gg-inkart {
+  filter: var(--gg-inkart);
 }
 
 /* ── Złoty Motyw — animated golden rain ── */

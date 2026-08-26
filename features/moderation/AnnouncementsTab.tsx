@@ -55,7 +55,7 @@ export default function AnnouncementsTab() {
     <div className="mt-4 space-y-6">
       {/* Post form — admin only */}
       {session?.user.isAdmin && (
-        <form onSubmit={handlePost} className="bg-slate-900 border border-slate-800/60 rounded-2xl p-5 space-y-3">
+        <form onSubmit={handlePost} className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-3">
           <div className="flex items-center gap-2 mb-1">
             <Megaphone className="h-4 w-4 text-indigo-400" />
             <h3 className="font-semibold text-slate-200 text-sm">Nowe ogłoszenie</h3>
@@ -66,7 +66,7 @@ export default function AnnouncementsTab() {
             placeholder="Tytuł ogłoszenia..."
             maxLength={100}
             required
-            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+            className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
           />
           <textarea
             value={body}
@@ -75,7 +75,7 @@ export default function AnnouncementsTab() {
             maxLength={1000}
             rows={3}
             required
-            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 resize-none"
+            className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 resize-none"
           />
           <div className="flex items-center justify-between">
             <span className="text-slate-600 text-xs">{body.length}/1000</span>
@@ -97,14 +97,14 @@ export default function AnnouncementsTab() {
           <Loader2 className="h-7 w-7 animate-spin text-indigo-400" />
         </div>
       ) : announcements.length === 0 ? (
-        <div className="bg-slate-900 border border-slate-800/60 rounded-2xl p-12 text-center">
+        <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-12 text-center">
           <p className="text-3xl mb-3">📣</p>
           <p className="text-slate-300 font-semibold">Brak ogłoszeń</p>
         </div>
       ) : (
         <div className="space-y-3">
           {announcements.map((a) => (
-            <div key={a.id} className="bg-slate-900 border border-slate-800/60 rounded-2xl p-4 space-y-2">
+            <div key={a.id} className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-4 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <h4 className="font-semibold text-slate-100">{a.title}</h4>
                 <div className="flex items-center gap-2 shrink-0">

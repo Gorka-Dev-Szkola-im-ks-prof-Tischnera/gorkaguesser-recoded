@@ -1,124 +1,160 @@
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import Link from 'next/link'
-import Image from 'next/image'
-import { MapPin, Trophy, Swords, ShoppingBag } from 'lucide-react'
 import Footer from '@/components/Footer'
+import { ggArt, ggIcon } from '@/lib/ggAssets'
+import { GGButton, GGChip, GGMarquee, GGSticker, GGSurface } from '@/components/gg'
+
+const FEATURES = [
+  {
+    icon: ggIcon('nature', 'map-pin'),
+    title: 'Panoramy 360°',
+    desc: 'Eksploruj każdy zakątek szkoły w trybie panoramicznym i szukaj wskazówek.',
+    href: '/guest-game',
+    tone: 'var(--gg-pink)',
+    tilt: '-rotate-[0.7deg]',
+  },
+  {
+    icon: ggIcon('fun', 'trophy'),
+    title: 'Ranking',
+    desc: 'Walcz o pierwsze miejsce w globalnym rankingu i zbieraj nagrody za poziomy.',
+    href: '/leaderboard',
+    tone: 'var(--gg-yellow)',
+    tilt: 'rotate-[0.5deg]',
+  },
+  {
+    icon: ggIcon('fun', 'target'),
+    title: 'Tryb Versus',
+    desc: 'Rywalizuj z innymi graczami w czasie rzeczywistym w trybie na żywo.',
+    href: '/versus',
+    tone: 'var(--gg-purple)',
+    tilt: '-rotate-[0.4deg]',
+  },
+  {
+    icon: ggIcon('object', 'shopping-cart'),
+    title: 'Sklep',
+    desc: 'Zdobywaj monety i gemy, personalizuj profil ramkami, motywami i tytułami.',
+    href: '/shop',
+    tone: 'var(--gg-cyan)',
+    tilt: 'rotate-[0.8deg]',
+  },
+]
 
 export default async function RootPage() {
   const session = await auth()
   if (session) redirect('/home')
 
+  const hero = ggArt('bgSolo')
+  const logo = ggArt('logo')
+
   return (
-    <div className="min-h-screen flex flex-col">
-      <section className="relative overflow-hidden flex items-center min-h-[600px]">
-        <div className="absolute inset-0">
-          <Image
-            src="/banners/bacground_banner_main.png"
-            alt=""
-            fill
-            sizes="100vw"
-            className="object-cover"
-            priority
+    <div className="flex min-h-screen flex-col">
+      {/* ── HERO ──────────────────────────────────────────────────────────── */}
+      <section className="relative overflow-hidden border-b-4 border-[var(--gg-edge)] bg-[#0d060f]">
+        {hero && (
+          <span
+            aria-hidden
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url('${hero}')` }}
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/85 to-slate-950/40" />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-slate-950/50" />
-        </div>
+        )}
+        <span
+          aria-hidden
+          className="absolute inset-0"
+          style={{ background: 'linear-gradient(180deg, rgb(11 7 19 / 0.78) 0%, rgb(11 7 19 / 0.92) 100%)' }}
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-50 mix-blend-overlay"
+          style={{
+            backgroundImage: 'radial-gradient(rgb(255 255 255 / 0.16) 1px, transparent 1.4px)',
+            backgroundSize: '18px 18px',
+          }}
+        />
 
-        <div className="relative z-10 max-w-6xl mx-auto px-4 py-24 flex flex-col gap-7 max-w-2xl">
-          <div className="flex items-center gap-3">
-            <Image
-              src="/logo/GG_Logo_Notxt_nobg.png"
-              alt="GórkaGuesser"
-              width={52}
-              height={52}
-              className="object-contain"
+        <GGSticker art="balloon" rotate={8} float={4} className="absolute right-[6%] top-[10%] w-[clamp(4rem,8vw,7.5rem)]" />
+        <GGSticker art="cd" float={4.6} delay={0.4} className="absolute bottom-[24%] left-[5%] w-[clamp(3.75rem,7vw,6.5rem)]" />
+        <GGSticker art="star" rotate={-12} float={3.4} delay={0.2} className="absolute right-[14%] top-[52%] hidden w-16 lg:block" />
+
+        <div className="relative mx-auto flex max-w-[1180px] flex-col items-center gap-5 px-5 pb-24 pt-16 text-center sm:px-[clamp(1.25rem,4vw,2.75rem)]">
+          <GGChip tone="lime" tilt className="shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_rgb(0_0_0_/_0.35)]">
+            <span className="h-2 w-2 rounded-full bg-[#141118]" style={{ animation: 'ggpulse 1.6s infinite' }} />
+            Otwarta beta
+          </GGChip>
+
+          {logo ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={logo}
+              alt="Górka Guesser"
+              draggable={false}
+              className="w-[min(480px,80vw)] -rotate-2"
+              style={{ filter: 'drop-shadow(0 14px 22px rgb(0 0 0 / 0.45))' }}
             />
-            <span className="text-2xl font-extrabold tracking-tight text-white">
-              Górka<span className="text-violet-400">Guesser</span>
-            </span>
-          </div>
+          ) : (
+            <h1
+              className="m-0 font-display text-[clamp(2.5rem,7vw,4.5rem)] uppercase leading-none tracking-[2px] text-white"
+              style={{ textShadow: '5px 5px 0 var(--gg-purple)' }}
+            >
+              Górka Guesser
+            </h1>
+          )}
 
-          <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight text-slate-50 leading-tight">
-            Zgadnij gdzie<br />zostało zrobione<br />to <span className="text-indigo-400">zdjęcie</span>.
-          </h1>
-
-          <p className="text-lg text-slate-300 max-w-md leading-relaxed">
-            Przeglądaj panoramy szkoły i wskaż na planie gdzie zostały wykonane. Zdobywaj punkty, rywalizuj z innymi i odkrywaj wszystkie zakamarki Górki.
+          <p
+            className="m-0 max-w-[540px] font-ui text-[17px] leading-relaxed text-[#FBEFFF]"
+            style={{ textShadow: '0 2px 0 rgb(0 0 0 / 0.4)' }}
+          >
+            Zgadnij, gdzie w szkole zostało zrobione to zdjęcie. Graj za darmo, bez konta.
           </p>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href="/guest-game"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl transition-all hover:scale-105 active:scale-95 shadow-lg shadow-indigo-900/40"
-            >
-              Graj teraz <span aria-hidden>→</span>
-            </Link>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-4">
+            <GGButton as={Link} href="/guest-game" size="lg">
+              Graj jako gość
+            </GGButton>
             <Link
               href="/register"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold rounded-xl transition-colors"
+              className="gg-chrome inline-flex items-center px-7 py-3.5 font-display text-[15px] uppercase tracking-[2px] no-underline"
             >
               Zarejestruj się
             </Link>
-            <Link
-              href="/login"
-              className="text-sm text-slate-400 hover:text-slate-200 font-medium transition-colors"
-            >
-              Masz konto? Zaloguj się →
-            </Link>
           </div>
+
+          <Link
+            href="/login"
+            className="font-mono text-xs font-bold uppercase tracking-[1px] text-[#C2B2D8] no-underline hover:text-[var(--gg-yellow)]"
+          >
+            Masz konto? Zaloguj się →
+          </Link>
         </div>
+
+        <GGMarquee className="absolute inset-x-0 bottom-0 border-b-0">
+          Górka Guesser ✶ Zgadnij gdzie to ✶ 88 panoram ✶ Graj za darmo ✶ Zero nudy ✶&nbsp;
+        </GGMarquee>
       </section>
 
-      <section className="bg-slate-950 border-t border-slate-800">
-        <div className="max-w-6xl mx-auto px-4 py-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {[
-            {
-              icon: MapPin,
-              title: 'Panoramy 360°',
-              desc: 'Eksploruj każdy zakątek szkoły w trybie panoramicznym i szukaj wskazówek.',
-              color: 'text-indigo-400',
-              bg: 'bg-indigo-500/10',
-              href: '/guest-game',
-            },
-            {
-              icon: Trophy,
-              title: 'Ranking',
-              desc: 'Walcz o pierwsze miejsce w globalnym rankingu i zbieraj nagrody za poziomy.',
-              color: 'text-amber-400',
-              bg: 'bg-amber-500/10',
-              href: '/leaderboard',
-            },
-            {
-              icon: Swords,
-              title: 'Tryb Versus',
-              desc: 'Rywalizuj z innymi graczami w czasie rzeczywistym w trybie na żywo.',
-              color: 'text-rose-400',
-              bg: 'bg-rose-500/10',
-              href: '/versus',
-            },
-            {
-              icon: ShoppingBag,
-              title: 'Sklep',
-              desc: 'Zdobywaj monety i gemy, personalizuj profil ramkami, motywami i tytułami.',
-              color: 'text-violet-400',
-              bg: 'bg-violet-500/10',
-              href: '/shop',
-            },
-          ].map(({ icon: Icon, title, desc, color, bg, href }) => (
-            <Link
-              key={title}
-              href={href}
-              className="flex flex-col gap-3 p-5 rounded-2xl border border-slate-800 bg-slate-900/50 transition-all hover:border-slate-700 hover:bg-slate-900 hover:scale-[1.02]"
+      {/* ── FEATURES ──────────────────────────────────────────────────────── */}
+      <section className="mx-auto grid w-full max-w-[1180px] grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5 px-4 py-14 sm:px-[clamp(1rem,4vw,2.5rem)]">
+        {FEATURES.map(({ icon, title, desc, href, tone, tilt }) => (
+          <GGSurface
+            key={title}
+            as={Link}
+            href={href}
+            interactive
+            className={`flex flex-col items-start gap-3 p-5 no-underline ${tilt}`}
+          >
+            <span
+              className="flex h-12 w-12 items-center justify-center border-2 border-[var(--gg-edge)]"
+              style={{ background: tone }}
             >
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${bg}`}>
-                <Icon className={`h-5 w-5 ${color}`} />
-              </div>
-              <h3 className="font-semibold text-slate-100">{title}</h3>
-              <p className="text-sm text-slate-400 leading-relaxed">{desc}</p>
-            </Link>
-          ))}
-        </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={icon} alt="" aria-hidden draggable={false} className="w-7" />
+            </span>
+            <h3 className="m-0 font-display text-lg uppercase tracking-[1px] text-[var(--gg-ink)]">
+              {title}
+            </h3>
+            <p className="m-0 font-ui text-sm leading-relaxed text-[var(--gg-muted)]">{desc}</p>
+          </GGSurface>
+        ))}
       </section>
 
       <Footer />

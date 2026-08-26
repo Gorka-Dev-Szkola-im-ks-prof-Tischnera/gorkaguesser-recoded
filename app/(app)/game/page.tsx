@@ -234,7 +234,7 @@ export default function GamePage() {
                 </p>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-4xl font-black tabular-nums leading-none" style={{ color: scoreColor(currentResult.score) }}>
+                <p className="font-num text-5xl leading-none tabular-nums" style={{ color: scoreColor(currentResult.score), textShadow: '3px 3px 0 rgb(0 0 0 / 0.45)' }}>
                   {currentResult.score}
                 </p>
                 <p className="text-[10px] text-slate-500 mt-1">
@@ -273,8 +273,7 @@ export default function GamePage() {
               </button>
               <button
                 onClick={handleNext}
-                className="flex-1 py-2.5 rounded-xl font-bold text-sm text-white transition-all hover:scale-[1.02] active:scale-[0.98]"
-                style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)', boxShadow: '0 4px 16px rgba(99,102,241,0.35)' }}
+                className="gg-submit flex-1 py-2.5 text-sm"
               >
                 {isLast ? 'Pokaż wyniki →' : 'Następna runda →'}
               </button>
@@ -308,26 +307,26 @@ export default function GamePage() {
       {/* TOP LEFT: Round + Timer — compact on mobile */}
       <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5">
         <div
-          className="px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl flex flex-col gap-0.5"
-          style={{ background: 'rgba(0,0,0,0.72)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(10px)' }}
+          className="flex flex-col gap-0.5 rounded-[4px] px-2 py-1.5 sm:px-3 sm:py-2"
+          style={{ background: 'var(--gg-deep)', border: '3px solid var(--gg-edge)', boxShadow: '3px 3px 0 rgb(0 0 0 / 0.5)' }}
         >
-          <span className="hidden sm:block text-[9px] font-bold text-slate-500 uppercase tracking-widest leading-none">Runda</span>
-          <div className="flex items-baseline gap-0.5 leading-none">
-            <span className="text-sm sm:text-xl font-black text-white">{store.currentRound}</span>
-            <span className="text-slate-500 text-xs sm:text-sm font-medium">/{store.totalRounds}</span>
+          <span className="hidden font-mono text-[9px] font-bold uppercase leading-none tracking-[2px] text-[var(--gg-meta)] sm:block">Runda</span>
+          <div className="flex items-baseline gap-0.5 font-num leading-none">
+            <span className="text-sm text-white sm:text-xl">{store.currentRound}</span>
+            <span className="text-xs text-[var(--gg-meta)] sm:text-sm">/{store.totalRounds}</span>
           </div>
         </div>
         {timeLeft !== null && (
           <div
-            className="px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl flex flex-col gap-0.5 transition-colors duration-300"
+            className="flex flex-col gap-0.5 rounded-[4px] px-2 py-1.5 transition-colors duration-300 sm:px-3 sm:py-2"
             style={{
-              background: isLowTime ? 'rgba(239,68,68,0.2)' : 'rgba(0,0,0,0.72)',
-              border: `1px solid ${isLowTime ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.1)'}`,
-              backdropFilter: 'blur(10px)',
+              background: isLowTime ? 'var(--gg-pink)' : 'var(--gg-deep)',
+              border: '3px solid var(--gg-edge)',
+              boxShadow: '3px 3px 0 rgb(0 0 0 / 0.5)',
             }}
           >
-            <span className="hidden sm:block text-[9px] font-bold uppercase tracking-widest leading-none" style={{ color: isLowTime ? '#f87171' : '#64748b' }}>Czas</span>
-            <span className="text-sm sm:text-xl font-black leading-none font-mono" style={{ color: isLowTime ? '#f87171' : '#fff' }}>{formatTime(timeLeft)}</span>
+            <span className="hidden font-mono text-[9px] font-bold uppercase leading-none tracking-[2px] sm:block" style={{ color: isLowTime ? '#fff' : 'var(--gg-meta)' }}>Czas</span>
+            <span className="font-num text-sm leading-none sm:text-xl" style={{ color: '#fff' }}>{formatTime(timeLeft)}</span>
           </div>
         )}
       </div>
@@ -341,8 +340,8 @@ export default function GamePage() {
             return (
               <div
                 key={m}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-                style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
+                className="flex items-center gap-1.5 border-2 border-[var(--gg-edge)] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[1.5px]"
+                style={{ background: 'var(--gg-yellow)', color: '#141118', boxShadow: '2px 2px 0 rgb(0 0 0 / 0.4)' }}
               >
                 {IconEl}
                 {mod?.label ?? m}
@@ -355,15 +354,15 @@ export default function GamePage() {
       {/* TOP RIGHT: Score pill — compact on mobile */}
       <div className="absolute top-3 right-3 z-10">
         <div
-          className="flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-2xl"
-          style={{ background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.4)', backdropFilter: 'blur(10px)' }}
+          className="flex items-center gap-1.5 rounded-[4px] px-2 py-1.5 sm:gap-2.5 sm:px-3 sm:py-2"
+          style={{ background: 'var(--gg-deep)', border: '3px solid var(--gg-edge)', boxShadow: '3px 3px 0 rgb(0 0 0 / 0.5)' }}
         >
           <div className="hidden sm:block rounded-full overflow-hidden ring-2 ring-indigo-500/50 shrink-0">
             <UserAvatar username={username} size={30} />
           </div>
           <div className="min-w-0">
-            <p className="hidden sm:block text-[10px] text-slate-400 leading-none mb-0.5 truncate max-w-[80px]">Wynik</p>
-            <p className="text-sm sm:text-base font-black text-white leading-none">{store.totalScore.toLocaleString('pl-PL')}</p>
+            <p className="mb-0.5 hidden max-w-[80px] truncate font-mono text-[9px] font-bold uppercase leading-none tracking-[2px] text-[var(--gg-meta)] sm:block">Wynik</p>
+            <p className="font-num text-sm leading-none text-[var(--gg-yellow)] sm:text-base">{store.totalScore.toLocaleString('pl-PL')}</p>
           </div>
         </div>
       </div>
@@ -418,8 +417,8 @@ export default function GamePage() {
       <div className="absolute bottom-4 left-4 z-10 flex flex-col items-start gap-2">
         {!hasOpenedMap && (
           <div
-            className="px-3 py-2 rounded-full text-xs text-slate-300"
-            style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.08)', backdropFilter: 'blur(8px)' }}
+            className="border-2 border-[var(--gg-edge)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1.5px] text-[#141118]"
+            style={{ background: 'var(--gg-lime)', boxShadow: '2px 2px 0 rgb(0 0 0 / 0.4)' }}
           >
             <span className="hidden sm:inline">Przeciągnij panoramę · Otwórz mapę aby wskazać</span>
             <span className="sm:hidden">Otwórz mapę aby wskazać</span>
@@ -427,8 +426,8 @@ export default function GamePage() {
         )}
         <button
           onClick={requestLeave}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-rose-400/70 hover:text-rose-300 transition-colors"
-          style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(8px)' }}
+          className="flex items-center gap-1.5 border-2 border-dashed border-[var(--gg-sketch)] px-3 py-1.5 font-ui text-xs font-bold uppercase tracking-[0.5px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+          style={{ background: 'rgb(0 0 0 / 0.55)' }}
         >
           <LogOut className="h-3.5 w-3.5" />
           Wyjdź

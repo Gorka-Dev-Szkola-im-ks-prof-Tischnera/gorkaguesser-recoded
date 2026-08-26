@@ -20,7 +20,7 @@ export default async function VerifyRequiredPage() {
               <ShieldAlert className="h-8 w-8 text-red-400" />
             </div>
 
-            <h1 className="text-2xl font-extrabold text-slate-50 mb-2">Weryfikacja wymagana</h1>
+            <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-50 mb-2">Weryfikacja wymagana</h1>
             <p className="text-slate-400 text-sm leading-relaxed mb-1">
               Twój 3-dniowy okres próbny minął.
             </p>
@@ -40,7 +40,7 @@ export default async function VerifyRequiredPage() {
               >
                 <button
                   type="submit"
-                  className="w-full h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-400 text-sm font-medium transition-colors"
+                  className="w-full h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border-2 border-[var(--gg-edge)] text-slate-400 text-sm font-medium transition-colors"
                 >
                   Wyloguj się
                 </button>

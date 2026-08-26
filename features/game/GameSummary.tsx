@@ -56,11 +56,12 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
             initial={{ scale: 0.5 }}
             animate={{ scale: 1 }}
             transition={{ type: 'spring', stiffness: 200, delay: 0.2 }}
-            className={`text-6xl font-black ${scoreColor(totalScore / rounds.length)}`}
+            className={`font-num text-7xl leading-none ${scoreColor(totalScore / rounds.length)}`}
+            style={{ textShadow: '4px 4px 0 rgb(0 0 0 / 0.4)' }}
           >
             {totalScore}
           </motion.h1>
-          <p className="text-slate-400">/ {maxScore} punktów ({pct}%)</p>
+          <p className="gg-meta mt-1">/ {maxScore} punktów ({pct}%)</p>
         </div>
 
         {levelsGained > 0 && (
@@ -68,16 +69,16 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4 }}
-            className="rounded-lg bg-indigo-500/20 border border-indigo-500/40 p-4 text-center"
+            className="-rotate-1 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] p-4 text-center shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]"
           >
-            <p className="text-indigo-400 font-bold text-lg">🎉 Awansowałeś o {levelsGained} {levelsGained === 1 ? 'poziom' : 'poziomy'}!</p>
+            <p className="font-display text-lg uppercase tracking-[1px] text-[var(--gg-lime-ink)]">🎉 Awansowałeś o {levelsGained} {levelsGained === 1 ? 'poziom' : 'poziomy'}!</p>
           </motion.div>
         )}
 
         <div className="grid grid-cols-3 gap-3">
           <Card className="border-slate-800 bg-slate-900">
             <CardContent className="p-4 text-center">
-              <p className="text-amber-400 text-2xl font-bold">+{coinsEarned + bonusCoins}</p>
+              <p className="font-num text-amber-400 text-3xl leading-none">+{coinsEarned + bonusCoins}</p>
               <div className="flex items-center justify-center gap-1 text-slate-400 text-sm">
                 <Image src="/icons/Coins_money.png" alt="coins" width={16} height={16} className="w-4 h-4 object-contain" />
                 <span>Monety</span>
@@ -87,7 +88,7 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
           </Card>
           <Card className="border-slate-800 bg-slate-900">
             <CardContent className="p-4 text-center">
-              <p className="text-cyan-400 text-2xl font-bold">+{gemsEarned + bonusGems}</p>
+              <p className="font-num text-cyan-400 text-3xl leading-none">+{gemsEarned + bonusGems}</p>
               <div className="flex items-center justify-center gap-1 text-slate-400 text-sm">
                 <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain" />
                 <span>Gemy</span>
@@ -97,7 +98,7 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
           </Card>
           <Card className="border-slate-800 bg-slate-900">
             <CardContent className="p-4 text-center">
-              <p className="text-violet-400 text-2xl font-bold">+{xpEarned}</p>
+              <p className="font-num text-violet-400 text-3xl leading-none">+{xpEarned}</p>
               <div className="flex items-center justify-center gap-1 text-slate-400 text-sm">
                 <Image src="/icons/Level_Star.png" alt="xp" width={16} height={16} className="w-4 h-4 object-contain" />
                 <span>XP</span>
@@ -121,7 +122,7 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
         {/* Round breakdown */}
         <Card className="border-slate-800 bg-slate-900">
           <CardContent className="p-4 space-y-2">
-            <p className="text-sm font-medium text-slate-300 mb-3">Szczegóły rund</p>
+            <p className="mb-3 font-display text-sm uppercase tracking-[1px] text-slate-100">Szczegóły rund</p>
             {rounds.map((r) => (
               <div key={r.roundNumber} className="flex items-center justify-between text-sm">
                 <span className="text-slate-400">Runda {r.roundNumber}</span>
@@ -129,7 +130,7 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
                 {r.wrongFloor ? (
                   <span className="text-rose-400 font-medium">Złe piętro</span>
                 ) : (
-                  <span className={`font-bold ${scoreColor(r.score)}`}>{r.score}</span>
+                  <span className={`font-num text-base ${scoreColor(r.score)}`}>{r.score}</span>
                 )}
               </div>
             ))}

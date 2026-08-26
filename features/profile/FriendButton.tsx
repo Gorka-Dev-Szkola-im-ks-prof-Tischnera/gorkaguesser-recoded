@@ -144,7 +144,7 @@ export default function FriendButton({ targetUserId, initialStatus }: Props) {
   return (
     <button
       onClick={() => setConfirmRemove(true)}
-      className="flex items-center gap-2 bg-slate-800 hover:bg-rose-950 hover:text-rose-400 border border-slate-700 hover:border-rose-800 text-slate-300 text-sm font-medium px-4 py-2 rounded-xl transition-all"
+      className="flex items-center gap-2 bg-slate-800 hover:bg-rose-950 hover:text-rose-400 border-2 border-[var(--gg-edge)] hover:border-rose-800 text-slate-300 text-sm font-medium px-4 py-2 rounded-xl transition-all"
     >
       <UserCheck className="h-4 w-4 text-emerald-400" />
       Znajomy

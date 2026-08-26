@@ -56,7 +56,7 @@ export default function RewardMultiplierButton({
 
   if (limitReached) {
     return (
-      <div className="w-full rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-3 flex items-center justify-between gap-3 opacity-50">
+      <div className="w-full rounded-xl border-2 border-[var(--gg-edge)] bg-slate-900/50 px-4 py-3 flex items-center justify-between gap-3 opacity-50">
         <span className="text-sm text-slate-500">Limit mnożnika wyczerpany (3/3)</span>
         <span className="text-xs text-slate-600">×1.5</span>
       </div>

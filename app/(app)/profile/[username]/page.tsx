@@ -215,7 +215,7 @@ export default function PublicProfilePage() {
           {session && (
             <button
               onClick={() => setShowReport(true)}
-              className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-rose-400 hover:bg-rose-950 border border-slate-700 hover:border-rose-800 px-3 py-1.5 rounded-lg transition-all"
+              className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-rose-400 hover:bg-rose-950 border-2 border-[var(--gg-edge)] hover:border-rose-800 px-3 py-1.5 rounded-lg transition-all"
             >
               <Flag className="h-3.5 w-3.5" />
               Zgłoś
@@ -361,7 +361,7 @@ export default function PublicProfilePage() {
       {/* Report modal */}
       {showReport && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm">
-          <div className="relative w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-2xl">
+          <div className="relative w-full max-w-sm bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 space-y-4 shadow-2xl">
             <button onClick={() => setShowReport(false)} className="absolute top-4 right-4 text-slate-500 hover:text-slate-300 transition-colors">
               <X className="h-4 w-4" />
             </button>
@@ -377,7 +377,7 @@ export default function PublicProfilePage() {
               <select
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-rose-500 transition-colors"
+                className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-rose-500 transition-colors"
               >
                 <option value="spam">Spam</option>
                 <option value="offensive_username">Obraźliwa nazwa</option>
@@ -394,7 +394,7 @@ export default function PublicProfilePage() {
                 maxLength={500}
                 rows={3}
                 placeholder="Opisz sytuację…"
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-rose-500 resize-none transition-colors"
+                className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-rose-500 resize-none transition-colors"
               />
             </div>
             <div className="flex gap-2 pt-1">

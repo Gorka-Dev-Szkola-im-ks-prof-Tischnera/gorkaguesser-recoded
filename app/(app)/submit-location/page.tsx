@@ -104,7 +104,7 @@ export default function SubmitLocationPage() {
             <CheckCircle2 className="h-8 w-8 text-emerald-400" />
           </div>
         </div>
-        <h2 className="text-2xl font-bold text-slate-50">Dziękujemy!</h2>
+        <h2 className="font-display text-2xl uppercase tracking-[1px] text-slate-50">Dziękujemy!</h2>
         <p className="text-slate-400">Lokacja została przesłana i czeka na zatwierdzenie przez moderatora. Pojawi się w grze po weryfikacji.</p>
         <div className="flex gap-3 pt-2">
           <button onClick={reset} className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-xl transition-colors">
@@ -127,7 +127,7 @@ export default function SubmitLocationPage() {
           <div className="w-10 h-10 bg-indigo-500/20 rounded-xl flex items-center justify-center border border-indigo-500/30">
             <MapPin className="h-5 w-5 text-indigo-400" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-50">Dodaj lokację</h1>
+          <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-50">Dodaj lokację</h1>
         </div>
         <p className="text-slate-400 text-sm pl-13">Prześlij panoramę szkoły — po weryfikacji przez moderatora pojawi się w grze.</p>
       </div>
@@ -184,7 +184,7 @@ export default function SubmitLocationPage() {
       <form onSubmit={handleSubmit} className="space-y-6">
 
         {/* Step 1 — Upload */}
-        <div className="bg-slate-900 border border-slate-800/60 rounded-2xl p-5 space-y-3">
+        <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-3">
           <div className="flex items-center gap-2">
             <span className="w-6 h-6 bg-indigo-600 rounded-full text-xs font-bold text-white flex items-center justify-center">1</span>
             <h2 className="font-semibold text-slate-200">Zdjęcie panoramiczne</h2>
@@ -208,14 +208,14 @@ export default function SubmitLocationPage() {
           </label>
 
           {previewUrl && (
-            <div className="rounded-xl overflow-hidden border border-slate-800 h-48">
+            <div className="rounded-xl overflow-hidden border-2 border-[var(--gg-edge)] h-48">
               <PanoramaViewer panoramaPath={previewUrl} className="h-full w-full" />
             </div>
           )}
         </div>
 
         {/* Step 2 — Map pin */}
-        <div className="bg-slate-900 border border-slate-800/60 rounded-2xl p-5 space-y-3">
+        <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-3">
           <div className="flex items-center gap-2">
             <span className="w-6 h-6 bg-indigo-600 rounded-full text-xs font-bold text-white flex items-center justify-center">2</span>
             <h2 className="font-semibold text-slate-200">Lokalizacja na mapie</h2>
@@ -233,7 +233,7 @@ export default function SubmitLocationPage() {
         </div>
 
         {/* Step 3 — Name */}
-        <div className="bg-slate-900 border border-slate-800/60 rounded-2xl p-5 space-y-3">
+        <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-3">
           <div className="flex items-center gap-2">
             <span className="w-6 h-6 bg-indigo-600 rounded-full text-xs font-bold text-white flex items-center justify-center">3</span>
             <h2 className="font-semibold text-slate-200">Nazwa lokacji</h2>
@@ -244,17 +244,17 @@ export default function SubmitLocationPage() {
             onChange={(e) => setName(e.target.value)}
             placeholder="np. Sala 205, Korytarz przy bibliotece..."
             maxLength={100}
-            className="w-full bg-slate-800 border border-slate-700 focus:border-indigo-500 rounded-xl px-4 py-2.5 text-slate-200 placeholder:text-slate-500 outline-none transition-colors"
+            className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] focus:border-indigo-500 rounded-xl px-4 py-2.5 text-slate-200 placeholder:text-slate-500 outline-none transition-colors"
           />
         </div>
 
         {/* Step 4 — Notes (optional, mod-only) */}
-        <div className="bg-slate-900 border border-slate-800/60 rounded-2xl p-5 space-y-3">
+        <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="w-6 h-6 bg-slate-700 rounded-full text-xs font-bold text-slate-400 flex items-center justify-center">4</span>
               <h2 className="font-semibold text-slate-200">Uwagi dla moderatora</h2>
-              <span className="text-xs bg-slate-800 text-slate-500 border border-slate-700 rounded-full px-2 py-0.5">opcjonalne</span>
+              <span className="text-xs bg-slate-800 text-slate-500 border-2 border-[var(--gg-edge)] rounded-full px-2 py-0.5">opcjonalne</span>
             </div>
             <div className="flex items-center gap-1.5 text-slate-600">
               <StickyNote className="h-3.5 w-3.5" />
@@ -267,7 +267,7 @@ export default function SubmitLocationPage() {
             placeholder="np. zdjęcie z korytarza przy sali 204, po prawej stronie wchodząc od windy..."
             maxLength={500}
             rows={3}
-            className="w-full bg-slate-800 border border-slate-700 focus:border-indigo-500/60 rounded-xl px-4 py-2.5 text-slate-200 placeholder:text-slate-500 outline-none transition-colors resize-none text-sm"
+            className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] focus:border-indigo-500/60 rounded-xl px-4 py-2.5 text-slate-200 placeholder:text-slate-500 outline-none transition-colors resize-none text-sm"
           />
           {notes.length > 0 && (
             <p className="text-slate-600 text-xs text-right">{notes.length}/500</p>

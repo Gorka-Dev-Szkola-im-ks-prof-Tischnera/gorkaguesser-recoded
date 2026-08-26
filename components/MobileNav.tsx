@@ -2,22 +2,28 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, Trophy, ShoppingBag, Star, User, LogIn } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { ggIcon, ggSvg } from '@/lib/ggAssets'
 
-const AUTH_TABS = [
-  { href: '/home', label: 'Główna', icon: Home },
-  { href: '/leaderboard', label: 'Ranking', icon: Trophy },
-  { href: '/shop', label: 'Sklep', icon: ShoppingBag },
-  { href: '/level-rewards', label: 'Karnet', icon: Star },
-  { href: '/profile', label: 'Profil', icon: User },
+interface Tab {
+  href: string
+  label: string
+  icon: string
+}
+
+const AUTH_TABS: Tab[] = [
+  { href: '/home', label: 'Główna', icon: ggIcon('nature', 'mountain') },
+  { href: '/leaderboard', label: 'Ranking', icon: ggIcon('fun', 'trophy') },
+  { href: '/shop', label: 'Sklep', icon: ggIcon('object', 'shopping-cart') },
+  { href: '/level-rewards', label: 'Karnet', icon: ggIcon('nature', 'star') },
+  { href: '/profile', label: 'Profil', icon: ggIcon('emoji', 'smiley') },
 ]
 
-const GUEST_TABS = [
-  { href: '/home', label: 'Główna', icon: Home },
-  { href: '/leaderboard', label: 'Ranking', icon: Trophy },
-  { href: '/shop', label: 'Sklep', icon: ShoppingBag },
-  { href: '/login', label: 'Zaloguj', icon: LogIn },
+const GUEST_TABS: Tab[] = [
+  { href: '/home', label: 'Główna', icon: ggIcon('nature', 'mountain') },
+  { href: '/leaderboard', label: 'Ranking', icon: ggIcon('fun', 'trophy') },
+  { href: '/shop', label: 'Sklep', icon: ggIcon('object', 'shopping-cart') },
+  { href: '/login', label: 'Zaloguj', icon: ggSvg('log-in') },
 ]
 
 interface MobileNavProps {
@@ -30,43 +36,48 @@ export default function MobileNav({ dailyAvailable, isAuthenticated }: MobileNav
   const tabs = isAuthenticated ? AUTH_TABS : GUEST_TABS
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-slate-950/95 backdrop-blur-sm border-t border-slate-800">
-      <div className="flex">
-        {tabs.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href
-          const showBadge = href === '/level-rewards' && dailyAvailable
-          return (
-            <Link
-              key={href}
-              href={href}
-              className="relative flex-1 flex flex-col items-center justify-center py-2 gap-0.5"
-            >
-              {active && (
-                <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-indigo-500 rounded-full" />
-              )}
-              <span className="relative">
-                <Icon
-                  className={cn(
-                    'h-5 w-5 transition-colors',
-                    active ? 'text-indigo-400' : 'text-slate-500',
-                  )}
-                />
-                {showBadge && (
-                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 border border-slate-950" />
-                )}
-              </span>
+    <nav className="fixed inset-x-0 bottom-0 z-50 flex border-t-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] lg:hidden">
+      {tabs.map(({ href, label, icon }) => {
+        const active = pathname === href
+        const showBadge = href === '/level-rewards' && dailyAvailable
+        return (
+          <Link
+            key={href}
+            href={href}
+            className="relative flex flex-1 flex-col items-center gap-0.5 py-2 no-underline"
+          >
+            {active && (
+              <span className="absolute left-1/2 top-0 h-[3px] w-8 -translate-x-1/2 bg-[var(--gg-pink)]" />
+            )}
+            {showBadge && (
               <span
-                className={cn(
-                  'text-[10px] font-medium transition-colors',
-                  active ? 'text-indigo-400' : 'text-slate-500',
-                )}
-              >
-                {label}
-              </span>
-            </Link>
-          )
-        })}
-      </div>
+                className="absolute right-[26%] top-1 h-2.5 w-2.5 rounded-full border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)]"
+                style={{ animation: 'ggpulse 1.6s infinite' }}
+              />
+            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={icon}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className={cn(
+                'w-6 transition-opacity',
+                icon.endsWith('.svg') && 'invert',
+                active ? 'opacity-100' : 'opacity-60',
+              )}
+            />
+            <span
+              className={cn(
+                'font-mono text-[8px] font-bold uppercase tracking-[1px]',
+                active ? 'text-[var(--gg-pink)]' : 'text-[#9587AE]',
+              )}
+            >
+              {label}
+            </span>
+          </Link>
+        )
+      })}
     </nav>
   )
 }

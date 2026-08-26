@@ -215,7 +215,7 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.92, opacity: 0, y: 20 }}
         transition={{ type: 'spring', duration: 0.4 }}
-        className="bg-slate-900 border border-slate-700/50 rounded-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl"
+        className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Image / icon area */}
@@ -276,7 +276,7 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
                   {item.isDailyFree && <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-md flex items-center gap-1"><Gift className="h-3 w-3" /> Darmowy dziś</span>}
                   {isConsumable(item) && item.owned && <span className="text-xs font-bold text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded-md flex items-center gap-1"><Zap className="h-3 w-3" /> x{item.quantity}</span>}
                 </div>
-                <h2 className="text-xl font-bold text-white">{item.name}</h2>
+                <h2 className="font-display text-xl uppercase tracking-[1px] text-white">{item.name}</h2>
                 <p className="text-slate-400 text-sm mt-2 leading-relaxed">{item.description}</p>
                 {item.isLimitedEdition && item.limitedUntil && !unavailable && (
                   <div className="mt-2 flex items-center gap-2 bg-amber-950/40 border border-amber-500/20 rounded-lg px-3 py-2">
@@ -293,14 +293,14 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
                 </div>
               )}
               {unavailable && (
-                <div className="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-400 text-sm">
+                <div className="flex items-center gap-2 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl px-3 py-2.5 text-slate-400 text-sm">
                   <Clock className="h-4 w-4 shrink-0" /><span>Niedostępne — wróci w przyszłej rotacji</span>
                 </div>
               )}
 
               {/* Requirements */}
               {requirements.length > 0 && (
-                <div className="bg-slate-800/60 border border-slate-700/40 rounded-xl p-3 space-y-2">
+                <div className="bg-slate-800/60 border-2 border-[var(--gg-edge)] rounded-xl p-3 space-y-2">
                   <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Wymagania</p>
                   {requirements.map((req) => (
                     <div key={req.label} className="flex items-center justify-between gap-2">
@@ -367,7 +367,7 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
                 <h2 className="text-lg font-bold text-white">{item.name}</h2>
               </div>
 
-              <div className="bg-slate-800/60 border border-slate-700/40 rounded-xl p-4 space-y-3">
+              <div className="bg-slate-800/60 border-2 border-[var(--gg-edge)] rounded-xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-slate-400">Cena</span>
                   <div className={`flex items-center gap-1.5 font-bold text-lg ${item.currency === 'coins' ? 'text-amber-400' : 'text-cyan-400'}`}>
@@ -669,7 +669,7 @@ export default function ShopPage() {
             placeholder="Min"
             value={filterMinPrice}
             onChange={(e) => setFilterMinPrice(e.target.value)}
-            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+            className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
           />
           <span className="text-slate-600 text-xs shrink-0">—</span>
           <input
@@ -678,7 +678,7 @@ export default function ShopPage() {
             placeholder="Max"
             value={filterMaxPrice}
             onChange={(e) => setFilterMaxPrice(e.target.value)}
-            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+            className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
           />
         </div>
       </FilterSection>
@@ -724,7 +724,7 @@ export default function ShopPage() {
           <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center">
             <ShoppingBag className="h-5 w-5 text-indigo-400" />
           </div>
-          <h1 className="text-2xl font-bold">Sklep</h1>
+          <h1 className="font-display text-2xl uppercase tracking-[1px]">Sklep</h1>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5 bg-slate-800 rounded-xl px-3 py-2">
@@ -740,7 +740,7 @@ export default function ShopPage() {
 
       {/* Timer bar */}
       {!loading && (
-        <div className="flex items-center gap-3 bg-slate-900 border border-slate-800 rounded-xl px-4 py-3">
+        <div className="flex items-center gap-3 bg-slate-900 border-2 border-[var(--gg-edge)] rounded-xl px-4 py-3">
           <Clock className="h-4 w-4 text-indigo-400 shrink-0" />
           <span className="text-sm text-slate-400">Sklep resetuje się za</span>
           <span className="text-sm font-mono font-bold text-indigo-300">{countdown}</span>
@@ -780,7 +780,7 @@ export default function ShopPage() {
                 <p className="text-xs font-semibold text-indigo-300 uppercase tracking-wider mb-1">
                   {featured.isLimitedEdition ? 'Oferta limitowana' : featured.onSale ? 'Polecany — w promocji' : 'Polecany'}
                 </p>
-                <h2 className="text-xl font-bold text-white truncate">{featured.name}</h2>
+                <h2 className="font-display text-xl uppercase tracking-[1px] text-white truncate">{featured.name}</h2>
                 <p className="text-slate-300 text-sm mb-3 line-clamp-1">{featured.description}</p>
                 <div className="flex items-center gap-3 flex-wrap">
                   <div>
@@ -841,7 +841,7 @@ export default function ShopPage() {
                   placeholder="Szukaj przedmiotu..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-8 pr-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+                  className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl pl-8 pr-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
                 />
               </div>
 
@@ -883,7 +883,7 @@ export default function ShopPage() {
                       placeholder="Szukaj..."
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-8 pr-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+                      className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl pl-8 pr-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
                     />
                   </div>
                   <button
@@ -902,7 +902,7 @@ export default function ShopPage() {
                 <AnimatePresence>
                   {mobileFiltersOpen && (
                     <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-                      <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 space-y-4">
+                      <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-xl p-4 space-y-4">
                         {SidebarFilters}
                       </div>
                     </motion.div>

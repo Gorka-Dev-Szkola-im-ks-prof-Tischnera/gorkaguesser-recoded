@@ -17,7 +17,7 @@ function ConfirmEmailContent() {
             <XCircle className="h-8 w-8 text-rose-400" />
           </div>
         </div>
-        <h1 className="text-2xl font-bold text-slate-50">Link wygasł</h1>
+        <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-50">Link wygasł</h1>
         <p className="text-slate-400 text-sm">Link potwierdzający jest nieważny lub wygasł. Spróbuj ponownie zmienić adres e-mail.</p>
         <Link href="/profile" className="inline-block mt-2 text-indigo-400 hover:text-indigo-300 text-sm font-medium transition-colors">
           Wróć do profilu
@@ -33,7 +33,7 @@ function ConfirmEmailContent() {
           <CheckCircle2 className="h-8 w-8 text-emerald-400" />
         </div>
       </div>
-      <h1 className="text-2xl font-bold text-slate-50">E-mail potwierdzony!</h1>
+      <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-50">E-mail potwierdzony!</h1>
       <p className="text-slate-400 text-sm">Twój adres e-mail został pomyślnie zmieniony.</p>
       <Link href="/profile" className="inline-block mt-2 text-indigo-400 hover:text-indigo-300 text-sm font-medium transition-colors">
         Wróć do profilu

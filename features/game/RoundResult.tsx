@@ -21,7 +21,7 @@ export default function RoundResult({ result, currentRound, totalRounds, onNext 
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="absolute bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur-sm border-t border-slate-700 p-4 z-20"
+      className="absolute bottom-0 left-0 right-0 bg-[var(--gg-deep)] border-t-4 border-[var(--gg-edge)] p-4 z-20"
     >
       <div className="max-w-xl mx-auto space-y-3">
         <div className="flex items-center justify-between">

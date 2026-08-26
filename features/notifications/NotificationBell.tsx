@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { Bell } from 'lucide-react'
+import { ggIcon } from '@/lib/ggAssets'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNotifications } from './useNotifications'
 import NotificationPanel from './NotificationPanel'
@@ -53,12 +53,21 @@ export default function NotificationBell({ initialUnreadCount }: Props) {
         onClick={handleToggle}
         animate={shake ? { rotate: [0, -15, 15, -10, 10, -5, 5, 0] } : {}}
         transition={{ duration: 0.5 }}
-        className="relative p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
+        whileHover={{ rotate: -8, scale: 1.1 }}
+        className="relative cursor-pointer border-0 bg-transparent p-0"
         aria-label="Powiadomienia"
       >
-        <Bell className="h-5 w-5" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={ggIcon('hexbtn', 'alert-rb')}
+          alt=""
+          aria-hidden
+          draggable={false}
+          className="block w-9"
+          style={{ filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.4))' }}
+        />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-rose-500 text-white text-xs flex items-center justify-center font-bold leading-none">
+          <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-1 font-mono text-[10px] font-bold leading-none text-white">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}

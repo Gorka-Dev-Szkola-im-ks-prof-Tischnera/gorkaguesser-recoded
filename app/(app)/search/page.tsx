@@ -32,7 +32,7 @@ export default async function SearchPage({ searchParams }: Props) {
         <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center">
           <Search className="h-5 w-5 text-indigo-400" />
         </div>
-        <h1 className="text-2xl font-bold">Szukaj graczy</h1>
+        <h1 className="font-display text-2xl uppercase tracking-[1px]">Szukaj graczy</h1>
       </div>
 
       <SearchBar variant="inline" />
@@ -51,7 +51,7 @@ export default async function SearchPage({ searchParams }: Props) {
               <Link
                 key={u.id}
                 href={`/profile/${u.username}`}
-                className="flex items-center gap-4 bg-slate-900 hover:bg-slate-800 border border-slate-800/60 rounded-xl px-4 py-3 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20"
+                className="flex items-center gap-4 bg-slate-900 hover:bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl px-4 py-3 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20"
               >
                 <div className="w-12 h-12 rounded-full bg-slate-700 overflow-hidden flex items-center justify-center shrink-0">
                   {u.avatarUrl ? (

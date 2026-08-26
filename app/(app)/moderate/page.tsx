@@ -43,13 +43,13 @@ export default function ModeratePage() {
           <Shield className="h-5 w-5 text-indigo-400" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-slate-50">Moderacja</h1>
+          <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-50">Moderacja</h1>
           <p className="text-slate-500 text-xs">Panel moderatora</p>
         </div>
       </div>
 
       <Tabs value={defaultTab} onValueChange={setDefaultTab}>
-        <TabsList className="bg-slate-800 border border-slate-700">
+        <TabsList className="bg-slate-800 border-2 border-[var(--gg-edge)]">
           <TabsTrigger value="submissions" className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white">
             Lokacje
           </TabsTrigger>

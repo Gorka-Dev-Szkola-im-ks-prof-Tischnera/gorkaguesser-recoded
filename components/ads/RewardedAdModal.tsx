@@ -68,7 +68,7 @@ export default function RewardedAdModal({ adSlotId, rewardLabel, onReward, onClo
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.92 }}
         transition={{ duration: 0.18 }}
-        className="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700/60 shadow-2xl overflow-hidden"
+        className="w-full max-w-sm rounded-2xl bg-slate-900 border-2 border-[var(--gg-edge)] shadow-2xl overflow-hidden"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">

@@ -222,7 +222,7 @@ export default function ChangelogPage() {
               <div className="flex items-center gap-4 pb-4 border-b border-slate-800/40">
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-1">
-                    <h2 className="text-2xl font-black text-slate-100">v{entry.version}</h2>
+                    <h2 className="font-display text-2xl uppercase tracking-[1px] text-slate-100">v{entry.version}</h2>
                     <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${entry.status === 'beta' ? 'bg-violet-500/20 border border-violet-500/30 text-violet-300' : 'bg-emerald-500/20 border border-emerald-500/30 text-emerald-300'}`}>
                       {entry.status === 'beta' ? 'OTWARTA BETA' : 'AKTUALIZACJA'}
                     </span>
@@ -237,7 +237,7 @@ export default function ChangelogPage() {
                 {entry.sections.map((section) => {
                   const Icon = section.icon
                   return (
-                    <div key={section.title} className="bg-gradient-to-br from-slate-900/60 to-slate-950 border border-slate-800/40 rounded-xl p-6 hover:border-slate-700/60 transition-colors">
+                    <div key={section.title} className="bg-gradient-to-br from-slate-900/60 to-slate-950 border-2 border-[var(--gg-edge)] rounded-xl p-6 transition-colors">
                       <div className="flex items-center gap-3 mb-4">
                         <div className={`p-2 rounded-lg bg-slate-800/40 ${section.color}`}>
                           <Icon className="h-5 w-5" />
@@ -261,7 +261,7 @@ export default function ChangelogPage() {
 
           {/* CTA */}
           <div className="bg-gradient-to-r from-violet-600/20 to-indigo-600/20 border border-violet-500/20 rounded-xl p-8 text-center mt-12">
-            <h3 className="text-xl font-bold text-slate-100 mb-2">Chcesz nam pomóc?</h3>
+            <h3 className="font-display text-xl uppercase tracking-[1px] text-slate-100 mb-2">Chcesz nam pomóc?</h3>
             <p className="text-slate-400 mb-4">Znalazłeś błąd? Masz sugestię? Skontaktuj się z nami!</p>
             <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-bold transition-colors">
               Napisz do nas
