@@ -4,6 +4,31 @@
 design assets on disk.** It is self-contained; you do not need any prior
 conversation.
 
+> **Status (2026-08-26): mostly done.** All 105 icons and 36 of the 37
+> `lib/ggAssets.ts` entries listed below are committed and `pending` has been
+> removed from them. The user's asset dump (`Downloads/uploads`) didn't
+> contain proper transparent cutouts for anything, so a few gaps remain:
+> - `splotchBlue/Magenta/Gold/Lavender/Mint/Pink` are still `pending` — the
+>   dump only had full-bleed spray-paint JPEGs, not the `cut-` transparent
+>   underlay cutouts the manifest wants.
+> - `sparkleWhite` is still `pending` — only one sparkle asset existed
+>   (the black line-art version, now wired to `sparkleBlack`).
+> - `butterfly.png`, `balloon.png`, `cd.png`, `sparkle-black.png` are opaque
+>   JPEGs with white backgrounds (JPEG has no alpha channel), not die-cut
+>   transparent PNGs like the blobs/pins/vs/crosshair. They'll render as
+>   white-boxed floaters, not stickers, until someone runs them through
+>   background removal.
+> - `frame-*.png` (avatar frames, not yet wired into the manifest) may also
+>   lack real alpha in the center hole — verify in-browser before wiring them
+>   into `UserAvatar.tsx`.
+> - `cursor.png` is a single 8-bit placeholder (opaque white bg); the doc's
+>   cursor CSS section below still applies if/when a full cursor set shows up.
+> - Not mapped at all (no matching source found in the dump): `knot.png`,
+>   `bg-b.jpg`, `bg-c.jpg`, `pano-01s.jpg`…`pano-06s.jpg`, `pano-night.jpg`.
+>   `bg-a.jpg` also has no confident match.
+> See `git log -p -- lib/ggAssets.ts` for the exact mapping from source
+> filenames (in the uploads dump) to the committed `public/gg/assets/` names.
+
 ---
 
 ## What this is
