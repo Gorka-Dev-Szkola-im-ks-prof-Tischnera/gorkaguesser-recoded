@@ -4,8 +4,34 @@ import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { Lock, Eye, EyeOff, ArrowLeft, Loader2, CheckCircle2 } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Loader2 } from 'lucide-react'
+import { GGButton, GGField, GGIcon, GGSkeleton, GGStrengthMeter, GGSticker } from '@/components/gg'
+import { cn } from '@/lib/utils'
+import { AuthCard, AuthHeading, AuthSubmit, AuthText } from '../_components/AuthKit'
+
+function getPasswordStrength(password: string): number {
+  let score = 0
+  if (password.length >= 8) score++
+  if (/\d/.test(password)) score++
+  if (/[^a-zA-Z0-9]/.test(password)) score++
+  if (password.length >= 12) score++
+  return score
+}
+
+/** One line of the dashed requirements block — ticked or crossed, live. */
+function Requirement({ ok, children }: { ok: boolean; children: React.ReactNode }) {
+  return (
+    <span
+      className={cn(
+        'flex items-center gap-2 font-ui text-[12px]',
+        ok ? 'text-[var(--gg-ink)]' : 'text-[var(--gg-meta)]',
+      )}
+    >
+      <GGIcon group="fun" name={ok ? 'checkmark' : 'cross'} size={14} />
+      {children}
+    </span>
+  )
+}
 
 function ResetPasswordForm() {
   const router = useRouter()
@@ -20,13 +46,28 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <div className="text-center space-y-3">
-        <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-50">Nieprawidłowy link</h1>
-        <p className="text-slate-400 text-sm">Link do resetowania hasła jest nieważny lub wygasł.</p>
-        <Link href="/forgot-password" className="inline-block mt-2 text-indigo-400 hover:text-indigo-300 text-sm font-medium transition-colors">
+      <AuthCard label="Link wygasł" tone="pink" blob="blobBroken" tilt="rotate-[0.5deg]">
+        <AuthHeading tone="pink">Nieprawidłowy link</AuthHeading>
+        <AuthText>Link do resetowania hasła jest nieważny lub wygasł.</AuthText>
+        <GGButton
+          as={Link}
+          href="/forgot-password"
+          variant="ghost"
+          size="sm"
+          className="self-center font-mono text-[11px] tracking-[1px]"
+        >
           Wyślij nowy link
-        </Link>
-      </div>
+        </GGButton>
+        <GGButton
+          as={Link}
+          href="/login"
+          variant="ghost"
+          size="sm"
+          className="self-center font-mono text-[11px] tracking-[1px]"
+        >
+          ← Wróć do logowania
+        </GGButton>
+      </AuthCard>
     )
   }
 
@@ -61,88 +102,111 @@ function ResetPasswordForm() {
 
   if (done) {
     return (
-      <div className="text-center space-y-4">
-        <div className="flex justify-center">
-          <div className="w-16 h-16 bg-emerald-500/15 rounded-full flex items-center justify-center">
-            <CheckCircle2 className="h-8 w-8 text-emerald-400" />
-          </div>
-        </div>
-        <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-50">Hasło zmienione!</h1>
-        <p className="text-slate-400 text-sm">Za chwilę zostaniesz przekierowany do strony logowania…</p>
-      </div>
+      <AuthCard label="Gotowe" tone="lime" tilt="rotate-[0.5deg]">
+        <GGSticker art="blobCelebrate" rotate={-6} float={3.6} className="w-24 self-center" />
+        <AuthHeading tone="lime" className="text-center">
+          Hasło zmienione!
+        </AuthHeading>
+        <AuthText className="text-center">
+          Za chwilę zostaniesz przekierowany do strony logowania…
+        </AuthText>
+      </AuthCard>
     )
   }
 
+  const strength = getPasswordStrength(password)
+  const longEnough = password.length >= 6
+  const matches = confirm.length > 0 && password === confirm
+
   return (
-    <>
-      <div className="mb-8">
-        <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-50 mb-1">Nowe hasło</h1>
-        <p className="text-slate-400 text-sm">Wpisz nowe hasło do swojego konta.</p>
-      </div>
+    <AuthCard label="Link działa" tone="cyan" blob="blobCool" tilt="rotate-[0.5deg]">
+      <AuthHeading tone="cyan">Ustaw nowe hasło</AuthHeading>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="space-y-1.5">
-          <label htmlFor="password" className="text-sm font-medium text-slate-300">Nowe hasło</label>
-          <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-            <input
-              id="password"
-              type={showPass ? 'text' : 'password'}
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoFocus
-              className="gg-field h-11 pl-10 pr-11 text-sm"
-            />
-            <button type="button" onClick={() => setShowPass(!showPass)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors" tabIndex={-1}>
-              {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <GGField
+            id="password"
+            label="Nowe hasło"
+            type={showPass ? 'text' : 'password'}
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoFocus
+            placeholder="min. 6 znaków"
+            className="pr-11"
+            trailing={
+              <button
+                type="button"
+                onClick={() => setShowPass(!showPass)}
+                aria-label={showPass ? 'Ukryj hasło' : 'Pokaż hasło'}
+                aria-pressed={showPass}
+                className="cursor-pointer border-0 bg-transparent p-0 leading-none"
+                tabIndex={-1}
+              >
+                <GGIcon
+                  group="object"
+                  name="sunglasses"
+                  size={22}
+                  className={showPass ? 'opacity-100' : 'opacity-60'}
+                />
+              </button>
+            }
+          />
+          {password.length > 0 && <GGStrengthMeter score={strength} />}
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="confirm" className="text-sm font-medium text-slate-300">Powtórz hasło</label>
-          <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-            <input
-              id="confirm"
-              type={showPass ? 'text' : 'password'}
-              required
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              className="gg-field h-11 pl-10 pr-4 text-sm"
-            />
-          </div>
+        <GGField
+          id="confirm"
+          label="Powtórz nowe hasło"
+          type={showPass ? 'text' : 'password'}
+          required
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+          placeholder="jeszcze raz"
+        />
+
+        <div className="flex flex-col gap-1.5 border-[2px] border-dashed border-[var(--gg-sketch)] px-3 py-3">
+          <span className="gg-meta">Wymagania</span>
+          <Requirement ok={longEnough}>min. 6 znaków</Requirement>
+          <Requirement ok={matches}>oba pola z tym samym hasłem</Requirement>
         </div>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="gg-submit h-11 text-sm"
-        >
-          {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Zapisywanie…</> : 'Zapisz nowe hasło'}
-        </button>
+        <AuthSubmit type="submit" tone="cyan" disabled={loading}>
+          {loading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Zapisywanie…
+            </>
+          ) : (
+            'Zapisz nowe hasło'
+          )}
+        </AuthSubmit>
       </form>
-    </>
+
+      <GGButton
+        as={Link}
+        href="/login"
+        variant="ghost"
+        size="sm"
+        className="self-center font-mono text-[11px] tracking-[1px]"
+      >
+        ← Wróć do logowania
+      </GGButton>
+    </AuthCard>
   )
 }
 
 export default function ResetPasswordPage() {
   return (
-    <div className="min-h-screen flex bg-slate-950 items-center justify-center px-4">
-      <motion.div
-        className="w-full max-w-sm"
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-      >
-        <Link href="/login" className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-300 text-sm mb-8 transition-colors">
-          <ArrowLeft className="h-4 w-4" /> Powrót do logowania
-        </Link>
-        <Suspense>
-          <ResetPasswordForm />
-        </Suspense>
-      </motion.div>
-    </div>
+    <Suspense
+      fallback={
+        <AuthCard label="Chwileczkę" tone="cyan" tilt="rotate-[0.5deg]">
+          <GGSkeleton height={26} width="60%" />
+          <GGSkeleton height={48} />
+          <GGSkeleton height={48} />
+        </AuthCard>
+      }
+    >
+      <ResetPasswordForm />
+    </Suspense>
   )
 }

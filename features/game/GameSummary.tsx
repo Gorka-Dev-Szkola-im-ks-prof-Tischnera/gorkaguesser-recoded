@@ -3,12 +3,9 @@
 import { motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
-import { Trophy, RotateCcw } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { scoreColor } from '@/lib/scoreUtils'
 import { MAX_ROUND_SCORE } from '@/lib/constants'
+import { ggIcon } from '@/lib/ggAssets'
+import { GGCurrencyIcon, GGGrain, GGSticker } from '@/components/gg'
 import type { RoundResult } from './useGameStore'
 import RewardMultiplierButton from '@/components/ads/RewardMultiplierButton'
 
@@ -22,6 +19,41 @@ interface Props {
   rounds: RoundResult[]
   sessionId: number | null
   onPlayAgain: () => void
+}
+
+function scoreInk(score: number) {
+  if (score >= 400) return 'var(--gg-lime)'
+  if (score >= 200) return 'var(--gg-yellow)'
+  return 'var(--gg-pink)'
+}
+
+/** One of the three reward tiles under the total. */
+function RewardTile({
+  value,
+  label,
+  ink,
+  tilt,
+  icon,
+}: {
+  value: string
+  label: string
+  ink: string
+  tilt: string
+  icon: React.ReactNode
+}) {
+  return (
+    <div
+      className={`border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-2 py-3.5 text-center shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)] ${tilt}`}
+    >
+      <div className="font-num text-[24px] leading-none tabular-nums" style={{ color: ink }}>
+        {value}
+      </div>
+      <div className="mt-1 flex items-center justify-center gap-1.5">
+        {icon}
+        <span className="font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">{label}</span>
+      </div>
+    </div>
+  )
 }
 
 export default function GameSummary({ totalScore, totalRounds, coinsEarned, gemsEarned, xpEarned, levelsGained, rounds, sessionId, onPlayAgain }: Props) {
@@ -44,119 +76,187 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 px-4 py-8 sm:flex sm:items-center sm:justify-center">
+    <div className="relative min-h-screen overflow-hidden bg-[#140B20]">
+      {/* Grainy gradient wall — the design's summary backdrop */}
+      <GGGrain colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" speed={1} softness={0.85} intensity={0.5} grain={0.6} />
+
+      {/* Rewarded-ad CTA — the design's orange clay button. Scoped here because
+          the ad component itself is shared with the versus screen. */}
+      <style>{`
+        .gg-ad-slot > button {
+          width: 100%;
+          border: 0;
+          border-radius: 18px;
+          background: #FF9E3D;
+          padding: 14px 16px;
+          box-shadow:
+            inset -5px -7px 10px rgb(140 60 0 / 0.35),
+            inset 5px 7px 10px rgb(255 255 255 / 0.55),
+            5px 8px 12px rgb(0 0 0 / 0.35);
+          transition: transform 0.15s;
+        }
+        .gg-ad-slot > button:hover { background: #FFAE55; transform: translateY(-3px); }
+        .gg-ad-slot > button:active { background: #FF9E3D; transform: scale(0.97); }
+        .gg-ad-slot > button * { color: #4A2600; }
+      `}</style>
+
+      {/* Floating die-cut art */}
+      <GGSticker art="blobCelebrate" rotate={8} float={4} className="absolute right-[6%] top-[6%] w-[104px] sm:w-[160px]" />
+      <GGSticker art="star" rotate={-12} float={3.4} delay={0.4} className="absolute left-[5%] top-[15%] w-[54px] sm:w-[76px]" />
+      <GGSticker art="checkerHeart" rotate={6} float={4.6} delay={0.8} className="absolute bottom-[10%] left-[8%] hidden w-[84px] sm:block" />
+
       <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-lg space-y-6"
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="relative mx-auto flex w-full max-w-[560px] flex-col items-center gap-4 px-4 py-10 pb-24"
       >
-        <div className="text-center space-y-1">
-          <p className="text-slate-400">Koniec gry!</p>
-          <motion.h1
-            initial={{ scale: 0.5 }}
+        {/* Koniec gry! */}
+        <span
+          className="-rotate-3 border-[3px] border-[#141118] bg-[var(--gg-yellow)] px-5 py-2 font-hand text-[26px] text-[#141118] shadow-[0_0_0_3px_#F3ECDE,5px_6px_0_rgb(0_0_0_/_0.4)] sm:text-[30px]"
+        >
+          Koniec gry!
+        </span>
+
+        {/* Total */}
+        <div className="text-center">
+          <motion.p
+            initial={{ scale: 0.6 }}
             animate={{ scale: 1 }}
-            transition={{ type: 'spring', stiffness: 200, delay: 0.2 }}
-            className={`font-num text-7xl leading-none ${scoreColor(totalScore / rounds.length)}`}
-            style={{ textShadow: '4px 4px 0 rgb(0 0 0 / 0.4)' }}
+            transition={{ type: 'spring', stiffness: 200, delay: 0.15 }}
+            className="m-0 font-num text-[64px] leading-none tabular-nums text-white sm:text-[88px]"
+            style={{ textShadow: '4px 4px 0 var(--gg-purple)' }}
           >
-            {totalScore}
-          </motion.h1>
-          <p className="gg-meta mt-1">/ {maxScore} punktów ({pct}%)</p>
+            {totalScore.toLocaleString('pl-PL')}
+          </motion.p>
+          <p className="mt-1.5 mb-0 font-mono text-[12px] font-bold uppercase tracking-[1px] text-[#CDB9F2]">
+            / {maxScore.toLocaleString('pl-PL')} punktów ({pct}%)
+          </p>
         </div>
 
+        {/* Level-up banner */}
         {levelsGained > 0 && (
           <motion.div
-            initial={{ opacity: 0, y: -20 }}
+            initial={{ opacity: 0, y: -14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="-rotate-1 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] p-4 text-center shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]"
+            transition={{ delay: 0.35 }}
+            className="flex -rotate-[1.5deg] items-center gap-3 border-[3px] border-[#141118] bg-[var(--gg-lime)] px-4 py-2.5 shadow-[0_0_0_3px_#F3ECDE,4px_5px_0_rgb(0_0_0_/_0.4)]"
           >
-            <p className="font-display text-lg uppercase tracking-[1px] text-[var(--gg-lime-ink)]">🎉 Awansowałeś o {levelsGained} {levelsGained === 1 ? 'poziom' : 'poziomy'}!</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ggIcon('fun', 'rocket')} alt="" aria-hidden draggable={false} width={30} height={30} className="w-[30px] select-none" />
+            <span className="font-ui text-[15px] font-bold text-[#141118] sm:text-base">
+              Awansowałeś o {levelsGained} {levelsGained === 1 ? 'poziom' : 'poziomy'}!
+            </span>
           </motion.div>
         )}
 
-        <div className="grid grid-cols-3 gap-3">
-          <Card className="border-slate-800 bg-slate-900">
-            <CardContent className="p-4 text-center">
-              <p className="font-num text-amber-400 text-3xl leading-none">+{coinsEarned + bonusCoins}</p>
-              <div className="flex items-center justify-center gap-1 text-slate-400 text-sm">
-                <Image src="/icons/Coins_money.png" alt="coins" width={16} height={16} className="w-4 h-4 object-contain" />
-                <span>Monety</span>
-              </div>
-              {bonusCoins > 0 && <p className="text-xs text-amber-600 mt-0.5">+{bonusCoins} bonus ×1.5</p>}
-            </CardContent>
-          </Card>
-          <Card className="border-slate-800 bg-slate-900">
-            <CardContent className="p-4 text-center">
-              <p className="font-num text-cyan-400 text-3xl leading-none">+{gemsEarned + bonusGems}</p>
-              <div className="flex items-center justify-center gap-1 text-slate-400 text-sm">
-                <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain" />
-                <span>Gemy</span>
-              </div>
-              {bonusGems > 0 && <p className="text-xs text-cyan-600 mt-0.5">+{bonusGems} bonus ×1.5</p>}
-            </CardContent>
-          </Card>
-          <Card className="border-slate-800 bg-slate-900">
-            <CardContent className="p-4 text-center">
-              <p className="font-num text-violet-400 text-3xl leading-none">+{xpEarned}</p>
-              <div className="flex items-center justify-center gap-1 text-slate-400 text-sm">
-                <Image src="/icons/Level_Star.png" alt="xp" width={16} height={16} className="w-4 h-4 object-contain" />
-                <span>XP</span>
-              </div>
-            </CardContent>
-          </Card>
+        {/* Reward tiles */}
+        <div className="grid w-full grid-cols-3 gap-3">
+          <RewardTile
+            value={`+${coinsEarned + bonusCoins}`}
+            label="Monety"
+            ink="var(--gg-yellow)"
+            tilt="-rotate-1"
+            icon={<GGCurrencyIcon kind="coins" size={14} />}
+          />
+          <RewardTile
+            value={`+${gemsEarned + bonusGems}`}
+            label="Gemy"
+            ink="var(--gg-cyan)"
+            tilt="rotate-[0.8deg]"
+            icon={<GGCurrencyIcon kind="gems" size={13} />}
+          />
+          <RewardTile
+            value={`+${xpEarned}`}
+            label="XP"
+            ink="#B18FE0"
+            tilt="-rotate-[0.7deg]"
+            icon={<GGCurrencyIcon kind="xp" size={13} />}
+          />
         </div>
+
+        {(bonusCoins > 0 || bonusGems > 0) && (
+          <span className="gg-tape bg-[var(--gg-lime)] text-[#141118]">Bonus ×1,5 doliczony</span>
+        )}
 
         {/* Reward multiplier offer */}
         {sessionId !== null && bonusCoins === 0 && bonusGems === 0 && (
-          <RewardMultiplierButton
-            baseCoins={coinsEarned}
-            baseGems={gemsEarned}
-            gameId={String(sessionId)}
-            gameType="solo"
-            multiplierUsedToday={multiplierUsedToday}
-            onMultiplied={(bc, bg) => { setBonusCoins(bc); setBonusGems(bg) }}
-          />
+          <div className="gg-ad-slot w-full">
+            <RewardMultiplierButton
+              baseCoins={coinsEarned}
+              baseGems={gemsEarned}
+              gameId={String(sessionId)}
+              gameType="solo"
+              multiplierUsedToday={multiplierUsedToday}
+              onMultiplied={(bc, bg) => { setBonusCoins(bc); setBonusGems(bg) }}
+            />
+          </div>
         )}
 
         {/* Round breakdown */}
-        <Card className="border-slate-800 bg-slate-900">
-          <CardContent className="p-4 space-y-2">
-            <p className="mb-3 font-display text-sm uppercase tracking-[1px] text-slate-100">Szczegóły rund</p>
-            {rounds.map((r) => (
-              <div key={r.roundNumber} className="flex items-center justify-between text-sm">
-                <span className="text-slate-400">Runda {r.roundNumber}</span>
-                <span className="text-slate-300 truncate mx-2 flex-1">{r.correctName}</span>
+        <div className="w-full -rotate-[0.4deg] overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_2px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]">
+          <div className="border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-4 py-2.5">
+            <span className="font-num text-[13px] tracking-[2px] text-white">SZCZEGÓŁY RUND</span>
+          </div>
+
+          {rounds.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 p-6">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ggIcon('emoji', 'ghost')} alt="" aria-hidden draggable={false} width={44} height={44} className="w-11 select-none opacity-70" />
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">Brak danych rund</span>
+            </div>
+          ) : (
+            rounds.map((r) => (
+              <div
+                key={r.roundNumber}
+                className="flex items-center gap-3 border-b-2 border-dashed border-[var(--gg-rule)] px-4 py-2.5 last:border-b-0"
+              >
+                <span className="flex-none font-mono text-[11px] font-bold text-[var(--gg-meta)]">{r.roundNumber}</span>
+                <span className="min-w-0 flex-1 truncate font-ui text-[13px] text-[var(--gg-ink)]">{r.correctName}</span>
                 {r.wrongFloor ? (
-                  <span className="text-rose-400 font-medium">Złe piętro</span>
+                  <span className="flex-none font-num text-[13px] text-[var(--gg-pink)]">Złe piętro</span>
                 ) : (
-                  <span className={`font-num text-base ${scoreColor(r.score)}`}>{r.score}</span>
+                  <span className="flex-none font-num text-[15px] tabular-nums" style={{ color: scoreInk(r.score) }}>
+                    {r.score}
+                  </span>
                 )}
               </div>
-            ))}
-          </CardContent>
-        </Card>
+            ))
+          )}
+        </div>
 
-        <div className="flex flex-col gap-3">
-          <Button onClick={onPlayAgain} className="w-full bg-indigo-600 hover:bg-indigo-500 gap-2">
-            <RotateCcw className="h-4 w-4" />
+        {/* Actions */}
+        <div className="mt-1 flex w-full flex-col gap-3">
+          <button
+            type="button"
+            onClick={onPlayAgain}
+            className="flex w-full -rotate-[0.6deg] cursor-pointer items-center justify-center gap-2.5 rounded-[4px] border-[3px] border-[#141118] bg-[var(--gg-pink)] px-4 py-3.5 font-display text-[19px] uppercase tracking-[1.5px] text-white shadow-[0_0_0_3px_#F3ECDE,5px_7px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-[3px] active:translate-x-0.5 active:translate-y-[3px]"
+            style={{ textShadow: '2px 2px 0 var(--gg-pink-deep)' }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ggIcon('ui', 'refresh')} alt="" aria-hidden draggable={false} width={20} height={20} className="w-5 select-none" />
             Zagraj ponownie
-          </Button>
+          </button>
+
           <div className="grid grid-cols-2 gap-3">
-            <Link href="/leaderboard">
-              <Button variant="outline" className="w-full border-slate-700 gap-2">
-                <Trophy className="h-4 w-4 text-yellow-400" />
-                Ranking
-              </Button>
+            <Link
+              href="/leaderboard"
+              className="gg-chrome flex items-center justify-center gap-2 px-4 py-3 font-display text-[14px] uppercase tracking-[2px] no-underline"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ggIcon('fun', 'trophy')} alt="" aria-hidden draggable={false} width={16} height={16} className="w-4 select-none" />
+              Ranking
             </Link>
-            <Button variant="outline" onClick={handleShare} className="border-slate-700">
-              📋 Skopiuj wynik
-            </Button>
+            <button
+              type="button"
+              onClick={handleShare}
+              className="cursor-pointer border-[3px] border-dashed border-[#9587AE] bg-transparent px-4 py-3 font-mono text-[12px] font-bold uppercase tracking-[1px] text-[#F5EDFF] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+            >
+              Skopiuj wynik
+            </button>
           </div>
-          <Link href="/home">
-            <Button variant="ghost" className="w-full text-slate-400">
-              Strona główna
-            </Button>
+
+          <Link href="/home" className="self-center font-mono text-[11px] text-[#C9A6FF] no-underline hover:text-[var(--gg-pink)]">
+            ← strona główna
           </Link>
         </div>
       </motion.div>

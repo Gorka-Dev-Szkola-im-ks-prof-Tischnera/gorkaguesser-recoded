@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ShieldCheck, X } from 'lucide-react'
+import { ggIcon } from '@/lib/ggAssets'
+import { GGCheckbox, GGSticker } from '@/components/gg'
 
 interface Props {
   onAccepted: () => void
@@ -30,54 +31,76 @@ export default function UploadConsentModal({ onAccepted, onCancel }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm">
-      <div className="relative w-full max-w-sm bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 space-y-5 shadow-2xl">
-
-        <button
-          onClick={onCancel}
-          className="absolute top-4 right-4 text-slate-500 hover:text-slate-300 transition-colors"
-        >
-          <X className="h-4 w-4" />
-        </button>
-
-        <div>
-          <h2 className="text-lg font-bold text-slate-50">Zanim prześlesz zdjęcie</h2>
-          <p className="text-slate-400 text-sm mt-1">Przesyłając zdjęcia akceptujesz poniższe zasady:</p>
+    <div className="fixed inset-0 z-[250] flex items-center justify-center bg-[rgb(11_7_19_/_0.78)] px-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Zanim prześlesz zdjęcie"
+        className="relative w-full max-w-sm -rotate-[0.5deg] overflow-hidden rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_rgb(0_0_0_/_0.55)]"
+      >
+        <div className="gg-panel-head">
+          <span className="font-display text-lg uppercase tracking-[1px] text-white" style={{ textShadow: '2px 2px 0 var(--gg-pink)' }}>
+            Zanim prześlesz
+          </span>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Zamknij"
+            className="cursor-pointer border-0 bg-transparent font-mono text-lg font-bold text-white transition-colors hover:text-[var(--gg-pink)]"
+          >
+            ×
+          </button>
         </div>
 
-        <ul className="space-y-2.5">
-          {RULES.map((rule) => (
-            <li key={rule} className="flex items-start gap-2.5">
-              <ShieldCheck className="h-4 w-4 text-indigo-400 mt-0.5 shrink-0" />
-              <span className="text-sm text-slate-300">{rule}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-col gap-4 p-5">
+          <div className="flex items-start gap-3">
+            <GGSticker art="blobNervous" rotate={-6} float={4} className="w-[62px] flex-none" />
+            <p className="m-0 font-ui text-[13px] leading-relaxed text-[var(--gg-muted)]">
+              Przesyłając zdjęcia akceptujesz poniższe zasady:
+            </p>
+          </div>
 
-        <label className="flex items-start gap-2.5 cursor-pointer">
-          <input
-            type="checkbox"
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+            {RULES.map((rule) => (
+              <li key={rule} className="flex items-start gap-2.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={ggIcon('ui', 'shield')}
+                  alt=""
+                  aria-hidden
+                  draggable={false}
+                  className="mt-px w-5 flex-none select-none"
+                />
+                <span className="font-ui text-[13px] leading-relaxed text-[var(--gg-ink)]">{rule}</span>
+              </li>
+            ))}
+          </ul>
+
+          <GGCheckbox
             checked={checked}
-            onChange={(e) => setChecked(e.target.checked)}
-            className="mt-0.5 w-4 h-4 rounded border-slate-600 bg-slate-800 accent-indigo-500 shrink-0 cursor-pointer"
+            onChange={setChecked}
+            label="Rozumiem i akceptuję zasady"
+            className="border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] p-3"
           />
-          <span className="text-sm text-slate-300 select-none">Rozumiem i akceptuję zasady</span>
-        </label>
 
-        <div className="flex gap-2">
-          <button
-            onClick={onCancel}
-            className="flex-1 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition-colors"
-          >
-            Anuluj
-          </button>
-          <button
-            onClick={handleConfirm}
-            disabled={!checked}
-            className="flex-1 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors"
-          >
-            Potwierdź
-          </button>
+          <div className="flex gap-2.5">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="gg-lift flex-1 cursor-pointer rounded-[3px] border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-4 py-2.5 font-ui text-[13px] font-bold uppercase tracking-[0.5px] text-[var(--gg-ink)] shadow-[3px_3px_0_var(--gg-shadow)]"
+            >
+              Anuluj
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirm}
+              disabled={!checked}
+              className="flex-1 -rotate-1 cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-4 py-2.5 font-display text-sm uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+              style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
+            >
+              Potwierdź
+            </button>
+          </div>
         </div>
       </div>
     </div>

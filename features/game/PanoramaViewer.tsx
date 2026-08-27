@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useMemo, useState } from 'react'
+import { ggArt } from '@/lib/ggAssets'
 import type { ModifierKey } from '@/lib/gameSettings'
 
 interface Props {
@@ -113,7 +114,10 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
   const wrapperFilter = [pixelateUri, cssFilterBasic].filter(Boolean).join(' ') || undefined
 
   return (
-    <div className={`relative w-full h-full bg-slate-900 overflow-hidden ${className}`} style={{ minHeight: '300px' }}>
+    <div className={`relative h-full w-full overflow-hidden bg-[#1B1524] ${className}`} style={{ minHeight: '300px' }}>
+      {/* Dot wall — visible in the gaps while the sphere paints in */}
+      <span aria-hidden className="gg-dots pointer-events-none absolute inset-0" />
+
       {/* Viewer wrapper — filter applied here so it covers the GPU-composited WebGL child */}
       <div
         className="absolute inset-0"
@@ -137,23 +141,52 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
         />
       )}
 
-      {/* Loading spinner */}
+      {/* Vignette — the design frames every panorama with an inset ink glow */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{ boxShadow: 'inset 0 0 140px rgb(0 0 0 / 0.7)', zIndex: 6 }}
+      />
+
+      {/* Loading */}
       {isLoading && !hasError && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-900">
-          <div className="w-8 h-8 border-2 border-slate-600 border-t-indigo-400 rounded-full animate-spin" />
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-[#1B1524]">
+          <span aria-hidden className="gg-dots pointer-events-none absolute inset-0" />
+          <div
+            className="relative h-10 w-10 border-[3px] border-[var(--gg-rule)] border-t-[var(--gg-pink)]"
+            style={{ animation: 'ggspin 0.8s linear infinite' }}
+          />
+          <span className="gg-meta relative">Ładowanie panoramy</span>
         </div>
       )}
 
       {/* Error overlay */}
       {hasError && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-900">
-          <p className="text-slate-400 text-sm font-medium text-center px-4">Nie udało się załadować panoramy</p>
-          <button
-            onClick={() => { setHasError(false); setRetryCount((c) => c + 1) }}
-            className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-sm transition-colors"
-          >
-            Spróbuj ponownie
-          </button>
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#1B1524] p-5">
+          <span aria-hidden className="gg-dots pointer-events-none absolute inset-0" />
+          <div className="gg-surface relative flex max-w-xs -rotate-1 flex-col items-center gap-3 p-5 text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={ggArt('blobSad')}
+              alt=""
+              aria-hidden
+              draggable={false}
+              width={76}
+              height={76}
+              className="w-[76px] select-none object-contain"
+              style={{ filter: 'drop-shadow(3px 4px 0 rgb(0 0 0 / 0.35))' }}
+            />
+            <p className="m-0 font-ui text-sm font-bold text-[var(--gg-ink)]">
+              Nie udało się załadować panoramy
+            </p>
+            <button
+              type="button"
+              onClick={() => { setHasError(false); setRetryCount((c) => c + 1) }}
+              className="gg-submit px-5 py-2.5 text-sm"
+            >
+              Spróbuj ponownie
+            </button>
+          </div>
         </div>
       )}
     </div>

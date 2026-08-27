@@ -2,11 +2,20 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Trophy, ChevronLeft, ChevronRight, Calendar } from 'lucide-react'
 import { UserAvatar } from '@/components/UserAvatar'
 import TitleBadge from '@/components/TitleBadge'
 import { getProfileTheme } from '@/lib/profileThemes'
 import { getFontFamily } from '@/lib/shopFonts'
+import { ggIcon } from '@/lib/ggAssets'
+import {
+  GGHeading,
+  GGMeta,
+  GGNum,
+  GGSkeleton,
+  GGSticker,
+  GGSurface,
+  ggTabClass,
+} from '@/components/gg'
 
 type SortField = 'level' | 'totalScore' | 'coins' | 'gamesPlayed'
 
@@ -50,16 +59,39 @@ interface LeaderboardData {
 }
 
 const SORT_CONFIG: { key: SortField; label: string; getValue: (e: Entry) => string }[] = [
-  { key: 'level', label: 'Poziom', getValue: (e) => `Poziom ${e.level}` },
-  { key: 'totalScore', label: 'Wynik', getValue: (e) => e.totalScore.toLocaleString() },
-  { key: 'coins', label: 'Monety', getValue: (e) => e.coins.toLocaleString() },
-  { key: 'gamesPlayed', label: 'Gry', getValue: (e) => `${e.gamesPlayed} gier` },
+  { key: 'level', label: 'Poziom', getValue: (e) => `LVL ${e.level}` },
+  { key: 'totalScore', label: 'Wynik', getValue: (e) => e.totalScore.toLocaleString('pl-PL') },
+  { key: 'coins', label: 'Monety', getValue: (e) => e.coins.toLocaleString('pl-PL') },
+  { key: 'gamesPlayed', label: 'Gry', getValue: (e) => `${e.gamesPlayed} GIER` },
 ]
 
+/* The three plinths, straight from the design: silver, gold, bronze blocks
+   with a moulded inset and the place number cut into the front. */
 const PODIUM = [
-  { ring: 'ring-amber-400', bg: 'from-amber-500/15 to-slate-900', border: 'border-amber-500/30', text: 'text-amber-400', medal: '🥇', pt: 'sm:pt-14' },
-  { ring: 'ring-slate-400',  bg: 'from-slate-500/10 to-slate-900', border: 'border-slate-700/40',  text: 'text-slate-400',  medal: '🥈', pt: 'sm:pt-7' },
-  { ring: 'ring-amber-700', bg: 'from-amber-800/15 to-slate-900', border: 'border-amber-700/30', text: 'text-amber-700', medal: '🥉', pt: 'sm:pt-0' },
+  {
+    height: 'h-[120px]',
+    bg: '#FFD02E',
+    numClass: 'text-[42px]',
+    shadow:
+      'inset -6px -8px 12px rgb(150 100 0 / 0.45), inset 6px 8px 12px rgb(255 255 255 / 0.65), 0 0 22px rgb(255 208 46 / 0.55), 0 0 0 3px var(--gg-halo)',
+    valueClass: 'text-[var(--gg-yellow)]',
+  },
+  {
+    height: 'h-[86px]',
+    bg: '#D9DEE8',
+    numClass: 'text-[32px]',
+    shadow:
+      'inset -6px -8px 12px rgb(70 80 105 / 0.4), inset 6px 8px 12px rgb(255 255 255 / 0.7), 0 0 0 3px var(--gg-halo)',
+    valueClass: 'text-[var(--gg-muted)]',
+  },
+  {
+    height: 'h-[64px]',
+    bg: '#D69A5B',
+    numClass: 'text-[28px]',
+    shadow:
+      'inset -6px -8px 12px rgb(90 50 10 / 0.4), inset 6px 8px 12px rgb(255 255 255 / 0.55), 0 0 0 3px var(--gg-halo)',
+    valueClass: 'text-[var(--gg-muted)]',
+  },
 ]
 
 function formatDate(iso: string) {
@@ -109,41 +141,36 @@ export default function LeaderboardPage() {
   const pastSeasons = seasons.filter((s) => s.endedAt !== null)
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 space-y-6">
+    <div className="mx-auto max-w-3xl px-4 pb-28 pt-9">
 
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 -rotate-2 items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] shadow-[2px_2px_0_var(--gg-shadow)]">
-          <Trophy className="h-5 w-5 text-[#141118]" />
-        </div>
+      {/* ── HEADER ─────────────────────────────────────────────────────── */}
+      <div className="mb-5 flex flex-wrap items-end gap-4">
         <div>
-          <h1 className="font-display text-3xl uppercase tracking-[1px]" style={{ textShadow: '3px 3px 0 var(--gg-numshadow)' }}>Tablica wyników</h1>
-          <p className="gg-meta mt-1">{data ? `${data.total} ${isHistorical ? 'wpisów' : 'graczy'}` : 'Ładowanie…'}</p>
+          <GGHeading level={1} className="m-0" style={{ textShadow: '3px 3px 0 var(--gg-yellow)' }}>
+            Ranking
+          </GGHeading>
+          <GGMeta className="mt-1.5">{data ? `${data.total} ${isHistorical ? 'wpisów' : 'graczy'}` : 'ŁADOWANIE…'}</GGMeta>
         </div>
+        <span className="flex-1" />
+        <GGSticker art="star" rotate={12} float={3.6} className="hidden w-12 sm:block" />
       </div>
 
-      {/* Season selector — only visible when ≥1 past season exists */}
+      {/* ── SEASON SELECTOR — only when ≥1 past season exists ──────────── */}
       {pastSeasons.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="mb-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button
+            type="button"
             onClick={() => { setSelectedSeasonId('current'); setPage(1) }}
-            className={`flex-shrink-0 border-2 border-[var(--gg-edge)] px-4 py-1.5 font-ui text-sm font-bold uppercase tracking-[0.5px] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform hover:-translate-y-0.5 ${
-              selectedSeasonId === 'current'
-                ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20'
-                : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
-            }`}
+            className={`${ggTabClass(selectedSeasonId === 'current', 'lime', 'sm')} flex-shrink-0`}
           >
             Aktualny sezon
           </button>
           {pastSeasons.map((s) => (
             <button
               key={s.id}
+              type="button"
               onClick={() => { setSelectedSeasonId(s.id); setPage(1) }}
-              className={`flex-shrink-0 border-2 border-[var(--gg-edge)] px-4 py-1.5 font-ui text-sm font-bold uppercase tracking-[0.5px] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform hover:-translate-y-0.5 ${
-                selectedSeasonId === s.id
-                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20'
-                  : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
-              }`}
+              className={`${ggTabClass(selectedSeasonId === s.id, 'lime', 'sm')} flex-shrink-0`}
             >
               Sezon {s.number}
             </button>
@@ -151,28 +178,26 @@ export default function LeaderboardPage() {
         </div>
       )}
 
-      {/* Date range banner for historical season */}
+      {/* ── DATE RANGE for a historical season ─────────────────────────── */}
       {isHistorical && data?.season && (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/60 border-2 border-[var(--gg-edge)] text-xs text-slate-400">
-          <Calendar className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-          <span>
-            Sezon {data.season.number} · {formatDate(data.season.startedAt)} – {formatDate(data.season.endedAt)}
-          </span>
+        <div className="mb-4 flex -rotate-[0.4deg] items-center gap-2.5 border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-card)] px-3.5 py-2.5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ggIcon('fun', 'hourglass')} alt="" aria-hidden draggable={false} className="w-[18px] flex-none" />
+          <GGMeta className="inline">
+            SEZON {data.season.number} · {formatDate(data.season.startedAt)} – {formatDate(data.season.endedAt)}
+          </GGMeta>
         </div>
       )}
 
-      {/* Sort pills — hidden for historical view */}
+      {/* ── SORT PILLS — hidden for historical view ─────────────────────── */}
       {!isHistorical && (
-        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="mb-7 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {SORT_CONFIG.map((s) => (
             <button
               key={s.key}
+              type="button"
               onClick={() => { setSort(s.key); setPage(1) }}
-              className={`flex-shrink-0 border-2 border-[var(--gg-edge)] px-4 py-1.5 font-ui text-sm font-bold uppercase tracking-[0.5px] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform hover:-translate-y-0.5 ${
-                sort === s.key
-                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20'
-                  : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
-              }`}
+              className={`${ggTabClass(sort === s.key, 'yellow', 'sm')} flex-shrink-0`}
             >
               {s.label}
             </button>
@@ -180,142 +205,221 @@ export default function LeaderboardPage() {
         </div>
       )}
 
-      {/* Skeleton */}
+      {/* ── SKELETON ───────────────────────────────────────────────────── */}
       {!data && (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2.5">
           {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="h-14 animate-pulse rounded-[4px] border-2 border-[var(--gg-edge)] bg-[var(--gg-card)]" />
+            <GGSkeleton key={i} height={56} />
           ))}
         </div>
       )}
 
       {data && (
         <>
-          {/* Podium (page 1) — visible on all screens */}
+          {/* ── PODIUM (page 1) ──────────────────────────────────────────── */}
           {showPodium && (
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 sm:items-end">
+            <div className="mb-8 grid grid-cols-3 items-end gap-2 sm:gap-4">
               {([top3[1], top3[0], top3[2]] as Entry[]).map((user, podiumIdx) => {
                 if (!user) return <div key={podiumIdx} />
                 const origIdx = [1, 0, 2][podiumIdx]
                 const c = PODIUM[origIdx]
+                const theme = user.themeName ? getProfileTheme(user.themeName) : null
                 return (
-                  <div
-                    key={user.id}
-                    className={`relative bg-gradient-to-b ${c.bg} border ${c.border} rounded-[4px] p-2 sm:p-4 flex flex-col items-center gap-1 sm:gap-2 overflow-hidden shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)] ${c.pt}`}
-                  >
-                    {user.themeName && (() => {
-                      const theme = getProfileTheme(user.themeName)
-                      return (
-                        <div
-                          className="absolute inset-0 pointer-events-none"
-                          style={{ ...theme.backgroundStyle, opacity: 0.4, zIndex: 0 }}
-                        />
-                      )
-                    })()}
-                    <span className="relative text-2xl sm:text-4xl">{c.medal}</span>
-                    <div className={`relative rounded-full overflow-visible ${user.frameEffect ? '' : `ring-2 ${c.ring} ring-offset-2 ring-offset-slate-950`}`}>
-                      <Avatar user={user} size={40} />
-                    </div>
-                    <Link href={`/profile/${user.username}`} className="relative font-bold text-xs sm:text-sm truncate max-w-full px-1 transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.displayName || user.username}</Link>
-                    {user.titleName && (
-                      <div className="relative">
-                        <TitleBadge name={user.titleName} icon={user.titleIcon} effect={user.titleEffect} size="sm" />
-                      </div>
+                  <div key={user.id} className="flex flex-col items-center gap-2">
+                    {origIdx === 0 && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={ggIcon('fun', 'trophy')}
+                        alt=""
+                        aria-hidden
+                        draggable={false}
+                        className="w-9 sm:w-11"
+                        style={{ animation: 'ggfloat 3s ease-in-out infinite', filter: 'drop-shadow(3px 4px 0 var(--gg-shadow))' }}
+                      />
                     )}
+
+                    <div className="relative">
+                      <Avatar user={user} size={origIdx === 0 ? 60 : 50} />
+                      {origIdx === 0 && (
+                        <GGSticker art="butterfly" rotate={14} className="absolute -right-4 -top-3 w-9" />
+                      )}
+                    </div>
+
+                    <Link
+                      href={`/profile/${user.username}`}
+                      className="max-w-full truncate px-1 text-center font-ui text-xs font-bold text-[var(--gg-ink)] no-underline transition-opacity hover:opacity-80 sm:text-sm"
+                      style={usernameStyle(user)}
+                    >
+                      {user.displayName || user.username}
+                    </Link>
+
+                    {user.titleName && (
+                      <TitleBadge name={user.titleName} icon={user.titleIcon} effect={user.titleEffect} size="sm" />
+                    )}
+
                     {(user.isAdmin || user.isModerator) && (
-                      <div className="relative flex gap-1 flex-wrap justify-center">
-                        {user.isAdmin && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none tracking-[1px] text-white">ADMIN</span>}
+                      <div className="flex flex-wrap justify-center gap-1">
+                        {user.isAdmin && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none tracking-[1px] text-white">ADMIN</span>}
                         {user.isModerator && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none tracking-[1px] text-[#141118]">MOD</span>}
                       </div>
                     )}
-                    <p className={`relative text-xs font-semibold ${c.text}`}>{sortConf.getValue(user)}</p>
+
+                    <GGNum className={`text-[15px] sm:text-[17px] ${c.valueClass}`}>{sortConf.getValue(user)}</GGNum>
+
+                    {/* The plinth */}
+                    <div
+                      className={`relative flex w-full items-center justify-center overflow-hidden rounded-t-[14px] border-[3px] border-[var(--gg-edge)] ${c.height}`}
+                      style={{ background: c.bg, boxShadow: c.shadow }}
+                    >
+                      {theme && (
+                        <span
+                          aria-hidden
+                          className="pointer-events-none absolute inset-0 opacity-30"
+                          style={theme.backgroundStyle}
+                        />
+                      )}
+                      <GGNum className={`relative text-[#141118] ${c.numClass}`}>{user.rank}</GGNum>
+                    </div>
                   </div>
                 )
               })}
             </div>
           )}
 
-          {/* Rankings list */}
+          {/* ── RANKING ROWS ─────────────────────────────────────────────── */}
           {listUsers.length > 0 && (
-            <div className="gg-surface overflow-hidden">
+            <div className="flex flex-col gap-2.5">
               {listUsers.map((user, i) => {
                 const isMe = data.callerEntry?.id === user.id
+                const theme = user.themeName ? getProfileTheme(user.themeName) : null
                 return (
-                  <div
+                  <GGSurface
                     key={user.id}
-                    className={`relative grid items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b-2 border-dashed border-[var(--gg-rule)] last:border-0 transition-colors ${
+                    className={`flex items-center gap-3 overflow-hidden px-3 py-2.5 sm:px-4 ${
                       isMe
-                        ? 'bg-indigo-500/10 border-l-2 border-l-indigo-500'
-                        : i % 2 === 1 ? 'bg-slate-800/20' : ''
-                    }`}
-                    style={{ gridTemplateColumns: '32px 32px 1fr auto' }}
+                        ? 'border-[var(--gg-pink)] shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]'
+                        : 'shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]'
+                    } ${i % 2 ? 'rotate-[0.3deg]' : '-rotate-[0.3deg]'}`}
+                    style={
+                      isMe
+                        ? { background: 'linear-gradient(90deg, rgb(123 47 242 / 0.25), rgb(255 61 154 / 0.18)), var(--gg-card)' }
+                        : undefined
+                    }
                   >
-                    {/* Theme row background — full pattern fades from right (visible) to transparent left */}
-                    {user.themeName && (() => {
-                      const theme = getProfileTheme(user.themeName)
-                      return (
-                        <div
-                          className="absolute inset-0 pointer-events-none"
-                          style={{
-                            ...theme.backgroundStyle,
-                            WebkitMaskImage: 'linear-gradient(to left, #fff 0%, transparent 65%)',
-                            maskImage: 'linear-gradient(to left, #fff 0%, transparent 65%)',
-                            opacity: 0.85,
-                            zIndex: 0,
-                          }}
-                        />
-                      )
-                    })()}
-                    <span className={`relative text-center font-num text-base ${user.rank <= 3 ? 'text-[var(--gg-yellow)]' : 'text-slate-500'}`}>
-                      #{user.rank}
+                    {/* Theme row wash — full pattern fades from right to left */}
+                    {theme && (
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          ...theme.backgroundStyle,
+                          WebkitMaskImage: 'linear-gradient(to left, #fff 0%, transparent 65%)',
+                          maskImage: 'linear-gradient(to left, #fff 0%, transparent 65%)',
+                          opacity: 0.85,
+                        }}
+                      />
+                    )}
+
+                    <GGNum className={`relative w-9 flex-none text-center text-base ${user.rank <= 3 ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-meta)]'}`}>
+                      {user.rank}
+                    </GGNum>
+
+                    <span className="relative flex-none"><Avatar user={user} size={34} /></span>
+
+                    <span className="relative flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                      <Link
+                        href={`/profile/${user.username}`}
+                        className="truncate font-ui text-sm font-bold text-[var(--gg-ink)] no-underline transition-opacity hover:opacity-80 sm:text-[15px]"
+                        style={usernameStyle(user)}
+                      >
+                        {user.displayName || user.username}
+                      </Link>
+                      {isMe && <span className="font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-pink)]">(TY)</span>}
+                      {user.titleName && <TitleBadge name={user.titleName} icon={user.titleIcon} effect={user.titleEffect} size="sm" />}
+                      {user.isAdmin && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none tracking-[1px] text-white">ADMIN</span>}
+                      {user.isModerator && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none tracking-[1px] text-[#141118]">MOD</span>}
                     </span>
-                    <div className="relative"><Avatar user={user} size={32} /></div>
-                    <div className="relative min-w-0">
-                      <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
-                        <Link href={`/profile/${user.username}`} className="font-semibold truncate text-sm transition-colors hover:opacity-80" style={usernameStyle(user)}>{user.displayName || user.username}</Link>
-                        {user.titleName && <TitleBadge name={user.titleName} icon={user.titleIcon} effect={user.titleEffect} size="sm" />}
-                        {user.isAdmin && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none tracking-[1px] text-white">ADMIN</span>}
-                        {user.isModerator && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none tracking-[1px] text-[#141118]">MOD</span>}
-                      </div>
-                      <p className="text-xs text-slate-500">Lv. {user.level}</p>
-                    </div>
-                    <span className="relative whitespace-nowrap text-right font-num text-base text-slate-200">
+
+                    <GGMeta className="relative flex-none">
+                      LVL {user.level}
+                      <span className="hidden sm:inline"> · {user.gamesPlayed} GIER</span>
+                    </GGMeta>
+
+                    <GGNum className="relative min-w-[76px] flex-none text-right text-[17px] text-[#B18FE0]">
                       {sortConf.getValue(user)}
-                    </span>
-                  </div>
+                    </GGNum>
+                  </GGSurface>
                 )
               })}
             </div>
           )}
 
-          {/* My rank if not in view — hidden for historical */}
-          {!isHistorical && data.callerRank && !data.users.find((u) => u.id === data.callerEntry?.id) && data.callerEntry && (
-            <div className="flex items-center gap-3 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-purple)] px-4 py-3 shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]">
-              <span className="w-10 font-num text-base text-white">#{data.callerRank}</span>
-              <Avatar user={data.callerEntry} size={32} />
-              <span className="text-slate-300 text-sm flex-1 truncate">{data.callerEntry.displayName || data.callerEntry.username}</span>
-              <span className="text-sm font-bold text-slate-200 whitespace-nowrap">{sortConf.getValue(data.callerEntry)}</span>
+          {/* ── PAGINATION ───────────────────────────────────────────────── */}
+          {data.pages > 1 && (
+            <div className="mt-6 flex items-center justify-center gap-3.5">
+              <button
+                type="button"
+                onClick={() => setPage(page - 1)}
+                disabled={page <= 1}
+                aria-label="Poprzednia strona"
+                className="cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={ggIcon('ui', 'arrow-left')}
+                  alt=""
+                  aria-hidden
+                  draggable={false}
+                  className="w-[38px]"
+                  style={{ filter: 'var(--gg-inkart) drop-shadow(2px 3px 0 var(--gg-shadow))' }}
+                />
+              </button>
+              <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-3.5 py-1.5 font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]">
+                STRONA {page} / {data.pages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage(page + 1)}
+                disabled={page >= data.pages}
+                aria-label="Następna strona"
+                className="cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-0.5 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={ggIcon('ui', 'arrow-right')}
+                  alt=""
+                  aria-hidden
+                  draggable={false}
+                  className="w-[38px]"
+                  style={{ filter: 'var(--gg-inkart) drop-shadow(2px 3px 0 var(--gg-shadow))' }}
+                />
+              </button>
             </div>
           )}
 
-          {/* Pagination */}
-          {data.pages > 1 && (
-            <div className="flex items-center justify-center gap-4">
-              <button
-                onClick={() => setPage(page - 1)}
-                disabled={page <= 1}
-                className="flex h-9 w-9 items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <span className="text-slate-400 text-sm font-medium tabular-nums">{page} / {data.pages}</span>
-              <button
-                onClick={() => setPage(page + 1)}
-                disabled={page >= data.pages}
-                className="flex h-9 w-9 items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
+          {/* ── EMPTY BOARD ──────────────────────────────────────────────── */}
+          {data.users.length === 0 && (
+            <GGSurface variant="sketch" className="flex flex-col items-center gap-2.5 px-5 py-16">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ggIcon('fun', 'trophy')} alt="" aria-hidden draggable={false} className="w-14 opacity-60" />
+              <span className="font-hand text-[26px] text-[var(--gg-muted)]">tablica czeka</span>
+              <GGMeta>NIKT JESZCZE NIE ZAGRAŁ W TYM SEZONIE</GGMeta>
+            </GGSurface>
+          )}
+
+          {/* ── YOUR ROW — sticky, when you are off this page ─────────────── */}
+          {!isHistorical && data.callerRank && !data.users.find((u) => u.id === data.callerEntry?.id) && data.callerEntry && (
+            <div className="sticky bottom-20 z-10 mt-5 flex -rotate-[0.3deg] items-center gap-3 border-[3px] border-[var(--gg-pink)] bg-[var(--gg-deep)] px-4 py-3 shadow-[0_0_0_3px_var(--gg-halo),6px_7px_0_rgb(0_0_0_/_0.5)] lg:bottom-5">
+              <GGNum className="flex-none text-[15px] text-[var(--gg-pink)]">{data.callerRank}</GGNum>
+              <Avatar user={data.callerEntry} size={30} />
+              <span className="min-w-0 flex-1 truncate font-ui text-sm font-bold text-white">
+                {data.callerEntry.displayName || data.callerEntry.username}{' '}
+                <span className="font-mono text-[10px] font-bold tracking-[1px] text-[#9587AE]">(TY)</span>
+              </span>
+              <span className="hidden font-mono text-[10px] font-bold tracking-[2px] text-[#9587AE] sm:inline">
+                {data.callerEntry.gamesPlayed} GIER
+              </span>
+              <GGNum className="flex-none text-[17px] text-[var(--gg-yellow)]">{sortConf.getValue(data.callerEntry)}</GGNum>
             </div>
           )}
         </>

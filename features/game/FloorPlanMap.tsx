@@ -2,6 +2,7 @@
 
 import { useRef, useState, useCallback, useEffect } from 'react'
 import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
+import { ggArt } from '@/lib/ggAssets'
 import { FLOOR_MAP_IMAGES, BUILDING_LABELS, floorLabel, type Floor, type Building } from '@/lib/constants'
 import type { RoundResult } from './useGameStore'
 
@@ -12,52 +13,72 @@ interface Props {
   className?: string
 }
 
-// ── Animated SVG pin components ───────────────────────────────────────────────
+// ── Die-cut map pins ──────────────────────────────────────────────────────────
 
-function GuessPinSVG() {
+/** The player's pin — the design's `pin-you` cut-out, dropped into place. */
+function GuessPin({ drop = false }: { drop?: boolean }) {
   return (
-    <svg width="28" height="38" viewBox="0 0 28 38" fill="none"
-      style={{ filter: 'drop-shadow(0 2px 5px rgba(0,0,0,0.6))' }}
-    >
-      <style>{`
-        @keyframes pinBounce {
-          0%   { transform: translateY(-10px) scale(1.2); opacity:0.8 }
-          60%  { transform: translateY(2px)   scale(0.95); opacity:1 }
-          100% { transform: translateY(0)     scale(1);    opacity:1 }
-        }
-        .pin-anim { animation: pinBounce 0.35s ease-out both }
-      `}</style>
-      <g className="pin-anim">
-        <path d="M14 0C6.268 0 0 6.268 0 14c0 9.625 12.6 22.75 13.15 23.325a1.2 1.2 0 001.7 0C15.4 36.75 28 23.625 28 14 28 6.268 21.732 0 14 0z" fill="#e11d48" />
-        <circle cx="14" cy="14" r="5" fill="white" opacity="0.9" />
-      </g>
-    </svg>
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={ggArt('pinYou')}
+      alt=""
+      aria-hidden
+      draggable={false}
+      width={36}
+      height={46}
+      className="w-9 max-w-none select-none object-contain"
+      style={{
+        filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.45))',
+        animation: drop ? 'pinDrop 0.35s ease-out both' : undefined,
+      }}
+    />
   )
 }
 
-function CorrectPinSVG() {
+/** The answer pin — `pin-target`, a size up so it reads as the destination. */
+function CorrectPin() {
   return (
-    <svg width="28" height="38" viewBox="0 0 28 38" fill="none"
-      style={{ filter: 'drop-shadow(0 2px 6px rgba(99,102,241,0.6))' }}
-    >
-      <path d="M14 0C6.268 0 0 6.268 0 14c0 9.625 12.6 22.75 13.15 23.325a1.2 1.2 0 001.7 0C15.4 36.75 28 23.625 28 14 28 6.268 21.732 0 14 0z" fill="#6366f1" />
-      <path d="M9 14l3.5 3.5L19 10" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={ggArt('pinTarget')}
+      alt=""
+      aria-hidden
+      draggable={false}
+      width={40}
+      height={50}
+      className="w-10 max-w-none select-none object-contain"
+      style={{ filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.45))' }}
+    />
   )
 }
 
-function PulsingRing() {
+/** Sonar ring under a freshly dropped pin. */
+function PulseRing() {
   return (
-    <div className="absolute pointer-events-none" style={{ top: '-6px', left: '-6px', width: '40px', height: '40px' }}>
-      <div style={{
-        position: 'absolute', inset: 0, borderRadius: '50%',
-        border: '2px solid #e11d48',
-        animation: 'pinPulse 1.6s ease-out infinite',
-      }} />
-      <style>{`
-        @keyframes pinPulse { 0% { transform:scale(0.8); opacity:0.8 } 100% { transform:scale(2.2); opacity:0 } }
-      `}</style>
+    <div className="pointer-events-none absolute" style={{ top: '-8px', left: '-10px', width: '56px', height: '56px' }}>
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          borderRadius: '50%',
+          border: '3px solid var(--gg-pink)',
+          animation: 'ggring 1.6s ease-out infinite',
+        }}
+      />
     </div>
+  )
+}
+
+/** Mono label pinned under a map pin — TY / CEL in the design. */
+function PinLabel({ tone, children }: { tone: 'you' | 'target'; children: React.ReactNode }) {
+  return (
+    <span
+      className={`inline-block border-2 border-[var(--gg-edge)] px-[7px] py-[2px] font-mono text-[9px] font-bold tracking-[1px] ${
+        tone === 'you' ? 'bg-[rgb(11_7_19_/_0.85)] text-white' : 'bg-[var(--gg-lime)] text-[#141118]'
+      }`}
+    >
+      {children}
+    </span>
   )
 }
 
@@ -76,16 +97,28 @@ function ScaleBar({ zoom }: { zoom: number }) {
   const label = niceDist < 1 ? `${Math.round(niceDist * 100)} cm` : `${niceDist} m`
 
   return (
-    <div className="absolute bottom-2 left-2 z-30 pointer-events-none flex flex-col items-start gap-0.5"
-      style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.8))' }}>
-      <span className="text-[9px] font-bold text-white/70 leading-none">{label}</span>
-      <div style={{ width: barWidth, height: 3, background: 'white', opacity: 0.7, borderRadius: 2 }} />
+    <div className="pointer-events-none absolute bottom-10 left-2 z-30 flex flex-col items-start gap-1">
+      <span className="border-2 border-[var(--gg-edge)] bg-[rgb(11_7_19_/_0.75)] px-1.5 py-[1px] font-mono text-[9px] font-bold leading-none tracking-[1px] text-white">
+        {label}
+      </span>
+      <div style={{ width: barWidth, height: 3, background: '#fff', border: '1px solid var(--gg-edge)' }} />
     </div>
   )
 }
 
 // ── Temporarily disabled buildings (remove from this array when ready) ──────
 const DISABLED_BUILDINGS: Building[] = ['WF-2']
+
+// ── Tab chrome ────────────────────────────────────────────────────────────────
+
+const TAB_BASE =
+  'shrink-0 min-h-[32px] cursor-pointer px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] transition-colors'
+const TAB_OFF =
+  'border-2 border-dashed border-[var(--gg-sketch)] bg-transparent text-[var(--gg-muted)] hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]'
+const TAB_ON_LIME =
+  'border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_3px_0_var(--gg-shadow)] -rotate-[1.5deg]'
+const TAB_ON_YELLOW =
+  'border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_3px_0_var(--gg-shadow)] -rotate-[1.5deg]'
 
 // ── Main map component ────────────────────────────────────────────────────────
 
@@ -320,20 +353,26 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
   const showGuessPin = !result && guessPin
 
   return (
-    <div className={`flex flex-col bg-slate-900 rounded-xl overflow-hidden border-2 border-[var(--gg-edge)] select-none ${className}`}>
+    <div className={`flex select-none flex-col overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] ${className}`}>
+      <style>{`@keyframes pinDrop {
+        0%   { transform: translateY(-14px) scale(1.18); opacity: 0.7 }
+        60%  { transform: translateY(3px)   scale(0.95); opacity: 1 }
+        100% { transform: translateY(0)     scale(1);    opacity: 1 }
+      }`}</style>
 
-      {/* Header row — scrollable on mobile so floor/building tabs don't overflow */}
-      <div className="flex items-center gap-1 px-2 py-1.5 border-b border-slate-700/60 bg-slate-800/60 shrink-0 overflow-x-auto">
+      {/* Floor / building tabs — scrollable so nothing overflows on a phone */}
+      <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-2.5">
         {(['WF-1', 'WF-2'] as Building[]).map((b) => {
           if (DISABLED_BUILDINGS.includes(b)) return null
           return (
             <button key={b} onClick={() => { setSelectedBuilding(b); setSelectedFloor(1) }}
-              className={`px-2.5 py-1.5 rounded-md text-xs font-bold transition-colors shrink-0 min-h-[32px] ${selectedBuilding === b ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'}`}>
+              aria-pressed={selectedBuilding === b}
+              className={`${TAB_BASE} ${selectedBuilding === b ? TAB_ON_YELLOW : TAB_OFF}`}>
               {BUILDING_LABELS[b]}
             </button>
           )
         })}
-        <div className="w-px h-4 bg-slate-600 mx-1 shrink-0" />
+        <span aria-hidden className="mx-0.5 h-4 w-[2px] shrink-0 bg-[var(--gg-rule)]" />
         {availableFloorNums.map((floor) => {
           const fkey = `${selectedBuilding}-${floor}`
           const hasError = errorFloors.has(fkey)
@@ -341,11 +380,12 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
           return (
             <button key={floor}
               onClick={() => setSelectedFloor(floor)}
-              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors relative shrink-0 min-h-[32px] ${isActive ? 'bg-slate-600 text-white' : hasError ? 'text-slate-600 hover:text-slate-400 hover:bg-slate-700/50' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'}`}
+              aria-pressed={isActive}
+              className={`${TAB_BASE} ${isActive ? TAB_ON_LIME : TAB_OFF} ${hasError && !isActive ? 'opacity-50' : ''}`}
               title={hasError ? 'Mapa niedostępna' : undefined}
             >
               {floorLabel(selectedBuilding, floor)}
-              {hasError && <span className="ml-0.5 text-[9px] text-rose-500">!</span>}
+              {hasError && <span className="ml-0.5 text-[9px] text-[var(--gg-pink)]">!</span>}
             </button>
           )
         })}
@@ -356,8 +396,14 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
         {/* Map canvas — flex-1 so it fills available height */}
         <div
           ref={containerRef}
-          className="relative overflow-hidden"
-          style={{ flex: 1, minHeight: 200, cursor: hasGuessed ? 'default' : 'crosshair', touchAction: 'none' }}
+          className="gg-graph relative overflow-hidden"
+          style={{
+            flex: 1,
+            minHeight: 200,
+            cursor: hasGuessed ? 'default' : 'crosshair',
+            touchAction: 'none',
+            boxShadow: 'inset 0 0 30px rgb(0 0 0 / 0.25)',
+          }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -389,14 +435,28 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
             />
           )}
 
+          {/* Result tape — which floor this answer map is showing */}
+          {result && (
+            <span className="pointer-events-none absolute left-3 top-3 z-30 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-2.5 py-[3px] font-mono text-[9px] font-bold tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+              Mapa wyniku · {floorLabel(selectedBuilding, selectedFloor)}
+            </span>
+          )}
+
           {/* Missing map placeholder */}
           {currentFloorError && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-500 select-none pointer-events-none">
-              <svg className="h-8 w-8 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-              </svg>
-              <p className="text-xs font-medium">Mapa niedostępna</p>
-              <p className="text-[10px] text-slate-600">Będzie w następnej aktualizacji</p>
+            <div className="pointer-events-none absolute inset-0 flex select-none flex-col items-center justify-center gap-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={ggArt('blobGhost')}
+                alt=""
+                aria-hidden
+                draggable={false}
+                width={62}
+                height={62}
+                className="w-[62px] select-none object-contain opacity-70"
+              />
+              <p className="m-0 font-hand text-[20px] text-[var(--gg-muted)]">Mapa niedostępna</p>
+              <span className="gg-meta">Będzie w następnej aktualizacji</span>
             </div>
           )}
 
@@ -406,18 +466,26 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
               className="absolute pointer-events-none"
               style={{ left: guessPinScreen.x, top: guessPinScreen.y, transform: 'translate(-50%, -100%)', zIndex: 20 }}
             >
-              <PulsingRing />
-              <GuessPinSVG key={guessPin!.seq} />
+              <PulseRing />
+              <GuessPin key={guessPin!.seq} drop />
             </div>
           )}
 
-          {/* Result guess pin (from result data, not interactive) */}
+          {/* Result guess pin (from result data, not interactive).
+              The wrapper is translated so its BOTTOM edge lands on the
+              coordinate — i.e. the pin tip marks the exact spot. The caption
+              therefore has to hang out of the box (`top-full`); putting it in
+              the flow would push the tip up by the label's height and the pin
+              would no longer line up with the dashed distance line below. */}
           {resultGuessPinScreen && (
             <div
               className="absolute pointer-events-none"
               style={{ left: resultGuessPinScreen.x, top: resultGuessPinScreen.y, transform: 'translate(-50%, -100%)', zIndex: 20 }}
             >
-              <GuessPinSVG />
+              <GuessPin />
+              <span className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap">
+                <PinLabel tone="you">Ty</PinLabel>
+              </span>
             </div>
           )}
 
@@ -427,7 +495,10 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
               className="absolute pointer-events-none"
               style={{ left: correctPinScreen.x, top: correctPinScreen.y, transform: 'translate(-50%, -100%)', zIndex: 21 }}
             >
-              <CorrectPinSVG />
+              <CorrectPin />
+              <span className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap">
+                <PinLabel tone="target">Cel</PinLabel>
+              </span>
             </div>
           )}
 
@@ -437,7 +508,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
               <line
                 x1={resultGuessPinScreen.x} y1={resultGuessPinScreen.y}
                 x2={correctPinScreen.x} y2={correctPinScreen.y}
-                stroke="#f59e0b" strokeWidth="2" strokeDasharray="6,4"
+                stroke="#FF3D9A" strokeWidth="3" strokeDasharray="9,7"
               />
             </svg>
           )}
@@ -445,24 +516,34 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
           {/* Scale bar */}
           <ScaleBar zoom={zoom} />
 
+          {/* Drop-a-pin hint */}
+          {!hasGuessed && !guessPin && !currentFloorError && (
+            <span className="pointer-events-none absolute bottom-2 left-2 z-30 border-2 border-[var(--gg-edge)] bg-[rgb(11_7_19_/_0.78)] px-2 py-[3px] font-mono text-[9px] font-bold tracking-[1px] text-white">
+              Kliknij, aby postawić pinezkę
+            </span>
+          )}
+
           {/* Zoom controls — larger tap targets on mobile */}
-          <div className="absolute bottom-2 right-2 flex flex-col gap-1 z-30 pointer-events-auto">
+          <div className="pointer-events-auto absolute bottom-2 right-2 z-30 flex flex-col gap-1.5">
             <button
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); zoomAt(1.3) }}
-              className="w-9 h-9 sm:w-7 sm:h-7 bg-slate-800/90 border-2 border-[var(--gg-edge)] rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
+              aria-label="Przybliż"
+              className="flex h-9 w-9 items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-deep)] text-white shadow-[2px_2px_0_rgb(0_0_0_/_0.45)] transition-colors hover:text-[var(--gg-pink)] sm:h-7 sm:w-7">
               <ZoomIn className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             </button>
             <button
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); zoomAt(0.77) }}
-              className="w-9 h-9 sm:w-7 sm:h-7 bg-slate-800/90 border-2 border-[var(--gg-edge)] rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
+              aria-label="Oddal"
+              className="flex h-9 w-9 items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-deep)] text-white shadow-[2px_2px_0_rgb(0_0_0_/_0.45)] transition-colors hover:text-[var(--gg-pink)] sm:h-7 sm:w-7">
               <ZoomOut className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             </button>
             <button
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); resetView() }}
-              className="w-9 h-9 sm:w-7 sm:h-7 bg-slate-800/90 border-2 border-[var(--gg-edge)] rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
+              aria-label="Dopasuj widok"
+              className="flex h-9 w-9 items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-deep)] text-white shadow-[2px_2px_0_rgb(0_0_0_/_0.45)] transition-colors hover:text-[var(--gg-pink)] sm:h-7 sm:w-7">
               <Maximize2 className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
             </button>
           </div>
@@ -470,15 +551,18 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
 
         {/* Confirm button */}
         {!hasGuessed && (
-          <div className="px-2.5 py-2 border-t border-slate-700/60 shrink-0">
+          <div className="shrink-0 border-t-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-3">
             <button
               disabled={!guessPin}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => guessPin && onGuess(guessPin.x, guessPin.y, selectedFloor, selectedBuilding)}
-              className="w-full py-2.5 rounded-lg font-semibold text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed enabled:bg-indigo-600 enabled:hover:bg-indigo-500 enabled:text-white"
+              className="gg-submit py-3 text-base"
             >
-              {guessPin ? 'Zatwierdź zgadywankę' : 'Kliknij na mapie'}
+              {guessPin ? 'Zgadnij' : 'Kliknij na mapie'}
             </button>
+            <p className="mt-2 mb-0 text-center font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+              Spacja — zatwierdź pinezkę
+            </p>
           </div>
         )}
       </div>

@@ -4,15 +4,29 @@ import { useEffect, useState } from 'react'
 import { useParams, useRouter, notFound } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import Image from 'next/image'
-import Link from 'next/link'
 import { toast } from 'sonner'
-import { Loader2, Trophy, Gamepad2, Star, Link2, MessageSquare, Gift, ImageOff, Flag, X, Shield, ShieldCheck } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { UserAvatar } from '@/components/UserAvatar'
 import { getProfileTheme } from '@/lib/profileThemes'
 import { getFontFamily } from '@/lib/shopFonts'
 import FriendButton from '@/features/profile/FriendButton'
 import GiftModal from '@/features/profile/GiftModal'
 import TitleBadge from '@/components/TitleBadge'
+import { ggArt, ggIcon } from '@/lib/ggAssets'
+import {
+  GGButton,
+  GGChip,
+  GGCurrencyIcon,
+  GGGrain,
+  GGIcon,
+  GGMeta,
+  GGModal,
+  GGNum,
+  GGPanel,
+  GGSectionHeading,
+  GGSticker,
+  GGSurface,
+} from '@/components/gg'
 
 interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null; frameEffect?: string | null }
 
@@ -48,6 +62,19 @@ interface PublicProfile {
     currency: string
     ownedByViewer: boolean
   }>
+}
+
+const REPORT_REASONS = [
+  { value: 'spam', label: 'Spam' },
+  { value: 'offensive_username', label: 'Obraźliwa nazwa' },
+  { value: 'cheating', label: 'Oszustwo' },
+  { value: 'harassment', label: 'Nękanie' },
+  { value: 'other', label: 'Inne' },
+]
+
+function joinedLabel(iso: string) {
+  const d = new Date(iso)
+  return `${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`
 }
 
 export default function PublicProfilePage() {
@@ -122,7 +149,7 @@ export default function PublicProfilePage() {
   if (loading || status === 'loading') {
     return (
       <div className="flex justify-center py-20">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-[var(--gg-pink)]" />
       </div>
     )
   }
@@ -134,287 +161,337 @@ export default function PublicProfilePage() {
 
   const isModAdmin = session?.user?.isAdmin || session?.user?.isModerator
   const theme = getProfileTheme(profile.equippedTheme?.name)
+  const themed = !!profile.equippedTheme
   const fontFamily = getFontFamily(profile.equippedFont?.name) ?? 'var(--font-sans)'
+  const cardStyle = themed ? { backgroundColor: theme.cardBg } : undefined
+  const innerStyle = themed ? { backgroundColor: theme.innerBg } : undefined
+
+  const stats = [
+    { icon: ggIcon('nature', 'star'), value: profile.level, label: 'POZIOM', tone: 'text-[#B18FE0]', tilt: '-rotate-[0.6deg]' },
+    { icon: ggIcon('fun', 'dice'), value: profile.gamesPlayed.toLocaleString('pl-PL'), label: 'GIER', tone: 'text-[var(--gg-ink)]', tilt: 'rotate-[0.5deg]' },
+    { icon: ggIcon('fun', 'trophy'), value: profile.totalScore.toLocaleString('pl-PL'), label: 'ŁĄCZNY WYNIK', tone: 'text-[var(--gg-lime)]', tilt: '-rotate-[0.4deg]' },
+  ]
 
   return (
     <div className="min-h-screen" style={{ fontFamily } as React.CSSProperties}>
-      {theme.animatedBgClass
-        ? <div className={`fixed inset-0 ${theme.animatedBgClass}`} aria-hidden="true" />
-        : <div className="fixed inset-0" style={theme.backgroundStyle} aria-hidden="true" />
-      }
-    <div className="mx-auto max-w-3xl px-4 py-8 space-y-6 relative z-[1]">
+      {themed && (
+        theme.animatedBgClass
+          ? <div className={`fixed inset-0 ${theme.animatedBgClass}`} aria-hidden="true" />
+          : <div className="fixed inset-0" style={theme.backgroundStyle} aria-hidden="true" />
+      )}
 
-      {/* ── BANNER + AVATAR ── */}
-      <div className="relative mb-14">
-        <div className="relative h-40 rounded-2xl overflow-hidden">
-          {profile.bannerUrl ? (
-            <>
-              {profile.bannerBlurBg && (
-                <img src={profile.bannerUrl} alt="" aria-hidden
-                  className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl brightness-50 saturate-150" />
-              )}
-              <Image src={profile.bannerUrl} alt="" fill
-                className={profile.bannerBlurBg ? 'object-contain' : 'object-cover'} unoptimized />
-            </>
-          ) : (
-            <div className="absolute inset-0" style={{ background: theme.bannerGradient }} />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-          <div className="absolute bottom-4 left-[132px] right-3 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold text-white drop-shadow truncate">{profile.displayName || profile.username}</h1>
-              {profile.isAdmin && (
-                <span className="flex items-center gap-1 text-[11px] font-bold bg-rose-600 text-white px-2 py-0.5 rounded-md">
-                  <Shield className="h-3 w-3" />
-                  ADMIN
-                </span>
-              )}
-              {profile.isModerator && !profile.isAdmin && (
-                <span className="flex items-center gap-1 text-[11px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-md">
-                  <ShieldCheck className="h-3 w-3" />
-                  MOD
-                </span>
-              )}
-              {profile.equippedTitle && (
-                <TitleBadge name={profile.equippedTitle.name} icon={profile.equippedTitle.icon} effect={profile.equippedTitle.titleEffect} size="md" />
-              )}
-            </div>
-            <div className="flex items-center gap-2 mt-0.5">
-              <span className="text-xs font-bold px-2 py-0.5 rounded-full inline-block" style={{ backgroundColor: theme.badgeBg, color: theme.badgeText }}>Lv. {profile.level}</span>
-              <span className="text-xs text-slate-400">@{profile.username}</span>
-            </div>
-          </div>
-        </div>
+      <div className="relative z-[1] mx-auto max-w-3xl px-4 pb-24 pt-9">
 
-        {/* Avatar */}
-        <div className="absolute -bottom-10 left-6">
-          <div className="rounded-full border-2" style={{ borderColor: theme.avatarRingColor, boxShadow: `0 0 0 4px ${theme.avatarOutlineRing}` }}>
-            <UserAvatar
-              avatarUrl={profile.avatarUrl}
-              username={profile.username}
-              size={96}
-              frameEffect={profile.equippedFrame?.frameEffect}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* ── ACTIONS ROW ── */}
-      <div className="flex flex-wrap items-center gap-3">
-        <FriendButton targetUserId={profile.id} initialStatus={profile.friendStatus} />
-
-        {profile.friendStatus === 'friends' && profile.wishlist.length > 0 && (
-          <span className="text-xs text-slate-500">
-            <Gift className="inline h-3.5 w-3.5 mr-1 text-emerald-400" />
-            Przewiń do listy życzeń, aby podarować prezent
-          </span>
-        )}
-
-        {/* Right-side actions */}
-        <div className="ml-auto flex items-center gap-2 flex-wrap">
-          {session && (
-            <button
-              onClick={() => setShowReport(true)}
-              className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-rose-400 hover:bg-rose-950 border-2 border-[var(--gg-edge)] hover:border-rose-800 px-3 py-1.5 rounded-lg transition-all"
-            >
-              <Flag className="h-3.5 w-3.5" />
-              Zgłoś
-            </button>
-          )}
-          {isModAdmin && (
-            <>
-              <button
-                onClick={() => removeContent('avatar')}
-                disabled={removingAvatar || !profile.avatarUrl}
-                className="flex items-center gap-1.5 text-xs bg-rose-950 hover:bg-rose-900 disabled:opacity-40 text-rose-300 border border-rose-800 px-3 py-1.5 rounded-lg transition-all"
-              >
-                {removingAvatar ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImageOff className="h-3.5 w-3.5" />}
-                Usuń avatar
-              </button>
-              <button
-                onClick={() => removeContent('banner')}
-                disabled={removingBanner || !profile.bannerUrl}
-                className="flex items-center gap-1.5 text-xs bg-rose-950 hover:bg-rose-900 disabled:opacity-40 text-rose-300 border border-rose-800 px-3 py-1.5 rounded-lg transition-all"
-              >
-                {removingBanner ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImageOff className="h-3.5 w-3.5" />}
-                Usuń baner
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* ── STATS ── */}
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          { icon: Star, label: 'Poziom', value: profile.level, color: 'text-indigo-400', bg: 'bg-indigo-500/10' },
-          { icon: Gamepad2, label: 'Gier', value: profile.gamesPlayed, color: 'text-slate-300', bg: 'bg-slate-800' },
-          { icon: Trophy, label: 'Łączny wynik', value: profile.totalScore.toLocaleString(), color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
-        ].map(({ icon: Icon, label, value, color, bg }) => (
-          <div key={label} className="rounded-xl p-4 border flex flex-col items-center text-center gap-2" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
-            <div className={`w-9 h-9 ${bg} rounded-xl flex items-center justify-center`}>
-              <Icon className={`h-4 w-4 ${color}`} />
-            </div>
-            <p className="font-bold text-lg leading-none tabular-nums">{value}</p>
-            <p className="text-xs text-slate-500">{label}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* ── BIO + SOCIALS ── */}
-      {(profile.bio || profile.instagram || profile.discord) && (
-        <div className="rounded-xl p-5 border space-y-3" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
-          {profile.bio && <p className="text-slate-300 text-sm leading-relaxed">{profile.bio}</p>}
-          <div className="flex gap-4 flex-wrap">
-            {profile.instagram && (
-              <a
-                href={`https://instagram.com/${profile.instagram.replace('@', '')}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1.5 text-xs font-medium text-pink-400 hover:text-pink-300 transition-colors"
-              >
-                <Link2 className="h-3.5 w-3.5" />
-                @{profile.instagram.replace('@', '')}
-              </a>
+        {/* ── BANNER + AVATAR ─────────────────────────────────────────── */}
+        <div className="relative mb-16">
+          <div className="relative h-[190px] overflow-hidden rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[#06140D] shadow-[0_0_0_3px_var(--gg-halo),8px_9px_0_var(--gg-shadow)]">
+            {profile.bannerUrl ? (
+              <>
+                {profile.bannerBlurBg && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={profile.bannerUrl} alt="" aria-hidden
+                    className="absolute inset-0 h-full w-full scale-110 object-cover brightness-50 blur-2xl saturate-150" />
+                )}
+                <Image src={profile.bannerUrl} alt="" fill
+                  className={profile.bannerBlurBg ? 'object-contain' : 'object-cover'} unoptimized />
+              </>
+            ) : themed ? (
+              <div className="absolute inset-0" style={{ background: theme.bannerGradient }} />
+            ) : (
+              <GGGrain colors={['#8FD41F', '#22C9E0', '#FF3D9A']} back="#06140D" intensity={0.55} className="absolute inset-0" />
             )}
-            {profile.discord && (
-              <span className="flex items-center gap-1.5 text-xs font-medium text-indigo-400">
-                <MessageSquare className="h-3.5 w-3.5" />
-                {profile.discord}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0"
+              style={{ background: 'linear-gradient(180deg, rgb(11 7 19 / 0.1) 0%, rgb(11 7 19 / 0.6) 100%)' }}
+            />
+            <GGSticker art="sparkleWhite" float={3.4} className="absolute right-[8%] top-[16%] w-8 opacity-80" />
+          </div>
+
+          {/* Avatar hanging off the bottom-left corner */}
+          <div className="absolute -bottom-11 left-6 sm:left-8">
+            <div
+              className="rounded-full border-2"
+              style={{
+                borderColor: theme.avatarRingColor,
+                boxShadow: `0 0 0 4px ${theme.avatarOutlineRing}`,
+                filter: 'drop-shadow(4px 5px 0 var(--gg-shadow))',
+              }}
+            >
+              <UserAvatar
+                avatarUrl={profile.avatarUrl}
+                username={profile.username}
+                size={96}
+                frameEffect={profile.equippedFrame?.frameEffect}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* ── IDENTITY ────────────────────────────────────────────────── */}
+        <div className="mb-6 pl-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1
+              className="m-0 font-display text-[clamp(1.4rem,3.6vw,2rem)] uppercase leading-[1.05] tracking-[1px] text-[var(--gg-ink)]"
+              style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
+            >
+              {profile.displayName || profile.username}
+            </h1>
+            {profile.isAdmin && (
+              <span className="inline-flex -rotate-1 items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2 py-0.5 font-mono text-[10px] font-bold tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">
+                <GGIcon group="ui" name="shield" size={12} />
+                ADMIN
               </span>
             )}
+            {profile.isModerator && !profile.isAdmin && (
+              <span className="inline-flex rotate-1 items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-2 py-0.5 font-mono text-[10px] font-bold tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+                <GGIcon group="ui" name="shield" size={12} />
+                MOD
+              </span>
+            )}
+            {profile.equippedTitle && (
+              <TitleBadge name={profile.equippedTitle.name} icon={profile.equippedTitle.icon} effect={profile.equippedTitle.titleEffect} size="md" />
+            )}
+            <span
+              className="inline-flex rotate-[2deg] items-center border-2 border-[var(--gg-edge)] px-2.5 py-0.5 font-num text-[13px] shadow-[2px_2px_0_var(--gg-shadow)]"
+              style={{ backgroundColor: theme.badgeBg, color: theme.badgeText }}
+            >
+              LVL {profile.level}
+            </span>
+          </div>
+          <GGMeta className="mt-2">@{profile.username} · DOŁĄCZYŁ {joinedLabel(profile.createdAt)}</GGMeta>
+        </div>
+
+        {/* ── ACTIONS ─────────────────────────────────────────────────── */}
+        <div className="mb-7 flex flex-wrap items-center gap-3">
+          <FriendButton targetUserId={profile.id} initialStatus={profile.friendStatus} />
+
+          {profile.friendStatus === 'friends' && profile.wishlist.length > 0 && (
+            <span className="inline-flex items-center gap-2 font-hand text-[18px] text-[var(--gg-muted)]">
+              <GGIcon group="fun" name="gift" size={18} />
+              przewiń do listy życzeń, żeby coś podarować
+            </span>
+          )}
+
+          <span className="flex-1" />
+
+          <div className="flex flex-wrap items-center gap-2">
+            {session && (
+              <button
+                type="button"
+                onClick={() => setShowReport(true)}
+                className="inline-flex cursor-pointer items-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] bg-transparent px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors duration-150 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+              >
+                <GGIcon group="fun" name="flag" size={14} />
+                Zgłoś
+              </button>
+            )}
+            {isModAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => removeContent('avatar')}
+                  disabled={removingAvatar || !profile.avatarUrl}
+                  className="inline-flex cursor-pointer items-center gap-2 border-2 border-dashed border-[var(--gg-pink)] bg-transparent px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)] transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {removingAvatar && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  MOD: usuń avatar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeContent('banner')}
+                  disabled={removingBanner || !profile.bannerUrl}
+                  className="inline-flex cursor-pointer items-center gap-2 border-2 border-dashed border-[var(--gg-pink)] bg-transparent px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)] transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {removingBanner && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  MOD: usuń baner
+                </button>
+              </>
+            )}
           </div>
         </div>
-      )}
 
-      {/* ── OWNED COSMETICS ── */}
-      {profile.ownedCosmetics.length > 0 && (
-        <div className="rounded-xl p-5 border space-y-3" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
-          <div className="flex items-center gap-2">
-            <Star className="h-4 w-4 text-violet-400" />
-            <h2 className="font-semibold text-slate-100">Kosmetyki</h2>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {profile.ownedCosmetics.map((item) => (
-              <div key={item.id} className={`flex items-center gap-2 rounded-xl px-3 py-2 ${item.isEquipped ? 'border border-violet-500/30' : ''}`} style={{ backgroundColor: item.isEquipped ? undefined : theme.innerBg, ...(item.isEquipped ? { backgroundColor: theme.accentBg + '22', borderColor: theme.avatarRingColor } : {}) }}>
-                <div className="w-7 h-7 bg-slate-700 rounded-lg flex items-center justify-center overflow-hidden shrink-0">
-                  {item.imageUrl ? (
-                    <Image src={item.imageUrl} alt={item.name} width={28} height={28} className="object-contain" unoptimized />
+        {/* ── STATS ───────────────────────────────────────────────────── */}
+        <div className="mb-7 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3">
+          {stats.map(({ icon, value, label, tone, tilt }) => (
+            <GGSurface
+              key={label}
+              style={cardStyle}
+              className={`flex flex-col items-center gap-1 px-3 py-3.5 text-center shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)] ${tilt}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={icon} alt="" aria-hidden draggable={false} className="w-[26px]" />
+              <GGNum className={`mt-0.5 text-xl ${tone}`}>{value}</GGNum>
+              <GGMeta>{label}</GGMeta>
+            </GGSurface>
+          ))}
+        </div>
+
+        {/* ── BIO + SOCIALS ───────────────────────────────────────────── */}
+        {(profile.bio || profile.instagram || profile.discord) && (
+          <GGSurface tilt="r" style={cardStyle} className="mb-7 flex flex-col gap-3 p-4">
+            {profile.bio && (
+              <p className="m-0 font-ui text-sm leading-relaxed text-[var(--gg-muted)]">{profile.bio}</p>
+            )}
+            <div className="flex flex-wrap gap-2.5">
+              {profile.instagram && (
+                <a
+                  href={`https://instagram.com/${profile.instagram.replace('@', '')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] no-underline shadow-[2px_2px_0_var(--gg-shadow)] transition-colors hover:text-[var(--gg-pink)]"
+                >
+                  <GGIcon group="emoji" name="wink" size={14} />
+                  IG: @{profile.instagram.replace('@', '')}
+                </a>
+              )}
+              {profile.discord && (
+                <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]">
+                  <GGIcon group="emoji" name="ghost" size={14} />
+                  DISCORD: {profile.discord}
+                </span>
+              )}
+            </div>
+          </GGSurface>
+        )}
+
+        {/* ── OWNED COSMETICS ─────────────────────────────────────────── */}
+        {profile.ownedCosmetics.length > 0 && (
+          <section className="mb-7">
+            <GGSectionHeading title="Kosmetyki" />
+            <div className="flex flex-wrap gap-3.5">
+              {profile.ownedCosmetics.map((item, i) => (
+                <span
+                  key={item.id}
+                  className={`inline-flex items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-3.5 py-2 shadow-[0_0_0_2px_var(--gg-halo),4px_4px_0_var(--gg-shadow)] ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-1'}`}
+                  style={cardStyle}
+                >
+                  <span className="flex h-7 w-7 flex-none items-center justify-center overflow-hidden border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] text-base">
+                    {item.imageUrl ? (
+                      <Image src={item.imageUrl} alt="" width={28} height={28} className="object-contain" unoptimized />
+                    ) : (
+                      item.icon
+                    )}
+                  </span>
+                  <span className="font-ui text-[13px] font-bold text-[var(--gg-ink)]">{item.name}</span>
+                  {item.isEquipped && (
+                    <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-1.5 py-0.5 font-mono text-[8px] font-bold tracking-[1px] text-[#141118]">
+                      ZAŁOŻONE
+                    </span>
+                  )}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ── WISHLIST ────────────────────────────────────────────────── */}
+        <GGPanel
+          tilt="l"
+          title="Lista życzeń"
+          action={
+            <GGChip tone="lime" className="shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
+              {profile.wishlist.length}
+            </GGChip>
+          }
+          className="mb-7"
+        >
+          {profile.wishlist.length === 0 ? (
+            <div className="flex flex-col items-center gap-2.5 px-4 py-8" style={cardStyle}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ggArt('emptyBag')} alt="" aria-hidden draggable={false} className="w-[70px]" />
+              <GGMeta>PUSTA LISTA</GGMeta>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3" style={cardStyle}>
+              {profile.wishlist.map((item, i) => (
+                <div
+                  key={item.id}
+                  className={`flex flex-col items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-3.5 text-center shadow-[3px_4px_0_var(--gg-shadow)] ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-[0.8deg]'}`}
+                  style={innerStyle}
+                >
+                  <span className="flex h-11 w-11 flex-none items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-2xl shadow-[2px_2px_0_var(--gg-shadow)]">
+                    {item.icon}
+                  </span>
+                  <p className="m-0 line-clamp-2 font-ui text-xs font-bold leading-tight text-[var(--gg-ink)]">{item.name}</p>
+                  <span className={`flex items-center gap-1 ${item.currency === 'coins' ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`}>
+                    <GGCurrencyIcon kind={item.currency === 'coins' ? 'coins' : 'gems'} size={13} />
+                    <GGNum className="text-[13px]">{item.price.toLocaleString('pl-PL')}</GGNum>
+                  </span>
+                  {item.ownedByViewer ? (
+                    <GGMeta>JUŻ POSIADASZ</GGMeta>
+                  ) : profile.friendStatus === 'friends' ? (
+                    <button
+                      type="button"
+                      onClick={() => setGiftTarget(item)}
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-1.5 font-display text-[11px] uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5"
+                    >
+                      <GGIcon group="fun" name="gift" size={14} />
+                      Podaruj
+                    </button>
                   ) : (
-                    <span className="text-base">{item.icon}</span>
+                    <GGMeta>TYLKO DLA ZNAJOMYCH</GGMeta>
                   )}
                 </div>
-                <span className="text-xs font-medium text-slate-200">{item.name}</span>
-                {item.isEquipped && <span className="text-[10px] text-violet-400 font-bold">★</span>}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── WISHLIST ── */}
-      <div className="rounded-xl p-5 border space-y-4" style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}>
-        <div className="flex items-center gap-2">
-          <Gift className="h-4 w-4 text-emerald-400" />
-          <h2 className="font-semibold text-slate-100">Lista życzeń</h2>
-        </div>
-
-        {profile.wishlist.length === 0 ? (
-          <p className="text-slate-500 text-sm">Brak przedmiotów na liście życzeń.</p>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {profile.wishlist.map((item) => (
-              <div key={item.id} className="rounded-xl p-3 flex flex-col gap-2" style={{ backgroundColor: theme.innerBg }}>
-                <div className="w-10 h-10 bg-slate-700 rounded-lg flex items-center justify-center text-2xl">
-                  {item.icon}
-                </div>
-                <p className="text-xs font-semibold text-slate-200 leading-tight line-clamp-2">{item.name}</p>
-                <div className={`flex items-center gap-0.5 text-xs font-bold ${item.currency === 'coins' ? 'text-amber-400' : 'text-cyan-400'}`}>
-                  <span>{item.price}</span>
-                  <Image
-                    src={item.currency === 'coins' ? '/icons/Coins_money.png' : '/icons/Diamond_Gems.png'}
-                    alt=""
-                    width={12}
-                    height={12}
-                    className="w-3 h-3 object-contain ml-0.5"
-                  />
-                </div>
-                {item.ownedByViewer ? (
-                  <span className="text-[10px] text-slate-500 font-medium">Już posiadasz</span>
-                ) : profile.friendStatus === 'friends' ? (
-                  <button
-                    onClick={() => setGiftTarget(item)}
-                    className="flex items-center justify-center gap-1 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg py-1.5 transition-colors"
-                  >
-                    <Gift className="h-3 w-3" />
-                    Podaruj
-                  </button>
-                ) : (
-                  <span className="text-[10px] text-slate-600 font-medium">Musisz być znajomym</span>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </GGPanel>
       </div>
 
       {/* Report modal */}
       {showReport && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm">
-          <div className="relative w-full max-w-sm bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 space-y-4 shadow-2xl">
-            <button onClick={() => setShowReport(false)} className="absolute top-4 right-4 text-slate-500 hover:text-slate-300 transition-colors">
-              <X className="h-4 w-4" />
-            </button>
-            <div className="flex items-center gap-2">
-              <Flag className="h-5 w-5 text-rose-400" />
-              <h2 className="text-lg font-bold text-slate-50">Zgłoś użytkownika</h2>
-            </div>
-            <p className="text-sm text-slate-400">
-              Zgłaszasz: <span className="font-semibold text-slate-200">{profile.username}</span>
+        <GGModal
+          title="Zgłoś użytkownika"
+          onClose={() => setShowReport(false)}
+          width={440}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setShowReport(false)}
+                className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-2 font-ui text-sm font-bold uppercase tracking-[0.5px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+              >
+                Anuluj
+              </button>
+              <GGButton onClick={submitReport} disabled={submittingReport} size="sm" className="text-sm">
+                {submittingReport ? <Loader2 className="h-4 w-4 animate-spin" /> : <GGIcon group="fun" name="flag" size={16} />}
+                Zgłoś
+              </GGButton>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-4 p-5">
+            <p className="m-0 font-ui text-sm text-[var(--gg-muted)]">
+              Zgłaszasz: <span className="font-bold text-[var(--gg-ink)]">{profile.username}</span>
             </p>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Powód</label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">Powód</span>
               <select
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value)}
-                className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-rose-500 transition-colors"
+                className="w-full cursor-pointer border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-3.5 py-3 font-mono text-[13px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] outline-none transition-[border-color,box-shadow] duration-150 focus:border-solid focus:border-[var(--gg-pink)] focus:shadow-[0_0_0_3px_rgb(255_61_154_/_0.25)]"
               >
-                <option value="spam">Spam</option>
-                <option value="offensive_username">Obraźliwa nazwa</option>
-                <option value="cheating">Oszustwo</option>
-                <option value="harassment">Nękanie</option>
-                <option value="other">Inne</option>
+                {REPORT_REASONS.map((r) => (
+                  <option key={r.value} value={r.value}>{r.label}</option>
+                ))}
               </select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Szczegóły (opcjonalnie)</label>
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">Szczegóły (opcjonalnie)</span>
               <textarea
                 value={reportDetails}
                 onChange={(e) => setReportDetails(e.target.value)}
                 maxLength={500}
                 rows={3}
                 placeholder="Opisz sytuację…"
-                className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-rose-500 resize-none transition-colors"
+                className="w-full resize-none border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-3.5 py-3 font-ui text-sm text-[var(--gg-ink)] outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)] focus:shadow-[0_0_0_3px_rgb(255_61_154_/_0.25)]"
               />
-            </div>
-            <div className="flex gap-2 pt-1">
-              <button
-                onClick={() => setShowReport(false)}
-                className="flex-1 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition-colors"
-              >
-                Anuluj
-              </button>
-              <button
-                onClick={submitReport}
-                disabled={submittingReport}
-                className="flex-1 h-10 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
-              >
-                {submittingReport ? <Loader2 className="h-4 w-4 animate-spin" /> : <Flag className="h-4 w-4" />}
-                Zgłoś
-              </button>
-            </div>
+            </label>
           </div>
-        </div>
+        </GGModal>
       )}
 
       {/* Gift modal */}
@@ -428,8 +505,6 @@ export default function PublicProfilePage() {
           onGifted={() => setGiftTarget(null)}
         />
       )}
-
-    </div>
     </div>
   )
 }

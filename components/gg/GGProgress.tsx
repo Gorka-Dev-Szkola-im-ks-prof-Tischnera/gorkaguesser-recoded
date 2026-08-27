@@ -75,6 +75,102 @@ export function GGXPBar({
   )
 }
 
+/**
+ * Conic cooldown dial with the reward art punched out of the middle — the
+ * rewarded-ad tiers on the earn screen.
+ */
+export function GGCooldownRing({
+  percent,
+  colour = 'var(--gg-lime)',
+  size = 76,
+  children,
+  className,
+}: {
+  percent: number
+  colour?: string
+  size?: number
+  children?: React.ReactNode
+  className?: string
+}) {
+  const pct = Math.max(0, Math.min(100, percent))
+  return (
+    <div className={cn('relative flex-none', className)} style={{ width: size, height: size }}>
+      <div
+        className="absolute inset-0 rounded-full border-[3px] border-[var(--gg-edge)] shadow-[3px_4px_0_var(--gg-shadow)]"
+        style={{ background: `conic-gradient(${colour} 0 ${pct}%, var(--gg-track) ${pct}% 100%)` }}
+        role="progressbar"
+        aria-valuenow={Math.round(pct)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      />
+      <div className="absolute inset-2 flex items-center justify-center rounded-full border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)]">
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Quest / season meter. Runs candy-striped while in progress and flips to a
+ * flat lime fill the moment it completes.
+ */
+export function GGQuestBar({
+  percent,
+  done = false,
+  height = 16,
+  className,
+}: {
+  percent: number
+  done?: boolean
+  height?: number
+  className?: string
+}) {
+  const pct = Math.max(0, Math.min(100, percent))
+  return (
+    <div
+      className={cn('gg-track', className)}
+      style={{ height }}
+      role="progressbar"
+      aria-valuenow={Math.round(pct)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      <span
+        className="gg-track-fill"
+        style={{
+          width: `calc(${Math.max(pct, 2)}% - 6px)`,
+          ...(done ? { background: 'var(--gg-lime)' } : null),
+        }}
+      />
+    </div>
+  )
+}
+
+/** Striped placeholder block for loading states. */
+export function GGSkeleton({
+  width = '100%',
+  height = 14,
+  className,
+}: {
+  width?: number | string
+  height?: number
+  className?: string
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn('block border-2 border-[var(--gg-rule)]', className)}
+      style={{
+        width,
+        height,
+        background:
+          'repeating-linear-gradient(90deg, var(--gg-track) 0 10px, var(--gg-paper) 10px 20px)',
+        animation: 'ggpulse 1.6s ease-in-out infinite',
+      }}
+    />
+  )
+}
+
 /** Icon + Palamecia numeral + micro-caption. The home stat tile. */
 export function GGStat({
   icon,

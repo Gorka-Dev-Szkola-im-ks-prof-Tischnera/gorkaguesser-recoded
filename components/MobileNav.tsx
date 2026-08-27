@@ -62,10 +62,21 @@ export default function MobileNav({ dailyAvailable, isAuthenticated }: MobileNav
               aria-hidden
               draggable={false}
               className={cn(
-                'w-6 transition-opacity',
+                'w-6 transition-transform duration-150',
                 icon.endsWith('.svg') && 'invert',
-                active ? 'opacity-100' : 'opacity-60',
+                active ? 'scale-110 opacity-100' : 'opacity-60',
               )}
+              style={
+                active
+                  ? {
+                      /* Keep the invert when the tab art is one of the line SVGs —
+                         an inline `filter` would otherwise drop it. */
+                      filter: icon.endsWith('.svg')
+                        ? 'invert(1) drop-shadow(2px 3px 0 rgb(0 0 0 / 0.45))'
+                        : 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.45))',
+                    }
+                  : undefined
+              }
             />
             <span
               className={cn(

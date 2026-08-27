@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Image from 'next/image'
-import { X, Loader2, Gift } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { GGButton, GGCurrencyIcon, GGIcon, GGMeta, GGModal, GGNum } from '@/components/gg'
 
 interface WishlistItem {
   id: number
@@ -57,75 +57,70 @@ export default function GiftModal({ item, receiverId, receiverUsername, receiver
     }
   }
 
+  const isCoins = item.currency === 'coins'
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm">
-      <div className="relative w-full max-w-sm bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 space-y-5 shadow-2xl">
-
-        <button onClick={onClose} className="absolute top-4 right-4 text-slate-500 hover:text-slate-300 transition-colors">
-          <X className="h-4 w-4" />
-        </button>
-
-        <div className="flex items-center gap-2">
-          <Gift className="h-5 w-5 text-emerald-400" />
-          <h2 className="text-lg font-bold text-slate-50">Podaruj przedmiot</h2>
-        </div>
-
+    <GGModal
+      title="Podaruj przedmiot"
+      onClose={onClose}
+      width={420}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-2 font-ui text-sm font-bold uppercase tracking-[0.5px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+          >
+            Anuluj
+          </button>
+          <GGButton onClick={handleGift} disabled={sending || !canAfford || !balance} size="sm" className="text-sm">
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <GGIcon group="fun" name="gift" size={18} />}
+            Podaruj
+          </GGButton>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4 p-5">
         {/* Item preview */}
-        <div className="flex items-center gap-4 bg-slate-800/60 rounded-xl px-4 py-3">
-          <span className="text-3xl">{item.icon}</span>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-slate-100 truncate">{item.name}</p>
-            <div className={`flex items-center gap-1 text-sm font-bold mt-0.5 ${item.currency === 'coins' ? 'text-amber-400' : 'text-cyan-400'}`}>
-              <span>{item.price}</span>
-              <Image
-                src={item.currency === 'coins' ? '/icons/Coins_money.png' : '/icons/Diamond_Gems.png'}
-                alt=""
-                width={14}
-                height={14}
-                className="w-3.5 h-3.5 object-contain"
-              />
-            </div>
+        <div className="flex -rotate-[0.4deg] items-center gap-3.5 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] px-4 py-3 shadow-[3px_4px_0_var(--gg-shadow)]">
+          <span className="flex h-11 w-11 flex-none items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-2xl shadow-[2px_2px_0_var(--gg-shadow)]">
+            {item.icon}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-ui text-sm font-bold text-[var(--gg-ink)]">{item.name}</p>
+            <span className={`mt-1 flex items-center gap-1.5 ${isCoins ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`}>
+              <GGCurrencyIcon kind={isCoins ? 'coins' : 'gems'} size={14} />
+              <GGNum className="text-base">{item.price.toLocaleString('pl-PL')}</GGNum>
+            </span>
           </div>
         </div>
 
         {/* Recipient */}
-        <p className="text-sm text-slate-400">
-          Dla: <span className="font-semibold text-slate-200">{receiverLabel}</span>
+        <p className="m-0 font-ui text-sm text-[var(--gg-muted)]">
+          Dla: <span className="font-bold text-[var(--gg-ink)]">{receiverLabel}</span>
         </p>
 
         {/* Balance */}
         {balance && (
-          <div className="flex items-center gap-3 text-xs text-slate-500">
-            <span>Twoje środki:</span>
-            <div className="flex items-center gap-1 text-amber-400">
-              <Image src="/icons/Coins_money.png" alt="" width={12} height={12} className="w-3 h-3 object-contain" />
-              <span className="font-semibold">{balance.coins.toLocaleString()}</span>
-            </div>
-            <div className="flex items-center gap-1 text-cyan-400">
-              <Image src="/icons/Diamond_Gems.png" alt="" width={12} height={12} className="w-3 h-3 object-contain" />
-              <span className="font-semibold">{balance.gems}</span>
-            </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <GGMeta className="inline">TWOJE ŚRODKI</GGMeta>
+            <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1 shadow-[2px_2px_0_var(--gg-shadow)]">
+              <GGCurrencyIcon kind="coins" size={13} />
+              <GGNum className="text-[13px] text-[var(--gg-yellow)]">{balance.coins.toLocaleString('pl-PL')}</GGNum>
+            </span>
+            <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1 shadow-[2px_2px_0_var(--gg-shadow)]">
+              <GGCurrencyIcon kind="gems" size={13} />
+              <GGNum className="text-[13px] text-[var(--gg-cyan)]">{balance.gems.toLocaleString('pl-PL')}</GGNum>
+            </span>
           </div>
         )}
 
         {!canAfford && balance && (
-          <p className="text-xs text-rose-400 font-medium">Niewystarczające środki</p>
+          <p className="m-0 -rotate-1 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">
+            Niewystarczające środki
+          </p>
         )}
-
-        <div className="flex gap-2">
-          <button onClick={onClose} className="flex-1 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition-colors">
-            Anuluj
-          </button>
-          <button
-            onClick={handleGift}
-            disabled={sending || !canAfford || !balance}
-            className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
-          >
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
-            Podaruj
-          </button>
-        </div>
       </div>
-    </div>
+    </GGModal>
   )
 }

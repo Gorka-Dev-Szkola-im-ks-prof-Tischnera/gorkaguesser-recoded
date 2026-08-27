@@ -1,8 +1,22 @@
+import Link from 'next/link'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { signOut } from '@/lib/auth'
 import { notFound } from 'next/navigation'
-import { ShieldX } from 'lucide-react'
+import { ggArt, ggIcon } from '@/lib/ggAssets'
+
+/* eslint-disable @next/next/no-img-element -- design art, fixed size, /public. */
+
+function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+        {label}
+      </dt>
+      <dd className="m-0 text-right font-ui text-[13px] font-bold text-[var(--gg-ink)]">{value}</dd>
+    </div>
+  )
+}
 
 export default async function BannedPage() {
   const session = await auth()
@@ -19,40 +33,76 @@ export default async function BannedPage() {
   const banReason = user.banReason ?? null
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4">
-      <div className="max-w-sm w-full text-center space-y-6">
-        <div className="w-20 h-20 rounded-full bg-rose-500/20 border border-rose-500/30 flex items-center justify-center mx-auto">
-          <ShieldX className="h-10 w-10 text-rose-400" />
-        </div>
+    <div className="flex min-h-screen items-center justify-center px-4 py-12">
+      <div className="w-[min(520px,94vw)] -rotate-[0.5deg] rounded-[4px] border-[3px] border-[var(--gg-pink)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_var(--gg-shadow)]">
 
-        <div className="space-y-2">
-          <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-50">Konto zablokowane</h1>
-          <p className="text-slate-400 text-sm">Twoje konto w GórkaGuesser zostało zablokowane.</p>
-          {banReason && (
-            <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-xl px-4 py-3 mt-4 text-left">
-              <p className="text-slate-500 text-xs font-medium mb-1">Powód:</p>
-              <p className="text-slate-300 text-sm">{banReason}</p>
-            </div>
-          )}
-        </div>
-
-        <p className="text-slate-600 text-xs leading-relaxed">
-          Jeśli uważasz, że to błąd, skontaktuj się z administratorem szkoły.
-        </p>
-
-        <form
-          action={async () => {
-            'use server'
-            await signOut({ redirectTo: '/login' })
-          }}
-        >
-          <button
-            type="submit"
-            className="w-full h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border-2 border-[var(--gg-edge)] text-slate-300 text-sm font-semibold transition-colors"
+        {/* Header */}
+        <div className="flex items-center gap-3 border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-[18px] py-3.5">
+          <img
+            src={ggIcon('emoji', 'skull')}
+            alt=""
+            aria-hidden
+            draggable={false}
+            width={30}
+            height={30}
+            className="w-[30px] flex-none select-none"
+          />
+          <h1
+            className="m-0 font-display text-[19px] uppercase tracking-[1px] text-white"
+            style={{ textShadow: '2px 2px 0 var(--gg-pink-deep)' }}
           >
-            Wyloguj się
-          </button>
-        </form>
+            Konto zablokowane
+          </h1>
+        </div>
+
+        {/* Body */}
+        <div className="flex flex-col gap-4 px-5 py-[22px]">
+          <img
+            src={ggArt('blobGhost')}
+            alt=""
+            aria-hidden
+            draggable={false}
+            className="w-[120px] select-none self-center"
+            style={{ filter: 'drop-shadow(3px 4px 0 var(--gg-shadow))' }}
+          />
+
+          <p className="m-0 font-ui text-[15px] leading-[1.55] text-[var(--gg-ink)]">
+            Twoje konto w GórkaGuesser zostało zablokowane przez moderację. Do czasu zdjęcia blokady nie
+            zagrasz ani nie wejdziesz na czat.
+          </p>
+
+          <dl className="m-0 flex flex-col gap-2.5 border-[3px] border-dashed border-[var(--gg-sketch)] p-3.5">
+            <DetailRow label="Powód" value={banReason ?? '—'} />
+            <DetailRow label="Odwołanie" value="administrator szkoły" />
+          </dl>
+
+          <p className="m-0 font-mono text-[10px] uppercase leading-[1.6] tracking-[1px] text-[var(--gg-meta)]">
+            Jeśli uważasz, że to błąd, skontaktuj się z administratorem szkoły.
+          </p>
+
+          <div className="flex flex-wrap gap-3">
+            <form
+              action={async () => {
+                'use server'
+                await signOut({ redirectTo: '/login' })
+              }}
+              className="min-w-[170px] flex-1"
+            >
+              <button
+                type="submit"
+                className="w-full cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-4 py-3 font-display text-[15px] uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+              >
+                Wyloguj się
+              </button>
+            </form>
+            <Link
+              href="/regulamin"
+              className="flex-none border-[3px] border-dashed border-[var(--gg-sketch)] px-4 py-3 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] no-underline transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+            >
+              Regulamin
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   )

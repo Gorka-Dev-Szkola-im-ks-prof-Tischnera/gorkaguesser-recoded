@@ -3,23 +3,31 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { AlertTriangle, ShieldX, CheckCircle2, XCircle, Megaphone, Gift, Bell, UserPlus, UserCheck, ImageOff, MapPinOff, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
+import { ggIcon } from '@/lib/ggAssets'
+import { GGMeta } from '@/components/gg'
 import type { NotificationItem } from './useNotifications'
 
-const TYPE_CONFIG: Record<string, { icon: React.ElementType; color: string }> = {
-  warn:                { icon: AlertTriangle,  color: 'text-amber-400' },
-  ban:                 { icon: ShieldX,        color: 'text-rose-400' },
-  report_accepted:     { icon: CheckCircle2,   color: 'text-emerald-400' },
-  report_rejected:     { icon: XCircle,        color: 'text-rose-400' },
-  announcement:        { icon: Megaphone,      color: 'text-indigo-400' },
-  daily_reward:        { icon: Gift,           color: 'text-emerald-400' },
-  weekly_reward:       { icon: Gift,           color: 'text-cyan-400' },
-  gift_received:       { icon: Gift,           color: 'text-emerald-400' },
-  friend_request:      { icon: UserPlus,       color: 'text-indigo-400' },
-  friend_accepted:     { icon: UserCheck,      color: 'text-emerald-400' },
-  content_removed:     { icon: ImageOff,       color: 'text-rose-400' },
-  submission_rejected: { icon: MapPinOff,      color: 'text-rose-400' },
+/**
+ * Every notification type gets a piece of the design's own icon art. The
+ * design draws these as a 38px die-cut square, so the art carries the meaning
+ * that a lucide glyph used to.
+ */
+const TYPE_ART: Record<string, string> = {
+  warn:                ggIcon('ui', 'bubble-alert'),
+  ban:                 ggIcon('emoji', 'skull'),
+  report_accepted:     ggIcon('fun', 'checkmark'),
+  report_rejected:     ggIcon('fun', 'cross'),
+  announcement:        ggIcon('ui', 'bubble-dots'),
+  daily_reward:        ggIcon('ui', 'bubble-treasure'),
+  weekly_reward:       ggIcon('fun', 'treasure-chest'),
+  gift_received:       ggIcon('fun', 'gift'),
+  friend_request:      ggIcon('emoji', 'fist-bump'),
+  friend_accepted:     ggIcon('emoji', 'thumbs-up'),
+  content_removed:     ggIcon('object', 'trash-can'),
+  submission_rejected: ggIcon('nature', 'map-pin'),
 }
+
+const FALLBACK_ART = ggIcon('ui', 'bubble-dots')
 
 function timeAgo(dateStr: string) {
   const diff = Date.now() - new Date(dateStr).getTime()
@@ -42,6 +50,8 @@ export default function NotificationPanel({ notifications, onMarkOne, onClearAll
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const router = useRouter()
 
+  const unread = notifications.filter((n) => !n.read).length
+
   function toggleExpand(id: number) {
     setExpanded((prev) => {
       const next = new Set(prev)
@@ -56,32 +66,54 @@ export default function NotificationPanel({ notifications, onMarkOne, onClearAll
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -8, scale: 0.97 }}
       transition={{ duration: 0.15 }}
-      className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-1rem)] max-h-[50dvh] sm:max-h-[28rem] overflow-y-auto bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl shadow-2xl z-50"
+      className="absolute right-0 top-full z-50 mt-2.5 w-[330px] max-w-[calc(100vw-1.5rem)] -rotate-[0.7deg] overflow-hidden rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),7px_8px_0_var(--gg-shadow)]"
     >
-      <div className="px-4 py-3 border-b border-slate-800 flex items-center gap-2 sticky top-0 bg-slate-900 z-10">
-        <Bell className="h-4 w-4 text-slate-400" />
-        <span className="text-sm font-semibold text-slate-200 flex-1">Powiadomienia</span>
-        {notifications.length > 0 && (
-          <button
-            onClick={onClearAll}
-            title="Wyczyść wszystkie"
-            className="text-slate-500 hover:text-rose-400 transition-colors p-1 rounded-lg hover:bg-rose-500/10"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        )}
+      {/* Title bar */}
+      <div className="gg-panel-head py-2.5">
+        <span className="font-num text-[13px] tracking-[2px] text-white">POWIADOMIENIA</span>
+        <span className="flex items-center gap-2">
+          {unread > 0 && (
+            <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-[7px] py-px font-mono text-[10px] font-bold leading-tight tracking-[1px] text-[#141118]">
+              {unread} NOWE
+            </span>
+          )}
+          {notifications.length > 0 && (
+            <button
+              onClick={onClearAll}
+              title="Wyczyść wszystkie"
+              aria-label="Wyczyść wszystkie"
+              className="flex cursor-pointer items-center border-0 bg-transparent p-0 opacity-70 transition-transform duration-150 hover:rotate-[-8deg] hover:opacity-100"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={ggIcon('object', 'trash-can')}
+                alt=""
+                aria-hidden
+                draggable={false}
+                className="w-[19px]"
+              />
+            </button>
+          )}
+        </span>
       </div>
 
       {notifications.length === 0 ? (
-        <div className="py-12 text-center">
-          <Bell className="h-8 w-8 text-slate-700 mx-auto mb-2" />
-          <p className="text-slate-500 text-sm">Brak powiadomień</p>
+        <div className="flex flex-col items-center gap-2 px-3.5 py-7">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={ggIcon('emoji', 'ghost')}
+            alt=""
+            aria-hidden
+            draggable={false}
+            className="w-[54px] opacity-75"
+          />
+          <span className="font-hand text-[22px] text-[var(--gg-muted)]">cisza w eterze</span>
+          <GGMeta>Zero nowych powiadomień</GGMeta>
         </div>
       ) : (
-        <div>
+        <div className="max-h-[50dvh] overflow-y-auto sm:max-h-[28rem]">
           {notifications.map((n) => {
-            const cfg = TYPE_CONFIG[n.type] ?? { icon: Bell, color: 'text-slate-400' }
-            const Icon = cfg.icon
+            const art = TYPE_ART[n.type] ?? FALLBACK_ART
             const isExpanded = expanded.has(n.id)
             const isLong = n.body.length > 100
 
@@ -96,30 +128,48 @@ export default function NotificationPanel({ notifications, onMarkOne, onClearAll
                     toggleExpand(n.id)
                   }
                 }}
-                className={`w-full text-left px-4 py-3 border-b border-slate-800/60 last:border-0 flex gap-3 transition-colors cursor-pointer hover:bg-slate-800/40 ${
-                  !n.read ? 'bg-indigo-500/5 border-l-2 border-l-indigo-500' : ''
-                } ${n.link ? 'hover:bg-slate-700/60' : ''}`}
+                className={`relative flex w-full cursor-pointer gap-3 border-b-2 border-dashed border-[var(--gg-rule)] px-3.5 py-3 text-left transition-colors last:border-b-0 hover:bg-[var(--gg-track)] ${
+                  !n.read ? 'bg-[rgb(255_61_154_/_0.07)]' : ''
+                }`}
               >
-                <div className={`shrink-0 mt-0.5 ${cfg.color}`}>
-                  <Icon className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-slate-100 leading-tight">{n.title}</p>
-                  <p className={`text-xs text-slate-400 mt-0.5 leading-relaxed ${isExpanded ? '' : 'line-clamp-2'}`}>
+                {!n.read && (
+                  <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-[var(--gg-pink)]" />
+                )}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={art}
+                  alt=""
+                  aria-hidden
+                  draggable={false}
+                  className="mt-0.5 h-[34px] w-[34px] flex-none object-contain"
+                />
+
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 font-ui text-[13px] font-bold leading-tight text-[var(--gg-ink)]">
+                    {n.title}
+                  </p>
+                  <p
+                    className={`m-0 mt-1 font-ui text-[11px] leading-relaxed text-[var(--gg-muted)] ${
+                      isExpanded ? '' : 'line-clamp-2'
+                    }`}
+                  >
                     {n.body}
                   </p>
                   {isLong && (
-                    <span className="inline-flex items-center gap-0.5 text-[10px] text-slate-600 mt-0.5">
-                      {isExpanded
-                        ? <><ChevronUp className="h-3 w-3" /> Zwiń</>
-                        : <><ChevronDown className="h-3 w-3" /> Rozwiń</>
-                      }
+                    <span className="mt-1 inline-block font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-link)]">
+                      {isExpanded ? '▲ Zwiń' : '▼ Rozwiń'}
                     </span>
                   )}
-                  <p className="text-xs text-slate-600 mt-1">{timeAgo(n.createdAt)}</p>
+                  <span className="mt-1.5 block font-mono text-[9px] tracking-[1px] text-[var(--gg-meta)]">
+                    {timeAgo(n.createdAt)}
+                  </span>
                 </div>
+
                 {!n.read && (
-                  <div className="shrink-0 mt-1.5 w-2 h-2 rounded-full bg-indigo-500" />
+                  <span
+                    aria-hidden
+                    className="mt-1.5 h-2.5 w-2.5 flex-none rounded-full border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)]"
+                  />
                 )}
               </div>
             )

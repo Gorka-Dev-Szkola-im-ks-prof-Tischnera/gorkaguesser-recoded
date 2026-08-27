@@ -4,13 +4,16 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { UserAvatar } from '@/components/UserAvatar'
-import { X, Swords, Gamepad2 } from 'lucide-react'
+import { GGGrain, GGSticker } from '@/components/gg'
 
 const STATUS_CYCLE = [
   'Szukam dostępnego pokoju…',
   'Sprawdzam dostępność…',
   'Przygotowanie meczu…',
 ]
+
+const SONAR = ['var(--gg-pink)', 'var(--gg-yellow)', 'var(--gg-cyan)']
+const BOUNCERS = ['var(--gg-pink)', 'var(--gg-yellow)', 'var(--gg-lime)', 'var(--gg-cyan)']
 
 export default function QueuePage() {
   const router = useRouter()
@@ -72,111 +75,94 @@ export default function QueuePage() {
   const avatarUrl = session?.user?.image ?? null
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4 relative overflow-hidden">
-      {/* Background decoration */}
-      <div className="absolute inset-0 pointer-events-none">
-        {/* Floor plan subtle bg */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/maps/gg_floor_1.png"
-          alt=""
-          className="absolute inset-0 w-full h-full object-cover opacity-[0.03] select-none"
-        />
-        {/* Glow */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-indigo-600/10 rounded-full blur-3xl" />
-        <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-violet-600/5 rounded-full blur-3xl" />
-      </div>
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#140B20] px-4 py-10">
+      <GGGrain className="absolute inset-0" colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" intensity={0.55} />
+
+      <GGSticker art="star" rotate={-12} float={3.6} className="pointer-events-none absolute left-[8%] top-[14%] w-[54px] sm:w-[70px]" />
+      <GGSticker art="knot" rotate={6} float={4.4} delay={0.5} className="pointer-events-none absolute bottom-[16%] right-[7%] w-[64px] sm:w-[90px]" />
 
       {/* Cancel */}
       <button
         onClick={handleCancel}
-        className="absolute top-6 right-6 z-10 p-2.5 rounded-full bg-slate-800/80 border-2 border-[var(--gg-edge)] text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors"
+        aria-label="Anuluj szukanie"
+        className="absolute right-4 top-4 z-20 flex h-11 w-11 cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] font-mono text-xl font-bold text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:text-[var(--gg-pink)]"
       >
-        <X className="h-5 w-5" />
+        ×
       </button>
 
-      <div className="relative z-10 flex flex-col items-start gap-10 max-w-md w-full">
-        {/* Header */}
-        <div>
-          <div className="flex items-center gap-2 text-slate-500 text-sm mb-2">
-            <Swords className="h-4 w-4" />
-            <span>Szybka gra</span>
-          </div>
-          <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-50">Matchmaking</h1>
-          <p className="text-slate-400 text-sm mt-1">Szukamy dla Ciebie pokoju…</p>
-        </div>
-
-        {/* Avatar + rings */}
-        <div className="flex items-center gap-6">
-          <div className="relative flex items-center justify-center" style={{ width: 96, height: 96 }}>
-            <div
-              className="absolute inset-0 rounded-full border-2 border-indigo-500/40"
-              style={{ animation: 'qpRing 2s ease-out infinite' }}
-            />
-            <div
-              className="absolute inset-0 rounded-full border-2 border-indigo-400/20"
-              style={{ animation: 'qpRing 2s ease-out 0.7s infinite' }}
-            />
-            <div
-              className="absolute inset-0 rounded-full border border-violet-500/20"
-              style={{ animation: 'qpRing 2.5s ease-out 1.2s infinite' }}
-            />
-            <style>{`
-              @keyframes qpRing {
-                0%   { transform: scale(0.85); opacity: 0.8 }
-                100% { transform: scale(1.8);  opacity: 0 }
-              }
-            `}</style>
-            <div className="relative z-10">
-              <UserAvatar username={username} avatarUrl={avatarUrl} size={64} />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <p className="font-bold text-slate-50 text-lg">{username}</p>
-            {roomFound ? (
-              <p className="text-emerald-400 font-semibold text-sm animate-pulse">Znaleziono pokój!</p>
-            ) : (
-              <p className="text-slate-400 text-sm transition-all">{STATUS_CYCLE[statusIdx]}</p>
-            )}
-            {!roomFound && (
-              <p className="text-slate-600 text-xs font-mono">
-                Gra solo za{' '}
-                <span className="text-indigo-400 font-bold tabular-nums">{countdown}s</span>
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Progress dots */}
-        <div className="flex gap-2">
-          {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="w-2 h-2 rounded-full bg-indigo-500"
-              style={{ animation: `qpDot 1.2s ease-in-out ${i * 0.2}s infinite`, opacity: 0.4 }}
+      <div className="relative z-10 flex w-full max-w-[420px] flex-col items-center gap-5 text-center">
+        {/* Sonar + avatar */}
+        <div className="relative flex h-[150px] w-[150px] items-center justify-center">
+          {SONAR.map((colour, i) => (
+            <span
+              key={colour}
+              aria-hidden
+              className="absolute inset-0 rounded-full"
+              style={{ border: `4px solid ${colour}`, animation: `ggring 1.6s ease-out ${i * 0.5}s infinite` }}
             />
           ))}
-          <style>{`
-            @keyframes qpDot {
-              0%, 100% { opacity: 0.4; transform: translateY(0) }
-              50%       { opacity: 1;   transform: translateY(-4px) }
-            }
-          `}</style>
+          <div className="relative z-10" style={{ filter: 'drop-shadow(4px 5px 0 rgb(0 0 0 / 0.4))' }}>
+            <UserAvatar username={username} avatarUrl={avatarUrl} size={92} />
+          </div>
         </div>
 
-        {/* Actions */}
-        <div className="flex items-center gap-3">
+        <h1
+          className="m-0 font-display text-[clamp(1.6rem,5vw,2.4rem)] uppercase leading-none tracking-[1px] text-white"
+          style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
+        >
+          Szukam przeciwnika…
+        </h1>
+
+        <p className="m-0 font-ui text-[15px] font-bold text-white">{username}</p>
+
+        {roomFound ? (
+          <span
+            className="border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-4 py-1.5 font-mono text-xs font-bold uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_rgb(0_0_0_/_0.45)]"
+            style={{ animation: 'ggtick 1s ease-in-out infinite' }}
+          >
+            Znaleziono pokój!
+          </span>
+        ) : (
+          <span
+            className="font-mono text-[12px] uppercase tracking-[1px] text-[#CDB9F2]"
+            style={{ animation: 'ggpulse 2s infinite' }}
+          >
+            {STATUS_CYCLE[statusIdx]}
+          </span>
+        )}
+
+        {/* Bouncing squares */}
+        <div className="flex gap-2.5" aria-hidden>
+          {BOUNCERS.map((colour, i) => (
+            <span
+              key={colour}
+              className="h-3.5 w-3.5 border-2 border-[var(--gg-edge)]"
+              style={{ background: colour, animation: `ggbounce 1s ease-in-out ${i * 0.15}s infinite` }}
+            />
+          ))}
+        </div>
+
+        {!roomFound && (
+          <span className="border-[3px] border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-4 py-1.5 font-mono text-xs font-bold uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_rgb(0_0_0_/_0.45)]">
+            Solo za <span className="font-num text-base tabular-nums">{countdown}</span> s
+          </span>
+        )}
+
+        <p className="m-0 max-w-[380px] font-ui text-[13px] leading-relaxed text-[#E7DBFA]">
+          Jeśli nikt się nie zjawi, odpalimy grę solo — punkty i tak wpadną.
+        </p>
+
+        <div className="flex flex-wrap items-center justify-center gap-3.5">
           <button
             onClick={() => { cancelledRef.current = true; router.push('/game') }}
-            className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border-2 border-[var(--gg-edge)] text-slate-300 font-semibold px-4 py-2.5 rounded-xl text-sm transition-colors"
+            className="cursor-pointer -rotate-1 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-6 py-3 font-display text-base uppercase tracking-[1px] text-white shadow-[0_0_0_3px_var(--gg-halo),4px_6px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5"
+            style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
           >
-            <Gamepad2 className="h-4 w-4 text-slate-500" />
-            Graj solo od razu
+            Graj solo teraz
           </button>
           <button
             onClick={handleCancel}
-            className="text-slate-500 text-sm hover:text-slate-300 transition-colors px-3 py-2.5"
+            className="cursor-pointer border-[3px] border-dashed border-[#9587AE] px-5 py-3 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#F5EDFF] transition-colors duration-150 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
           >
             Anuluj
           </button>

@@ -3,8 +3,15 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { Mail, ArrowLeft, Loader2, CheckCircle2 } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Loader2 } from 'lucide-react'
+import { GGButton, GGField, GGIcon, GGSticker } from '@/components/gg'
+import {
+  AuthBanner,
+  AuthCard,
+  AuthHeading,
+  AuthSubmit,
+  AuthText,
+} from '../_components/AuthKit'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -31,72 +38,69 @@ export default function ForgotPasswordPage() {
     }
   }
 
+  if (sent) {
+    return (
+      <AuthCard label="Poleciało" tone="lime" tilt="-rotate-[0.5deg]">
+        <GGSticker art="blobCelebrate" rotate={-6} float={3.8} className="w-24 self-start" />
+        <AuthHeading tone="lime">Sprawdź skrzynkę!</AuthHeading>
+        <AuthBanner tone="lime" icon={<GGIcon group="fun" name="checkmark" size={24} />}>
+          Jeśli konto z tym adresem istnieje, link już poleciał. Sprawdź też spam.
+        </AuthBanner>
+        <AuthText>Link do resetowania hasła wygasa po 30 minutach.</AuthText>
+        <GGButton
+          as={Link}
+          href="/login"
+          variant="ghost"
+          size="sm"
+          className="self-center font-mono text-[11px] tracking-[1px]"
+        >
+          ← Wróć do logowania
+        </GGButton>
+      </AuthCard>
+    )
+  }
+
   return (
-    <div className="min-h-screen flex bg-slate-950 items-center justify-center px-4">
-      <motion.div
-        className="w-full max-w-sm"
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
+    <AuthCard label="Bez paniki" tone="purple" tilt="-rotate-[0.5deg]">
+      <GGSticker art="blobSad" rotate={-8} float={3.8} className="w-[88px] self-start" />
+      <AuthHeading tone="purple">Zapomniane hasło</AuthHeading>
+      <AuthText>
+        Podaj e-mail konta. Wyślemy link do ustawienia nowego hasła — ważny 30 minut.
+      </AuthText>
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <GGField
+          id="email"
+          type="email"
+          label="E-mail"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+          autoFocus
+          placeholder="gracz@buziaczek.pl"
+        />
+
+        <AuthSubmit type="submit" tone="purple" disabled={loading}>
+          {loading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Wysyłanie…
+            </>
+          ) : (
+            'Wyślij link'
+          )}
+        </AuthSubmit>
+      </form>
+
+      <GGButton
+        as={Link}
+        href="/login"
+        variant="ghost"
+        size="sm"
+        className="self-center font-mono text-[11px] tracking-[1px]"
       >
-        <Link href="/login" className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-300 text-sm mb-8 transition-colors">
-          <ArrowLeft className="h-4 w-4" /> Powrót do logowania
-        </Link>
-
-        {sent ? (
-          <div className="text-center space-y-4">
-            <div className="flex justify-center">
-              <div className="w-16 h-16 bg-emerald-500/15 rounded-full flex items-center justify-center">
-                <CheckCircle2 className="h-8 w-8 text-emerald-400" />
-              </div>
-            </div>
-            <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-50">Sprawdź skrzynkę!</h1>
-            <p className="text-slate-400 text-sm leading-relaxed">
-              Jeśli konto z tym adresem istnieje, wysłaliśmy link do resetowania hasła. Link wygasa po 30 minutach.
-            </p>
-            <Link
-              href="/login"
-              className="inline-block mt-4 text-indigo-400 hover:text-indigo-300 text-sm font-medium transition-colors"
-            >
-              Powrót do logowania
-            </Link>
-          </div>
-        ) : (
-          <>
-            <div className="mb-8">
-              <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-50 mb-1">Resetuj hasło</h1>
-              <p className="text-slate-400 text-sm">Podaj swój adres e-mail, a wyślemy ci link do resetowania hasła.</p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="space-y-1.5">
-                <label htmlFor="email" className="text-sm font-medium text-slate-300">Adres e-mail</label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-                  <input
-                    id="email"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="email"
-                    autoFocus
-                    className="gg-field h-11 pl-10 pr-4 text-sm"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="gg-submit h-11 text-sm"
-              >
-                {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Wysyłanie…</> : 'Wyślij link'}
-              </button>
-            </form>
-          </>
-        )}
-      </motion.div>
-    </div>
+        ← Wróć do logowania
+      </GGButton>
+    </AuthCard>
   )
 }

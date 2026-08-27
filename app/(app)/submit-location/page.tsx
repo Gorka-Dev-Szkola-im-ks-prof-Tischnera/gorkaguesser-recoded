@@ -2,11 +2,19 @@
 
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { MapPin, Upload, CheckCircle2, Loader2, Smartphone, ChevronDown, ChevronUp, StickyNote } from 'lucide-react'
 import LocationPicker from '@/features/moderation/LocationPicker'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import type { Floor } from '@/lib/constants'
 import Link from 'next/link'
+import { ggIcon, ggPanoStrip } from '@/lib/ggAssets'
+import {
+  GGHeading,
+  GGLabel,
+  GGMeta,
+  GGStepNumber,
+  GGSticker,
+  GGSurface,
+} from '@/components/gg'
 
 const TUTORIAL_STEPS = [
   {
@@ -30,6 +38,27 @@ const TUTORIAL_STEPS = [
     desc: 'Prześlij wyeksportowany plik poniżej. Gotowe — twoja lokacja trafi do moderatora!',
   },
 ]
+
+const FIELD_CLASS =
+  'w-full border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-card)] px-[15px] py-3 text-[var(--gg-ink)] outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)] focus:shadow-[0_0_0_3px_rgb(255_61_154_/_0.25)]'
+
+/** A numbered row: die-cut step badge on the left, the control on the right. */
+function Step({
+  n,
+  tone,
+  children,
+}: {
+  n: number
+  tone: 'pink' | 'yellow' | 'lime' | 'purple'
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex items-start gap-3.5">
+      <GGStepNumber n={n} tone={tone} size={42} className={n % 2 === 0 ? 'rotate-[4deg]' : ''} />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  )
+}
 
 export default function SubmitLocationPage() {
   const fileRef = useRef<HTMLInputElement>(null)
@@ -97,193 +126,210 @@ export default function SubmitLocationPage() {
   }
 
   if (done) return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="max-w-md w-full bg-slate-900 border border-emerald-500/30 rounded-2xl p-8 text-center space-y-4">
+    <div className="flex min-h-screen items-center justify-center px-4 py-12">
+      <GGSurface tilt="l" className="w-full max-w-md p-8 text-center">
         <div className="flex justify-center">
-          <div className="w-16 h-16 bg-emerald-500/20 rounded-full flex items-center justify-center">
-            <CheckCircle2 className="h-8 w-8 text-emerald-400" />
-          </div>
+          <GGSticker art="blobCelebrate" rotate={-6} float={3.8} className="w-[110px]" />
         </div>
-        <h2 className="font-display text-2xl uppercase tracking-[1px] text-slate-50">Dziękujemy!</h2>
-        <p className="text-slate-400">Lokacja została przesłana i czeka na zatwierdzenie przez moderatora. Pojawi się w grze po weryfikacji.</p>
-        <div className="flex gap-3 pt-2">
-          <button onClick={reset} className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-xl transition-colors">
+        <GGHeading level={2} className="mt-3" style={{ textShadow: '3px 3px 0 var(--gg-lime)' }}>
+          Dziękujemy!
+        </GGHeading>
+        <p className="mx-auto mt-3 max-w-sm font-ui text-sm leading-relaxed text-[var(--gg-muted)]">
+          Lokacja została przesłana i czeka na zatwierdzenie przez moderatora. Pojawi się w grze po weryfikacji.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={reset}
+            className="-rotate-1 cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-6 py-3 font-display text-base uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5"
+            style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
+          >
             Dodaj kolejną
           </button>
-          <Link href="/home" className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 rounded-xl transition-colors text-center">
+          <Link
+            href="/home"
+            className="gg-lift inline-flex items-center rounded-[3px] border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-5 py-3 font-ui text-[13px] font-bold uppercase tracking-[0.5px] text-[var(--gg-ink)] no-underline shadow-[3px_3px_0_var(--gg-shadow)]"
+          >
             Strona główna
           </Link>
         </div>
-      </div>
+      </GGSurface>
     </div>
   )
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 space-y-6">
+    <div className="mx-auto max-w-[820px] px-4 py-9 pb-24 sm:px-[clamp(1rem,4vw,2.5rem)]">
 
-      {/* Header */}
-      <div className="space-y-1">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-indigo-500/20 rounded-xl flex items-center justify-center border border-indigo-500/30">
-            <MapPin className="h-5 w-5 text-indigo-400" />
-          </div>
-          <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-50">Dodaj lokację</h1>
+      {/* ── HEADER ─────────────────────────────────────────────────────── */}
+      <div className="mb-2 flex flex-wrap items-end gap-4">
+        <GGHeading level={1} className="m-0" style={{ textShadow: '3px 3px 0 var(--gg-lime)' }}>
+          Dodaj lokację
+        </GGHeading>
+        <GGSticker art="pinTarget" rotate={-8} float={4} className="w-[54px]" />
+      </div>
+      <p className="m-0 mb-6 font-ui text-[15px] text-[var(--gg-muted)]">
+        Wgraj własną panoramę 360° — po akceptacji moderacji trafi do gry.
+      </p>
+
+      {/* ── TUTORIAL DISCLOSURE ────────────────────────────────────────── */}
+      <button
+        type="button"
+        onClick={() => setTutorialOpen((o) => !o)}
+        aria-expanded={tutorialOpen}
+        className="mb-[18px] flex w-full cursor-pointer items-center gap-3 border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-card)] px-4 py-3.5 text-left transition-colors duration-150 hover:border-[var(--gg-pink)]"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ggIcon('object', 'sunglasses')} alt="" aria-hidden draggable={false} className="w-7 flex-none select-none" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-ui text-sm font-bold text-[var(--gg-ink)]">
+            Jak zrobić panoramę 360° telefonem (Polycam)?
+          </span>
+          <GGMeta className="mt-0.5">Darmowa aplikacja na iOS i Android</GGMeta>
+        </span>
+        <span aria-hidden className="flex-none font-mono text-[13px] text-[var(--gg-meta)]">
+          {tutorialOpen ? '▴' : '▾'}
+        </span>
+      </button>
+
+      {tutorialOpen && (
+        <div className="gg-graph mb-[18px] -mt-2 border-[3px] border-[var(--gg-edge)] p-[18px] shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]">
+          <ol className="m-0 flex list-none flex-col gap-3.5 p-0">
+            {TUTORIAL_STEPS.map((step) => (
+              <li key={step.num} className="flex gap-3">
+                <span className="mt-0.5 flex h-6 w-6 flex-none items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] font-num text-[13px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+                  {step.num}
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-ui text-sm font-bold text-[var(--gg-ink)]">{step.title}</span>
+                  <span className="mt-0.5 block font-ui text-[13px] leading-relaxed text-[var(--gg-muted)]">{step.desc}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-4 mb-0 border-t-2 border-dashed border-[var(--gg-rule)] pt-3.5 font-ui text-[13px] leading-relaxed text-[var(--gg-muted)]">
+            Po otwarciu Polycam wybierz <span className="font-bold text-[var(--gg-ink)]">tryb 360°</span>, zeskanuj
+            pomieszczenie, a następnie wyeksportuj jako{' '}
+            <span className="font-bold text-[var(--gg-ink)]">JPEG equirectangular</span> i wgraj poniżej.
+          </p>
         </div>
-        <p className="text-slate-400 text-sm pl-13">Prześlij panoramę szkoły — po weryfikacji przez moderatora pojawi się w grze.</p>
-      </div>
+      )}
 
-      {/* Tutorial */}
-      <div className="bg-slate-900 border border-indigo-500/20 rounded-2xl overflow-hidden">
-        <button
-          type="button"
-          onClick={() => setTutorialOpen((o) => !o)}
-          className="w-full flex items-center justify-between px-5 py-4 hover:bg-slate-800/40 transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-indigo-500/20 rounded-lg flex items-center justify-center shrink-0">
-              <Smartphone className="h-4 w-4 text-indigo-400" />
-            </div>
-            <div className="text-left">
-              <p className="font-semibold text-slate-200 text-sm">Jak zrobić zdjęcie 360°?</p>
-              <p className="text-slate-500 text-xs">Zalecamy aplikację Polycam — kliknij by rozwinąć</p>
-            </div>
-          </div>
-          {tutorialOpen
-            ? <ChevronUp className="h-4 w-4 text-slate-500 shrink-0" />
-            : <ChevronDown className="h-4 w-4 text-slate-500 shrink-0" />}
-        </button>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-[18px]">
 
-        {tutorialOpen && (
-          <div className="px-5 pb-5 space-y-4 border-t border-slate-800/60">
-            <div className="grid sm:grid-cols-2 gap-3 pt-4">
-              {TUTORIAL_STEPS.map((step) => (
-                <div key={step.num} className="flex gap-3">
-                  <span className="w-6 h-6 bg-indigo-600 rounded-full text-xs font-bold text-white flex items-center justify-center shrink-0 mt-0.5">
-                    {step.num}
-                  </span>
-                  <div>
-                    <p className="text-slate-200 text-sm font-medium">{step.title}</p>
-                    <p className="text-slate-500 text-xs mt-0.5 leading-relaxed">{step.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Polycam callout */}
-            <div className="bg-indigo-500/10 border border-indigo-500/20 rounded-xl px-4 py-3 flex items-start gap-3">
-              <span className="text-xl shrink-0">📱</span>
-              <div>
-                <p className="text-indigo-300 text-sm font-semibold">Polycam — darmowa aplikacja</p>
-                <p className="text-slate-400 text-xs mt-0.5">Dostępna na iOS i Android. Po otwarciu wybierz <span className="text-slate-200 font-medium">tryb 360°</span>, zeskanuj pomieszczenie, a następnie wyeksportuj jako <span className="text-slate-200 font-medium">JPEG equirectangular</span> i wgraj poniżej.</p>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-6">
-
-        {/* Step 1 — Upload */}
-        <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-3">
-          <div className="flex items-center gap-2">
-            <span className="w-6 h-6 bg-indigo-600 rounded-full text-xs font-bold text-white flex items-center justify-center">1</span>
-            <h2 className="font-semibold text-slate-200">Zdjęcie panoramiczne</h2>
-          </div>
+        {/* ── STEP 1 — panorama ─────────────────────────────────────────── */}
+        <Step n={1} tone="pink">
           <label className="block cursor-pointer">
-            <div className={`border-2 border-dashed rounded-xl transition-colors ${previewUrl ? 'border-indigo-500/40' : 'border-slate-700 hover:border-indigo-500/40'} p-4 text-center`}>
-              {previewUrl ? (
-                <div className="flex items-center gap-3 text-sm text-slate-300">
-                  <Upload className="h-4 w-4 text-indigo-400 shrink-0" />
-                  <span>Zdjęcie załadowane — kliknij by zmienić</span>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <Upload className="h-8 w-8 text-slate-500 mx-auto" />
-                  <p className="text-slate-400 text-sm">Kliknij lub przeciągnij plik panoramiczny</p>
-                  <p className="text-slate-600 text-xs">JPG, PNG — zalecane zdjęcia 360° (equirectangular)</p>
-                </div>
-              )}
+            <div className="relative flex min-h-[190px] flex-col items-center justify-center gap-2.5 overflow-hidden border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-card)] p-5 text-center transition-colors duration-150 hover:border-[var(--gg-pink)]">
+              <span
+                aria-hidden
+                className="absolute inset-0 opacity-35"
+                style={{ background: `url('${ggPanoStrip(5)}') center / cover no-repeat` }}
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={ggIcon('nature', 'mountain')}
+                alt=""
+                aria-hidden
+                draggable={false}
+                className="gg-inkart relative w-[52px] select-none opacity-70"
+              />
+              <span className="relative font-ui text-[15px] font-bold text-[var(--gg-ink)]">
+                {previewUrl ? 'Panorama załadowana — kliknij, by zmienić' : 'Przeciągnij panoramę tutaj'}
+              </span>
+              <GGMeta className="relative">JPG / PNG / WEBP · MAX 50 MB · FORMAT 2:1</GGMeta>
+              <span className="relative border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+                Albo wybierz plik
+              </span>
             </div>
             <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={handleFile} required />
           </label>
 
           {previewUrl && (
-            <div className="rounded-xl overflow-hidden border-2 border-[var(--gg-edge)] h-48">
+            <div className="mt-3 h-48 overflow-hidden rounded-[4px] border-[3px] border-[var(--gg-edge)] shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]">
               <PanoramaViewer panoramaPath={previewUrl} className="h-full w-full" />
             </div>
           )}
-        </div>
+        </Step>
 
-        {/* Step 2 — Map pin */}
-        <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-3">
-          <div className="flex items-center gap-2">
-            <span className="w-6 h-6 bg-indigo-600 rounded-full text-xs font-bold text-white flex items-center justify-center">2</span>
-            <h2 className="font-semibold text-slate-200">Lokalizacja na mapie</h2>
+        {/* ── STEP 2 — map pin ──────────────────────────────────────────── */}
+        <Step n={2} tone="yellow">
+          <div className="gg-graph relative overflow-hidden rounded-[4px] border-[3px] border-[var(--gg-edge)] p-2.5 shadow-[0_0_0_2px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]">
+            <span className="mb-2.5 inline-block -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+              Gdzie to jest? Kliknij na planie
+            </span>
+            <LocationPicker value={pickerValue} onChange={handlePickerChange} />
+            {pin ? (
+              <p className="m-0 mt-2.5 flex flex-wrap items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-lime)]">
+                ✓ Zaznaczono: piętro {pin.floor} · x {Math.round(pin.x)} · y {Math.round(pin.y)}
+                <button
+                  type="button"
+                  onClick={() => setPin(null)}
+                  className="cursor-pointer border-0 border-b-2 border-dashed border-[var(--gg-rule)] bg-transparent p-0 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+                >
+                  zmień
+                </button>
+              </p>
+            ) : (
+              <p className="m-0 mt-2.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-yellow)]">
+                Kliknij na mapie powyżej, aby ustawić lokalizację
+              </p>
+            )}
           </div>
-          <p className="text-slate-500 text-xs">Kliknij na rzucie piętra w miejscu, gdzie zrobiono zdjęcie. Możesz przesuwać mapę i zoomować.</p>
-          <LocationPicker value={pickerValue} onChange={handlePickerChange} />
-          {pin ? (
-            <p className="text-emerald-400 text-xs flex items-center gap-2">
-              ✓ Zaznaczono: Piętro {pin.floor}, x: {Math.round(pin.x)}, y: {Math.round(pin.y)}
-              <button type="button" onClick={() => setPin(null)} className="text-slate-500 hover:text-rose-400 underline">zmień</button>
-            </p>
-          ) : (
-            <p className="text-amber-400 text-xs">Kliknij na mapie powyżej, aby ustawić lokalizację</p>
-          )}
-        </div>
+        </Step>
 
-        {/* Step 3 — Name */}
-        <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-3">
-          <div className="flex items-center gap-2">
-            <span className="w-6 h-6 bg-indigo-600 rounded-full text-xs font-bold text-white flex items-center justify-center">3</span>
-            <h2 className="font-semibold text-slate-200">Nazwa lokacji</h2>
+        {/* ── STEP 3 — name ─────────────────────────────────────────────── */}
+        <Step n={3} tone="lime">
+          <label className="flex flex-col gap-1.5">
+            <GGLabel>Nazwa lokacji</GGLabel>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="np. Korytarz przy sali 107"
+              maxLength={100}
+              className={`${FIELD_CLASS} font-ui text-[15px] font-bold`}
+            />
+          </label>
+        </Step>
+
+        {/* ── STEP 4 — moderator note ───────────────────────────────────── */}
+        <Step n={4} tone="purple">
+          <label className="flex flex-col gap-1.5">
+            <GGLabel>Notka dla moderacji (opcjonalnie)</GGLabel>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="np. zdjęcie robione po lekcjach, pusta sala"
+              maxLength={500}
+              rows={3}
+              className={`${FIELD_CLASS} resize-y font-ui text-sm`}
+            />
+          </label>
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+            <GGMeta>Tylko moderatorzy zobaczą tę notatkę</GGMeta>
+            {notes.length > 0 && <GGMeta>{notes.length}/500</GGMeta>}
           </div>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="np. Sala 205, Korytarz przy bibliotece..."
-            maxLength={100}
-            className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] focus:border-indigo-500 rounded-xl px-4 py-2.5 text-slate-200 placeholder:text-slate-500 outline-none transition-colors"
-          />
+        </Step>
+
+        {/* ── SUBMIT ────────────────────────────────────────────────────── */}
+        <div className="mt-1.5 flex flex-wrap items-center gap-4">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="-rotate-1 flex cursor-pointer items-center gap-2.5 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-7 py-3.5 font-display text-lg uppercase tracking-[1.5px] text-white shadow-[0_0_0_3px_var(--gg-halo),5px_7px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-[3px] active:translate-x-0.5 active:translate-y-1 disabled:cursor-not-allowed disabled:opacity-60"
+            style={{ textShadow: '2px 2px 0 var(--gg-pink-deep)' }}
+          >
+            {submitting && (
+              <span
+                aria-hidden
+                className="h-4 w-4 flex-none border-[3px] border-white/30 border-t-white"
+                style={{ animation: 'ggspin 0.9s linear infinite' }}
+              />
+            )}
+            Wyślij do moderacji
+          </button>
+          <GGMeta>Panorama trafi do gry po akceptacji moderatora</GGMeta>
         </div>
-
-        {/* Step 4 — Notes (optional, mod-only) */}
-        <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-6 h-6 bg-slate-700 rounded-full text-xs font-bold text-slate-400 flex items-center justify-center">4</span>
-              <h2 className="font-semibold text-slate-200">Uwagi dla moderatora</h2>
-              <span className="text-xs bg-slate-800 text-slate-500 border-2 border-[var(--gg-edge)] rounded-full px-2 py-0.5">opcjonalne</span>
-            </div>
-            <div className="flex items-center gap-1.5 text-slate-600">
-              <StickyNote className="h-3.5 w-3.5" />
-              <span className="text-xs">tylko moderatorzy zobaczą tę notatkę</span>
-            </div>
-          </div>
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="np. zdjęcie z korytarza przy sali 204, po prawej stronie wchodząc od windy..."
-            maxLength={500}
-            rows={3}
-            className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] focus:border-indigo-500/60 rounded-xl px-4 py-2.5 text-slate-200 placeholder:text-slate-500 outline-none transition-colors resize-none text-sm"
-          />
-          {notes.length > 0 && (
-            <p className="text-slate-600 text-xs text-right">{notes.length}/500</p>
-          )}
-        </div>
-
-        {/* Submit */}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-colors flex items-center justify-center gap-2"
-        >
-          {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-          Wyślij do weryfikacji
-        </button>
-
       </form>
     </div>
   )

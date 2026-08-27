@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import Image from 'next/image'
-import { CalendarDays, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { GGSurface, GGButton, GGNum, GGMeta, GGIcon, GGCurrencyIcon } from '@/components/gg'
 
 interface WeeklyData {
   available: boolean
@@ -30,7 +30,7 @@ function Countdown({ target }: { target: string }) {
     const id = setInterval(update, 1000)
     return () => clearInterval(id)
   }, [target])
-  return <span className="font-mono">{text}</span>
+  return <span className="font-mono font-bold">{text}</span>
 }
 
 export default function WeeklyRewardCard() {
@@ -64,39 +64,39 @@ export default function WeeklyRewardCard() {
   const todayIdx = (new Date().getDay() + 6) % 7
 
   if (!data) return (
-    <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 flex items-center justify-center h-32">
-      <Loader2 className="h-6 w-6 animate-spin text-indigo-400" />
-    </div>
+    <GGSurface tilt="r" className="flex h-32 items-center justify-center p-5">
+      <Loader2 className="h-6 w-6 animate-spin text-[var(--gg-pink)]" />
+    </GGSurface>
   )
 
   return (
-    <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-4">
+    <GGSurface tilt="r" className="p-5 space-y-4">
       {/* Header */}
-      <div className="flex items-center gap-2">
-        <CalendarDays className="h-5 w-5 text-indigo-400" />
+      <div className="flex items-center gap-3">
+        <GGIcon group="fun" name="treasure-chest" size={44} />
         <div>
-          <h3 className="font-bold text-slate-100">Tygodniowa nagroda</h3>
-          <p className="text-slate-500 text-xs">Co 7 dni — większa nagroda!</p>
+          <h3 className="font-display text-lg uppercase tracking-[1px] text-[var(--gg-ink)]">Tygodniówka</h3>
+          <GGMeta className="mt-0.5">Co 7 dni — większa nagroda!</GGMeta>
         </div>
       </div>
 
       {/* Reward display */}
-      <div className="flex items-center gap-3 bg-slate-800/60 rounded-xl px-4 py-3">
-        <div className="flex items-center gap-1.5">
-          <Image src="/icons/Coins_money.png" alt="coins" width={24} height={24} className="w-6 h-6 object-contain" />
-          <span className="text-2xl font-extrabold text-amber-400">{data.coins}</span>
-          <span className="text-slate-400 text-sm">monet</span>
-        </div>
-        <span className="text-slate-700">+</span>
-        <div className="flex items-center gap-1.5">
-          <Image src="/icons/Diamond_Gems.png" alt="gems" width={24} height={24} className="w-6 h-6 object-contain" />
-          <span className="text-2xl font-extrabold text-cyan-400">{data.gems}</span>
-          <span className="text-slate-400 text-sm">gemów</span>
-        </div>
+      <div className="gg-graph flex flex-wrap items-center gap-3 border-[3px] border-[var(--gg-edge)] px-4 py-3">
+        <span className="flex items-baseline gap-2">
+          <GGCurrencyIcon kind="coins" size={24} className="self-center" />
+          <GGNum className="text-3xl text-[var(--gg-yellow)]" style={{ textShadow: '2px 2px 0 var(--gg-shadow)' }}>{data.coins}</GGNum>
+          <GGMeta className="inline">monet</GGMeta>
+        </span>
+        <span className="font-mono text-sm font-bold text-[var(--gg-meta)]">+</span>
+        <span className="flex items-baseline gap-2">
+          <GGCurrencyIcon kind="gems" size={24} className="self-center" />
+          <GGNum className="text-3xl text-[var(--gg-cyan)]" style={{ textShadow: '2px 2px 0 var(--gg-shadow)' }}>{data.gems}</GGNum>
+          <GGMeta className="inline">gemów</GGMeta>
+        </span>
       </div>
 
       {/* 7-day calendar */}
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-1.5">
         {DAY_NAMES.map((day, i) => {
           const isToday = i === todayIdx
           const isClaimed = !data.available && data.nextAvailableAt !== null
@@ -107,14 +107,15 @@ export default function WeeklyRewardCard() {
           return (
             <div
               key={i}
-              className={`flex flex-col items-center gap-1 py-2 rounded-lg text-xs font-medium transition-colors
-                ${i === claimedDay ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300' :
-                  isToday ? 'bg-indigo-500/20 border border-indigo-500/40 text-indigo-300' :
-                  'bg-slate-800 text-slate-500'}`}
+              className={`flex flex-col items-center gap-1 border-2 border-[var(--gg-edge)] py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] ${
+                i === claimedDay ? 'bg-[var(--gg-lime)] text-[#141118] -rotate-1' :
+                isToday ? 'bg-[var(--gg-yellow)] text-[#141118] rotate-1' :
+                'bg-[var(--gg-track)] text-[var(--gg-meta)]'
+              }`}
             >
               <span>{day}</span>
-              {i === claimedDay && <span>✓</span>}
-              {isToday && i !== claimedDay && <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" />}
+              {i === claimedDay && <span aria-hidden>✓</span>}
+              {isToday && i !== claimedDay && <span aria-hidden className="h-1.5 w-1.5 bg-[#141118]" />}
             </div>
           )
         })}
@@ -122,19 +123,15 @@ export default function WeeklyRewardCard() {
 
       {/* Action */}
       {data.available ? (
-        <button
-          onClick={claim}
-          disabled={claiming}
-          className="w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white font-bold transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/20"
-        >
-          {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <span>🎁</span>}
+        <GGButton onClick={claim} disabled={claiming} size="sm" className="w-full rotate-0">
+          {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <GGIcon group="fun" name="gift" size={18} />}
           Odbierz nagrodę tygodniową
-        </button>
+        </GGButton>
       ) : (
-        <div className="w-full h-11 rounded-xl bg-slate-800 border-2 border-[var(--gg-edge)] text-slate-500 font-medium flex items-center justify-center gap-2 text-sm">
+        <div className="flex h-11 items-center justify-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
           Następna za: <Countdown target={data.nextAvailableAt!} />
         </div>
       )}
-    </div>
+    </GGSurface>
   )
 }

@@ -1,17 +1,41 @@
 import Link from 'next/link'
-import { ArrowLeft, Sparkles, Bug, Wrench, AlertCircle, Check } from 'lucide-react'
 import Footer from '@/components/Footer'
+import { GGButton } from '@/components/gg'
+import { ggIcon, type GGIconGroup } from '@/lib/ggAssets'
 
-const CHANGELOG_ENTRIES = [
+/* eslint-disable @next/next/no-img-element -- design art, fixed size, /public. */
+
+/* ── Change tags ──────────────────────────────────────────────────────────
+   The design labels every line of a release with a hard little tag instead of
+   an icon-and-colour heading. These are the six kinds this changelog uses.
+   ─────────────────────────────────────────────────────────────────────────── */
+type TagKey = 'NOWE' | 'POPRAWKA' | 'ZMIANA' | 'BALANS' | 'UWAGA' | 'PLANY'
+
+const TAGS: Record<TagKey, { bg: string; ink: string; icon: [GGIconGroup, string] }> = {
+  NOWE: { bg: 'var(--gg-lime)', ink: '#141118', icon: ['fun', 'rocket'] },
+  POPRAWKA: { bg: 'var(--gg-yellow)', ink: '#141118', icon: ['emoji', 'ladybug'] },
+  ZMIANA: { bg: 'var(--gg-cyan)', ink: '#141118', icon: ['fun', 'paintbrush'] },
+  BALANS: { bg: 'var(--gg-purple)', ink: '#ffffff', icon: ['object', 'ruler'] },
+  UWAGA: { bg: 'var(--gg-orange)', ink: '#141118', icon: ['ui', 'bubble-alert'] },
+  PLANY: { bg: 'var(--gg-track)', ink: 'var(--gg-ink)', icon: ['nature', 'shooting-star'] },
+}
+
+const CHANGELOG_ENTRIES: {
+  version: string
+  date: string
+  status: string
+  big?: boolean
+  sections: { title: string; tag: TagKey; items: string[] }[]
+}[] = [
   {
     version: '1.0.0',
     date: '22 maja 2026',
     status: 'release',
+    big: true,
     sections: [
       {
         title: 'Oficjalna Premiera – Koniec Bety',
-        icon: Sparkles,
-        color: 'text-amber-400',
+        tag: 'NOWE',
         items: [
           'GórkaGuesser wychodzi z fazy Otwartej Bety – witaj w oficjalnej wersji!',
           'Sezon Lato 2026 – nowy karnet sezonowy z 25 nagrodami',
@@ -21,21 +45,20 @@ const CHANGELOG_ENTRIES = [
           'XP Boost x2 (24h) podwaja zdobywane doświadczenie przez 24 godziny',
           'Coins Boost x1.5 (12h) zwiększa zarobki monet o 50% przez 12 godzin',
           'Aktywne boostery wyświetlane z licznikiem czasu na profilu',
-        ]
+        ],
       },
       {
         title: 'Rebalans systemu poziomów',
-        icon: Wrench,
-        color: 'text-emerald-400',
+        tag: 'BALANS',
         items: [
           'Mnożnik XP na poziom zmieniony z 1.5× na 1.07× – progresja jest teraz znacznie płynniejsza',
           'XP zdobywane za każdą monetę podwojone (0.5 → 1.0 XP/monetę)',
           'Osiągnięcie poziomu 50 wymaga teraz ok. 250 gier (wcześniej matematycznie niemożliwe)',
           'Osiągnięcie poziomu 13 wymaga teraz ok. 15 gier zamiast ponad 100',
           'Wszystkie konta graczy zostały przeliczone na nową skalę poziomów',
-        ]
+        ],
       },
-    ]
+    ],
   },
   {
     version: '1.2.0',
@@ -44,8 +67,7 @@ const CHANGELOG_ENTRIES = [
     sections: [
       {
         title: 'Nowości',
-        icon: Sparkles,
-        color: 'text-violet-400',
+        tag: 'NOWE',
         items: [
           'Przeprojektowanie HUD gry, ekranów wyników rundy i ekranu podsumowania',
           'Nowy układ lobby Versus – 3 kolumny z awatarem, ramką i tytułem każdego gracza',
@@ -56,12 +78,11 @@ const CHANGELOG_ENTRIES = [
           'Metatagi Open Graph z fioletowym kolorem motywu dla podglądu Discord',
           'Synchronizacja startowego obrotu panoramy między wszystkimi graczami Versus',
           'Skrót klawiszowy Space do zgadywania',
-        ]
+        ],
       },
       {
         title: 'Naprawione błędy',
-        icon: Bug,
-        color: 'text-rose-400',
+        tag: 'POPRAWKA',
         items: [
           'Nazwa gracza wyświetlała się jako "Gracz" przy dołączaniu przez link zaproszenia – przeprojektowano system pseudonimów gości',
           'Wyświetlanie HP w Versus, live leaderboard, wyniki ostatniej rundy i desynchronizacja panoramy',
@@ -72,21 +93,20 @@ const CHANGELOG_ENTRIES = [
           'Problem z typem Buffer w bibliotece sharp (route awatara i bannera)',
           'URL obrazka Open Graph był względny – naprawiono na bezwzględny, aby podgląd w Discord wyświetlał się poprawnie',
           'Strona zaproszenia przeniesiona z grupy (public) do (app), aby naprawić konflikt routingu',
-        ]
+        ],
       },
       {
         title: 'Ulepszenia',
-        icon: Wrench,
-        color: 'text-emerald-400',
+        tag: 'ZMIANA',
         items: [
           'Własna domena gorkaguesser.pl zastępuje adres Railway – gra jest teraz dostępna pod normalnym linkiem',
           'gorkaguesser.pl/discord przekierowuje na serwer Discord',
           'Ulepszona mapa wyników Versus – czytelniejsze pinezki i podsumowanie odległości',
           'Optymalizacja zużycia zasobów serwera – dostosowanie do budżetu Railway $5/miesiąc',
           'HUD z trybu Versus zastosowany również w trybie Solo i grze dla gości',
-        ]
+        ],
       },
-    ]
+    ],
   },
   {
     version: '1.1.0',
@@ -95,8 +115,7 @@ const CHANGELOG_ENTRIES = [
     sections: [
       {
         title: 'Nowości',
-        icon: Sparkles,
-        color: 'text-violet-400',
+        tag: 'NOWE',
         items: [
           'Tryby ograniczeń panoramy w Versus: Bez zoomu (+20% 💎), Nie ruszaj się (+25% 💎), Hardcore (+50% 💎)',
           'Nowy system nagród – monety zależą od modyfikatorów, gemy od trudności trybu i presji czasu',
@@ -105,12 +124,11 @@ const CHANGELOG_ENTRIES = [
           'Top 3 w rankingu widoczne na telefonie – z tłem profilu, odznaką tytułu oraz tagami admin/mod',
           'Zielona kropka "Szybka gra" na stronie głównej świeci się tylko gdy są aktywne pokoje Versus',
           'Favicon GórkaGuesser zamiast domyślnego logo Vercel',
-        ]
+        ],
       },
       {
         title: 'Naprawione błędy',
-        icon: Bug,
-        color: 'text-rose-400',
+        tag: 'POPRAWKA',
         items: [
           'Cena promocyjna w sklepie była wyświetlana, ale przy zakupie pobierana była pełna kwota',
           'Wyniki poprzedniej gry solo były widoczne po powrocie do menu i ponownym wejściu w solo',
@@ -119,19 +137,18 @@ const CHANGELOG_ENTRIES = [
           'Chat w lobby Versus było niemożliwe do zamknięcia na telefonie po otwarciu klawiatury',
           'Przycisk "Stwórz pokój" był zasłonięty przez dolną belkę systemową telefonu',
           'Pokoje widoczne na liście Versus po próbie dołączenia pokazywały błąd "pokój nie istnieje" – naprawiono przez czyszczenie przestarzałych rekordów przy restarcie serwera',
-        ]
+        ],
       },
       {
         title: 'Ulepszenia',
-        icon: Wrench,
-        color: 'text-emerald-400',
+        tag: 'ZMIANA',
         items: [
           'Przycisk zamknięcia chatu w Versus przeniesiony do wiersza z polem tekstowym – dostępny nawet gdy klawiatura zajmuje pół ekranu',
           'Ustawienia gry solo zapamiętują ostatnio wybrany tryb i modyfikatory między sesjami',
           'Tryby panoramy w Versus (bez zoomu / bez ruchu / hardcore) są teraz synchronizowane między pokojami',
-        ]
+        ],
       },
-    ]
+    ],
   },
   {
     version: '0.1.0',
@@ -140,8 +157,7 @@ const CHANGELOG_ENTRIES = [
     sections: [
       {
         title: 'Nowości',
-        icon: Sparkles,
-        color: 'text-violet-400',
+        tag: 'NOWE',
         items: [
           'Oficjalne otwarcie GórkaGuesser w fazie Otwartej Bety',
           'Tryb Solo – 5 rund z systemem XP i monet',
@@ -155,35 +171,32 @@ const CHANGELOG_ENTRIES = [
           'Panel moderacji do zarządzania zgłoszeniami',
           'Funkcja przesyłania lokalizacji (dla moderatorów)',
           'Profil użytkownika z historią i statystykami',
-        ]
+        ],
       },
       {
         title: 'Ważne informacje',
-        icon: AlertCircle,
-        color: 'text-amber-400',
+        tag: 'UWAGA',
         items: [
           'Aplikacja jest w fazie OTWARTEJ BETY – mogą pojawić się błędy',
           'Niektóre sekcje (sklep, karnet) są niedokończone i będą uzupełniane',
           'Postęp z okresu beta będzie zachowany po premierze',
           'Możesz zgłaszać błędy i sugestie w sekcji kontaktu',
           'Dołącz do naszego Discorda: discord.gg/8ZwGyV73E8',
-        ]
+        ],
       },
       {
         title: 'Znane problemy',
-        icon: Bug,
-        color: 'text-rose-400',
+        tag: 'POPRAWKA',
         items: [
           'Niektóre linki na stronie mogą nie działać',
           'Chat w trybie Versus może mieć problemy z bardzo długimi wiadomościami',
           'Sklep zawiera tylko podstawowe kosmetyki – trwa rozszerzanie oferty',
           'Panel admina jest dostępny tylko dla wyznaczonych moderatorów',
-        ]
+        ],
       },
       {
         title: 'Plany na przyszłość',
-        icon: Wrench,
-        color: 'text-emerald-400',
+        tag: 'PLANY',
         items: [
           'Więcej trybów gry (Battle Royale, Time Attack)',
           'System turniejów i mistrzostw',
@@ -192,81 +205,172 @@ const CHANGELOG_ENTRIES = [
           'Lokalizacja do większej liczby języków',
           'System czatów prywatnych',
           'Nowe efekty i animacje',
-        ]
-      }
-    ]
-  }
+        ],
+      },
+    ],
+  },
 ]
+
+function ChangeTag({ tag }: { tag: TagKey }) {
+  const t = TAGS[tag]
+  return (
+    <span
+      className="inline-flex flex-none items-center gap-1.5 border-2 border-[var(--gg-edge)] px-[7px] py-[3px] font-mono text-[9px] font-bold uppercase tracking-[1.5px] shadow-[1px_1px_0_var(--gg-shadow)]"
+      style={{ background: t.bg, color: t.ink }}
+    >
+      <img
+        src={ggIcon(t.icon[0], t.icon[1])}
+        alt=""
+        aria-hidden
+        draggable={false}
+        width={12}
+        height={12}
+        className="w-3 select-none"
+      />
+      {tag}
+    </span>
+  )
+}
 
 export default function ChangelogPage() {
   return (
     <>
-      <div className="min-h-screen bg-slate-950">
+      <div className="mx-auto w-full max-w-[860px] px-4 pb-14 pt-8 sm:px-[clamp(1rem,4vw,2.5rem)]">
         {/* Header */}
-        <div className="border-b border-slate-800/60 bg-gradient-to-b from-slate-900 to-slate-950 sticky top-0 z-40">
-          <div className="max-w-4xl mx-auto px-4 py-6">
-            <Link href="/home" className="inline-flex items-center gap-2 text-slate-500 hover:text-slate-300 transition-colors text-sm font-medium mb-4">
-              <ArrowLeft className="h-4 w-4" />
-              Wróć do domu
-            </Link>
-            <h1 className="text-3xl sm:text-4xl font-black text-slate-100">Changelog</h1>
-            <p className="text-slate-400 mt-2">Historia zmian i aktualizacji GórkaGuesser</p>
+        <Link
+          href="/home"
+          className="mb-6 inline-flex items-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] no-underline transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+        >
+          <img
+            src={ggIcon('ui', 'arrow-left')}
+            alt=""
+            aria-hidden
+            draggable={false}
+            width={14}
+            height={14}
+            className="w-[14px] select-none"
+          />
+          Wróć do domu
+        </Link>
+
+        <h1
+          className="m-0 font-display text-[clamp(2rem,4.4vw,3rem)] uppercase leading-[1.02] tracking-[1px] text-[var(--gg-ink)]"
+          style={{ textShadow: '3px 3px 0 var(--gg-lime)' }}
+        >
+          Lista zmian
+        </h1>
+        <p className="mb-7 mt-2 font-ui text-[15px] text-[var(--gg-muted)]">
+          Historia zmian i aktualizacji GórkaGuesser.
+        </p>
+
+        {/* Timeline */}
+        <div className="relative pl-[34px]">
+          <span
+            aria-hidden
+            className="absolute bottom-2 left-[11px] top-2 w-1"
+            style={{
+              background:
+                'repeating-linear-gradient(180deg, var(--gg-sketch) 0 12px, transparent 12px 20px)',
+            }}
+          />
+          <div className="flex flex-col gap-5">
+            {CHANGELOG_ENTRIES.map((entry, ei) => (
+              <div key={entry.version} className="relative">
+                <span
+                  aria-hidden
+                  className="absolute -left-[30px] top-4 h-4 w-4 border-[3px] border-[var(--gg-edge)] shadow-[2px_2px_0_var(--gg-shadow)]"
+                  style={{ background: ei === 0 ? 'var(--gg-lime)' : 'var(--gg-card)' }}
+                />
+
+                <article
+                  className={`rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-4 shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)] ${
+                    ei % 2 ? 'rotate-[0.3deg]' : '-rotate-[0.3deg]'
+                  }`}
+                >
+                  {/* Version tape */}
+                  <div className="mb-3 flex flex-wrap items-center gap-2.5">
+                    <h2
+                      className="m-0 -rotate-[1.5deg] border-2 border-[var(--gg-edge)] px-2.5 py-[3px] font-num text-[16px] tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]"
+                      style={{
+                        background: ei === 0 ? 'var(--gg-lime)' : 'var(--gg-paper)',
+                        color: ei === 0 ? '#141118' : 'var(--gg-ink)',
+                      }}
+                    >
+                      v{entry.version}
+                    </h2>
+                    <span className="font-mono text-[10px] uppercase tracking-[1px] text-[var(--gg-meta)]">
+                      {entry.date}
+                    </span>
+                    <span
+                      className="border-2 border-[var(--gg-edge)] px-2 py-[2px] font-mono text-[9px] font-bold uppercase tracking-[1.5px]"
+                      style={{
+                        background: entry.status === 'beta' ? 'var(--gg-purple)' : 'var(--gg-cyan)',
+                        color: entry.status === 'beta' ? '#ffffff' : '#141118',
+                      }}
+                    >
+                      {entry.status === 'beta' ? 'Otwarta beta' : 'Aktualizacja'}
+                    </span>
+                    {entry.big && (
+                      <span className="-rotate-3 font-hand text-[18px] text-[var(--gg-pink)]">grubo!</span>
+                    )}
+                  </div>
+
+                  {/* Sections */}
+                  <div className="flex flex-col gap-4">
+                    {entry.sections.map((section) => (
+                      <div key={section.title}>
+                        <div className="mb-2 flex flex-wrap items-center gap-2.5">
+                          <ChangeTag tag={section.tag} />
+                          <h3 className="m-0 font-display text-[15px] uppercase tracking-[1px] text-[var(--gg-ink)]">
+                            {section.title}
+                          </h3>
+                          <span
+                            aria-hidden
+                            className="h-[3px] min-w-6 flex-1"
+                            style={{
+                              background:
+                                'repeating-linear-gradient(90deg, var(--gg-rule) 0 12px, transparent 12px 20px)',
+                            }}
+                          />
+                        </div>
+                        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                          {section.items.map((item, i) => (
+                            <li
+                              key={i}
+                              className="flex items-start gap-2.5 font-ui text-[13px] leading-[1.45] text-[var(--gg-muted)]"
+                            >
+                              <span
+                                aria-hidden
+                                className="mt-[5px] h-2 w-2 flex-none border-2 border-[var(--gg-edge)]"
+                                style={{ background: TAGS[section.tag].bg }}
+                              />
+                              <span className="min-w-0">{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Content */}
-        <div className="max-w-4xl mx-auto px-4 py-8 space-y-12">
-          {CHANGELOG_ENTRIES.map((entry) => (
-            <div key={entry.version} className="space-y-6">
-              {/* Version header */}
-              <div className="flex items-center gap-4 pb-4 border-b border-slate-800/40">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <h2 className="font-display text-2xl uppercase tracking-[1px] text-slate-100">v{entry.version}</h2>
-                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${entry.status === 'beta' ? 'bg-violet-500/20 border border-violet-500/30 text-violet-300' : 'bg-emerald-500/20 border border-emerald-500/30 text-emerald-300'}`}>
-                      {entry.status === 'beta' ? 'OTWARTA BETA' : 'AKTUALIZACJA'}
-                    </span>
-                  </div>
-                  <p className="text-sm text-slate-500">{entry.date}</p>
-                </div>
-                <div className="text-4xl">🚀</div>
-              </div>
-
-              {/* Sections */}
-              <div className="grid gap-6">
-                {entry.sections.map((section) => {
-                  const Icon = section.icon
-                  return (
-                    <div key={section.title} className="bg-gradient-to-br from-slate-900/60 to-slate-950 border-2 border-[var(--gg-edge)] rounded-xl p-6 transition-colors">
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className={`p-2 rounded-lg bg-slate-800/40 ${section.color}`}>
-                          <Icon className="h-5 w-5" />
-                        </div>
-                        <h3 className={`text-lg font-bold ${section.color}`}>{section.title}</h3>
-                      </div>
-                      <ul className="space-y-2">
-                        {section.items.map((item, i) => (
-                          <li key={i} className="flex items-start gap-3 text-slate-300 text-sm leading-relaxed">
-                            <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-slate-600 shrink-0 block" />
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-
-          {/* CTA */}
-          <div className="bg-gradient-to-r from-violet-600/20 to-indigo-600/20 border border-violet-500/20 rounded-xl p-8 text-center mt-12">
-            <h3 className="font-display text-xl uppercase tracking-[1px] text-slate-100 mb-2">Chcesz nam pomóc?</h3>
-            <p className="text-slate-400 mb-4">Znalazłeś błąd? Masz sugestię? Skontaktuj się z nami!</p>
-            <Link href="/contact" className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-bold transition-colors">
-              Napisz do nas
-            </Link>
-          </div>
+        {/* CTA */}
+        <div className="mt-10 rotate-[0.4deg] rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] p-7 text-center shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)]">
+          <h2
+            className="m-0 font-display text-[22px] uppercase tracking-[1px] text-white"
+            style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
+          >
+            Chcesz nam pomóc?
+          </h2>
+          <p className="mx-auto mb-5 mt-2 max-w-md font-ui text-[14px] text-[#C2B2D8]">
+            Znalazłeś błąd? Masz sugestię? Skontaktuj się z nami!
+          </p>
+          <GGButton as={Link} href="/contact">
+            Napisz do nas
+          </GGButton>
         </div>
       </div>
 

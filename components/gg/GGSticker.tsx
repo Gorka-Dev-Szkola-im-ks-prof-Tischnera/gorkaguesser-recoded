@@ -11,11 +11,8 @@ export interface GGStickerProps extends React.ImgHTMLAttributes<HTMLImageElement
 }
 
 /**
- * A floating piece of die-cut art.
- *
- * Renders **nothing** when the asset is still pending and has no fallback, so
- * artwork that has not been committed yet is simply absent rather than a
- * broken image. See DESIGN_ASSETS.md.
+ * A floating piece of die-cut art — the blobs, sparkles and Y2K trinkets stuck
+ * around the edges of every screen.
  */
 export function GGSticker({
   art,
@@ -28,7 +25,6 @@ export function GGSticker({
   ...rest
 }: GGStickerProps) {
   const src = ggArt(art)
-  if (!src) return null
 
   return (
     /* eslint-disable-next-line @next/next/no-img-element */

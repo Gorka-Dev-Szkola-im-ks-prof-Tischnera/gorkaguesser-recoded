@@ -95,8 +95,9 @@ export default function HomeHero({ username, rank }: Props) {
             type="button"
             onClick={toggleCode}
             title="Dołącz przez kod pokoju"
+            aria-label="Dołącz przez kod pokoju"
             aria-expanded={codeExpanded}
-            className={`flex h-9 w-9 items-center justify-center border-2 border-[var(--gg-edge)] font-mono text-sm font-bold shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 ${
+            className={`flex h-10 w-10 rotate-[1.5deg] cursor-pointer items-center justify-center border-2 border-[var(--gg-edge)] font-num text-lg shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 ${
               codeExpanded
                 ? 'bg-[var(--gg-yellow)] text-[#141118]'
                 : 'bg-[var(--gg-card)] text-[var(--gg-ink)]'
@@ -118,12 +119,13 @@ export default function HomeHero({ username, rank }: Props) {
                 onKeyDown={(e) => e.key === 'Escape' && setCodeExpanded(false)}
                 maxLength={8}
                 placeholder="KOD POKOJU"
-                className="w-32 border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-1.5 font-mono text-sm font-bold uppercase tracking-widest text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] outline-none placeholder:font-normal placeholder:tracking-wide placeholder:text-[var(--gg-meta)] focus:border-[var(--gg-pink)]"
+                aria-label="Kod pokoju"
+                className="gg-field w-32 px-3 py-2 font-mono text-sm font-bold uppercase tracking-widest placeholder:font-normal placeholder:tracking-wide"
               />
               <button
                 type="submit"
                 disabled={joiningRoom}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3 py-1.5 font-ui text-sm font-bold uppercase tracking-[0.5px] text-[var(--gg-lime-ink)] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-60"
+                className="inline-flex -rotate-1 cursor-pointer items-center gap-1.5 whitespace-nowrap border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3.5 py-2 font-ui text-sm font-bold uppercase tracking-[0.5px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_3px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-60"
               >
                 {joiningRoom && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Dołącz

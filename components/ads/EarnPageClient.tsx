@@ -1,10 +1,19 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import Image from 'next/image'
-import { ArrowLeft, CheckCircle, Tag, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import RewardedAdModal from './RewardedAdModal'
+import { ggArt, ggIcon } from '@/lib/ggAssets'
+import {
+  GGCooldownRing,
+  GGHeading,
+  GGMeta,
+  GGNum,
+  GGPanel,
+  GGSticker,
+  GGSurface,
+} from '@/components/gg'
 
 interface TierStatus {
   tiersClaimed: number
@@ -22,6 +31,29 @@ interface AdStatus {
 const COIN_REWARDS = [50, 100, 200]
 const GEM_REWARDS = [10, 10, 20]
 const REWARDED_SLOT_ID = 'REWARDED_SLOT_ID'
+
+/** Ring colour per tier — the design ramps lime → warm/cool → hot per currency. */
+const RING_COLOUR: Record<'coins' | 'gems', string[]> = {
+  coins: ['var(--gg-lime)', 'var(--gg-yellow)', 'var(--gg-orange)'],
+  gems: ['var(--gg-lime)', 'var(--gg-cyan)', 'var(--gg-purple)'],
+}
+
+/** Dashed tape rule running off to the right of a coloured section heading. */
+function SectionRule({ title, colour, hint }: { title: string; colour: string; hint?: React.ReactNode }) {
+  return (
+    <div className="mb-3.5 flex flex-wrap items-center gap-3">
+      <h2 className="m-0 font-display text-[22px] uppercase tracking-[1px]" style={{ color: colour }}>
+        {title}
+      </h2>
+      {hint}
+      <span
+        aria-hidden
+        className="h-1 min-w-10 flex-1"
+        style={{ background: `repeating-linear-gradient(90deg, ${colour} 0 16px, transparent 16px 26px)` }}
+      />
+    </div>
+  )
+}
 
 function useCooldownTimer(cooldownEndsAt: string | null) {
   const [remaining, setRemaining] = useState<number>(0)
@@ -58,89 +90,88 @@ function TierCard({ type, tier, reward, state, cooldownEndsAt, onClaim }: TierCa
   const TOTAL_COOLDOWN_MS = 10 * 60 * 1000
   const progress = state === 'cooldown' ? 1 - remaining / TOTAL_COOLDOWN_MS : 0
 
-  const iconSrc = type === 'coins' ? '/icons/Coins_money.png' : '/icons/Diamond_Gems.png'
-  const valueColor = type === 'coins' ? 'text-amber-400' : 'text-cyan-400'
-  const ringColor = tier === 3 ? 'ring-2 ring-amber-500/30' : ''
-  const tierPadding = tier === 1 ? 'p-4' : tier === 2 ? 'p-5' : 'p-6'
+  const iconSrc = type === 'coins' ? ggArt('coin') : ggArt('gem')
+  const currencyLabel = type === 'coins' ? 'MONETY' : 'GEMY'
+  const valueColour = type === 'coins' ? 'var(--gg-yellow)' : 'var(--gg-cyan)'
+  const tierColour = RING_COLOUR[type][tier - 1]
 
-  // SVG cooldown ring params
-  const RADIUS = 18
-  const CIRC = 2 * Math.PI * RADIUS
-  const dash = CIRC * progress
-  const gap = CIRC - dash
+  const ringPercent =
+    state === 'available' || state === 'claimed' ? 100 : state === 'cooldown' ? progress * 100 : 0
+  const ringColour = state === 'available' ? 'var(--gg-lime)' : tierColour
+
+  const info =
+    state === 'available' ? 'GOTOWE · REKLAMA'
+      : state === 'cooldown' ? 'NASTĘPNA DOSTĘPNA ZA'
+        : state === 'claimed' ? `ODEBRANE · ${tier}/3`
+          : 'ODBLOKUJ POPRZEDNI PRÓG'
 
   return (
-    <div
-      className={`relative flex flex-col items-center gap-3 rounded-2xl border bg-slate-900 transition-all ${tierPadding} ${ringColor} ${
-        state === 'available' ? 'border-slate-700/60 hover:border-indigo-500/40' :
-        state === 'claimed' ? 'border-slate-800 opacity-60' :
-        'border-slate-800/60'
-      }`}
+    <GGSurface
+      tilt={tier === 2 ? 'r' : 'l'}
+      className={`flex items-center gap-4 p-4 ${state === 'claimed' ? 'opacity-65' : ''} ${state === 'available' ? 'gg-claimable' : ''}`}
     >
-      {/* Tier badge */}
-      <span className="absolute top-2 right-2 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
-        {tier}/3
-      </span>
+      <GGCooldownRing percent={ringPercent} colour={ringColour} size={76}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={iconSrc}
+          alt=""
+          aria-hidden
+          draggable={false}
+          className="select-none object-contain"
+          style={{ width: type === 'coins' ? 32 : 26 }}
+        />
+      </GGCooldownRing>
 
-      {/* Icon + reward */}
-      <div className="flex flex-col items-center gap-1">
-        {state === 'cooldown' ? (
-          <div className="relative w-10 h-10">
-            <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 40 40">
-              <circle cx="20" cy="20" r={RADIUS} fill="none" stroke="rgb(30 41 59)" strokeWidth="3" />
-              <circle
-                cx="20" cy="20" r={RADIUS} fill="none"
-                stroke="rgb(99 102 241)"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeDasharray={`${dash} ${gap}`}
-                className="transition-all duration-1000"
-              />
-            </svg>
-            <Image src={iconSrc} alt={type} width={24} height={24} className="absolute inset-0 m-auto w-5 h-5 object-contain" />
-          </div>
-        ) : (
-          <Image src={iconSrc} alt={type} width={32} height={32} className="w-8 h-8 object-contain" />
-        )}
-        <p className={`font-black text-xl ${state === 'claimed' ? 'text-slate-500' : valueColor}`}>
+      <div className="min-w-0 flex-1">
+        <GGNum className="block text-[22px]" style={{ color: state === 'claimed' ? 'var(--gg-meta)' : valueColour }}>
           +{reward}
-        </p>
-        <p className="text-[11px] text-slate-500">{type === 'coins' ? 'monet' : 'gemów'}</p>
+        </GGNum>
+        <GGMeta className="mt-0.5">{currencyLabel} · {info}</GGMeta>
       </div>
 
-      {/* State UI */}
       {state === 'available' && (
         <button
+          type="button"
           onClick={onClaim}
-          className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-sm font-semibold transition-colors"
+          className="flex-none cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-4 py-2.5 font-display text-[13px] uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
         >
-          ▶ Obejrzyj reklamę
+          Obejrzyj
         </button>
       )}
       {state === 'cooldown' && (
-        <div className="w-full text-center">
-          <p className="text-xs text-slate-500">Następna dostępna za</p>
-          <p className="text-sm font-mono font-bold text-slate-300 tabular-nums">
-            {formatMmSs(remaining)}
-          </p>
-        </div>
+        <span className="flex-none border-2 border-dashed border-[var(--gg-sketch)] px-3 py-2.5 text-center font-mono text-[11px] font-bold tabular-nums tracking-[1px] text-[var(--gg-meta)]">
+          {formatMmSs(remaining)}
+        </span>
       )}
       {state === 'claimed' && (
-        <div className="flex items-center gap-1.5 text-emerald-400 text-sm font-semibold">
-          <CheckCircle className="h-4 w-4" />
-          Odebrano
-        </div>
+        <span className="gg-tape flex-none bg-[var(--gg-lime)] text-[#141118]">✓ Odebrano</span>
       )}
       {state === 'locked' && (
-        <p className="text-xs text-slate-600 text-center">Odblokuj poprzednią nagrodę</p>
+        <span className="flex-none border-2 border-dashed border-[var(--gg-sketch)] px-3 py-2.5 font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-meta)]">
+          —
+        </span>
       )}
-    </div>
+    </GGSurface>
   )
 }
 
 interface RedeemResult {
   coinsAwarded: number
   gemsAwarded: number
+}
+
+/** One row of the "how do I earn" explainer panel. */
+function GuideRow({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3.5">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={icon} alt="" aria-hidden draggable={false} className="mt-0.5 w-8 flex-none select-none object-contain" />
+      <div className="min-w-0">
+        <p className="m-0 font-ui text-[14px] font-bold text-[var(--gg-ink)]">{title}</p>
+        <p className="m-0 mt-1 font-ui text-[13px] leading-relaxed text-[var(--gg-muted)]">{children}</p>
+      </div>
+    </div>
+  )
 }
 
 export default function EarnPageClient() {
@@ -252,210 +283,191 @@ export default function EarnPageClient() {
         />
       )}
 
-      <div className="min-h-screen bg-slate-950 text-slate-200">
-        <div className="max-w-2xl mx-auto px-4 py-10 space-y-10">
+      <div className="mx-auto max-w-[1100px] px-4 py-9 pb-24 sm:px-[clamp(1rem,4vw,2.5rem)]">
 
-          {/* Header */}
-          <div>
-            <button
-              onClick={() => window.history.back()}
-              className="inline-flex items-center gap-2 text-slate-500 hover:text-slate-300 text-sm transition-colors mb-6"
-            >
-              <ArrowLeft className="h-4 w-4" /> Powrót
-            </button>
-            <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-50">Zdobywaj walutę</h1>
-            <p className="text-slate-500 text-sm mt-1">Obejrzyj krótkie reklamy, aby odebrać monety i gemy. Limit: 3 reklamy dziennie na walutę.</p>
-          </div>
+        {/* ── HEADER ───────────────────────────────────────────────────── */}
+        <button
+          type="button"
+          onClick={() => window.history.back()}
+          className="mb-6 inline-flex -rotate-1 cursor-pointer items-center gap-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-2 font-ui text-[13px] font-bold uppercase tracking-[0.5px] text-[var(--gg-ink)] shadow-[3px_3px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-[3px]"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ggIcon('ui', 'arrow-left')} alt="" aria-hidden draggable={false} className="w-4" />
+          Powrót
+        </button>
 
-          {/* How to earn guide */}
-          <section className="rounded-2xl border-2 border-[var(--gg-edge)] bg-slate-900 p-6 space-y-5">
-            <h2 className="text-lg font-bold text-slate-100">Jak zdobywać walutę w GórkaGuesser?</h2>
-            <p className="text-sm text-slate-400 leading-relaxed">
-              GórkaGuesser oferuje kilka sposobów na zdobycie monet i gemów – waluty, które możesz
-              wydać w sklepie na ekskluzywne kosmetyki, ramki profilu, motywy i boostery.
-              Poniżej znajdziesz pełny przewodnik po wszystkich metodach.
-            </p>
+        <div className="mb-2.5 flex flex-wrap items-end gap-4">
+          <GGHeading level={1} className="m-0" style={{ textShadow: '3px 3px 0 var(--gg-yellow)' }}>
+            Zarabiaj
+          </GGHeading>
+          <GGSticker art="coinStack" rotate={6} float={4} className="w-[66px]" />
+        </div>
+        <p className="m-0 mb-7 max-w-[640px] font-ui text-[15px] text-[var(--gg-muted)]">
+          Obejrzyj krótką reklamę, odbierz walutę. Wyższe progi płacą lepiej, a między reklamami
+          obowiązuje 10 minut przerwy — tyle samo na każdym progu. Limit: 3 reklamy dziennie na walutę.
+        </p>
 
-            <div className="space-y-4">
-              <div className="flex gap-3">
-                <span className="text-2xl shrink-0">🎮</span>
-                <div>
-                  <p className="text-sm font-semibold text-slate-200">Grając w GórkaGuesser</p>
-                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                    Każda ukończona gra nagradza cię monetami i gemami proporcjonalnie do zdobytego wyniku.
-                    Im dokładniej zgadujesz lokalizacje, tym więcej zarabiasz. Tryb Versus z trudnymi modyfikatorami
-                    (Bez Zoomu, Nie Ruszaj Się, Hardcore) daje dodatkowe gemy.
-                  </p>
-                </div>
-              </div>
+        {/* ── COINS ────────────────────────────────────────────────────── */}
+        <SectionRule
+          title="Monety"
+          colour="var(--gg-yellow)"
+          hint={status ? <GGMeta className="inline">{status.coins.tiersClaimed}/3 dzisiaj</GGMeta> : undefined}
+        />
+        <div className="mb-8 grid gap-[18px] [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
+          {([1, 2, 3] as const).map((tier) => (
+            <TierCard
+              key={tier}
+              type="coins"
+              tier={tier}
+              reward={COIN_REWARDS[tier - 1]}
+              state={status ? getTierState(status.coins, tier) : 'locked'}
+              cooldownEndsAt={status?.coins.cooldownEndsAt ?? null}
+              onClaim={() => setActiveModal({ type: 'coins', tier })}
+            />
+          ))}
+        </div>
 
-              <div className="flex gap-3">
-                <span className="text-2xl shrink-0">📺</span>
-                <div>
-                  <p className="text-sm font-semibold text-slate-200">Oglądanie reklam (ta strona)</p>
-                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                    Możesz obejrzeć do 3 krótkich reklam dziennie dla monet i 3 dla gemów.
-                    Nagrody są stopniowane: pierwsza reklama daje najmniej, trzecia – najwięcej.
-                    Między reklamami obowiązuje 10-minutowa przerwa. Nagrody resetują się codziennie o północy UTC.
-                  </p>
-                </div>
-              </div>
+        {/* ── GEMS ─────────────────────────────────────────────────────── */}
+        <SectionRule
+          title="Gemy"
+          colour="var(--gg-cyan)"
+          hint={status ? <GGMeta className="inline">{status.gems.tiersClaimed}/3 dzisiaj</GGMeta> : undefined}
+        />
+        <div className="mb-8 grid gap-[18px] [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
+          {([1, 2, 3] as const).map((tier) => (
+            <TierCard
+              key={tier}
+              type="gems"
+              tier={tier}
+              reward={GEM_REWARDS[tier - 1]}
+              state={status ? getTierState(status.gems, tier) : 'locked'}
+              cooldownEndsAt={status?.gems.cooldownEndsAt ?? null}
+              onClaim={() => setActiveModal({ type: 'gems', tier })}
+            />
+          ))}
+        </div>
 
-              <div className="flex gap-3">
-                <span className="text-2xl shrink-0">📅</span>
-                <div>
-                  <p className="text-sm font-semibold text-slate-200">Codzienne nagrody i questy</p>
-                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                    Loguj się codziennie, aby odebrać dzienną nagrodę – im dłuższa passa logowania,
-                    tym lepsza nagroda. Codzienne i tygodniowe questy nagradzają XP, monety i gemy
-                    za osiągnięcie określonych celów w grze.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex gap-3">
-                <span className="text-2xl shrink-0">🏆</span>
-                <div>
-                  <p className="text-sm font-semibold text-slate-200">Karnet Sezonowy (Battle Pass)</p>
-                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                    Grając regularnie zdobywasz XP i przechodzisz przez poziomy karnetu.
-                    Na każdym poziomie czeka nagroda: monety, gemy, ramka profilu, motyw tła lub booster.
-                    Sezon Lato 2026 oferuje 25 nagród na poziomach 5–50.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex gap-3">
-                <span className="text-2xl shrink-0">👥</span>
-                <div>
-                  <p className="text-sm font-semibold text-slate-200">System poleceń</p>
-                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                    Zaproś znajomych do GórkaGuesser używając swojego unikalnego linku polecającego.
-                    Gdy zaproszony gracz ukończy 10 gier lub zagra przez godzinę, oboje otrzymacie
-                    bonus 50 monet i 10 gemów.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex gap-3">
-                <span className="text-2xl shrink-0">🏷️</span>
-                <div>
-                  <p className="text-sm font-semibold text-slate-200">Kody promocyjne</p>
-                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                    Administratorzy GórkaGuesser czasami udostępniają jednorazowe kody promocyjne
-                    na Discord lub w mediach społecznościowych. Każdy kod można wykorzystać tylko raz.
-                    Wpisz swój kod w sekcji poniżej.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-slate-800/60 border-2 border-[var(--gg-edge)] p-4">
-              <p className="text-xs text-slate-400 leading-relaxed">
-                <span className="font-semibold text-slate-300">Na co wydać walutę?</span>{' '}
-                W sklepie GórkaGuesser znajdziesz ramki avatara, motywy profilu, tytuły, czcionki
-                oraz boostery XP i Coinów. Boostery aktywujesz z poziomu swojego profilu – działają
-                przez określony czas i automatycznie wygasają. Kosmetyki są trwałe i możesz je
-                zakładać i zdejmować w dowolnym momencie.
+        {/* ── REDEEM CODE ──────────────────────────────────────────────── */}
+        <GGSurface tilt="l" className="mb-8 overflow-hidden p-[22px]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={ggArt('splotchGold')}
+            alt=""
+            aria-hidden
+            draggable={false}
+            className="pointer-events-none absolute -top-[30%] -right-[14%] w-[52%] select-none opacity-50"
+          />
+          <div className="relative flex flex-wrap items-center gap-[18px]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={ggIcon('object', 'key')}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="w-[52px] flex-none select-none"
+              style={{ ['--r' as string]: '-6deg', animation: 'ggfloat 3.8s ease-in-out infinite' }}
+            />
+            <div className="min-w-[220px] flex-1">
+              <h2 className="m-0 font-display text-xl uppercase tracking-[1px] text-[var(--gg-ink)]">Masz kod?</h2>
+              <p className="m-0 mt-0.5 font-ui text-[13px] text-[var(--gg-muted)]">
+                Kody z eventów i od adminów wymienisz tu na nagrody.
               </p>
             </div>
-          </section>
+            <input
+              value={codeInput}
+              onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
+              placeholder="NP. AB3CK"
+              aria-label="Kod promocyjny"
+              className="min-w-[200px] flex-1 border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-4 py-3 font-mono text-[13px] font-bold uppercase tracking-[2px] text-[var(--gg-ink)] outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)] focus:shadow-[0_0_0_3px_rgb(255_61_154_/_0.25)]"
+              maxLength={8}
+              onKeyDown={(e) => e.key === 'Enter' && handleRedeem()}
+            />
+            <button
+              type="button"
+              onClick={handleRedeem}
+              disabled={redeeming || codeInput.length < 4}
+              className="flex-none -rotate-1 cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-6 py-3 font-display text-[15px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+              style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
+            >
+              {redeeming ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Wykorzystaj'}
+            </button>
+          </div>
 
-          {/* Coins section */}
-          <section className="space-y-4">
-            <div className="flex items-center gap-2.5">
-              <Image src="/icons/Coins_money.png" alt="coins" width={24} height={24} className="w-6 h-6 object-contain" />
-              <h2 className="text-lg font-bold text-slate-100">Monety</h2>
-              {status && (
-                <span className="ml-auto text-xs text-slate-600">{status.coins.tiersClaimed}/3 dzisiaj</span>
-              )}
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              {([1, 2, 3] as const).map((tier) => (
-                <TierCard
-                  key={tier}
-                  type="coins"
-                  tier={tier}
-                  reward={COIN_REWARDS[tier - 1]}
-                  state={status ? getTierState(status.coins, tier) : 'locked'}
-                  cooldownEndsAt={status?.coins.cooldownEndsAt ?? null}
-                  onClaim={() => setActiveModal({ type: 'coins', tier })}
-                />
-              ))}
-            </div>
-          </section>
-
-          {/* Gems section */}
-          <section className="space-y-4">
-            <div className="flex items-center gap-2.5">
-              <Image src="/icons/Diamond_Gems.png" alt="gems" width={24} height={24} className="w-6 h-6 object-contain" />
-              <h2 className="text-lg font-bold text-slate-100">Gemy</h2>
-              {status && (
-                <span className="ml-auto text-xs text-slate-600">{status.gems.tiersClaimed}/3 dzisiaj</span>
-              )}
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              {([1, 2, 3] as const).map((tier) => (
-                <TierCard
-                  key={tier}
-                  type="gems"
-                  tier={tier}
-                  reward={GEM_REWARDS[tier - 1]}
-                  state={status ? getTierState(status.gems, tier) : 'locked'}
-                  cooldownEndsAt={status?.gems.cooldownEndsAt ?? null}
-                  onClaim={() => setActiveModal({ type: 'gems', tier })}
-                />
-              ))}
-            </div>
-          </section>
-
-          {/* Redeem code section */}
-          <section className="space-y-4">
-            <div className="flex items-center gap-2.5">
-              <Tag className="w-5 h-5 text-indigo-400" />
-              <h2 className="text-lg font-bold text-slate-100">Kod promocyjny</h2>
-            </div>
-            <div className="rounded-2xl border-2 border-[var(--gg-edge)] bg-slate-900 p-5 space-y-4">
-              <p className="text-sm text-slate-400">Masz kod? Wpisz go poniżej i odbierz nagrodę.</p>
-              <div className="flex gap-2">
-                <input
-                  value={codeInput}
-                  onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
-                  placeholder="AB3CK"
-                  className="flex-1 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl px-4 py-2.5 text-sm font-mono font-bold text-slate-100 placeholder:text-slate-600 placeholder:font-normal focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 tracking-widest uppercase transition-all"
-                  maxLength={8}
-                  onKeyDown={(e) => e.key === 'Enter' && handleRedeem()}
-                />
-                <button
-                  onClick={handleRedeem}
-                  disabled={redeeming || codeInput.length < 4}
-                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors flex items-center gap-2"
-                >
-                  {redeeming ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Zrealizuj'}
-                </button>
+          {redeemResult && (
+            <div className="relative mt-4 flex items-center gap-3 border-[3px] border-[var(--gg-lime)] bg-[var(--gg-paper)] p-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ggIcon('fun', 'checkmark')} alt="" aria-hidden draggable={false} className="w-6 flex-none" />
+              <div>
+                <p className="m-0 font-ui text-[14px] font-bold text-[var(--gg-ink)]">Kod zrealizowany!</p>
+                <GGMeta className="mt-0.5">
+                  {[
+                    redeemResult.coinsAwarded > 0 && `+${redeemResult.coinsAwarded} monet`,
+                    redeemResult.gemsAwarded > 0 && `+${redeemResult.gemsAwarded} gemów`,
+                  ].filter(Boolean).join(' · ')}
+                </GGMeta>
               </div>
-              {redeemResult && (
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                  <CheckCircle className="h-5 w-5 text-emerald-400 shrink-0" />
-                  <div>
-                    <p className="text-sm font-semibold text-emerald-300">Kod zrealizowany!</p>
-                    <p className="text-xs text-slate-400">
-                      {[
-                        redeemResult.coinsAwarded > 0 && `+${redeemResult.coinsAwarded} monet`,
-                        redeemResult.gemsAwarded > 0 && `+${redeemResult.gemsAwarded} gemów`,
-                      ].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                </div>
-              )}
             </div>
-          </section>
+          )}
+        </GGSurface>
 
-          {/* Note */}
-          <p className="text-xs text-slate-700 text-center pb-4">
-            Nagrody resetują się codziennie o północy (UTC). Między reklamami obowiązuje 10-minutowa przerwa.
+        {/* ── GUIDE ────────────────────────────────────────────────────── */}
+        <GGPanel
+          title={<h2 className="m-0 inline">Jak zdobywać walutę?</h2>}
+          tilt="r"
+          bodyClassName="flex flex-col gap-5 p-5"
+        >
+          <p className="m-0 font-ui text-[13px] leading-relaxed text-[var(--gg-muted)]">
+            GórkaGuesser oferuje kilka sposobów na zdobycie monet i gemów – waluty, które możesz
+            wydać w sklepie na ekskluzywne kosmetyki, ramki profilu, motywy i boostery.
           </p>
-        </div>
+
+          <GuideRow icon={ggIcon('fun', 'dice')} title="Grając w GórkaGuesser">
+            Każda ukończona gra nagradza cię monetami i gemami proporcjonalnie do zdobytego wyniku.
+            Im dokładniej zgadujesz lokalizacje, tym więcej zarabiasz. Tryb Versus z trudnymi modyfikatorami
+            (Bez Zoomu, Nie Ruszaj Się, Hardcore) daje dodatkowe gemy.
+          </GuideRow>
+          <GuideRow icon={ggIcon('ui', 'play')} title="Oglądanie reklam (ta strona)">
+            Możesz obejrzeć do 3 krótkich reklam dziennie dla monet i 3 dla gemów.
+            Nagrody są stopniowane: pierwsza reklama daje najmniej, trzecia – najwięcej.
+            Między reklamami obowiązuje 10-minutowa przerwa. Nagrody resetują się codziennie o północy UTC.
+          </GuideRow>
+          <GuideRow icon={ggIcon('fun', 'gift')} title="Codzienne nagrody i questy">
+            Loguj się codziennie, aby odebrać dzienną nagrodę – im dłuższa passa logowania,
+            tym lepsza nagroda. Codzienne i tygodniowe questy nagradzają XP, monety i gemy
+            za osiągnięcie określonych celów w grze.
+          </GuideRow>
+          <GuideRow icon={ggIcon('fun', 'trophy')} title="Karnet Sezonowy (Battle Pass)">
+            Grając regularnie zdobywasz XP i przechodzisz przez poziomy karnetu.
+            Na każdym poziomie czeka nagroda: monety, gemy, ramka profilu, motyw tła lub booster.
+            Sezon Lato 2026 oferuje 25 nagród na poziomach 5–50.
+          </GuideRow>
+          <GuideRow icon={ggIcon('emoji', 'fist-bump')} title="System poleceń">
+            Zaproś znajomych do GórkaGuesser używając swojego unikalnego linku polecającego.
+            Gdy zaproszony gracz ukończy 10 gier lub zagra przez godzinę, oboje otrzymacie
+            bonus 50 monet i 10 gemów.
+          </GuideRow>
+          <GuideRow icon={ggIcon('object', 'key')} title="Kody promocyjne">
+            Administratorzy GórkaGuesser czasami udostępniają jednorazowe kody promocyjne
+            na Discord lub w mediach społecznościowych. Każdy kod można wykorzystać tylko raz.
+            Wpisz swój kod w sekcji powyżej.
+          </GuideRow>
+
+          <div className="gg-sketch flex gap-3.5 p-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ggIcon('object', 'shopping-cart')} alt="" aria-hidden draggable={false} className="mt-0.5 w-7 flex-none" />
+            <p className="m-0 font-ui text-[13px] leading-relaxed text-[var(--gg-muted)]">
+              <span className="font-bold text-[var(--gg-ink)]">Na co wydać walutę?</span>{' '}
+              W sklepie GórkaGuesser znajdziesz ramki avatara, motywy profilu, tytuły, czcionki
+              oraz boostery XP i Coinów. Boostery aktywujesz z poziomu swojego profilu – działają
+              przez określony czas i automatycznie wygasają. Kosmetyki są trwałe i możesz je
+              zakładać i zdejmować w dowolnym momencie.
+            </p>
+          </div>
+        </GGPanel>
+
+        <GGMeta className="mt-8 text-center">
+          Nagrody resetują się codziennie o północy (UTC) · przerwa 10 minut między reklamami
+        </GGMeta>
       </div>
     </>
   )

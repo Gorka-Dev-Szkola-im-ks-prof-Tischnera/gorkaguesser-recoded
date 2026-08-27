@@ -3,17 +3,19 @@
 import { useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
-import Image from 'next/image'
 import { toast } from 'sonner'
-import { Eye, EyeOff, Loader2, MapPin, Swords, Trophy, User, Lock, AtSign, Sparkles, Gift, Coins } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Loader2 } from 'lucide-react'
 import { Turnstile } from '@marsidev/react-turnstile'
-
-const FEATURES = [
-  { icon: MapPin, label: '5 rund' },
-  { icon: Swords, label: 'Tryb Versus' },
-  { icon: Trophy, label: 'Ranking' },
-]
+import { GGField, GGIcon, GGStrengthMeter } from '@/components/gg'
+import { ggArt, ggIcon } from '@/lib/ggAssets'
+import { cn } from '@/lib/utils'
+import {
+  AuthCard,
+  AuthCountChip,
+  AuthHeading,
+  AuthSubmit,
+  AuthSwitch,
+} from '../../../_components/AuthKit'
 
 function getPasswordStrength(password: string): number {
   let score = 0
@@ -23,9 +25,6 @@ function getPasswordStrength(password: string): number {
   if (password.length >= 12) score++
   return score
 }
-
-const STRENGTH_LABELS = ['', 'Słabe', 'Średnie', 'Dobre', 'Silne']
-const STRENGTH_COLORS = ['', 'bg-rose-500', 'bg-orange-400', 'bg-yellow-400', 'bg-emerald-500']
 
 export default function ReferralRegisterPage() {
   const router = useRouter()
@@ -84,203 +83,198 @@ export default function ReferralRegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex bg-slate-950">
+    <AuthCard
+      label="Zaproszenie"
+      tone="lime"
+      blob="blobCelebrate"
+      blobClassName="-top-[3.75rem] right-3 w-20 sm:w-[100px]"
+      tilt="rotate-[0.5deg]"
+      bodyClassName="gap-3.5"
+    >
+      <AuthHeading tone="lime">Zarejestruj się</AuthHeading>
 
-      {/* ── LEFT PANEL (desktop) ── */}
-      <div className="hidden lg:flex lg:relative lg:w-[55%] overflow-hidden">
-        <div className="absolute inset-0 scale-[1.05]">
-          <Image src="/logo/Logo_banner_logging.png" alt="" fill className="object-cover" priority />
-        </div>
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/90 via-slate-950/60 to-slate-950/80" />
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="w-80 h-80 bg-indigo-600/10 rounded-full blur-3xl" />
-        </div>
-        <div className="relative z-10 flex flex-col items-center justify-center w-full px-12 text-center">
-          <Image src="/logo/GG_Logo_text_below.png" alt="GórkaGuesser" width={220} height={220} className="object-contain mb-6 drop-shadow-2xl" priority />
-          <p className="text-slate-300 text-lg italic mb-12 leading-relaxed">Dołącz do zabawy!</p>
-          <div className="flex gap-3">
-            {FEATURES.map(({ icon: Icon, label }) => (
-              <div key={label} className="flex items-center gap-1.5 bg-slate-800/70 backdrop-blur-sm border-2 border-[var(--gg-edge)] text-slate-300 text-xs font-medium px-3 py-1.5 rounded-full">
-                <Icon className="h-3 w-3 text-indigo-400" />
-                {label}
-              </div>
-            ))}
+      {/* Referral invite banner */}
+      <div className="flex -rotate-[0.8deg] items-start gap-2.5 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3 py-2.5 shadow-[3px_3px_0_var(--gg-shadow)]">
+        <GGIcon group="fun" name="gift" size={26} className="mt-0.5" />
+        <div className="flex flex-col gap-1.5 text-[#141118]">
+          <span className="font-ui text-[13px] font-bold leading-[1.35]">
+            Zaproszenie od <strong className="underline decoration-wavy">{referralCode}</strong> —
+            zagraj 10 gier lub 1h, a oboje dostaniecie nagrody!
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-1.5 py-px font-mono text-[9px] font-bold tracking-[1px]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ggArt('coin')} alt="" aria-hidden draggable={false} className="w-3.5" />
+              +50 monet
+            </span>
+            <span className="inline-flex items-center gap-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-1.5 py-px font-mono text-[9px] font-bold tracking-[1px]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ggArt('gem')} alt="" aria-hidden draggable={false} className="w-3.5" />
+              +10 gemów
+            </span>
           </div>
         </div>
       </div>
 
-      {/* ── RIGHT FORM PANEL ── */}
-      <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 lg:px-16 bg-slate-950 relative overflow-y-auto">
-        <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-indigo-500 via-violet-500 to-transparent hidden lg:block" />
-        <div className="absolute inset-0 lg:hidden opacity-[0.06] pointer-events-none">
-          <Image src="/logo/Logo_banner_logging.png" alt="" fill className="object-cover" />
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+        {/* Tag (username) */}
+        <GGField
+          id="username"
+          name="username"
+          label="Tag (unikalny, bez spacji)"
+          aria-label="Tag (unikalny, bez spacji)"
+          hint="Używany do logowania. Nie można zmienić."
+          required
+          minLength={3}
+          maxLength={20}
+          pattern="[a-zA-Z0-9_]+"
+          title="Tylko litery, cyfry i _"
+          autoFocus
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder="gracz_2137"
+          leading="@"
+          className="pr-16"
+          trailing={<AuthCountChip over={username.length > 18}>{username.length}/20</AuthCountChip>}
+        />
+
+        {/* Display name */}
+        <GGField
+          id="displayName"
+          name="displayName"
+          label="Nazwa wyświetlana"
+          aria-label="Nazwa wyświetlana"
+          hint="Widoczna publicznie. Możesz ją zmienić."
+          required
+          minLength={1}
+          maxLength={32}
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+          placeholder="Jak mamy Cię wołać?"
+          className="pr-16 font-ui text-[14px] font-bold"
+          trailing={<AuthCountChip over={displayName.length > 28}>{displayName.length}/32</AuthCountChip>}
+        />
+
+        {/* Email */}
+        <GGField
+          id="email"
+          name="email"
+          type="email"
+          label="E-mail"
+          required
+          placeholder="gracz@buziaczek.pl"
+        />
+
+        {/* Password + strength */}
+        <div className="flex flex-col gap-2">
+          <GGField
+            id="password"
+            name="password"
+            label="Hasło"
+            type={showPassword ? 'text' : 'password'}
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="min. 8 znaków"
+            className="pr-11"
+            trailing={
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Ukryj hasło' : 'Pokaż hasło'}
+                aria-pressed={showPassword}
+                className="cursor-pointer border-0 bg-transparent p-0 leading-none"
+                tabIndex={-1}
+              >
+                <GGIcon
+                  group="object"
+                  name="sunglasses"
+                  size={22}
+                  className={showPassword ? 'opacity-100' : 'opacity-60'}
+                />
+              </button>
+            }
+          />
+          {password.length > 0 && <GGStrengthMeter score={strength} />}
         </div>
-        <svg className="absolute inset-0 w-full h-full opacity-[0.035] pointer-events-none" xmlns="http://www.w3.org/2000/svg">
-          <defs><pattern id="ref-dots" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.5" fill="white" /></pattern></defs>
-          <rect width="100%" height="100%" fill="url(#ref-dots)" />
-        </svg>
-        <div className="absolute bottom-0 right-0 w-64 h-64 bg-violet-600/5 rounded-full blur-3xl pointer-events-none" />
 
-        <motion.div
-          className="relative w-full max-w-sm"
-          initial={{ x: 40, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          transition={{ duration: 0.45, ease: [0.25, 0.1, 0.25, 1] }}
-        >
-          {/* Mobile logo */}
-          <motion.div className="flex flex-col items-center mb-6 lg:hidden" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-            <Image src="/logo/GG_Logo_Notxt_nobg.png" alt="GórkaGuesser" width={56} height={56} className="object-contain mb-2" />
-            <span className="text-indigo-400 font-bold text-lg tracking-tight">GórkaGuesser</span>
-          </motion.div>
-
-          {/* Referral invite banner */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.05 }}
-            className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4"
-          >
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-lg bg-amber-500/20 flex items-center justify-center shrink-0">
-                <Gift className="h-4 w-4 text-amber-400" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-amber-300">
-                  Zaproszenie od <span className="text-amber-200">{referralCode}</span>
-                </p>
-                <p className="text-xs text-amber-400/80 mt-0.5 leading-relaxed">
-                  Zarejestruj się i zagraj 10 gier lub 1h — oboje dostaniecie nagrody!
-                </p>
-                <div className="flex items-center gap-3 mt-2">
-                  <span className="flex items-center gap-1 text-xs font-semibold text-amber-300">
-                    <Coins className="h-3.5 w-3.5" /> +50 monet
-                  </span>
-                  <span className="flex items-center gap-1 text-xs font-semibold text-cyan-300">
-                    💎 +10 gemów
-                  </span>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-
-          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 }}>
-            <div className="flex items-center gap-2 mb-1">
-              <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-50">Rejestracja</h1>
-              <Sparkles className="h-5 w-5 text-violet-400 mb-0.5 shrink-0" />
-            </div>
-            <p className="text-slate-400 text-sm mb-6">Stwórz konto i zagraj</p>
-          </motion.div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Username (tag) */}
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.18 }} className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <label htmlFor="username" className="text-sm font-medium text-slate-300">Tag (login)</label>
-                  <p className="text-xs text-slate-500 mt-0.5">Używany do logowania. Nie można zmienić.</p>
-                </div>
-                <span className={`text-xs tabular-nums ${username.length > 18 ? 'text-rose-400' : 'text-slate-500'}`}>{username.length}/20</span>
-              </div>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-                <input id="username" name="username" required minLength={3} maxLength={20} pattern="[a-zA-Z0-9_]+" title="Tylko litery, cyfry i _" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} className="gg-field h-11 pl-10 pr-4 text-sm" />
-              </div>
-            </motion.div>
-
-            {/* Display Name */}
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.21 }} className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <label htmlFor="displayName" className="text-sm font-medium text-slate-300">Nazwa wyświetlana</label>
-                  <p className="text-xs text-slate-500 mt-0.5">Widoczna publicznie. Możesz ją zmienić.</p>
-                </div>
-                <span className={`text-xs tabular-nums ${displayName.length > 28 ? 'text-rose-400' : 'text-slate-500'}`}>{displayName.length}/32</span>
-              </div>
-              <div className="relative">
-                <Sparkles className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-                <input id="displayName" name="displayName" required minLength={1} maxLength={32} value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="gg-field h-11 pl-10 pr-4 text-sm" />
-              </div>
-            </motion.div>
-
-            {/* Email */}
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.24 }} className="space-y-1.5">
-              <label htmlFor="email" className="text-sm font-medium text-slate-300">Email</label>
-              <div className="relative">
-                <AtSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-                <input id="email" name="email" type="email" required className="gg-field h-11 pl-10 pr-4 text-sm" />
-              </div>
-            </motion.div>
-
-            {/* Password */}
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.30 }} className="space-y-1.5">
-              <label htmlFor="password" className="text-sm font-medium text-slate-300">Hasło</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-                <input id="password" name="password" type={showPassword ? 'text' : 'password'} required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className="gg-field h-11 pl-10 pr-11 text-sm" />
-                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors" tabIndex={-1}>
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              {password.length > 0 && (
-                <div className="space-y-1">
-                  <div className="flex gap-1">{[1,2,3,4].map(l => <div key={l} className={`h-1 flex-1 rounded-full transition-colors duration-300 ${strength >= l ? STRENGTH_COLORS[strength] : 'bg-slate-700'}`} />)}</div>
-                  <p className={`text-xs ${STRENGTH_COLORS[strength].replace('bg-', 'text-').replace('500', '400').replace('400', '400')}`}>{STRENGTH_LABELS[strength]}</p>
-                </div>
+        {/* Confirm password */}
+        <GGField
+          id="confirmPassword"
+          name="confirmPassword"
+          label="Powtórz hasło"
+          type={showConfirm ? 'text' : 'password'}
+          required
+          value={confirmValue}
+          onFocus={() => setConfirmTouched(true)}
+          onChange={(e) => setConfirmValue(e.target.value)}
+          placeholder="jeszcze raz"
+          error={confirmMatch === false ? 'Hasła nie są identyczne' : undefined}
+          className={cn('pr-16', confirmMatch === true && 'border-solid border-[var(--gg-lime)]')}
+          trailing={
+            <span className="flex items-center gap-1.5">
+              {confirmMatch !== null && (
+                <GGIcon group="fun" name={confirmMatch ? 'checkmark' : 'cross'} size={16} />
               )}
-            </motion.div>
+              <button
+                type="button"
+                onClick={() => setShowConfirm(!showConfirm)}
+                aria-label={showConfirm ? 'Ukryj hasło' : 'Pokaż hasło'}
+                aria-pressed={showConfirm}
+                className="cursor-pointer border-0 bg-transparent p-0 leading-none"
+                tabIndex={-1}
+              >
+                <GGIcon
+                  group="object"
+                  name="sunglasses"
+                  size={22}
+                  className={showConfirm ? 'opacity-100' : 'opacity-60'}
+                />
+              </button>
+            </span>
+          }
+        />
 
-            {/* Confirm password */}
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.36 }} className="space-y-1.5">
-              <label htmlFor="confirmPassword" className="text-sm font-medium text-slate-300">Potwierdź hasło</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-                <input id="confirmPassword" name="confirmPassword" type={showConfirm ? 'text' : 'password'} required value={confirmValue} onFocus={() => setConfirmTouched(true)} onChange={(e) => setConfirmValue(e.target.value)} className={`w-full h-11 rounded-lg bg-slate-900 border pl-10 pr-11 text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-all duration-200 ${confirmMatch === false ? 'border-rose-500/70 focus:border-rose-500 focus:ring-rose-500/20' : confirmMatch === true ? 'border-emerald-500/60 focus:border-emerald-500 focus:ring-emerald-500/20' : 'border-slate-700/60 focus:border-indigo-500 focus:ring-indigo-500/20'}`} />
-                <button type="button" onClick={() => setShowConfirm(!showConfirm)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors" tabIndex={-1}>
-                  {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              {confirmMatch === false && <p className="text-xs text-rose-400">Hasła nie są identyczne</p>}
-            </motion.div>
+        {/* Cloudflare Turnstile */}
+        <div className="flex justify-center">
+          <Turnstile
+            siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+            onSuccess={(token) => setCaptchaToken(token)}
+            onExpire={() => setCaptchaToken(null)}
+            onError={() => setCaptchaToken(null)}
+            options={{ theme: 'dark' }}
+          />
+        </div>
 
-            {/* Cloudflare Turnstile */}
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.40 }}
-              className="flex justify-center"
-            >
-              <Turnstile
-                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-                onSuccess={(token) => setCaptchaToken(token)}
-                onExpire={() => setCaptchaToken(null)}
-                onError={() => setCaptchaToken(null)}
-                options={{ theme: 'dark' }}
+        <AuthSubmit type="submit" tone="lime" disabled={loading || confirmMatch === false}>
+          {loading ? (
+            <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+          ) : (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={ggIcon('fun', 'gift')}
+                alt=""
+                aria-hidden
+                draggable={false}
+                className="w-5"
               />
-            </motion.div>
+              Zakładam konto
+            </>
+          )}
+        </AuthSubmit>
+      </form>
 
-            {/* Submit */}
-            <motion.button
-              type="submit"
-              disabled={loading || confirmMatch === false}
-              className="relative w-full h-12 rounded-xl font-bold text-sm text-white overflow-hidden transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed mt-2"
-              style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)' }}
-              whileTap={{ scale: 0.98 }}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.42 }}
-            >
-              {loading ? <Loader2 className="h-5 w-5 animate-spin mx-auto" /> : 'Załóż konto i odbierz nagrodę 🎁'}
-            </motion.button>
-          </form>
-
-          <motion.p className="mt-6 text-center text-sm text-slate-500" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, delay: 0.5 }}>
-            Masz już konto?{' '}
-            <Link href="/login" className="text-indigo-400 hover:text-indigo-300 font-medium transition-colors">
-              Zaloguj się
-            </Link>
-          </motion.p>
-        </motion.div>
-      </div>
-    </div>
+      <AuthSwitch>
+        Masz już konto?{' '}
+        <Link
+          href="/login"
+          className="font-ui text-[13px] font-bold text-[var(--gg-pink)] underline decoration-wavy"
+        >
+          Zaloguj się
+        </Link>
+      </AuthSwitch>
+    </AuthCard>
   )
 }

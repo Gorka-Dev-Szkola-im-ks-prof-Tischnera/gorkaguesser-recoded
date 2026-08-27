@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
-import { GGChip } from '@/components/gg'
+import { GGChip, GGMarquee, GGSticker } from '@/components/gg'
 
 const NAV_LINKS = [
   { href: '/home', label: 'Główna' },
@@ -30,8 +30,20 @@ export default function Footer() {
   const logo = ggArt('logo')
 
   return (
-    <footer className="mt-16 border-t-4 border-[var(--gg-edge)] bg-[var(--gg-deep)] px-5 pb-20 pt-9 sm:px-[clamp(1.25rem,4vw,2.75rem)]">
-      <div className="mx-auto grid max-w-[1180px] grid-cols-[repeat(auto-fit,minmax(220px,1fr))] items-start gap-8">
+    <footer className="relative mt-16 overflow-hidden bg-[var(--gg-deep)] pb-20">
+      {/* Tape strip pasted across the top edge of the wall. */}
+      <GGMarquee speed={22} className="border-t-4">
+        Górka Guesser ✶ Zrobione na Górce ✶ 88 panoram ✶ Zgadnij gdzie to ✶&nbsp;
+      </GGMarquee>
+
+      <GGSticker
+        art="cd"
+        rotate={-14}
+        float={5.2}
+        className="pointer-events-none absolute -right-6 top-24 hidden w-28 opacity-25 lg:block"
+      />
+
+      <div className="mx-auto grid max-w-[1180px] grid-cols-[repeat(auto-fit,minmax(220px,1fr))] items-start gap-8 px-5 pt-9 sm:px-[clamp(1.25rem,4vw,2.75rem)]">
 
         {/* Brand */}
         <div className="flex flex-col items-start gap-3">
@@ -57,7 +69,7 @@ export default function Footer() {
             <Link
               key={href}
               href={href}
-              className="font-mono text-xs text-[#C2B2D8] no-underline hover:text-[var(--gg-yellow)]"
+              className="w-fit font-mono text-xs text-[#C2B2D8] no-underline decoration-dashed underline-offset-4 transition-colors hover:text-[var(--gg-yellow)] hover:underline"
             >
               {label}
             </Link>
@@ -71,7 +83,7 @@ export default function Footer() {
             <Link
               key={href}
               href={href}
-              className="font-mono text-xs text-[#C2B2D8] no-underline hover:text-[var(--gg-yellow)]"
+              className="w-fit font-mono text-xs text-[#C2B2D8] no-underline decoration-dashed underline-offset-4 transition-colors hover:text-[var(--gg-yellow)] hover:underline"
             >
               {label}
             </Link>
@@ -94,7 +106,7 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className="mx-auto mt-7 flex max-w-[1180px] justify-center">
+      <div className="mx-auto mt-7 flex max-w-[1180px] justify-center px-5">
         <GGChip tone="yellow" className="rotate-1 px-3.5 py-1 tracking-[2px] shadow-[3px_3px_0_rgb(0_0_0_/_0.4)]">
           © {new Date().getFullYear()} Górka Guesser · Zrobione na Górce
         </GGChip>

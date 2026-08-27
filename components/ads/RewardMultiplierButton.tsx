@@ -2,8 +2,9 @@
 
 import { useState } from 'react'
 import { toast } from 'sonner'
-import Image from 'next/image'
 import RewardedAdModal from './RewardedAdModal'
+import { ggArt, ggIcon } from '@/lib/ggAssets'
+import { GGMeta, GGNum } from '@/components/gg'
 
 interface RewardMultiplierButtonProps {
   baseCoins: number
@@ -56,9 +57,9 @@ export default function RewardMultiplierButton({
 
   if (limitReached) {
     return (
-      <div className="w-full rounded-xl border-2 border-[var(--gg-edge)] bg-slate-900/50 px-4 py-3 flex items-center justify-between gap-3 opacity-50">
-        <span className="text-sm text-slate-500">Limit mnożnika wyczerpany (3/3)</span>
-        <span className="text-xs text-slate-600">×1.5</span>
+      <div className="flex w-full items-center justify-between gap-3 border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-4 py-3 opacity-60">
+        <GGMeta>Limit mnożnika wyczerpany (3/3)</GGMeta>
+        <GGNum className="text-[15px] text-[var(--gg-meta)]">×1.5</GGNum>
       </div>
     )
   }
@@ -66,34 +67,38 @@ export default function RewardMultiplierButton({
   return (
     <>
       <button
+        type="button"
         onClick={() => setOpen(true)}
-        className="w-full rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 active:bg-indigo-500/30 px-4 py-3 flex items-center justify-between gap-3 transition-colors group"
+        className="gg-lift flex w-full -rotate-[0.4deg] cursor-pointer items-center justify-between gap-3 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-4 py-3 text-left shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]"
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="text-lg shrink-0">▶</span>
-          <div className="text-left min-w-0">
-            <p className="text-sm font-semibold text-slate-200">Pomnóż nagrody ×1.5</p>
-            <p className="text-xs text-slate-500 flex items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ggIcon('ui', 'play')} alt="" aria-hidden draggable={false} className="w-7 flex-none select-none" />
+          <span className="min-w-0">
+            <span className="block font-ui text-sm font-bold text-[var(--gg-ink)]">Pomnóż nagrody ×1.5</span>
+            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[9px] font-bold uppercase tracking-[1.5px] text-[var(--gg-meta)]">
               {bonusCoins > 0 && (
                 <>
-                  <Image src="/icons/Coins_money.png" alt="coins" width={12} height={12} className="w-3 h-3 object-contain" />
-                  <span>+{bonusCoins}</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={ggArt('coin')} alt="" aria-hidden draggable={false} className="w-3.5 flex-none" />
+                  <GGNum className="text-[12px] text-[var(--gg-yellow)]">+{bonusCoins}</GGNum>
                 </>
               )}
-              {bonusCoins > 0 && bonusGems > 0 && <span className="text-slate-700">·</span>}
+              {bonusCoins > 0 && bonusGems > 0 && <span aria-hidden>·</span>}
               {bonusGems > 0 && (
                 <>
-                  <Image src="/icons/Diamond_Gems.png" alt="gems" width={12} height={12} className="w-3 h-3 object-contain" />
-                  <span>+{bonusGems}</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={ggArt('gem')} alt="" aria-hidden draggable={false} className="w-3.5 flex-none" />
+                  <GGNum className="text-[12px] text-[var(--gg-cyan)]">+{bonusGems}</GGNum>
                 </>
               )}
-              <span className="text-slate-600">· obejrzyj reklamę</span>
-            </p>
-          </div>
-        </div>
-        <div className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/30 text-amber-400 text-sm font-black">
+              <span>· obejrzyj reklamę</span>
+            </span>
+          </span>
+        </span>
+        <span className="flex-none -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-1 font-num text-[15px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
           ×1.5
-        </div>
+        </span>
       </button>
 
       {open && (

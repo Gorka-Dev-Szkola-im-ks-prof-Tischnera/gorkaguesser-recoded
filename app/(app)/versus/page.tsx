@@ -8,34 +8,69 @@ import PanoramaViewer from '@/features/game/PanoramaViewer'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
 import { FLOOR_MAP_IMAGES } from '@/lib/constants'
 import type { Floor, Building } from '@/lib/constants'
-import {
-  Swords, Users, Check, X, Send, Map, Copy,
-  Lock, Globe, ArrowLeft, Crown, MessageSquare,
-  RefreshCw, Hash, AlertCircle, VolumeX, Clock, Plus, Zap,
-  LogOut, MoreVertical, Target, Heart, Trophy,
-  Star, ShieldAlert, UserX, Gift, Settings, Play, UserPlus,
-  Grid2x2, Contrast, CloudFog, Crop, ZoomIn, FlipHorizontal, SunMoon,
-  PlayCircle, CheckCircle, ArrowRight, Loader2,
-} from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import Link from 'next/link'
-import Image from 'next/image'
 import { UserAvatar } from '@/components/UserAvatar'
 import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
 import AdBanner from '@/components/ads/AdBanner'
-import RewardedAdModal from '@/components/ads/RewardedAdModal'
 import RewardMultiplierButton from '@/components/ads/RewardMultiplierButton'
+import { ggArt, ggIcon, ggSvg } from '@/lib/ggAssets'
+import { GGGrain, GGModal, GGSticker, GGVideoTexture } from '@/components/gg'
 
-const MODIFIER_ICONS: Record<string, React.ReactNode> = {
-  Grid2x2:        <Grid2x2 className="h-3.5 w-3.5" />,
-  Contrast:       <Contrast className="h-3.5 w-3.5" />,
-  CloudFog:       <CloudFog className="h-3.5 w-3.5" />,
-  Crop:           <Crop className="h-3.5 w-3.5" />,
-  ZoomIn:         <ZoomIn className="h-3.5 w-3.5" />,
-  FlipHorizontal: <FlipHorizontal className="h-3.5 w-3.5" />,
-  SunMoon:        <SunMoon className="h-3.5 w-3.5" />,
+/* eslint-disable @next/next/no-img-element -- the design's flat icon art is
+   served straight from /public at fixed sizes; the optimiser would add a
+   request per glyph for no benefit. Matches components/gg. */
+
+/** Design icon art standing in for the old lucide modifier glyphs. */
+const MODIFIER_ICON_SRC: Record<string, string> = {
+  Grid2x2:        ggIcon('fun', 'puzzle'),
+  Contrast:       ggIcon('nature', 'moon'),
+  CloudFog:       ggIcon('nature', 'cloud'),
+  Crop:           ggIcon('object', 'scissors'),
+  ZoomIn:         ggSvg('magnifying-glass'),
+  FlipHorizontal: ggIcon('ui', 'refresh'),
+  SunMoon:        ggIcon('nature', 'sun'),
+  Crosshair:      ggArt('crosshair'),
+}
+
+function ModIcon({ icon, size = 14, ink = false }: { icon?: string; size?: number; ink?: boolean }) {
+  const src = icon ? MODIFIER_ICON_SRC[icon] : undefined
+  if (!src) return null
+  return (
+    <img
+      src={src}
+      alt=""
+      aria-hidden
+      draggable={false}
+      width={size}
+      height={size}
+      className={ink ? 'gg-inkart inline-block flex-none object-contain' : 'inline-block flex-none object-contain'}
+      style={{ width: size, height: size }}
+    />
+  )
 }
 
 const MAP_THUMBNAIL_SRC = FLOOR_MAP_IMAGES['WF-1'][1] ?? '/maps/gg_floor_1.png'
+
+// ── Design tokens used inline ─────────────────────────────────────────────────
+
+const PINK = '#FF3D9A'
+const YELLOW = '#FFD02E'
+const LIME = '#8FD41F'
+const CYAN = '#22C9E0'
+const PURPLE = '#7B2FF2'
+const ORANGE = '#FF6B1A'
+
+/** The die-cut card: hard edge, cream halo, hard offset shadow. */
+const CARD = 'border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]'
+/** Same, on the ink surfaces where the shadow has to be its own black. */
+const PLATE = 'border-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)]'
+const SKETCH = 'border-[3px] border-dashed border-[var(--gg-sketch)]'
+/** Loud pink primary. */
+const SOLID_BTN = 'cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] font-display uppercase tracking-[1px] text-white shadow-[0_0_0_3px_var(--gg-halo),4px_6px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50'
+const GHOST_BTN = 'cursor-pointer border-[3px] border-dashed border-[var(--gg-sketch)] font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] transition-colors duration-150 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]'
+const TAPE = 'inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]'
+const PINK_TEXT_SHADOW = { textShadow: '1px 1px 0 var(--gg-pink-deep)' } as const
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -115,9 +150,15 @@ type Phase = 'browser' | 'quick-match' | 'lobby' | 'playing' | 'round-results' |
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function scoreColor(score: number) {
-  if (score >= 400) return '#10b981'
-  if (score >= 200) return '#f59e0b'
-  return '#ef4444'
+  if (score >= 400) return LIME
+  if (score >= 200) return YELLOW
+  return PINK
+}
+
+function hpColor(hp: number) {
+  if (hp > 1000) return LIME
+  if (hp > 500) return ORANGE
+  return PINK
 }
 
 function formatTime(s: number) {
@@ -128,14 +169,16 @@ function formatTime(s: number) {
 
 // ── Post-round read-only map with all guess pins ──────────────────────────────
 
-const PLAYER_COLORS = ['#e11d48', '#3b82f6', '#f59e0b', '#10b981', '#a855f7', '#06b6d4', '#f97316', '#84cc16']
+const PLAYER_COLORS = [PINK, CYAN, YELLOW, LIME, PURPLE, ORANGE, '#B18FE0', '#9C0055']
 
 function RoundResultsMap({
   results,
   panorama,
+  selfUsername,
 }: {
   results: PlayerRoundResult[]
   panorama: { floor: number; x: number; y: number }
+  selfUsername: string
 }) {
   const containerRef = React.useRef<HTMLDivElement>(null)
   const imgRef = React.useRef<HTMLImageElement>(null)
@@ -190,17 +233,21 @@ function RoundResultsMap({
   const guessesOnFloor = results.filter((r) => r.guessFloor === activeFloor && r.guessX !== undefined && r.guessY !== undefined)
 
   return (
-    <div className="flex flex-col h-full rounded-2xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+    <div className={`gg-graph flex h-full flex-col overflow-hidden ${CARD}`}>
       {/* Floor tabs */}
-      <div className="flex border-b border-slate-700/60 shrink-0">
+      <div className="flex shrink-0 gap-1 border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] p-1.5">
         {[1, 2, 3, 4, 5].map((f) => (
           <button
             key={f}
             onClick={() => setActiveFloor(f as Floor)}
-            className={`flex-1 py-2 text-xs font-semibold transition-colors ${activeFloor === f ? 'bg-indigo-600/30 text-indigo-300' : 'text-slate-500 hover:text-slate-300'}`}
+            className={`flex-1 cursor-pointer py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] transition-colors duration-150 ${
+              activeFloor === f
+                ? 'border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.45)]'
+                : 'border-2 border-dashed border-[#5E4F7C] text-[#C2B2D8] hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]'
+            }`}
           >
             P{f}
-            {f === panorama.floor && <span className="ml-1 text-[9px] text-indigo-400">★</span>}
+            {f === panorama.floor && <span className="ml-1 text-[9px]">★</span>}
           </button>
         ))}
       </div>
@@ -224,7 +271,6 @@ function RoundResultsMap({
         }}
         onPointerUp={() => { dragRef.current.active = false }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           ref={imgRef}
           key={activeFloor}
@@ -244,7 +290,7 @@ function RoundResultsMap({
               return (
                 <line key={r.username}
                   x1={gs.x} y1={gs.y} x2={correctScreen.x} y2={correctScreen.y}
-                  stroke={PLAYER_COLORS[i % PLAYER_COLORS.length]} strokeWidth="1.5" strokeDasharray="5,3" opacity="0.6"
+                  stroke={PLAYER_COLORS[i % PLAYER_COLORS.length]} strokeWidth="3" strokeDasharray="7,5" opacity="0.85"
                 />
               )
             })}
@@ -253,44 +299,60 @@ function RoundResultsMap({
 
         {/* Correct location pin */}
         {activeFloor === panorama.floor && (
-          <div className="absolute pointer-events-none" style={{ left: correctScreen.x, top: correctScreen.y, transform: 'translate(-50%, -100%)', zIndex: 22 }}>
-            <svg width="22" height="30" viewBox="0 0 28 38" fill="none" style={{ filter: 'drop-shadow(0 2px 6px rgba(99,102,241,0.7))' }}>
-              <path d="M14 0C6.268 0 0 6.268 0 14c0 9.625 12.6 22.75 13.15 23.325a1.2 1.2 0 001.7 0C15.4 36.75 28 23.625 28 14 28 6.268 21.732 0 14 0z" fill="#6366f1" />
-              <path d="M9 14l3.5 3.5L19 10" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+          <div className="pointer-events-none absolute" style={{ left: correctScreen.x, top: correctScreen.y, transform: 'translate(-50%, -100%)', zIndex: 22 }}>
+            <img
+              src={ggArt('pinTarget')}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="w-[38px] max-w-none"
+              style={{ filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.4))' }}
+            />
+            <span
+              className="absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-1.5 py-px font-mono text-[9px] font-bold text-[#141118]"
+            >
+              CEL
+            </span>
           </div>
         )}
 
         {/* Player guess pins */}
         {guessesOnFloor.map((r, i) => {
-          const gs = toScreen(r.guessX!, r.guessY!)
           const color = PLAYER_COLORS[i % PLAYER_COLORS.length]
+          const gs = toScreen(r.guessX!, r.guessY!)
+          const mine = r.username === selfUsername
           return (
-            <div key={r.username} className="absolute pointer-events-none" style={{ left: gs.x, top: gs.y, transform: 'translate(-50%, -100%)', zIndex: 20 }}>
-              <svg width="18" height="24" viewBox="0 0 28 38" fill="none" style={{ filter: `drop-shadow(0 2px 4px ${color}80)` }}>
-                <path d="M14 0C6.268 0 0 6.268 0 14c0 9.625 12.6 22.75 13.15 23.325a1.2 1.2 0 001.7 0C15.4 36.75 28 23.625 28 14 28 6.268 21.732 0 14 0z" fill={color} />
-                <circle cx="14" cy="14" r="5" fill="white" opacity="0.9" />
-              </svg>
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-full mb-0.5 whitespace-nowrap text-[9px] font-bold px-1 py-0.5 rounded"
-                style={{ background: color, color: 'white' }}>
+            <div key={r.username} className="pointer-events-none absolute" style={{ left: gs.x, top: gs.y, transform: 'translate(-50%, -100%)', zIndex: 20 }}>
+              <img
+                src={ggArt(mine ? 'pinYou' : 'pinRival')}
+                alt=""
+                aria-hidden
+                draggable={false}
+                className="w-[26px] max-w-none"
+                style={{ filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.4))' }}
+              />
+              <span
+                className="absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap border-2 border-[var(--gg-edge)] px-1.5 py-px font-mono text-[9px] font-bold"
+                style={{ background: color, color: '#141118' }}
+              >
                 {r.displayName || r.username}
-              </div>
+              </span>
             </div>
           )
         })}
       </div>
 
       {/* Legend */}
-      <div className="px-3 py-2 border-t border-slate-700/40 flex items-center gap-3 flex-wrap">
-        <div className="flex items-center gap-1.5 text-xs text-slate-400">
-          <svg width="10" height="14" viewBox="0 0 28 38" fill="none"><path d="M14 0C6.268 0 0 6.268 0 14c0 9.625 12.6 22.75 13.15 23.325a1.2 1.2 0 001.7 0C15.4 36.75 28 23.625 28 14 28 6.268 21.732 0 14 0z" fill="#6366f1" /></svg>
-          Odpowiedź
-        </div>
+      <div className="flex flex-wrap items-center gap-2 border-t-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-2">
+        <span className={`${TAPE} bg-[var(--gg-lime)] text-[#141118]`}>Cel</span>
         {results.filter((r) => r.guessX !== undefined).map((r, i) => (
-          <div key={r.username} className="flex items-center gap-1.5 text-xs text-slate-400">
-            <svg width="10" height="14" viewBox="0 0 28 38" fill="none"><path d="M14 0C6.268 0 0 6.268 0 14c0 9.625 12.6 22.75 13.15 23.325a1.2 1.2 0 001.7 0C15.4 36.75 28 23.625 28 14 28 6.268 21.732 0 14 0z" fill={PLAYER_COLORS[i % PLAYER_COLORS.length]} /></svg>
+          <span
+            key={r.username}
+            className={TAPE}
+            style={{ background: PLAYER_COLORS[i % PLAYER_COLORS.length], color: '#141118' }}
+          >
             {r.displayName || r.username}
-          </div>
+          </span>
         ))}
       </div>
     </div>
@@ -302,14 +364,14 @@ function RoundResultsMap({
 function ArenaGridBG() {
   return (
     <div
-      className="fixed inset-0 pointer-events-none"
+      aria-hidden
+      className="pointer-events-none fixed inset-0"
       style={{
         backgroundImage: `
-          linear-gradient(0deg, transparent calc(100% - 1px), rgba(99,102,241,0.06) calc(100% - 1px)),
-          linear-gradient(90deg, transparent calc(100% - 1px), rgba(99,102,241,0.06) calc(100% - 1px))
+          linear-gradient(var(--gg-grid) 1px, transparent 1px),
+          linear-gradient(90deg, var(--gg-grid) 1px, transparent 1px)
         `,
-        backgroundSize: '64px 64px',
-        opacity: 0.7,
+        backgroundSize: '26px 26px',
       }}
     />
   )
@@ -319,20 +381,16 @@ function ArenaGridBG() {
 
 function VsDivider() {
   return (
-    <div className="flex flex-col items-center gap-2 shrink-0 select-none">
-      <div className="w-px flex-1 bg-gradient-to-b from-transparent via-indigo-500/40 to-transparent" />
-      <div
-        className="w-10 h-10 rounded-full flex items-center justify-center font-black text-sm"
-        style={{
-          background: 'radial-gradient(circle, rgba(99,102,241,0.25) 0%, rgba(99,102,241,0.05) 100%)',
-          border: '1px solid rgba(99,102,241,0.5)',
-          boxShadow: '0 0 16px rgba(99,102,241,0.3)',
-          color: '#818cf8',
-        }}
-      >
-        VS
-      </div>
-      <div className="w-px flex-1 bg-gradient-to-b from-transparent via-indigo-500/40 to-transparent" />
+    <div className="flex shrink-0 select-none flex-col items-center gap-2">
+      <span aria-hidden className="w-[3px] flex-1 bg-[var(--gg-rule)]" />
+      <img
+        src={ggArt('vs')}
+        alt="kontra"
+        draggable={false}
+        className="w-[62px] max-w-none"
+        style={{ filter: 'drop-shadow(4px 5px 0 var(--gg-shadow))', animation: 'ggfloat 4s ease-in-out infinite' }}
+      />
+      <span aria-hidden className="w-[3px] flex-1 bg-[var(--gg-rule)]" />
     </div>
   )
 }
@@ -341,19 +399,16 @@ function VsDivider() {
 
 function HpBar({ hp, max = 2000 }: { hp: number; max?: number }) {
   const pct = Math.max(0, Math.min(100, (hp / max) * 100))
-  const color = pct > 50 ? '#10b981' : pct > 25 ? '#f59e0b' : '#ef4444'
+  const color = hpColor(hp)
   return (
-    <div className="w-full">
-      <div className="flex justify-between items-center mb-0.5">
-        <span className="text-[9px] text-slate-500 font-mono">HP</span>
-        <span className="text-[9px] font-bold" style={{ color }}>{hp}</span>
-      </div>
-      <div className="w-full h-1 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
-        <div
-          className="h-full rounded-full transition-all duration-500"
-          style={{ width: `${pct}%`, background: color }}
+    <div className="flex w-full items-center gap-1.5">
+      <span className="relative h-2 flex-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-track)]">
+        <span
+          className="absolute inset-y-px left-px transition-[width] duration-500"
+          style={{ width: `calc(${pct}% - 2px)`, background: color }}
         />
-      </div>
+      </span>
+      <span className="font-num text-[11px] leading-none tabular-nums" style={{ color }}>{hp}</span>
     </div>
   )
 }
@@ -385,41 +440,40 @@ function ContextMenu({ isHost, isAdminOrMod, isMuted, onKick, onGlobalMute, onLo
   return (
     <div
       ref={ref}
-      className="absolute top-8 right-0 z-50 rounded-xl shadow-2xl overflow-hidden min-w-[160px]"
-      style={{ background: '#1a1a2e', border: '1px solid rgba(255,255,255,0.1)' }}
+      className={`absolute right-0 top-8 z-50 min-w-[176px] overflow-hidden ${CARD}`}
     >
       {isHost && onKick && (
         <button
           onClick={() => { onKick(); onClose() }}
-          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-rose-400 hover:bg-rose-500/10 transition-colors text-sm"
+          className="flex w-full cursor-pointer items-center gap-2.5 border-b-2 border-dashed border-[var(--gg-rule)] px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)] transition-colors hover:bg-[var(--gg-pink)] hover:text-white"
         >
-          <UserX className="h-3.5 w-3.5" />
+          <img src={ggIcon('emoji', 'fist-bump')} alt="" aria-hidden draggable={false} className="w-[16px]" />
           Wyrzuć
         </button>
       )}
       {isHost && onGlobalMute && (
         <button
           onClick={() => { onGlobalMute(); onClose() }}
-          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-amber-400 hover:bg-amber-500/10 transition-colors text-sm"
+          className="flex w-full cursor-pointer items-center gap-2.5 border-b-2 border-dashed border-[var(--gg-rule)] px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] transition-colors hover:bg-[var(--gg-yellow)] hover:text-[#141118]"
         >
-          <VolumeX className="h-3.5 w-3.5" />
+          <img src={ggIcon('ui', 'bubble-no-tools')} alt="" aria-hidden draggable={false} className="w-[16px]" />
           Wycisz (globalnie)
         </button>
       )}
       {isAdminOrMod && onBan && (
         <button
           onClick={() => { onBan(); onClose() }}
-          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-rose-500 hover:bg-rose-500/10 transition-colors text-sm"
+          className="flex w-full cursor-pointer items-center gap-2.5 border-b-2 border-dashed border-[var(--gg-rule)] px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)] transition-colors hover:bg-[var(--gg-pink)] hover:text-white"
         >
-          <ShieldAlert className="h-3.5 w-3.5" />
+          <img src={ggIcon('ui', 'shield')} alt="" aria-hidden draggable={false} className="w-[16px]" />
           Ban
         </button>
       )}
       <button
         onClick={() => { onLocalMute(); onClose() }}
-        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-slate-400 hover:bg-slate-700/50 transition-colors text-sm"
+        className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:bg-[var(--gg-track)] hover:text-[var(--gg-ink)]"
       >
-        <VolumeX className="h-3.5 w-3.5" />
+        <img src={ggIcon('ui', 'bubble-no-tools')} alt="" aria-hidden draggable={false} className="w-[16px]" />
         {isMuted ? 'Odcisz dla siebie' : 'Wycisz dla siebie'}
       </button>
     </div>
@@ -443,131 +497,127 @@ interface PlayerLobbyCardProps {
   onLocalMute?: () => void
   onBan?: () => void
   emptyLabel?: string
+  index?: number
 }
 
 function PlayerLobbyCard({
   player, isCurrentUser, isHost, playerIsHost, isAdminOrMod, isMuted, showHp,
   openMenuFor, setOpenMenuFor, onKick, onGlobalMute, onLocalMute, onBan,
-  emptyLabel = 'Puste miejsce',
+  emptyLabel = 'wolny slot',
+  index = 0,
 }: PlayerLobbyCardProps) {
+  const tilt = index % 2 === 0 ? '-rotate-[0.6deg]' : 'rotate-[0.5deg]'
+
   if (!player) {
     return (
       <div
-        className="flex items-center gap-3 rounded-2xl p-4 transition-colors"
-        style={{ background: 'rgba(255,255,255,0.015)', border: '1px dashed rgba(255,255,255,0.07)', minHeight: '88px' }}
+        className={`flex min-h-[176px] flex-col items-center justify-center gap-2 px-3 py-4 text-center opacity-70 ${SKETCH}`}
       >
-        <div
-          className="w-12 h-12 rounded-full flex items-center justify-center shrink-0"
-          style={{ border: '1.5px dashed rgba(255,255,255,0.1)' }}
-        >
-          <Plus className="h-4 w-4 text-slate-700" />
-        </div>
-        <p className="text-slate-600 text-sm">{emptyLabel}</p>
+        <span className="font-hand text-[22px] leading-none text-[var(--gg-meta)]">{emptyLabel}</span>
+        <span className="gg-meta">Czekamy na gracza</span>
       </div>
     )
   }
 
   const isReady = !player.eliminated && player.ready
   const isElim = player.eliminated
-  const accentColor = isElim ? '#ef4444' : isReady ? '#10b981' : '#6366f1'
-  const borderColor = isElim ? 'rgba(239,68,68,0.3)' : isReady ? 'rgba(16,185,129,0.4)' : 'rgba(99,102,241,0.2)'
-  const bgColor = isElim ? 'rgba(239,68,68,0.04)' : isReady ? 'rgba(16,185,129,0.05)' : 'rgba(255,255,255,0.04)'
 
   const menuOpen = openMenuFor === player.username
   const canShowMenu = !isCurrentUser && (isHost || isAdminOrMod || !!onLocalMute)
 
   return (
     <div
-      className="relative flex items-center gap-3 rounded-2xl p-4 transition-all duration-200"
-      style={{ background: bgColor, border: `1px solid ${borderColor}`, opacity: isElim ? 0.65 : 1, minHeight: '88px' }}
+      className={`relative flex min-h-[176px] flex-col items-center justify-center gap-2 rounded-[4px] border-[3px] bg-[var(--gg-card)] px-3 py-4 shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)] ${tilt}`}
+      style={{
+        borderColor: isCurrentUser ? PINK : 'var(--gg-edge)',
+        opacity: isElim ? 0.6 : 1,
+      }}
     >
-      {/* Top-right: ready check + 3-dot menu */}
-      <div className="absolute top-2.5 right-2.5 flex items-center gap-1">
-        {isReady && (
-          <div className="w-5 h-5 rounded-full flex items-center justify-center" style={{ background: '#10b981' }}>
-            <Check className="h-3 w-3 text-white" />
-          </div>
-        )}
-        {canShowMenu && (
-          <div className="relative">
-            <button
-              onClick={() => setOpenMenuFor(menuOpen ? null : player.username)}
-              className="p-1 rounded-lg text-slate-600 hover:text-slate-300 hover:bg-slate-800 transition-colors"
-            >
-              <MoreVertical className="h-3.5 w-3.5" />
-            </button>
-            {menuOpen && (
-              <ContextMenu
-                isHost={isHost}
-                isAdminOrMod={isAdminOrMod}
-                isMuted={isMuted}
-                onKick={onKick}
-                onGlobalMute={onGlobalMute}
-                onLocalMute={onLocalMute ?? (() => {})}
-                onBan={onBan}
-                onClose={() => setOpenMenuFor(null)}
-              />
-            )}
-          </div>
-        )}
-      </div>
+      {/* Host hat */}
+      {playerIsHost && (
+        <img
+          src={ggIcon('object', 'hat')}
+          alt="Host pokoju"
+          title="Host pokoju"
+          draggable={false}
+          className="absolute -top-5 right-[-12px] w-11 max-w-none rotate-[14deg]"
+          style={{ filter: 'drop-shadow(2px 3px 0 var(--gg-shadow))' }}
+        />
+      )}
 
-      {/* Avatar with host crown */}
-      <div className="relative shrink-0">
-        <div className="rounded-full" style={{ outline: `2px solid ${borderColor}`, outlineOffset: '2px' }}>
-          <UserAvatar username={player.username} avatarUrl={player.avatarUrl} frameEffect={player.frameEffect} size={52} />
-        </div>
-        {playerIsHost && (
-          <div
-            className="absolute -top-1 -left-1 w-5 h-5 rounded-full flex items-center justify-center"
-            style={{ background: '#f59e0b', boxShadow: '0 0 8px rgba(245,158,11,0.4)' }}
+      {/* Player menu */}
+      {canShowMenu && (
+        <div className="absolute right-2 top-1.5">
+          <button
+            onClick={() => setOpenMenuFor(menuOpen ? null : player.username)}
+            aria-label={`Menu gracza ${player.displayName || player.username}`}
+            className="cursor-pointer border-0 bg-transparent px-1 font-mono text-[15px] font-bold leading-none text-[var(--gg-meta)] transition-colors hover:text-[var(--gg-pink)]"
           >
-            <Crown className="h-2.5 w-2.5 text-white" />
-          </div>
-        )}
+            ⋮
+          </button>
+          {menuOpen && (
+            <ContextMenu
+              isHost={isHost}
+              isAdminOrMod={isAdminOrMod}
+              isMuted={isMuted}
+              onKick={onKick}
+              onGlobalMute={onGlobalMute}
+              onLocalMute={onLocalMute ?? (() => {})}
+              onBan={onBan}
+              onClose={() => setOpenMenuFor(null)}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Avatar */}
+      <div className="relative shrink-0" style={{ filter: 'drop-shadow(3px 4px 0 var(--gg-shadow))' }}>
+        <UserAvatar username={player.username} avatarUrl={player.avatarUrl} frameEffect={player.frameEffect} size={54} />
         {isElim && (
-          <div className="absolute inset-0 rounded-full flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.6)' }}>
-            <X className="h-4 w-4 text-red-400" />
-          </div>
+          <span
+            aria-hidden
+            className="absolute inset-0 flex items-center justify-center rounded-full font-mono text-xl font-bold text-[var(--gg-pink)]"
+            style={{ background: 'rgb(0 0 0 / 0.6)' }}
+          >
+            ×
+          </span>
         )}
       </div>
 
-      {/* Info */}
-      <div className="flex-1 min-w-0 pr-6">
-        <div className="flex items-center gap-1">
-          <span className={`font-bold text-sm leading-tight truncate ${isCurrentUser ? 'text-indigo-400' : 'text-slate-100'}`}>
-            {player.displayName || player.username}
-          </span>
-          {isCurrentUser && <span className="text-[10px] text-slate-600 shrink-0">(ty)</span>}
+      {/* Nick */}
+      <span className="max-w-full truncate font-ui text-[15px] font-bold text-[var(--gg-ink)]">
+        {player.displayName || player.username}
+      </span>
+      <span className="gg-meta">
+        {isCurrentUser ? 'TY' : 'GRACZ'}
+        {player.title ? ` · ${player.title}` : ''}
+        {playerIsHost ? ' · HOST' : ''}
+      </span>
+
+      {/* State chip */}
+      <span
+        className={
+          isElim
+            ? `${TAPE} -rotate-2 bg-[var(--gg-pink)] text-white`
+            : isReady
+              ? `${TAPE} -rotate-2 bg-[var(--gg-lime)] text-[#141118]`
+              : 'inline-flex items-center border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]'
+        }
+      >
+        {isElim ? 'Wyeliminowany' : isReady ? 'Gotowy' : 'Czeka…'}
+      </span>
+
+      {showHp && !isElim && (
+        <div className="w-full max-w-[120px]">
+          <HpBar hp={player.hp} />
         </div>
-        {player.title && (
-          <div className="mt-0.5">
-            <span
-              className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
-              style={{ background: 'rgba(99,102,241,0.18)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.3)' }}
-            >
-              {player.title}
-            </span>
-          </div>
-        )}
-        <div className="flex items-center gap-1.5 mt-0.5">
-          <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: accentColor }} />
-          <span className="text-[11px] font-medium" style={{ color: accentColor }}>
-            {isElim ? 'Wyeliminowany' : isReady ? 'Gotowy' : 'Czeka…'}
-          </span>
-        </div>
-        {showHp && !isElim && (
-          <div className="mt-1.5 max-w-[90px]">
-            <HpBar hp={player.hp} />
-          </div>
-        )}
-        {isMuted && (
-          <div className="mt-0.5 flex items-center gap-1">
-            <VolumeX className="h-3 w-3 text-slate-600" />
-            <span className="text-[10px] text-slate-600">Wyciszony</span>
-          </div>
-        )}
-      </div>
+      )}
+      {isMuted && (
+        <span className="gg-meta flex items-center gap-1">
+          <img src={ggIcon('ui', 'bubble-no-tools')} alt="" aria-hidden draggable={false} className="w-3" />
+          Wyciszony
+        </span>
+      )}
     </div>
   )
 }
@@ -588,9 +638,9 @@ function SettingSlider({
   const pct = ((value - min) / (max - min)) * 100
   return (
     <div>
-      <div className="flex justify-between items-center mb-1.5">
-        <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{label}</label>
-        <span className="text-sm font-black text-indigo-300">{format ? format(value) : value}</span>
+      <div className="mb-2 flex items-center justify-between">
+        <label className="gg-meta">{label}</label>
+        <span className="font-num text-base text-[var(--gg-ink)]">{format ? format(value) : value}</span>
       </div>
       <input
         type="range"
@@ -599,29 +649,39 @@ function SettingSlider({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="slider-thumb w-full h-1.5 rounded-full appearance-none cursor-pointer outline-none"
+        className="slider-thumb h-3.5 w-full cursor-pointer appearance-none border-2 border-[var(--gg-edge)] outline-none"
         style={{
-          background: `linear-gradient(to right, #6366f1 ${pct}%, rgba(255,255,255,0.1) ${pct}%)`,
+          background: `linear-gradient(to right, ${PINK} ${pct}%, var(--gg-track) ${pct}%)`,
         }}
       />
     </div>
   )
 }
 
+/** Square pink slider thumb with the hard black edge — the design's handle. */
+const SLIDER_CSS = `.slider-thumb::-webkit-slider-thumb{appearance:none;width:16px;height:20px;background:${PINK};cursor:pointer;border:3px solid #141118;box-shadow:2px 2px 0 rgba(0,0,0,.35);}.slider-thumb::-moz-range-thumb{width:16px;height:20px;border-radius:0;background:${PINK};cursor:pointer;border:3px solid #141118;}`
+
 // ── Game Mode Button ──────────────────────────────────────────────────────────
 
 const GAMEMODE_META = {
-  standard: { label: 'Standard', icon: Target, desc: 'Klasyczne punkty', color: '#818cf8' },
-  health_loss: { label: 'Utrata HP', icon: Heart, desc: 'Strać HP za błędy', color: '#f87171', gemBonus: 25 },
-  best_score: { label: 'Najlepszy wynik', icon: Trophy, desc: 'Eliminacja po rundzie', color: '#fbbf24', gemBonus: 20 },
+  standard: { label: 'Klasyk', icon: ggIcon('fun', 'target'), desc: 'Suma punktów', color: CYAN },
+  health_loss: { label: 'Utrata HP', icon: ggArt('pixelHeart'), desc: 'Strać HP za błędy', color: YELLOW, gemBonus: 25 },
+  best_score: { label: 'Najlepszy wynik', icon: ggIcon('fun', 'trophy'), desc: 'Eliminacja po rundzie', color: LIME, gemBonus: 20 },
 } as const
 
 const RESTRICTION_META = {
-  none:            { label: 'Brak',      desc: 'Pełna swoboda',       color: '#64748b', gemBonus: 0  },
-  no_zoom:         { label: 'Bez zoomu', desc: 'Brak scrollowania',   color: '#22d3ee', gemBonus: 20 },
-  no_move:         { label: 'Bez ruchu', desc: 'Brak obrotu kamery',  color: '#a78bfa', gemBonus: 25 },
-  no_move_no_zoom: { label: 'Hardcore',  desc: 'Brak ruchu i zoomu',  color: '#f87171', gemBonus: 50 },
+  none:            { label: 'Brak',      desc: 'Pełna swoboda',       color: 'var(--gg-track)', ink: 'var(--gg-ink)', gemBonus: 0  },
+  no_zoom:         { label: 'Bez zoomu', desc: 'Brak scrollowania',   color: CYAN,   ink: '#141118', gemBonus: 20 },
+  no_move:         { label: 'Bez ruchu', desc: 'Brak obrotu kamery',  color: PURPLE, ink: '#ffffff', gemBonus: 25 },
+  no_move_no_zoom: { label: 'Hardcore',  desc: 'Brak ruchu i zoomu',  color: PINK,   ink: '#ffffff', gemBonus: 50 },
 } as const
+
+/** Solid colour block when picked, dashed outline when not — the design's selector voice. */
+function pickClass(active: boolean, extra = '') {
+  return active
+    ? `cursor-pointer border-[3px] border-[var(--gg-edge)] shadow-[0_0_0_2px_var(--gg-halo),4px_4px_0_var(--gg-edge)] -rotate-[0.8deg] transition-transform duration-150 ${extra}`
+    : `cursor-pointer border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] text-[var(--gg-ink)] transition-colors duration-150 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)] ${extra}`
+}
 
 // ── Room Card ─────────────────────────────────────────────────────────────────
 
@@ -637,63 +697,81 @@ interface RoomInfo {
   players: { username: string; avatarUrl?: string | null }[]
 }
 
-function RoomCard({ room, onJoin }: { room: RoomInfo; onJoin: (code: string) => void }) {
+function RoomCard({ room, onJoin, index = 0 }: { room: RoomInfo; onJoin: (code: string) => void; index?: number }) {
   const waiting = room.status === 'waiting'
   const playing = room.status === 'playing'
   const isFull = room.currentPlayers >= room.maxPlayers
   const meta = GAMEMODE_META[room.gamemode as keyof typeof GAMEMODE_META] ?? GAMEMODE_META.standard
-  const Icon = meta.icon
+  const tilt = index % 2 === 0 ? '-rotate-[0.4deg]' : 'rotate-[0.4deg]'
 
   return (
-    <div
-      className="rounded-xl p-4 mb-2 transition-all duration-150 hover:scale-[1.01] cursor-pointer"
-      style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}
-    >
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            {room.isPrivate
-              ? <Lock className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-              : <Globe className="h-3.5 w-3.5 text-slate-600 shrink-0" />}
-            <span className="font-bold text-sm text-slate-100 truncate">{room.name || `Pokój ${room.code}`}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Icon className="h-3 w-3 shrink-0" style={{ color: meta.color }} />
-            <span className="text-xs text-slate-500">{meta.label}</span>
-          </div>
-        </div>
-        <span className={`text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${
-          waiting ? 'text-emerald-400 bg-emerald-400/10 border border-emerald-400/20'
-          : playing ? 'text-amber-400 bg-amber-400/10 border border-amber-400/20'
-          : 'text-slate-500 bg-slate-700/40 border-2 border-[var(--gg-edge)]'
-        }`}>
-          {waiting ? 'Czeka' : playing ? 'W grze' : 'Skończona'}
-        </span>
-      </div>
-      <div className="flex items-center justify-between">
-        <div className="flex -space-x-2">
-          {room.players.slice(0, 5).map((p, i) => (
-            <div key={i} className="ring-2 ring-slate-950 rounded-full shrink-0">
-              <UserAvatar username={p.username} avatarUrl={p.avatarUrl} size={28} />
-            </div>
-          ))}
-          {room.currentPlayers > 5 && (
-            <div className="w-7 h-7 rounded-full bg-slate-700 ring-2 ring-slate-950 flex items-center justify-center shrink-0">
-              <span className="text-[8px] font-bold text-slate-400">+{room.currentPlayers - 5}</span>
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-slate-500 font-semibold">{room.currentPlayers}/{room.maxPlayers}</span>
-          <button
-            disabled={isFull || !waiting}
-            onClick={() => onJoin(room.code)}
-            className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-30 disabled:cursor-not-allowed min-h-[36px]"
+    <div className={`mb-4 flex flex-wrap items-center gap-4 px-4 py-3.5 ${CARD} ${tilt}`}>
+      <img
+        src={meta.icon}
+        alt=""
+        aria-hidden
+        draggable={false}
+        className="w-11 max-w-none flex-none"
+        style={{ filter: 'drop-shadow(3px 4px 0 var(--gg-shadow))' }}
+      />
+
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="truncate font-ui text-base font-bold text-[var(--gg-ink)]">
+            {room.name || `Pokój ${room.code}`}
+          </span>
+          <span
+            className={`${TAPE} -rotate-1`}
+            style={{ background: meta.color, color: meta.color === YELLOW || meta.color === LIME || meta.color === CYAN ? '#141118' : '#ffffff' }}
           >
-            Dołącz
-          </button>
-        </div>
-      </div>
+            {meta.label}
+          </span>
+          {room.isPrivate && (
+            <span className="inline-flex items-center gap-1.5 border-2 border-dashed border-[var(--gg-sketch)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
+              <img src={ggIcon('object', 'lock')} alt="" aria-hidden draggable={false} className="w-3" />
+              Prywatny
+            </span>
+          )}
+        </span>
+        <span className="mt-1 flex flex-wrap items-center gap-2">
+          <span className="gg-meta">Kod {room.code}</span>
+          <span
+            className="border-2 border-[var(--gg-edge)] px-2 py-px font-mono text-[9px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]"
+            style={{
+              background: waiting ? LIME : playing ? YELLOW : 'var(--gg-track)',
+              color: waiting || playing ? '#141118' : 'var(--gg-muted)',
+            }}
+          >
+            {waiting ? 'Czeka' : playing ? 'W grze' : 'Skończona'}
+          </span>
+        </span>
+      </span>
+
+      <span className="flex flex-none -space-x-2">
+        {room.players.slice(0, 5).map((p, i) => (
+          <span key={i} className="shrink-0 rounded-full border-2 border-[var(--gg-edge)]">
+            <UserAvatar username={p.username} avatarUrl={p.avatarUrl} size={28} />
+          </span>
+        ))}
+        {room.currentPlayers > 5 && (
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] font-num text-[10px] text-[var(--gg-ink)]">
+            +{room.currentPlayers - 5}
+          </span>
+        )}
+      </span>
+
+      <span className="inline-flex flex-none items-center gap-1.5 font-num text-[15px] text-[var(--gg-ink)]">
+        <img src={ggIcon('emoji', 'smiley')} alt="" aria-hidden draggable={false} className="w-[18px]" />
+        {room.currentPlayers}/{room.maxPlayers}
+      </span>
+
+      <button
+        disabled={isFull || !waiting}
+        onClick={() => onJoin(room.code)}
+        className="flex-none cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-purple)] px-5 py-2 font-display text-sm uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        Dołącz
+      </button>
     </div>
   )
 }
@@ -727,29 +805,40 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
-      <style>{`.slider-thumb::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;border:2px solid rgba(255,255,255,0.2);}.slider-thumb::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;border:2px solid rgba(255,255,255,0.2);border:none;}`}</style>
-      <div
-        className="w-full sm:max-w-md shadow-2xl rounded-t-2xl sm:rounded-2xl"
-        style={{ background: '#0f0f1a', border: '1px solid rgba(255,255,255,0.08)' }}
-      >
-        <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-          <h2 className="font-bold text-lg text-slate-100">{title}</h2>
-          <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center">
-            <X className="h-4 w-4" />
+    <GGModal
+      title={title}
+      onClose={onClose}
+      width={560}
+      footer={
+        <>
+          <button
+            onClick={onClose}
+            className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+          >
+            Anuluj
           </button>
-        </div>
-        <div className="px-5 py-4 space-y-5 max-h-[75vh] overflow-y-auto">
+          <button
+            onClick={() => onCreate({ name: name || 'Pokój', maxPlayers, isPrivate, gamemode, restriction, rounds, timePerRound: time, modifiers, guessStress, guessStressPercent })}
+            className={`${SOLID_BTN} -rotate-1 px-7 py-3 text-[17px] tracking-[1.5px]`}
+            style={PINK_TEXT_SHADOW}
+          >
+            {submitLabel}
+          </button>
+        </>
+      }
+    >
+      <style>{SLIDER_CSS}</style>
+      <div className="flex flex-col gap-5 p-5">
           {/* Room name */}
           <div>
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Nazwa pokoju</label>
+            <span className="gg-meta mb-2 block">Nazwa pokoju</span>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={32}
-              placeholder="Pokój gracza"
-              className="mt-1.5 w-full rounded-xl px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/60"
-              style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}
+              aria-label="Nazwa pokoju"
+              placeholder="Górka ze znajomymi"
+              className="w-full border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-3.5 py-2.5 font-ui text-[15px] font-bold text-[var(--gg-ink)] outline-none transition-colors duration-150 placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]"
             />
           </div>
 
@@ -812,52 +901,43 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
 
           {/* Game mode */}
           <div>
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 block">Tryb gry</label>
-            <div className="grid grid-cols-3 gap-2">
+            <span className="gg-meta mb-2 block">Tryb gry</span>
+            <div className="grid grid-cols-3 gap-2.5">
               {(Object.entries(GAMEMODE_META) as [keyof typeof GAMEMODE_META, typeof GAMEMODE_META[keyof typeof GAMEMODE_META]][]).map(([k, meta]) => {
-                const Icon = meta.icon
                 const active = gamemode === k
                 return (
                   <button
                     key={k}
                     onClick={() => setGamemode(k)}
-                    className="flex flex-col items-center gap-2 py-3 px-2 rounded-xl transition-all"
-                    style={{
-                      background: active ? `${meta.color}15` : 'rgba(255,255,255,0.04)',
-                      border: active ? `1px solid ${meta.color}60` : '1px solid rgba(255,255,255,0.07)',
-                    }}
+                    className={pickClass(active, 'flex flex-col items-center gap-1.5 px-2 py-3 text-center')}
+                    style={active ? { background: meta.color, color: '#141118' } : undefined}
                   >
-                    <Icon className="h-5 w-5" style={{ color: active ? meta.color : '#64748b' }} />
-                    <span className="text-[10px] font-semibold text-center leading-tight" style={{ color: active ? meta.color : '#64748b' }}>
-                      {meta.label}
-                    </span>
+                    <img src={meta.icon} alt="" aria-hidden draggable={false} className="w-6" />
+                    <span className="font-ui text-[13px] font-bold leading-tight">{meta.label}</span>
                   </button>
                 )
               })}
             </div>
-            <p className="text-xs text-slate-600 mt-1.5 text-center">{GAMEMODE_META[gamemode].desc}</p>
+            <p className="mt-2 text-center font-ui text-xs text-[var(--gg-meta)]">{GAMEMODE_META[gamemode].desc}</p>
           </div>
 
           {/* Restriction */}
           <div>
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 block">Tryb panoramy</label>
-            <div className="grid grid-cols-2 gap-2">
+            <span className="gg-meta mb-2 block">Tryb panoramy</span>
+            <div className="grid grid-cols-2 gap-2.5">
               {(Object.entries(RESTRICTION_META) as [keyof typeof RESTRICTION_META, typeof RESTRICTION_META[keyof typeof RESTRICTION_META]][]).map(([k, meta]) => {
                 const active = restriction === k
                 return (
                   <button
                     key={k}
                     onClick={() => setRestriction(k)}
-                    className="flex flex-col gap-0.5 p-2.5 rounded-xl text-left transition-all"
-                    style={{
-                      background: active ? `${meta.color}18` : 'rgba(255,255,255,0.04)',
-                      border: active ? `1px solid ${meta.color}60` : '1px solid rgba(255,255,255,0.07)',
-                    }}
+                    className={pickClass(active, 'flex flex-col gap-0.5 p-3 text-left')}
+                    style={active ? { background: meta.color, color: meta.ink } : undefined}
                   >
-                    <span className="text-xs font-semibold" style={{ color: active ? meta.color : '#94a3b8' }}>{meta.label}</span>
-                    <span className="text-[10px]" style={{ color: active ? meta.color + 'aa' : '#475569' }}>{meta.desc}</span>
+                    <span className="font-ui text-[13px] font-bold">{meta.label}</span>
+                    <span className="font-ui text-[10px] opacity-80">{meta.desc}</span>
                     {meta.gemBonus > 0 && (
-                      <span className="text-[10px] font-semibold" style={{ color: active ? '#22d3ee' : '#334155' }}>+{meta.gemBonus}% 💎</span>
+                      <span className="font-mono text-[10px] font-bold">+{meta.gemBonus}% 💎</span>
                     )}
                   </button>
                 )
@@ -867,25 +947,22 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
 
           {/* Modifiers */}
           <div>
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 block">Modyfikatory</label>
-            <div className="grid grid-cols-2 gap-2">
+            <span className="gg-meta mb-2 block">Modyfikatory</span>
+            <div className="grid grid-cols-2 gap-2.5">
               {(Object.entries(MODIFIERS) as [ModifierKey, typeof MODIFIERS[ModifierKey]][]).map(([key, conf]) => {
                 const active = modifiers.includes(key)
                 return (
                   <button
                     key={key}
                     onClick={() => toggleModifier(key)}
-                    className="flex flex-col gap-1 p-2.5 rounded-xl text-left transition-all"
-                    style={{
-                      background: active ? 'rgba(99,102,241,0.15)' : 'rgba(255,255,255,0.04)',
-                      border: active ? '1px solid rgba(99,102,241,0.5)' : '1px solid rgba(255,255,255,0.07)',
-                    }}
+                    className={pickClass(active, 'flex flex-col gap-1 p-2.5 text-left')}
+                    style={active ? { background: PURPLE, color: '#ffffff' } : undefined}
                   >
-                    <div className="flex items-center gap-1.5" style={{ color: active ? '#818cf8' : '#94a3b8' }}>
-                      {MODIFIER_ICONS[conf.icon]}
-                      <span className="text-xs font-semibold">{conf.label}</span>
-                    </div>
-                    <span className="text-[10px]" style={{ color: active ? '#6366f1' : '#475569' }}>
+                    <span className="flex items-center gap-1.5">
+                      <ModIcon icon={conf.icon} size={15} />
+                      <span className="font-ui text-[13px] font-bold">{conf.label}</span>
+                    </span>
+                    <span className="font-mono text-[10px] font-bold opacity-80">
                       +{Math.round(conf.xpBoost * 100)}% XP · +{Math.round(conf.coinsBoost * 100)}% 🪙
                     </span>
                   </button>
@@ -895,67 +972,72 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
           </div>
 
           {/* Guess Stress toggle */}
-          <div className="space-y-3">
-            <label className="flex items-center gap-3 cursor-pointer" onClick={() => setGuessStress((v) => !v)}>
-              <div
-                className="w-9 h-5 rounded-full transition-colors relative cursor-pointer shrink-0"
-                style={{ background: guessStress ? '#4f46e5' : 'rgba(255,255,255,0.1)' }}
-              >
-                <div
-                  className="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform"
-                  style={{ transform: guessStress ? 'translateX(16px)' : 'translateX(2px)' }}
-                />
-              </div>
-              <div>
-                <span className="text-sm text-slate-300 font-semibold">Guess Stress</span>
-                <p className="text-xs text-slate-500">Zgadnięcie skraca czas pozostałym graczom</p>
-              </div>
-            </label>
+          <div className="flex flex-col gap-3">
+            <button
+              type="button"
+              aria-pressed={guessStress}
+              onClick={() => setGuessStress((v) => !v)}
+              className={`inline-flex cursor-pointer items-center gap-2.5 self-start px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] transition-all duration-150 ${
+                guessStress
+                  ? '-rotate-1 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_3px_0_var(--gg-edge)]'
+                  : 'border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] text-[var(--gg-muted)]'
+              }`}
+            >
+              <span
+                aria-hidden
+                className="h-3.5 w-3.5 flex-none border-[3px]"
+                style={{
+                  background: guessStress ? '#141118' : 'transparent',
+                  borderColor: guessStress ? '#141118' : 'var(--gg-sketch)',
+                }}
+              />
+              Guess Stress
+            </button>
+            <p className="m-0 font-ui text-xs text-[var(--gg-muted)]">Zgadnięcie skraca czas pozostałym graczom</p>
             {guessStress && (
-              <div className="pl-12">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs text-slate-400">Skrócenie czasu po zgadnięciu</span>
-                  <span className="text-xs font-bold text-indigo-400">−{guessStressPercent}%</span>
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="gg-meta">Skrócenie czasu po zgadnięciu</span>
+                  <span className="font-num text-base text-[var(--gg-pink)]">−{guessStressPercent}%</span>
                 </div>
                 <input
                   type="range" min={5} max={75} step={5}
                   value={guessStressPercent}
+                  aria-label="Skrócenie czasu po zgadnięciu"
                   onChange={(e) => setGuessStressPercent(Number(e.target.value))}
-                  className="w-full h-1.5 rounded-full appearance-none cursor-pointer slider-thumb"
-                  style={{ background: `linear-gradient(to right, #6366f1 ${((guessStressPercent - 5) / 70) * 100}%, rgba(255,255,255,0.1) ${((guessStressPercent - 5) / 70) * 100}%)` }}
+                  className="slider-thumb h-3.5 w-full cursor-pointer appearance-none border-2 border-[var(--gg-edge)] outline-none"
+                  style={{ background: `linear-gradient(to right, ${PINK} ${((guessStressPercent - 5) / 70) * 100}%, var(--gg-track) ${((guessStressPercent - 5) / 70) * 100}%)` }}
                 />
-                <div className="flex justify-between text-[10px] text-slate-600 mt-1">
-                  <span>5%</span><span>75%</span>
+                <div className="mt-1 flex justify-between">
+                  <span className="gg-meta">5%</span><span className="gg-meta">75%</span>
                 </div>
               </div>
             )}
           </div>
 
           {/* Private toggle */}
-          <label className="flex items-center gap-3 cursor-pointer">
-            <div
-              onClick={() => setIsPrivate(!isPrivate)}
-              className="w-9 h-5 rounded-full transition-colors relative cursor-pointer shrink-0"
-              style={{ background: isPrivate ? '#4f46e5' : 'rgba(255,255,255,0.1)' }}
-            >
-              <div
-                className="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform"
-                style={{ transform: isPrivate ? 'translateX(16px)' : 'translateX(2px)' }}
-              />
-            </div>
-            <span className="text-sm text-slate-300">Prywatny pokój</span>
-          </label>
-        </div>
-        <div className="px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <button
-            onClick={() => onCreate({ name: name || 'Pokój', maxPlayers, isPrivate, gamemode, restriction, rounds, timePerRound: time, modifiers, guessStress, guessStressPercent })}
-            className="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm transition-colors min-h-[44px]"
+            type="button"
+            aria-pressed={isPrivate}
+            onClick={() => setIsPrivate(!isPrivate)}
+            className={`inline-flex cursor-pointer items-center gap-2.5 self-start px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] transition-all duration-150 ${
+              isPrivate
+                ? '-rotate-1 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_3px_0_var(--gg-edge)]'
+                : 'border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] text-[var(--gg-muted)]'
+            }`}
           >
-            {submitLabel}
+            <span
+              aria-hidden
+              className="h-3.5 w-3.5 flex-none border-[3px]"
+              style={{
+                background: isPrivate ? '#141118' : 'transparent',
+                borderColor: isPrivate ? '#141118' : 'var(--gg-sketch)',
+              }}
+            />
+            Prywatny pokój · tylko po kodzie
           </button>
-        </div>
       </div>
-    </div>
+    </GGModal>
   )
 }
 
@@ -972,61 +1054,65 @@ function BanModal({ targetUsername, onConfirm, onCancel }: BanModalProps) {
   const [reason, setReason] = useState('')
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="w-full max-w-sm shadow-2xl rounded-2xl" style={{ background: '#0f0f1a', border: '1px solid rgba(239,68,68,0.2)' }}>
-        <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid rgba(239,68,68,0.12)' }}>
-          <h2 className="font-bold text-lg text-rose-400">Zablokuj gracza</h2>
-          <button onClick={onCancel} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="px-5 py-4 space-y-4">
-          <p className="text-sm text-slate-300">Blokowanie <span className="font-bold text-rose-300">{targetUsername}</span></p>
-          <div>
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Czas blokady</label>
-            <div className="flex gap-2 mt-2 flex-wrap">
-              {[1, 3, 7, 30].map((d) => (
-                <button
-                  key={d}
-                  onClick={() => setDays(d)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors min-h-[36px] ${days === d ? 'bg-rose-600 text-white' : 'text-slate-400'}`}
-                  style={days !== d ? { background: 'rgba(255,255,255,0.05)' } : {}}
-                >{d} dni</button>
-              ))}
-              <button
-                onClick={() => setDays(null)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors min-h-[36px] ${days === null ? 'bg-rose-700 text-white' : 'text-slate-400'}`}
-                style={days !== null ? { background: 'rgba(255,255,255,0.05)' } : {}}
-              >Permanentnie</button>
-            </div>
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Powód</label>
-            <textarea
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              maxLength={200}
-              placeholder="Podaj powód blokady…"
-              className="mt-2 w-full rounded-xl px-3 py-2 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none resize-none"
-              style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
-              rows={3}
-            />
-          </div>
-        </div>
-        <div className="px-5 pb-4 flex gap-2">
-          <button onClick={onCancel} className="flex-1 py-2.5 rounded-xl text-slate-300 font-semibold text-sm transition-colors hover:bg-slate-700 min-h-[44px]" style={{ background: 'rgba(255,255,255,0.05)' }}>
+    <GGModal
+      title="Zablokuj gracza"
+      onClose={onCancel}
+      width={420}
+      footer={
+        <>
+          <button
+            onClick={onCancel}
+            className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+          >
             Anuluj
           </button>
           <button
             onClick={() => { onConfirm(days, reason); onCancel() }}
             disabled={!reason.trim()}
-            className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm transition-colors min-h-[44px]"
+            className={`${SOLID_BTN} px-6 py-2.5 text-base`}
+            style={PINK_TEXT_SHADOW}
           >
             Zablokuj
           </button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4 p-5">
+        <p className="m-0 font-ui text-sm text-[var(--gg-muted)]">
+          Blokowanie <span className="font-bold text-[var(--gg-pink)]">{targetUsername}</span>
+        </p>
+        <div>
+          <span className="gg-meta mb-2 block">Czas blokady</span>
+          <div className="flex flex-wrap gap-2">
+            {[1, 3, 7, 30].map((d) => (
+              <button
+                key={d}
+                onClick={() => setDays(d)}
+                className={pickClass(days === d, 'px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px]')}
+                style={days === d ? { background: PINK, color: '#ffffff' } : undefined}
+              >{d} dni</button>
+            ))}
+            <button
+              onClick={() => setDays(null)}
+              className={pickClass(days === null, 'px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px]')}
+              style={days === null ? { background: PINK, color: '#ffffff' } : undefined}
+            >Permanentnie</button>
+          </div>
+        </div>
+        <div>
+          <span className="gg-meta mb-2 block">Powód</span>
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            maxLength={200}
+            aria-label="Powód blokady"
+            placeholder="Podaj powód blokady…"
+            className="w-full resize-y border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-3.5 py-2.5 font-ui text-sm text-[var(--gg-ink)] outline-none transition-colors duration-150 placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]"
+            rows={3}
+          />
         </div>
       </div>
-    </div>
+    </GGModal>
   )
 }
 
@@ -1034,20 +1120,31 @@ function BanModal({ targetUsername, onConfirm, onCancel }: BanModalProps) {
 
 function LeaveConfirmModal({ onLeave, onStay, message }: { onLeave: () => void; onStay: () => void; message?: string }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="w-full max-w-sm rounded-2xl p-6" style={{ background: '#0f0f1a', border: '1px solid rgba(255,255,255,0.08)' }}>
-        <h2 className="font-bold text-lg text-slate-100 mb-2">Opuścić grę?</h2>
-        <p className="text-sm text-slate-400 mb-5">{message ?? 'Jeśli opuścisz teraz, zostaniesz rozłączony z pokojem.'}</p>
-        <div className="flex gap-2">
-          <button onClick={onStay} className="flex-1 py-2.5 rounded-xl text-slate-300 font-semibold text-sm hover:bg-slate-700 transition-colors min-h-[44px]" style={{ background: 'rgba(255,255,255,0.05)' }}>
+    <GGModal
+      title="Opuścić grę?"
+      onClose={onStay}
+      width={420}
+      footer={
+        <>
+          <button
+            onClick={onStay}
+            className="cursor-pointer border-[3px] border-dashed border-[var(--gg-sketch)] px-5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] transition-colors duration-150 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+          >
             Zostań
           </button>
-          <button onClick={onLeave} className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm transition-colors min-h-[44px]">
+          <button onClick={onLeave} className={`${SOLID_BTN} px-6 py-2.5 text-base`} style={PINK_TEXT_SHADOW}>
             Opuść
           </button>
-        </div>
+        </>
+      }
+    >
+      <div className="flex items-center gap-4 p-5">
+        <img src={ggArt('blobSad')} alt="" aria-hidden draggable={false} className="w-16 max-w-none flex-none" />
+        <p className="m-0 font-ui text-sm text-[var(--gg-muted)]">
+          {message ?? 'Jeśli opuścisz teraz, zostaniesz rozłączony z pokojem.'}
+        </p>
       </div>
-    </div>
+    </GGModal>
   )
 }
 
@@ -1077,31 +1174,50 @@ function ChatPanel({ messages, onSend, username, onClose, canChat = true }: { me
     }
   }
 
+  const NICK_COLOURS = [CYAN, YELLOW, LIME, PURPLE, ORANGE]
+
   return (
-    <div className="flex flex-col h-full" style={{ background: 'rgba(0,0,0,0.35)', borderLeft: '1px solid rgba(255,255,255,0.06)' }}>
-      <div className="px-4 py-3 flex items-center gap-2 shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-        <MessageSquare className="h-4 w-4 text-slate-500" />
-        <span className="text-sm font-semibold text-slate-300 flex-1">Czat</span>
+    <div className="flex h-full flex-col bg-[var(--gg-card)]">
+      <div className="gg-panel-head shrink-0">
+        <span className="flex items-center gap-2">
+          <img src={ggIcon('hexbtn', 'chat-a')} alt="" aria-hidden draggable={false} className="w-7" />
+          <span className="font-num text-[13px] tracking-[2px] text-white">CZAT</span>
+        </span>
         {onClose && (
-          <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:text-slate-200 min-h-[40px] min-w-[40px] flex items-center justify-center">
-            <X className="h-4 w-4" />
+          <button
+            onClick={onClose}
+            aria-label="Zamknij czat"
+            className="flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center border-0 bg-transparent font-mono text-lg font-bold text-white transition-colors hover:text-[var(--gg-pink)]"
+          >
+            ×
           </button>
         )}
       </div>
-      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+      <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-3.5">
+        {grouped.length === 0 && (
+          <div className="flex flex-col items-center gap-2 px-2.5 py-8 opacity-70">
+            <img src={ggIcon('ui', 'bubble-dots')} alt="" aria-hidden draggable={false} className="w-12" />
+            <span className="gg-meta">Napisz coś pierwszy!</span>
+          </div>
+        )}
         {grouped.map((g, gi) => (
           g.isSystem ? (
-            <p key={gi} className="text-center text-xs text-slate-600 italic">{g.msgs[0].text}</p>
+            <p key={gi} className="m-0 font-mono text-[11px] text-[var(--gg-meta)]">{g.msgs[0].text}</p>
           ) : (
             <div key={gi} className={`flex flex-col gap-0.5 ${g.isOwn ? 'items-end' : 'items-start'}`}>
-              {!g.isOwn && <span className="text-[10px] text-slate-500 ml-1">{g.sender}</span>}
+              <span
+                className="font-mono text-[10px] font-bold tracking-[1px]"
+                style={{ color: g.isOwn ? PINK : NICK_COLOURS[gi % NICK_COLOURS.length] }}
+              >
+                {g.sender}
+              </span>
               {g.msgs.map((m, mi) => (
                 <div
                   key={mi}
-                  className={`max-w-[200px] px-3 py-2 text-sm leading-relaxed break-words ${
+                  className={`max-w-[220px] break-words font-ui text-[13px] leading-relaxed ${
                     g.isOwn
-                      ? `bg-indigo-600 text-white rounded-2xl ${mi === g.msgs.length - 1 ? 'rounded-br-sm' : ''}`
-                      : `bg-slate-800 text-slate-200 rounded-2xl ${mi === g.msgs.length - 1 ? 'rounded-bl-sm' : ''}`
+                      ? '-rotate-[0.5deg] border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1.5 text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]'
+                      : 'text-[var(--gg-ink)]'
                   }`}
                 >
                   {m.text}
@@ -1113,28 +1229,34 @@ function ChatPanel({ messages, onSend, username, onClose, canChat = true }: { me
         <div ref={endRef} />
       </div>
       {canChat ? (
-        <div className="px-3 py-2.5 flex gap-2 shrink-0" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-          {onClose && (
-            <button onClick={onClose} className="sm:hidden p-2.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}>
-              <X className="h-4 w-4" />
-            </button>
-          )}
+        <div className="flex shrink-0 gap-2 border-t-[3px] border-[var(--gg-edge)] p-3">
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && send()}
-            placeholder="Napisz…"
+            placeholder="Napisz wiadomość…"
+            aria-label="Wiadomość na czacie"
             maxLength={200}
-            className="flex-1 rounded-xl px-3 py-2 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none"
-            style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}
+            className="min-w-0 flex-1 border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-3 py-2 font-ui text-[13px] text-[var(--gg-ink)] outline-none transition-colors duration-150 placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]"
           />
-          <button onClick={send} className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center">
-            <Send className="h-3.5 w-3.5" />
+          <button
+            onClick={send}
+            aria-label="Wyślij"
+            className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-[3px]"
+          >
+            <img
+              src={ggIcon('ui', 'arrow-right')}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="block w-9"
+              style={{ filter: 'var(--gg-inkart) drop-shadow(2px 3px 0 var(--gg-shadow))' }}
+            />
           </button>
         </div>
       ) : (
-        <div className="px-3 py-3 text-xs text-slate-600 text-center shrink-0" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-          Goście nie mogą pisać na czacie
+        <div className="shrink-0 border-t-[3px] border-[var(--gg-edge)] px-3 py-3 text-center">
+          <span className="gg-meta">Goście nie mogą pisać na czacie</span>
         </div>
       )}
     </div>
@@ -1154,19 +1276,25 @@ function LobbyCountdown({ endsAt }: { endsAt: number }) {
   }, [endsAt])
 
   const pct = (secs / 60) * 100
-  const color = secs > 20 ? '#10b981' : secs > 10 ? '#f59e0b' : '#ef4444'
+  const color = secs > 20 ? LIME : secs > 10 ? YELLOW : PINK
 
   return (
-    <div className="rounded-xl p-3 flex items-center gap-3" style={{ background: `${color}10`, border: `1px solid ${color}40` }}>
-      <Clock className="h-4 w-4 shrink-0" style={{ color }} />
-      <div className="flex-1 min-w-0">
-        <div className="flex justify-between items-center mb-1">
-          <span className="text-xs font-semibold" style={{ color }}>Gra zaczyna się za…</span>
-          <span className="text-sm font-black" style={{ color }}>{secs}s</span>
+    <div
+      className={`flex items-center gap-3 p-3 ${CARD} -rotate-[0.4deg]`}
+      style={{ animation: 'ggtick 1s ease-in-out infinite' }}
+    >
+      <img src={ggIcon('fun', 'hourglass')} alt="" aria-hidden draggable={false} className="w-7 flex-none" />
+      <div className="min-w-0 flex-1">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <span className="gg-meta">Start za…</span>
+          <span className="font-num text-lg leading-none" style={{ color }}>{secs}s</span>
         </div>
-        <div className="w-full h-1 rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
-          <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: color }} />
-        </div>
+        <span className="relative block h-3 border-2 border-[var(--gg-edge)] bg-[var(--gg-track)]">
+          <span
+            className="absolute inset-y-px left-px transition-[width] duration-500"
+            style={{ width: `calc(${pct}% - 2px)`, background: color }}
+          />
+        </span>
       </div>
     </div>
   )
@@ -1206,134 +1334,176 @@ function GamePodium({ results, onPlayAgain, onLeave, username, gameId }: {
   const myEntry = sorted.find((r) => r.username === username)
   const top3 = sorted.slice(0, 3)
   const podiumOrder = [top3[1], top3[0], top3[2]]
-  const podiumMedals = ['🥈', '🥇', '🥉']
   const podiumRanks = [2, 1, 3]
-  const podiumHeights = ['pt-6', 'pt-12', 'pt-0']
-  const podiumStyles = [
-    { border: 'rgba(148,163,184,0.2)', bg: 'rgba(148,163,184,0.06)' },
-    { border: 'rgba(251,191,36,0.3)', bg: 'rgba(251,191,36,0.07)' },
-    { border: 'rgba(180,120,60,0.2)', bg: 'rgba(180,120,60,0.06)' },
+  const podiumPlinths = [
+    { height: 110, bg: '#D9DEE8', numSize: 38, inset: 'inset -6px -8px 12px rgb(70 80 105 / 0.4), inset 6px 8px 12px rgb(255 255 255 / 0.7)' },
+    { height: 150, bg: YELLOW, numSize: 48, inset: 'inset -6px -8px 12px rgb(150 100 0 / 0.45), inset 6px 8px 12px rgb(255 255 255 / 0.65), 0 0 22px rgb(255 208 46 / 0.55)' },
+    { height: 82, bg: '#D69A5B', numSize: 34, inset: 'inset -6px -8px 12px rgb(90 50 10 / 0.4), inset 6px 8px 12px rgb(255 255 255 / 0.55)' },
   ]
   const xpMultiplier = sorted.length > 1 ? 1 + (sorted.length - 1) * 0.1 : 1
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center gap-6 px-4 overflow-y-auto py-8">
-      <div className="text-center">
-        <h1 className="font-display text-3xl uppercase tracking-[1px] text-slate-100">Koniec gry!</h1>
-        <p className="text-slate-500 text-sm mt-1">Wyniki końcowe</p>
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#140B20]">
+      <GGGrain className="fixed inset-0" colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" intensity={0.5} />
+      <GGVideoTexture name="foil" opacity={0.28} className="fixed inset-0" />
+
+      <GGSticker art="blobCool" rotate={8} float={4} className="absolute right-[6%] top-[7%] hidden w-[120px] lg:block" />
+      <GGSticker art="star" rotate={-12} float={3.4} delay={0.4} className="absolute left-[6%] top-[12%] hidden w-[70px] lg:block" />
+      <GGSticker art="butterfly" rotate={10} float={4.6} delay={0.8} className="absolute bottom-[14%] right-[12%] hidden w-[90px] lg:block" />
+
+      <div className="relative mx-auto flex max-w-[640px] flex-col items-center gap-5 px-4 py-10">
+        <span
+          className="-rotate-3 border-[3px] border-[#141118] bg-[var(--gg-yellow)] px-5 py-2 font-hand text-[30px] leading-none text-[#141118] shadow-[0_0_0_3px_#F3ECDE,5px_6px_0_rgb(0_0_0_/_0.4)]"
+        >
+          Koniec gry!
+        </span>
+        <img
+          src={ggArt('winStamp')}
+          alt=""
+          aria-hidden
+          draggable={false}
+          className="pointer-events-none absolute right-[2%] top-[110px] hidden w-[150px] rotate-[9deg] md:block"
+          style={{ filter: 'drop-shadow(4px 6px 0 rgb(0 0 0 / 0.35))' }}
+        />
+        <span className="font-mono text-[11px] font-bold uppercase tracking-[3px] text-[#CDB9F2]">
+          Wyniki końcowe · pokój {gameId}
+        </span>
         {sorted.length > 1 && (
-          <div className="flex items-center justify-center gap-1.5 mt-2">
-            <Users className="h-3.5 w-3.5 text-indigo-400" />
-            <span className="text-xs text-indigo-400 font-semibold">
-              {sorted.length} graczy • {xpMultiplier.toFixed(1)}x XP bonus
-            </span>
+          <span className="inline-flex items-center gap-2 border-2 border-[#141118] bg-[var(--gg-purple)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-white shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
+            <img src={ggIcon('emoji', 'smiley')} alt="" aria-hidden draggable={false} className="w-3.5" />
+            {sorted.length} graczy · ×{xpMultiplier.toFixed(1)} XP
+          </span>
+        )}
+
+        {/* Podium */}
+        <div className="flex w-full items-end justify-center gap-3">
+          {podiumOrder.map((player, pi) => {
+            const rank = podiumRanks[pi]
+            const plinth = podiumPlinths[pi]
+            if (!player || rank > visible) return <div key={pi} className="max-w-[170px] flex-1" />
+            return (
+              <div
+                key={pi}
+                className="flex max-w-[190px] flex-1 flex-col items-center gap-2.5 transition-all duration-500"
+                style={{ opacity: rank <= visible ? 1 : 0, transform: rank <= visible ? 'translateY(0)' : 'translateY(20px)' }}
+              >
+                {rank === 1 && (
+                  <img
+                    src={ggIcon('fun', 'trophy')}
+                    alt=""
+                    aria-hidden
+                    draggable={false}
+                    className="w-[54px]"
+                    style={{ filter: 'drop-shadow(3px 4px 0 rgb(0 0 0 / 0.4))', animation: 'ggfloat 3s ease-in-out infinite' }}
+                  />
+                )}
+                <span style={{ filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.4))' }}>
+                  <UserAvatar username={player.username} avatarUrl={player.avatarUrl} frameEffect={player.frameEffect} size={rank === 1 ? 60 : 48} />
+                </span>
+                <span
+                  className="max-w-full truncate px-1 text-center font-ui text-sm font-bold"
+                  style={{ color: rank === 1 ? YELLOW : '#ffffff' }}
+                >
+                  {player.displayName || player.username}
+                </span>
+                <span
+                  className="font-num text-[19px] leading-none"
+                  style={{ color: plinth.bg === YELLOW ? YELLOW : plinth.bg, textShadow: '2px 2px 0 rgb(0 0 0 / 0.4)' }}
+                >
+                  {player.totalScore.toLocaleString('pl-PL')}
+                </span>
+                <div
+                  className="flex w-full items-center justify-center border-[3px] border-[#141118]"
+                  style={{
+                    height: plinth.height,
+                    borderRadius: '14px 14px 0 0',
+                    background: plinth.bg,
+                    boxShadow: `${plinth.inset}, 0 0 0 3px #F3ECDE`,
+                  }}
+                >
+                  <span className="font-num leading-none text-[#141118]" style={{ fontSize: plinth.numSize }}>{rank}</span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Rest of results */}
+        {sorted.length > 3 && (
+          <div className="flex w-full flex-col gap-2.5">
+            {sorted.slice(3).map((p, i) => (
+              <div
+                key={p.username}
+                className={`flex items-center gap-3 px-4 py-2.5 ${CARD} ${i % 2 === 0 ? '-rotate-[0.3deg]' : 'rotate-[0.3deg]'}`}
+              >
+                <span className="w-6 text-center font-num text-[15px] text-[var(--gg-meta)]">{i + 4}</span>
+                <UserAvatar username={p.username} avatarUrl={p.avatarUrl} frameEffect={p.frameEffect} size={30} />
+                <span
+                  className="flex-1 truncate font-ui text-sm font-bold"
+                  style={{ color: p.username === username ? PINK : 'var(--gg-ink)' }}
+                >
+                  {p.displayName || p.username}
+                </span>
+                <span className="font-num text-base text-[var(--gg-muted)]">{p.totalScore.toLocaleString('pl-PL')}</span>
+              </div>
+            ))}
           </div>
         )}
-      </div>
 
-      {/* Podium */}
-      <div className="grid grid-cols-3 gap-3 items-end w-full max-w-sm">
-        {podiumOrder.map((player, pi) => {
-          const rank = podiumRanks[pi]
-          if (!player || rank > visible) return <div key={pi} />
-          const s = podiumStyles[pi]
-          return (
-            <div
-              key={pi}
-              className={`flex flex-col items-center gap-2 rounded-2xl p-4 ${podiumHeights[pi]} transition-all duration-500`}
-              style={{ background: s.bg, border: `1px solid ${s.border}`, opacity: rank <= visible ? 1 : 0, transform: rank <= visible ? 'translateY(0)' : 'translateY(20px)' }}
-            >
-              <span className="text-3xl">{podiumMedals[pi]}</span>
-              <UserAvatar username={player.username} avatarUrl={player.avatarUrl} frameEffect={player.frameEffect} size={48} />
-              <span className={`font-bold text-sm text-center truncate max-w-full px-1 ${player.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
-                {player.displayName || player.username}
-              </span>
-              <span className="text-xs font-bold text-slate-400">{player.totalScore} pkt</span>
-            </div>
-          )
-        })}
-      </div>
-
-      {/* Rest of results */}
-      {sorted.length > 3 && (
-        <div className="w-full max-w-sm rounded-2xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-          {sorted.slice(3).map((p, i) => (
-            <div key={p.username} className="flex items-center gap-3 px-4 py-2.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-              <span className="text-slate-500 text-sm font-bold w-6 text-center">#{i + 4}</span>
-              <UserAvatar username={p.username} avatarUrl={p.avatarUrl} frameEffect={p.frameEffect} size={28} />
-              <span className={`flex-1 text-sm font-semibold ${p.username === username ? 'text-indigo-400' : 'text-slate-300'}`}>{p.displayName || p.username}</span>
-              <span className="text-sm font-bold text-slate-200">{p.totalScore} pkt</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* My rewards */}
-      {myEntry && (
-        <div className="w-full max-w-sm rounded-2xl overflow-hidden" style={{ background: 'rgba(99,102,241,0.07)', border: '1px solid rgba(99,102,241,0.25)' }}>
-          <div className="px-4 py-2.5" style={{ borderBottom: '1px solid rgba(99,102,241,0.15)' }}>
-            <span className="text-xs font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
-              <Gift className="h-3.5 w-3.5" />
-              Twoje nagrody
+        {/* My rewards */}
+        {myEntry && (
+          <div className="flex w-full flex-wrap items-center justify-center gap-2.5">
+            <span className="inline-flex -rotate-1 items-center gap-1.5 border-2 border-[#141118] bg-[var(--gg-yellow)] px-2.5 py-1.5 font-mono text-xs font-bold text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
+              <img src={ggArt('coin')} alt="" aria-hidden draggable={false} className="w-4" />
+              +{myEntry.coinsEarned + bonusCoins} MONET
+              {bonusCoins > 0 && <span className="opacity-70">(×1,5)</span>}
             </span>
+            <span className="inline-flex rotate-1 items-center gap-1.5 border-2 border-[#141118] bg-[var(--gg-cyan)] px-2.5 py-1.5 font-mono text-xs font-bold text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
+              <img src={ggArt('gem')} alt="" aria-hidden draggable={false} className="w-4" />
+              +{myEntry.gemsEarned + bonusGems} GEMÓW
+              {bonusGems > 0 && <span className="opacity-70">(×1,5)</span>}
+            </span>
+            <span className="inline-flex -rotate-1 items-center gap-1.5 border-2 border-[#141118] bg-[#B18FE0] px-2.5 py-1.5 font-mono text-xs font-bold text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
+              <img src={ggArt('xpOrb')} alt="" aria-hidden draggable={false} className="w-4" />
+              +{myEntry.xpEarned} XP
+            </span>
+            {xpMultiplier > 1 && (
+              <span className="w-full text-center font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#CDB9F2]">
+                Bonus za grę wieloosobową: ×{xpMultiplier.toFixed(1)} XP
+              </span>
+            )}
           </div>
-          <div className="grid grid-cols-3 gap-0 divide-x divide-indigo-900/40">
-            <div className="flex flex-col items-center py-3 px-2">
-              <Image src="/icons/Coins_money.png" alt="coins" width={16} height={16} className="w-4 h-4 object-contain mb-1" />
-              <span className="text-lg font-black text-amber-300">+{myEntry.coinsEarned + bonusCoins}</span>
-              {bonusCoins > 0 && <span className="text-[9px] text-amber-600">+{bonusCoins} ×1.5</span>}
-              <span className="text-[10px] text-slate-500">monety</span>
-            </div>
-            <div className="flex flex-col items-center py-3 px-2" style={{ borderLeft: '1px solid rgba(99,102,241,0.15)' }}>
-              <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain mb-1" />
-              <span className="text-lg font-black text-cyan-300">+{myEntry.gemsEarned + bonusGems}</span>
-              {bonusGems > 0 && <span className="text-[9px] text-cyan-600">+{bonusGems} ×1.5</span>}
-              <span className="text-[10px] text-slate-500">gemy</span>
-            </div>
-            <div className="flex flex-col items-center py-3 px-2" style={{ borderLeft: '1px solid rgba(99,102,241,0.15)' }}>
-              <Image src="/icons/Level_Star.png" alt="xp" width={16} height={16} className="w-4 h-4 object-contain mb-1" />
-              <span className="text-lg font-black text-violet-300">+{myEntry.xpEarned}</span>
-              <span className="text-[10px] text-slate-500">XP</span>
-            </div>
+        )}
+
+        {/* Reward multiplier offer — in-flow, above action buttons */}
+        {myEntry && bonusCoins === 0 && bonusGems === 0 && (
+          <div className="w-full max-w-sm">
+            <RewardMultiplierButton
+              baseCoins={myEntry.coinsEarned}
+              baseGems={myEntry.gemsEarned}
+              gameId={gameId}
+              gameType="versus"
+              multiplierUsedToday={multiplierUsedToday}
+              onMultiplied={(bc, bg) => { setBonusCoins(bc); setBonusGems(bg) }}
+            />
           </div>
-          {xpMultiplier > 1 && (
-            <div className="px-4 py-2 text-center" style={{ borderTop: '1px solid rgba(99,102,241,0.15)' }}>
-              <span className="text-[10px] text-indigo-400 font-medium">✨ Bonus za grę wieloosobową: ×{xpMultiplier.toFixed(1)} XP</span>
-            </div>
-          )}
-        </div>
-      )}
+        )}
 
-      {/* Reward multiplier offer — in-flow, above action buttons */}
-      {myEntry && bonusCoins === 0 && bonusGems === 0 && (
-        <div className="w-full max-w-sm">
-          <RewardMultiplierButton
-            baseCoins={myEntry.coinsEarned}
-            baseGems={myEntry.gemsEarned}
-            gameId={gameId}
-            gameType="versus"
-            multiplierUsedToday={multiplierUsedToday}
-            onMultiplied={(bc, bg) => { setBonusCoins(bc); setBonusGems(bg) }}
-          />
+        <div className="grid w-full grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <button
+            onClick={onPlayAgain}
+            className={`${SOLID_BTN} -rotate-[0.6deg] py-3.5 text-[17px] tracking-[1.5px]`}
+            style={PINK_TEXT_SHADOW}
+          >
+            Zagraj ponownie
+          </button>
+          <button
+            onClick={onLeave}
+            className="cursor-pointer border-[3px] border-dashed border-[#9587AE] py-3.5 font-mono text-xs font-bold uppercase tracking-[1px] text-[#F5EDFF] transition-colors duration-150 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+          >
+            Opuść pokój
+          </button>
         </div>
-      )}
-
-      <div className="flex gap-3">
-        <button
-          onClick={onLeave}
-          className="flex items-center gap-2 px-5 py-3 rounded-xl text-slate-300 font-semibold text-sm hover:bg-slate-800 transition-colors min-h-[44px]"
-          style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Wróć do menu
-        </button>
-        <button
-          onClick={onPlayAgain}
-          className="flex items-center gap-2 px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm transition-colors min-h-[44px]"
-        >
-          <RefreshCw className="h-4 w-4" />
-          Zagraj ponownie
-        </button>
       </div>
     </div>
   )
@@ -1343,36 +1513,62 @@ function GamePodium({ results, onPlayAgain, onLeave, username, gameId }: {
 
 function QuickMatchPanel({ queueCount, onCancel }: { queueCount: number; onCancel: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-sm p-4">
-      <style>{`
-        @keyframes pulse-border {
-          0%, 100% { box-shadow: 0 0 20px rgba(99,102,241,0.1); border-color: rgba(99,102,241,0.3); }
-          50% { box-shadow: 0 0 40px rgba(99,102,241,0.25); border-color: rgba(99,102,241,0.6); }
-        }
-        @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-      `}</style>
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#140B20] p-4">
+      <GGGrain className="absolute inset-0" colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" intensity={0.55} />
+      <img
+        src={ggArt('clashBoom')}
+        alt=""
+        aria-hidden
+        draggable={false}
+        className="pointer-events-none absolute right-[6%] top-[6%] hidden w-[220px] opacity-90 lg:block"
+      />
+      <GGSticker art="vs" rotate={10} float={4} className="absolute right-[10%] top-[13%] hidden w-[120px] lg:block" />
+      <GGSticker art="knot" rotate={-6} float={4.8} delay={0.5} className="absolute bottom-[16%] left-[8%] hidden w-[86px] lg:block" />
+
       <div
-        className="w-full max-w-sm rounded-2xl p-8 flex flex-col items-center gap-6"
-        style={{ background: '#0f0f1a', border: '1px solid rgba(99,102,241,0.4)', animation: 'pulse-border 2s ease-in-out infinite' }}
+        className="relative flex w-full max-w-[430px] -rotate-[0.8deg] flex-col items-center gap-4 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-6 py-8 shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_rgb(0_0_0_/_0.5)]"
       >
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ background: 'rgba(99,102,241,0.1)', border: '2px solid rgba(99,102,241,0.3)' }}>
-            <Zap className="h-7 w-7 text-indigo-400" style={{ animation: 'spin-slow 3s linear infinite' }} />
-          </div>
-          <div className="text-center">
-            <h2 className="text-lg font-bold text-slate-100">Szukam przeciwnika…</h2>
-            <p className="text-slate-500 text-sm mt-1">Szybka Gra 1v1 • 5 rund</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 px-5 py-3 rounded-xl w-full justify-center" style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.15)' }}>
-          <span className="text-indigo-400 text-sm font-semibold">Graczy w kolejce:</span>
-          <span className="text-indigo-300 font-black text-lg">{queueCount}</span>
-        </div>
-        <button
-          onClick={onCancel}
-          className="w-full py-3 rounded-xl font-semibold text-sm text-slate-300 hover:text-slate-100 transition-colors min-h-[44px]"
-          style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
+        <span className="gg-tape absolute -top-3.5 left-4 bg-[var(--gg-yellow)] text-[#141118]">Szybka gra</span>
+
+        <img
+          src={ggArt('cd')}
+          alt=""
+          aria-hidden
+          draggable={false}
+          className="w-[88px]"
+          style={{ animation: 'ggspin 1.7s linear infinite' }}
+        />
+        <span
+          className="text-center font-display text-2xl uppercase tracking-[1px] text-[var(--gg-ink)]"
+          style={{ textShadow: '2px 2px 0 var(--gg-purple)' }}
         >
+          Szukam rywali…
+        </span>
+        <span className="gg-meta" style={{ animation: 'ggpulse 1.8s infinite' }}>Szybka gra 1v1 · 5 rund</span>
+
+        <div className="flex justify-center gap-3 py-2" aria-hidden>
+          {[0, 0.4, 0.8].map((delay) => (
+            <img
+              key={delay}
+              src={ggArt('pixelHeart')}
+              alt=""
+              draggable={false}
+              className="w-[26px]"
+              style={{ animation: `ggpulse 1.2s steps(1) ${delay}s infinite` }}
+            />
+          ))}
+        </div>
+
+        <span className="inline-flex items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)]">
+          Graczy w kolejce
+          <span className="font-num text-base leading-none">{queueCount}</span>
+        </span>
+
+        <p className="m-0 text-center font-ui text-[13px] text-[var(--gg-muted)]">
+          Kiedy ktoś wskoczy, wrzucimy Was od razu do wspólnego pokoju.
+        </p>
+
+        <button onClick={onCancel} className={`${GHOST_BTN} px-5 py-3`}>
           Anuluj
         </button>
       </div>
@@ -1417,7 +1613,6 @@ export default function VersusPage() {
   const [loadingRooms, setLoadingRooms] = useState(false)
   const [banModalTarget, setBanModalTarget] = useState<string | null>(null)
   const [localMutes, setLocalMutes] = useState<Set<string>>(new Set())
-  const [roomCodeExpanded, setRoomCodeExpanded] = useState(false)
   const [quickMatchQueueCount, setQuickMatchQueueCount] = useState(1)
   const [openMenuFor, setOpenMenuFor] = useState<string | null>(null)
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false)
@@ -1481,17 +1676,6 @@ export default function VersusPage() {
     return () => { if (timerRef.current) clearInterval(timerRef.current) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, timePerRound])
-
-  // Close room code input on outside click
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (roomCodeInputRef.current && !roomCodeInputRef.current.contains(e.target as Node)) {
-        setRoomCodeExpanded(false)
-      }
-    }
-    if (roomCodeExpanded) document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [roomCodeExpanded])
 
   // Auto-join from URL param — wait for session to resolve so username is correct
   useEffect(() => {
@@ -1757,219 +1941,211 @@ export default function VersusPage() {
 
   if (sessionStatus === 'loading') {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[var(--gg-paper)]">
+        <Loader2 className="h-8 w-8 animate-spin text-[var(--gg-pink)]" />
+        <span className="gg-meta">Ładowanie areny…</span>
       </div>
     )
   }
 
   // ── Browser ──────────────────────────────────────────────────────────────────
-
   if (phase === 'browser' || phase === 'quick-match') return (
-    <div className="relative overflow-hidden" style={{ height: 'calc(100dvh - 3.5rem)', background: '#030712' }}>
-      <style>{`.slider-thumb::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;}.slider-thumb::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;border:none;}`}</style>
+    <div className="relative overflow-hidden bg-[var(--gg-paper)]" style={{ height: 'calc(100dvh - 3.5rem)' }}>
+      <style>{SLIDER_CSS}</style>
       <ArenaGridBG />
       {showCreateModal && <CreateRoomModal onClose={() => setShowCreateModal(false)} onCreate={createRoom} />}
       {phase === 'quick-match' && <QuickMatchPanel queueCount={quickMatchQueueCount} onCancel={handleCancelQuickMatch} />}
 
-      <div className="relative z-10 flex flex-col h-full">
-        {/* Top bar */}
-        <div className="px-4 py-3 shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(12px)' }}>
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              <Link href="/home" className="flex items-center gap-1.5 text-slate-500 hover:text-slate-300 transition-colors text-sm font-medium shrink-0">
-                <ArrowLeft className="h-4 w-4" />
-                <span className="hidden sm:inline">Wróć</span>
-              </Link>
-              <div className="w-px h-5 shrink-0" style={{ background: 'rgba(255,255,255,0.08)' }} />
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Swords className="h-5 w-5 text-violet-400 shrink-0" />
-                <div className="min-w-0">
-                  <h1 className="text-base font-black text-slate-100 tracking-tight leading-none">VERSUS ARENA</h1>
-                  <p className="text-xs text-slate-500 mt-0.5 hidden sm:block">Zmierz się z graczami online</p>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={handleQuickMatch}
-                className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg text-sm font-bold transition-all min-h-[40px]"
-                style={{ background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.4)', color: '#818cf8' }}
-              >
-                <Zap className="h-4 w-4" />
-                <span className="hidden sm:inline">Szybka Gra</span>
-                <span className="sm:hidden">1v1</span>
-              </button>
-              <button
-                onClick={() => setShowCreateModal(true)}
-                className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm transition-all min-h-[40px]"
-              >
-                <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline">Stwórz</span>
-              </button>
-            </div>
-          </div>
-        </div>
+      <div className="relative z-10 h-full overflow-y-auto">
+        <div className="mx-auto max-w-[1180px] px-4 py-6 sm:px-8">
 
-        {error && (
-          <div className="flex items-center gap-2 px-4 py-2.5 text-rose-400 text-sm shrink-0" style={{ background: 'rgba(239,68,68,0.08)', borderBottom: '1px solid rgba(239,68,68,0.2)' }}>
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            {error}
-            <button onClick={() => setError('')} className="ml-auto p-1"><X className="h-3.5 w-3.5" /></button>
-          </div>
-        )}
-
-        <div className="flex flex-1 overflow-hidden">
-          {/* Room list */}
-          <div className="flex-1 flex flex-col px-4 py-4 overflow-hidden">
-            <div className="flex items-center justify-between mb-3 shrink-0">
-              <span className="text-sm font-bold text-slate-400">Aktywne pokoje ({availableRooms.length})</span>
-              <button onClick={fetchRooms} className={`p-2 rounded-lg text-slate-500 hover:text-slate-300 transition-colors ${loadingRooms ? 'animate-spin' : ''}`}>
-                <RefreshCw className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              {availableRooms.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full gap-4 px-4 py-6">
-                  <div className="flex flex-col items-center gap-2 text-slate-500">
-                    <Swords className="h-10 w-10 opacity-15" />
-                    <p className="text-sm font-medium">Brak dostępnych pokoi</p>
-                    <p className="text-xs text-slate-600">Stwórz swój lub spróbuj Szybkiej Gry!</p>
-                  </div>
-                  {/* Referral invite banner */}
-                  <div className="w-full max-w-xs rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
-                    <div className="flex items-start gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-amber-500/20 flex items-center justify-center shrink-0">
-                        <UserPlus className="h-4 w-4 text-amber-400" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-amber-300">Zaproś znajomych!</p>
-                        <p className="text-xs text-amber-400/70 mt-0.5 leading-relaxed">
-                          Zagrajcie razem i zgarniajcie nagrody
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-xs">
-                      <span className="flex items-center gap-1 font-semibold text-amber-300">
-                        <Gift className="h-3.5 w-3.5" /> +50 🪙
-                      </span>
-                      <span className="text-slate-600">·</span>
-                      <span className="font-semibold text-cyan-300">+10 💎</span>
-                      <span className="text-slate-600 ml-1">za każde zaproszenie</span>
-                    </div>
-                    <div className="flex gap-2">
-                      <div className="flex-1 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-2 py-1.5 font-mono text-[10px] text-slate-400 truncate select-all">
-                        {typeof window !== 'undefined' ? window.location.origin : ''}/register/referral/{session?.user?.name ?? ''}
-                      </div>
-                      <button
-                        onClick={async () => {
-                          const url = `${window.location.origin}/register/referral/${session?.user?.name ?? ''}`
-                          try {
-                            await navigator.clipboard.writeText(url)
-                            setCopied(true)
-                            setTimeout(() => setCopied(false), 2000)
-                          } catch { /* ignore */ }
-                        }}
-                        className="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg px-2.5 py-1.5 transition-colors"
-                        title="Kopiuj link"
-                      >
-                        {copied ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
-                      </button>
-                    </div>
-                    <Link href="/referrals" className="flex items-center justify-center gap-1.5 text-xs font-medium text-amber-400 hover:text-amber-300 transition-colors">
-                      Zobacz program poleceń <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  </div>
-                </div>
-              ) : (
-                availableRooms.map((r) => <RoomCard key={r.code} room={r} onJoin={joinRoom} />)
-              )}
-            </div>
+          {/* Banner */}
+          <div className="relative mb-6 -rotate-[0.3deg] overflow-hidden border-[3px] border-[var(--gg-edge)] shadow-[0_0_0_3px_var(--gg-halo),6px_7px_0_var(--gg-shadow)]">
+            <img src={ggArt('bannerY2k')} alt="" aria-hidden draggable={false} className="block h-[110px] w-full object-cover" />
+            <img
+              src={ggArt('vs')}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="absolute right-4 top-1/2 w-[84px] max-w-none -translate-y-1/2 -rotate-6"
+              style={{ filter: 'drop-shadow(3px 4px 0 rgb(0 0 0 / 0.45))' }}
+            />
+            <Link
+              href="/home"
+              className="gg-tape absolute left-3 top-3 bg-[var(--gg-yellow)] text-[#141118] no-underline"
+            >
+              ← Wróć
+            </Link>
           </div>
 
-          {/* Right sidebar — desktop only */}
-          <div className="hidden lg:flex w-64 shrink-0 flex-col px-4 py-4 space-y-5" style={{ borderLeft: '1px solid rgba(255,255,255,0.04)' }}>
+          {/* Title row */}
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-                <Zap className="h-3 w-3" />
-                Szybka Gra
-              </h3>
-              <button
-                onClick={handleQuickMatch}
-                className="w-full py-3 rounded-xl font-bold text-sm transition-all flex flex-col items-center gap-1 min-h-[60px]"
-                style={{ background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.3)', color: '#a5b4fc' }}
+              <h1
+                className="m-0 font-display text-[clamp(2.1rem,4.6vw,3.25rem)] uppercase leading-none tracking-[1px] text-[var(--gg-ink)]"
+                style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
               >
-                <span className="flex items-center gap-2"><Zap className="h-4 w-4" /> Szybka Gra 1v1</span>
-                <span className="text-[10px] font-normal text-indigo-400/70">5 rund • Standard</span>
+                Versus
+              </h1>
+              <p className="mt-1.5 font-ui text-[15px] text-[var(--gg-muted)]">
+                Multiplayer na żywo · do 10 graczy w pokoju
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3.5">
+              <button onClick={handleQuickMatch} className={`${SOLID_BTN} px-5 py-2.5 text-[15px]`} style={PINK_TEXT_SHADOW}>
+                <img src={ggIcon('ui', 'lightning-bolt')} alt="" aria-hidden draggable={false} className="mr-2 inline-block w-4" />
+                Szybka gra
+              </button>
+              <button onClick={handleQuickMatch} className={`${GHOST_BTN} hidden px-4 py-2.5 sm:inline-block`}>
+                Szybka gra 1v1 · 5 rund
+              </button>
+              <button onClick={() => setShowCreateModal(true)} className="gg-chrome cursor-pointer px-5 py-2.5 font-display text-sm uppercase tracking-[2px]">
+                Stwórz pokój
               </button>
             </div>
-            <div>
-              <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-                <Hash className="h-3 w-3" />
-                Kod pokoju
-              </h3>
-              {!roomCodeExpanded ? (
-                <button
-                  onClick={() => { setRoomCodeExpanded(true); setTimeout(() => roomCodeInputRef.current?.focus(), 0) }}
-                  className="w-full flex items-center justify-center gap-2 py-3 rounded-lg text-slate-400 transition-colors text-xs font-medium min-h-[44px]"
-                  style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}
-                >
-                  Wpisz kod pokoju
-                </button>
-              ) : (
+          </div>
+
+          {error && (
+            <div className="mb-4 flex items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-4 py-2.5 font-ui text-sm font-bold text-white shadow-[3px_4px_0_var(--gg-shadow)]">
+              <img src={ggIcon('ui', 'bubble-alert')} alt="" aria-hidden draggable={false} className="w-5 shrink-0" />
+              {error}
+              <button onClick={() => setError('')} aria-label="Zamknij" className="ml-auto cursor-pointer border-0 bg-transparent font-mono text-lg font-bold text-white">×</button>
+            </div>
+          )}
+
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+            {/* Room list */}
+            <div className="flex flex-col gap-4">
+              {/* Join by code */}
+              <div className={`flex flex-wrap items-center gap-3 px-3.5 py-3 ${CARD} -rotate-[0.3deg]`}>
                 <input
                   ref={roomCodeInputRef}
                   type="text"
-                  placeholder="ABC123"
+                  placeholder="KOD POKOJU (NP. ABC123)"
+                  aria-label="Kod pokoju"
                   maxLength={6}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && e.currentTarget.value) joinRoom(e.currentTarget.value.toUpperCase())
-                    if (e.key === 'Escape') setRoomCodeExpanded(false)
                   }}
-                  className="w-full rounded-lg px-3 py-2.5 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none text-center font-mono font-bold tracking-widest"
-                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(99,102,241,0.4)' }}
+                  className="min-w-[180px] flex-1 border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-3.5 py-2.5 font-mono text-xs font-bold uppercase tracking-[2px] text-[var(--gg-ink)] outline-none transition-colors duration-150 placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]"
                 />
+                <button
+                  onClick={() => { const v = roomCodeInputRef.current?.value; if (v) joinRoom(v.toUpperCase()) }}
+                  className="cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-5 py-2.5 font-display text-sm uppercase tracking-[1px] text-[#141118] shadow-[3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+                >
+                  Dołącz
+                </button>
+                <button
+                  onClick={fetchRooms}
+                  title="Odśwież listę"
+                  aria-label="Odśwież listę pokoi"
+                  className="cursor-pointer border-0 bg-transparent p-0"
+                >
+                  <img
+                    src={ggIcon('ui', 'refresh')}
+                    alt=""
+                    aria-hidden
+                    draggable={false}
+                    className="block w-9 transition-transform duration-300 hover:rotate-180"
+                    style={{ filter: 'var(--gg-inkart) drop-shadow(2px 3px 0 var(--gg-shadow))', animation: loadingRooms ? 'ggspin 1s linear infinite' : undefined }}
+                  />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <span className="gg-meta">Aktywne pokoje · {availableRooms.length}</span>
+                <span className="gg-rule flex-1" />
+              </div>
+
+              {availableRooms.length === 0 ? (
+                <div className={`flex flex-col items-center gap-2.5 px-5 py-12 text-center ${SKETCH} bg-[var(--gg-card)]`}>
+                  <img src={ggIcon('emoji', 'ghost')} alt="" aria-hidden draggable={false} className="w-16 opacity-75" />
+                  <span className="font-hand text-[26px] text-[var(--gg-muted)]">pusto tu…</span>
+                  <span className="gg-meta">Brak aktywnych pokoi — stwórz swój lub spróbuj szybkiej gry!</span>
+                </div>
+              ) : (
+                availableRooms.map((r, i) => <RoomCard key={r.code} room={r} onJoin={joinRoom} index={i} />)
               )}
             </div>
-            <div>
-              <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-                <Users className="h-3 w-3" />
-                Arena
-              </h3>
-              <div className="space-y-2">
-                <div className="rounded-xl p-3" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <p className="text-xs text-slate-600 mb-1">Pokoi aktywnych</p>
-                  <p className="text-lg font-black text-violet-400">{availableRooms.length}</p>
-                </div>
-                <div className="rounded-xl p-3" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <p className="text-xs text-slate-600 mb-1">Graczy online</p>
-                  <p className="text-lg font-black text-emerald-400">{availableRooms.reduce((s, r) => s + r.currentPlayers, 0)}</p>
+
+            {/* Aside */}
+            <aside className="flex flex-col gap-5">
+              {/* Arena stats */}
+              <div className="relative min-h-[200px] overflow-hidden rotate-[0.5deg] border-[3px] border-[var(--gg-edge)] bg-[#140B20] shadow-[0_0_0_3px_var(--gg-halo),7px_8px_0_var(--gg-shadow)]">
+                <GGGrain className="absolute inset-0" colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" intensity={0.55} />
+                <img
+                  src={ggIcon('ui', 'shield')}
+                  alt=""
+                  aria-hidden
+                  draggable={false}
+                  className="absolute bottom-2.5 right-2.5 w-[68px]"
+                  style={{ filter: 'drop-shadow(4px 5px 0 rgb(0 0 0 / 0.35))', animation: 'ggfloat 4s ease-in-out infinite' }}
+                />
+                <div className="relative p-5">
+                  <span className="font-mono text-[9px] font-bold uppercase tracking-[2px] text-[#CDB9F2]">Arena · na żywo</span>
+                  <div className="my-2 font-display text-[26px] uppercase tracking-[1px] text-white" style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}>
+                    Versus
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2.5">
+                    <div>
+                      <div className="font-num text-[26px] leading-none text-[var(--gg-yellow)]" style={{ textShadow: '2px 2px 0 rgb(0 0 0 / 0.4)' }}>
+                        {availableRooms.length}
+                      </div>
+                      <div className="mt-1 font-ui text-[10px] text-[#E7DBFA]">pokoi aktywnych</div>
+                    </div>
+                    <div>
+                      <div className="font-num text-[26px] leading-none text-[var(--gg-lime)]" style={{ textShadow: '2px 2px 0 rgb(0 0 0 / 0.4)' }}>
+                        {availableRooms.reduce((s, r) => s + r.currentPlayers, 0)}
+                      </div>
+                      <div className="mt-1 font-ui text-[10px] text-[#E7DBFA]">graczy online</div>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
 
-        {/* Mobile bottom: join by code + quick match */}
-        <div className="lg:hidden shrink-0 flex gap-2 px-4 py-3" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-          <input
-            type="text"
-            placeholder="Kod pokoju (np. ABC123)"
-            maxLength={6}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && e.currentTarget.value) joinRoom(e.currentTarget.value.toUpperCase())
-            }}
-            className="flex-1 rounded-xl px-3 py-2.5 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none text-center font-mono tracking-widest min-h-[44px]"
-            style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}
-          />
-          <button
-            onClick={handleQuickMatch}
-            className="px-4 py-2.5 rounded-xl font-bold text-sm flex items-center gap-1.5 shrink-0 min-h-[44px]"
-            style={{ background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.4)', color: '#818cf8' }}
-          >
-            <Zap className="h-4 w-4" />
-            1v1
-          </button>
+              {/* Referral invite */}
+              {session?.user?.name && (
+                <div className={`relative -rotate-[0.5deg] p-4 ${CARD}`}>
+                  <img
+                    src={ggArt('sparkleBlack')}
+                    alt=""
+                    aria-hidden
+                    draggable={false}
+                    className="gg-inkart absolute right-2.5 top-2.5 w-[26px] opacity-60"
+                  />
+                  <div className="mb-2 flex items-center gap-2.5">
+                    <img src={ggIcon('emoji', 'fist-bump')} alt="" aria-hidden draggable={false} className="w-8" />
+                    <span className="font-hand text-[22px] text-[var(--gg-pink)]">Zaproś ziomka!</span>
+                  </div>
+                  <p className="m-0 mb-3 font-ui text-xs leading-relaxed text-[var(--gg-muted)]">
+                    Zagrajcie razem — za każde zaproszenie wpada +50 🪙 i +10 💎.
+                  </p>
+                  <div className="mb-3 truncate select-all border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-2 py-1.5 font-mono text-[10px] text-[var(--gg-muted)]">
+                    {typeof window !== 'undefined' ? window.location.origin : ''}/register/referral/{session.user.name}
+                  </div>
+                  <button
+                    onClick={async () => {
+                      const url = `${window.location.origin}/register/referral/${session?.user?.name ?? ''}`
+                      try {
+                        await navigator.clipboard.writeText(url)
+                        setCopied(true)
+                        setTimeout(() => setCopied(false), 2000)
+                      } catch { /* ignore */ }
+                    }}
+                    className="w-full cursor-pointer border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+                  >
+                    {copied ? 'Skopiowano!' : 'Skopiuj link polecający'}
+                  </button>
+                  <Link
+                    href="/referrals"
+                    className="mt-2.5 block text-center font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-link)] no-underline hover:text-[var(--gg-pink)]"
+                  >
+                    Zobacz program poleceń →
+                  </Link>
+                </div>
+              )}
+            </aside>
+          </div>
         </div>
       </div>
     </div>
@@ -1984,20 +2160,24 @@ export default function VersusPage() {
     const readyCount = players.filter((p) => p.ready).length
     const roomGamemode = room?.settings?.gamemode ?? 'standard'
     const modeMeta = GAMEMODE_META[roomGamemode as keyof typeof GAMEMODE_META] ?? GAMEMODE_META.standard
-    const ModeIcon = modeMeta.icon
     const restrictionKey = (room?.settings?.restriction ?? 'none') as keyof typeof RESTRICTION_META
     const restrictMeta = RESTRICTION_META[restrictionKey] ?? RESTRICTION_META.none
     const emptySlots = Math.max(0, maxPlayers - players.length)
+    const roundsLabel = `${room?.settings?.rounds ?? 5} rund`
+    const timeLabel = room?.settings?.timePerRound
+      ? (room.settings.timePerRound >= 60 ? `${room.settings.timePerRound / 60} min / runda` : `${room.settings.timePerRound} s / runda`)
+      : 'bez limitu czasu'
 
     return (
-      <div className="relative flex flex-col" style={{ height: 'calc(100dvh - 3.5rem)', background: '#030712' }}>
-        <style>{`.slider-thumb::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;}.slider-thumb::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#6366f1;cursor:pointer;border:none;}`}</style>
+      <div className="relative flex flex-col bg-[var(--gg-paper)]" style={{ height: 'calc(100dvh - 3.5rem)' }}>
+        <style>{SLIDER_CSS}</style>
         <ArenaGridBG />
         {socketDisconnected && (
-          <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm">
-            <div className="text-center p-6 rounded-2xl" style={{ background: '#0f0f1a', border: '1px solid rgba(239,68,68,0.4)' }}>
-              <div className="text-red-400 font-bold text-lg mb-2">Utracono połączenie</div>
-              <div className="text-slate-400 text-sm">Trwa ponowne łączenie…</div>
+          <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgb(11_7_19_/_0.8)]">
+            <div className={`flex flex-col items-center gap-2 px-8 py-6 text-center ${CARD} -rotate-1`}>
+              <img src={ggArt('blobBroken')} alt="" aria-hidden draggable={false} className="w-16" />
+              <div className="font-display text-lg uppercase tracking-[1px] text-[var(--gg-pink)]">Utracono połączenie</div>
+              <span className="gg-meta">Trwa ponowne łączenie…</span>
             </div>
           </div>
         )}
@@ -2032,454 +2212,350 @@ export default function VersusPage() {
           />
         )}
 
-        <div className="relative z-10 flex flex-col h-full overflow-hidden">
-          {/* ── Top bar ── */}
-          <div
-            className="shrink-0 px-4 py-2.5 flex items-center justify-between gap-3"
-            style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(12px)' }}
-          >
-            {/* Left */}
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                onClick={() => setShowLeaveConfirm(true)}
-                className="flex items-center gap-1.5 text-slate-400 hover:text-slate-200 transition-colors text-sm font-semibold shrink-0 min-h-[36px]"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span className="hidden sm:inline">Wyjdź</span>
-              </button>
-              <div className="w-px h-5 shrink-0" style={{ background: 'rgba(255,255,255,0.1)' }} />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600 hidden sm:inline">Pokój prywatny</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono font-black text-sm text-slate-200 tracking-widest">{roomCode}</span>
-                    <button onClick={copyCode} className="text-slate-500 hover:text-slate-300 transition-colors p-0.5">
-                      {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-                    </button>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <ModeIcon className="h-3 w-3 shrink-0" style={{ color: modeMeta.color }} />
-                  <span className="text-xs text-slate-500">{modeMeta.label}</span>
-                  {room?.settings && (
-                    <span className="text-xs text-slate-600">
-                      · {room.settings.rounds} rund · {room.settings.timePerRound > 0 ? `${room.settings.timePerRound}s` : '∞'}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
+        <div className="relative z-10 h-full overflow-y-auto">
+          <div className="mx-auto max-w-[1180px] px-4 py-6 sm:px-8">
 
-            {/* Right */}
-            <div className="flex items-center gap-2 shrink-0">
-              <div
-                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400"
-                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
+            {/* ── Header ── */}
+            <div className="mb-6 flex flex-wrap items-center gap-3.5">
+              <h1
+                className="m-0 font-display text-[clamp(1.6rem,3.6vw,2.5rem)] uppercase leading-none tracking-[1px] text-[var(--gg-ink)]"
+                style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
               >
-                <Users className="h-3.5 w-3.5" />
-                <span>{players.length}/{maxPlayers} graczy</span>
-              </div>
-              <div
-                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
-                style={{ background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)', color: '#34d399' }}
-              >
-                <Check className="h-3.5 w-3.5" />
-                <span>{readyCount}/{players.length} gotowych</span>
-              </div>
+                Lobby
+              </h1>
               <button
                 onClick={copyCode}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors min-h-[36px]"
-                style={copied
-                  ? { background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.35)', color: '#34d399' }
-                  : { background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.35)', color: '#818cf8' }}
+                title="Skopiuj link zaproszenia"
+                className="gg-tape cursor-pointer bg-[var(--gg-yellow)] font-mono text-[12px] tracking-[2px] text-[#141118] shadow-[3px_3px_0_var(--gg-shadow)]"
               >
-                {copied ? <Check className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}
-                <span className="hidden sm:inline">{copied ? 'Skopiowano!' : 'Zaproś'}</span>
+                {copied ? 'Skopiowano!' : `Kod: ${roomCode}`}
               </button>
-              {/* Chat toggle (visible on all sizes, sidebar on lg+, overlay on smaller) */}
+              <span className="inline-flex items-center gap-1.5 border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
+                <img src={ggIcon('object', 'lock')} alt="" aria-hidden draggable={false} className="w-3.5" />
+                Pokój prywatny
+              </span>
+              <span className="flex-1" />
+              <span className="inline-flex items-center gap-1.5 font-num text-[15px] text-[var(--gg-ink)]">
+                <img src={ggIcon('emoji', 'smiley')} alt="" aria-hidden draggable={false} className="w-[18px]" />
+                {players.length}/{maxPlayers}
+              </span>
+              <span className="font-num text-[15px] text-[var(--gg-ink)]">{readyCount}/{players.length} gotowych</span>
+              <button
+                onClick={copyCode}
+                className="cursor-pointer border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3.5 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+              >
+                {copied ? 'Skopiowano!' : 'Zaproś'}
+              </button>
               <button
                 onClick={() => setShowChat(!showChat)}
-                className={`p-2 rounded-lg transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center relative ${showChat ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800'}`}
+                aria-pressed={showChat}
+                aria-label="Czat"
+                className={`relative flex h-[38px] w-[38px] cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] shadow-[2px_3px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 ${showChat ? 'bg-[var(--gg-pink)]' : 'bg-[var(--gg-card)]'}`}
               >
-                <MessageSquare className="h-4 w-4" />
+                <img src={ggIcon('hexbtn', 'chat-a')} alt="" aria-hidden draggable={false} className="w-6" />
                 {chat.filter((m) => !m.isSystem).length > 0 && !showChat && (
-                  <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-indigo-500" />
+                  <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)]" />
                 )}
               </button>
+              <button
+                onClick={() => setShowLeaveConfirm(true)}
+                className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+              >
+                Opuść
+              </button>
             </div>
-          </div>
 
-          {error && (
-            <p className="text-rose-400 text-sm px-4 py-2 shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(239,68,68,0.05)' }}>
-              {error}
-            </p>
-          )}
+            {error && (
+              <p className="mb-4 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-4 py-2.5 font-ui text-sm font-bold text-white shadow-[3px_4px_0_var(--gg-shadow)]">
+                {error}
+              </p>
+            )}
 
-          {/* ── Main 3-column layout ── */}
-          <div className="flex flex-1 overflow-hidden">
+            <div className={`grid items-start gap-6 ${showChat ? 'lg:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
+              {/* ── Main column ── */}
+              <div className="flex flex-col gap-5">
 
-            {/* LEFT: Player grid */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-
-              {/* Banners */}
-              {isMutedByHost && (
-                <div className="flex items-center gap-2 rounded-xl px-4 py-3" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)' }}>
-                  <VolumeX className="h-4 w-4 text-rose-400 shrink-0" />
-                  <p className="text-xs text-rose-400 font-semibold">Zostałeś wyciszony przez hosta. Twoje wiadomości nie są widoczne dla innych.</p>
-                </div>
-              )}
-
-              {settingsSuggestion && isHost && (
-                <div className="rounded-xl px-4 py-3 space-y-2" style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.3)' }}>
-                  <p className="text-xs font-semibold text-amber-400">
-                    💡 <span className="font-bold">{settingsSuggestion.fromUsername}</span> proponuje zmianę ustawień:
-                  </p>
-                  <div className="text-[11px] text-amber-300/80 space-y-0.5">
-                    {settingsSuggestion.settings.gamemode && <p>Tryb: <span className="font-semibold">{GAMEMODE_META[settingsSuggestion.settings.gamemode as keyof typeof GAMEMODE_META]?.label ?? settingsSuggestion.settings.gamemode}</span></p>}
-                    {settingsSuggestion.settings.rounds && <p>Rundy: <span className="font-semibold">{settingsSuggestion.settings.rounds}</span></p>}
-                    {settingsSuggestion.settings.timePerRound !== undefined && <p>Czas: <span className="font-semibold">{settingsSuggestion.settings.timePerRound > 0 ? `${settingsSuggestion.settings.timePerRound}s` : '∞'}</span></p>}
-                    {settingsSuggestion.settings.modifiers?.length ? <p>Modyfikatory: <span className="font-semibold">{settingsSuggestion.settings.modifiers.map((m) => MODIFIERS[m]?.label).join(', ')}</span></p> : null}
-                  </div>
-                  <div className="flex gap-2 pt-1">
-                    <button onClick={handleAcceptSuggestion} className="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold hover:bg-amber-500/30 transition-colors">Zastosuj</button>
-                    <button onClick={() => setSettingsSuggestion(null)} className="px-3 py-1.5 rounded-lg text-slate-500 text-xs hover:text-slate-300 transition-colors">Odrzuć</button>
-                  </div>
-                </div>
-              )}
-
-              {lobbyCountdownEndsAt && <LobbyCountdown endsAt={lobbyCountdownEndsAt} />}
-
-              {players.length >= 2 && (
-                <div className="flex items-center gap-3 rounded-xl px-4 py-3" style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.12), rgba(139,92,246,0.08))', border: '1px solid rgba(99,102,241,0.25)' }}>
-                  <Gift className="h-4 w-4 text-indigo-400 shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    {(() => {
-                      const rMeta = RESTRICTION_META[room?.settings?.restriction as keyof typeof RESTRICTION_META]
-                      const gMeta = GAMEMODE_META[room?.settings?.gamemode as keyof typeof GAMEMODE_META]
-                      const tpr = room?.settings?.timePerRound ?? 60
-                      const timeBonus = tpr > 0 && tpr <= 15 ? 50 : tpr > 0 && tpr <= 30 ? 30 : tpr > 0 && tpr <= 45 ? 15 : 0
-                      const gemBonus = (rMeta?.gemBonus ?? 0) + ('gemBonus' in (gMeta ?? {}) ? (gMeta as { gemBonus?: number }).gemBonus ?? 0 : 0) + timeBonus
-                      return (
-                        <p className="text-xs font-semibold text-indigo-300">
-                          {players.length} graczy · <span className="text-indigo-400">+{xpBonus}% XP</span>
-                          {gemBonus > 0 && <span className="text-cyan-400"> · +{gemBonus}% 💎</span>}
-                        </p>
-                      )
-                    })()}
-                    <p className="text-[10px] text-slate-500">Zaproś znajomych — zarabiaj więcej!</p>
-                  </div>
-                  <Image src="/icons/Diamond_Gems.png" alt="gems" width={16} height={16} className="w-4 h-4 object-contain shrink-0" />
-                </div>
-              )}
-
-              {/* In-flow ad banner — above player grid */}
-              <div className="flex flex-col items-center gap-1">
-                <span className="text-[10px] text-slate-700 uppercase tracking-widest self-start">Reklama</span>
-                <AdBanner slot="LOBBY_BANNER_SLOT" format="horizontal" className="w-full" />
-              </div>
-
-              {/* Section header */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Users className="h-3.5 w-3.5 text-slate-600" />
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">Skład · {players.length}/{maxPlayers}</span>
-                </div>
-                {isHost && (
-                  <div className="flex items-center gap-1.5">
-                    <Crown className="h-3 w-3 text-amber-400" />
-                    <span className="text-xs text-slate-600">Ty jesteś hostem</span>
+                {isMutedByHost && (
+                  <div className={`flex items-center gap-2.5 px-4 py-3 ${CARD} -rotate-[0.3deg]`}>
+                    <img src={ggIcon('ui', 'bubble-no-tools')} alt="" aria-hidden draggable={false} className="w-6 shrink-0" />
+                    <p className="m-0 font-ui text-xs font-bold text-[var(--gg-pink)]">
+                      Zostałeś wyciszony przez hosta. Twoje wiadomości nie są widoczne dla innych.
+                    </p>
                   </div>
                 )}
-              </div>
 
-              {/* 1v1 layout */}
-              {isTwoPlayer && (
-                <div className="flex items-stretch gap-3">
-                  <div className="flex-1">
-                    <PlayerLobbyCard
-                      player={players[0] ?? null}
-                      playerIsHost={players[0]?.username === room?.hostUsername}
-                      isCurrentUser={players[0]?.username === username}
-                      isHost={isHost}
-                      isAdminOrMod={!!(isAdmin || isModerator)}
-                      isMuted={localMutes.has(players[0]?.username ?? '')}
-                      showHp={showHp}
-                      openMenuFor={openMenuFor}
-                      setOpenMenuFor={setOpenMenuFor}
-                      onKick={players[0] && isHost && players[0].username !== username ? () => handleKickPlayer(players[0].username) : undefined}
-                      onGlobalMute={players[0] && isHost && players[0].username !== username ? () => handleMutePlayer(players[0].username) : undefined}
-                      onLocalMute={players[0] && players[0].username !== username ? () => handleLocalMutePlayer(players[0].username) : undefined}
-                      onBan={players[0] && (isAdmin || isModerator) && players[0].username !== username ? () => setBanModalTarget(players[0].username) : undefined}
-                      emptyLabel="Czeka na pierwszego gracza…"
-                    />
-                  </div>
-                  <VsDivider />
-                  <div className="flex-1">
-                    <PlayerLobbyCard
-                      player={players[1] ?? null}
-                      playerIsHost={players[1]?.username === room?.hostUsername}
-                      isCurrentUser={players[1]?.username === username}
-                      isHost={isHost}
-                      isAdminOrMod={!!(isAdmin || isModerator)}
-                      isMuted={localMutes.has(players[1]?.username ?? '')}
-                      showHp={showHp}
-                      openMenuFor={openMenuFor}
-                      setOpenMenuFor={setOpenMenuFor}
-                      onKick={players[1] && isHost && players[1].username !== username ? () => handleKickPlayer(players[1].username) : undefined}
-                      onGlobalMute={players[1] && isHost && players[1].username !== username ? () => handleMutePlayer(players[1].username) : undefined}
-                      onLocalMute={players[1] && players[1].username !== username ? () => handleLocalMutePlayer(players[1].username) : undefined}
-                      onBan={players[1] && (isAdmin || isModerator) && players[1].username !== username ? () => setBanModalTarget(players[1].username) : undefined}
-                      emptyLabel="Czeka na przeciwnika…"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Multi-player grid */}
-              {!isTwoPlayer && (
-                <div className="grid grid-cols-2 gap-3">
-                  {players.map((p) => (
-                    <PlayerLobbyCard
-                      key={p.socketId}
-                      player={p}
-                      playerIsHost={p.username === room?.hostUsername}
-                      isCurrentUser={p.username === username}
-                      isHost={isHost}
-                      isAdminOrMod={!!(isAdmin || isModerator)}
-                      isMuted={localMutes.has(p.username)}
-                      showHp={showHp}
-                      openMenuFor={openMenuFor}
-                      setOpenMenuFor={setOpenMenuFor}
-                      onKick={isHost && p.username !== username ? () => handleKickPlayer(p.username) : undefined}
-                      onGlobalMute={isHost && p.username !== username ? () => handleMutePlayer(p.username) : undefined}
-                      onLocalMute={p.username !== username ? () => handleLocalMutePlayer(p.username) : undefined}
-                      onBan={(isAdmin || isModerator) && p.username !== username ? () => setBanModalTarget(p.username) : undefined}
-                    />
-                  ))}
-                  {Array.from({ length: emptySlots }).map((_, i) => (
-                    <PlayerLobbyCard
-                      key={`empty-${i}`}
-                      player={null}
-                      isCurrentUser={false}
-                      isHost={isHost}
-                      isAdminOrMod={false}
-                      isMuted={false}
-                      showHp={false}
-                      openMenuFor={null}
-                      setOpenMenuFor={() => {}}
-                    />
-                  ))}
-                </div>
-              )}
-
-              {players.length < 2 && (
-                <div className="flex items-center gap-2 px-4 py-3 rounded-xl text-amber-400 text-sm" style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)' }}>
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  Potrzeba min. 2 graczy, żeby zacząć
-                </div>
-              )}
-
-              {/* Mobile-only: settings summary + ready button */}
-              <div className="md:hidden space-y-3 pt-2">
-                <div className="w-full h-px" style={{ background: 'rgba(255,255,255,0.06)' }} />
-                <div className="rounded-xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-                  <div className="px-4 py-3 flex items-center justify-between" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                    <div className="flex items-center gap-2">
-                      <Settings className="h-3.5 w-3.5 text-slate-500" />
-                      <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Ustawienia</span>
+                {settingsSuggestion && isHost && (
+                  <div className={`flex flex-col gap-2 px-4 py-3 ${CARD} rotate-[0.3deg]`}>
+                    <p className="m-0 font-ui text-[13px] font-bold text-[var(--gg-ink)]">
+                      <span className="text-[var(--gg-pink)]">{settingsSuggestion.fromUsername}</span> proponuje zmianę ustawień:
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {settingsSuggestion.settings.gamemode && (
+                        <span className={`${TAPE} bg-[var(--gg-yellow)] text-[#141118]`}>
+                          Tryb: {GAMEMODE_META[settingsSuggestion.settings.gamemode as keyof typeof GAMEMODE_META]?.label ?? settingsSuggestion.settings.gamemode}
+                        </span>
+                      )}
+                      {settingsSuggestion.settings.rounds && (
+                        <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>Rundy: {settingsSuggestion.settings.rounds}</span>
+                      )}
+                      {settingsSuggestion.settings.timePerRound !== undefined && (
+                        <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>
+                          Czas: {settingsSuggestion.settings.timePerRound > 0 ? `${settingsSuggestion.settings.timePerRound}s` : '∞'}
+                        </span>
+                      )}
+                      {settingsSuggestion.settings.modifiers?.length ? (
+                        <span className={`${TAPE} bg-[var(--gg-purple)] text-white`}>
+                          Modyfikatory: {settingsSuggestion.settings.modifiers.map((m) => MODIFIERS[m]?.label).join(', ')}
+                        </span>
+                      ) : null}
                     </div>
-                    <button onClick={() => setShowSettingsModal(true)} className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors">
-                      {isHost ? 'Edytuj' : 'Zaproponuj'}
+                    <div className="flex gap-3 pt-1">
+                      <button
+                        onClick={handleAcceptSuggestion}
+                        className="cursor-pointer border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5"
+                      >
+                        Zastosuj
+                      </button>
+                      <button
+                        onClick={() => setSettingsSuggestion(null)}
+                        className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+                      >
+                        Odrzuć
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {lobbyCountdownEndsAt && <LobbyCountdown endsAt={lobbyCountdownEndsAt} />}
+
+                {players.length >= 2 && (
+                  <div className={`flex items-center gap-3 px-4 py-3 ${CARD} rotate-[0.3deg]`}>
+                    <img src={ggIcon('fun', 'gift')} alt="" aria-hidden draggable={false} className="w-7 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      {(() => {
+                        const rMeta = RESTRICTION_META[room?.settings?.restriction as keyof typeof RESTRICTION_META]
+                        const gMeta = GAMEMODE_META[room?.settings?.gamemode as keyof typeof GAMEMODE_META]
+                        const tpr = room?.settings?.timePerRound ?? 60
+                        const timeBonus = tpr > 0 && tpr <= 15 ? 50 : tpr > 0 && tpr <= 30 ? 30 : tpr > 0 && tpr <= 45 ? 15 : 0
+                        const gemBonus = (rMeta?.gemBonus ?? 0) + ('gemBonus' in (gMeta ?? {}) ? (gMeta as { gemBonus?: number }).gemBonus ?? 0 : 0) + timeBonus
+                        return (
+                          <p className="m-0 font-ui text-[13px] font-bold text-[var(--gg-ink)]">
+                            {players.length} graczy · <span className="text-[var(--gg-pink)]">+{xpBonus}% XP</span>
+                            {gemBonus > 0 && <span className="text-[var(--gg-cyan)]"> · +{gemBonus}% 💎</span>}
+                          </p>
+                        )
+                      })()}
+                      <span className="gg-meta mt-0.5">Zaproś znajomych — zarabiaj więcej!</span>
+                    </div>
+                    <img src={ggArt('gem')} alt="" aria-hidden draggable={false} className="w-5 shrink-0" />
+                  </div>
+                )}
+
+                {/* In-flow ad banner — above player grid */}
+                <div className="relative">
+                  <span className="gg-tape absolute -top-3 left-3 z-10 bg-[var(--gg-yellow)] text-[#141118]">Reklama</span>
+                  <div className={`${SKETCH} bg-[var(--gg-card)] p-2`}>
+                    <AdBanner slot="LOBBY_BANNER_SLOT" format="horizontal" className="w-full" />
+                  </div>
+                </div>
+
+                {/* Section header */}
+                <div className="flex items-center gap-3">
+                  <span className="gg-meta">Skład · {players.length}/{maxPlayers}</span>
+                  {isHost && (
+                    <span className={`${TAPE} -rotate-1 bg-[var(--gg-yellow)] text-[#141118]`}>
+                      <img src={ggIcon('object', 'hat')} alt="" aria-hidden draggable={false} className="w-3.5" />
+                      Ty jesteś hostem
+                    </span>
+                  )}
+                  <span className="gg-rule flex-1" />
+                </div>
+
+                {/* 1v1 layout */}
+                {isTwoPlayer && (
+                  <div className="flex items-stretch gap-3">
+                    <div className="flex-1">
+                      <PlayerLobbyCard
+                        player={players[0] ?? null}
+                        playerIsHost={players[0]?.username === room?.hostUsername}
+                        isCurrentUser={players[0]?.username === username}
+                        isHost={isHost}
+                        isAdminOrMod={!!(isAdmin || isModerator)}
+                        isMuted={localMutes.has(players[0]?.username ?? '')}
+                        showHp={showHp}
+                        openMenuFor={openMenuFor}
+                        setOpenMenuFor={setOpenMenuFor}
+                        index={0}
+                        onKick={players[0] && isHost && players[0].username !== username ? () => handleKickPlayer(players[0].username) : undefined}
+                        onGlobalMute={players[0] && isHost && players[0].username !== username ? () => handleMutePlayer(players[0].username) : undefined}
+                        onLocalMute={players[0] && players[0].username !== username ? () => handleLocalMutePlayer(players[0].username) : undefined}
+                        onBan={players[0] && (isAdmin || isModerator) && players[0].username !== username ? () => setBanModalTarget(players[0].username) : undefined}
+                        emptyLabel="czekamy na gracza"
+                      />
+                    </div>
+                    <VsDivider />
+                    <div className="flex-1">
+                      <PlayerLobbyCard
+                        player={players[1] ?? null}
+                        playerIsHost={players[1]?.username === room?.hostUsername}
+                        isCurrentUser={players[1]?.username === username}
+                        isHost={isHost}
+                        isAdminOrMod={!!(isAdmin || isModerator)}
+                        isMuted={localMutes.has(players[1]?.username ?? '')}
+                        showHp={showHp}
+                        openMenuFor={openMenuFor}
+                        setOpenMenuFor={setOpenMenuFor}
+                        index={1}
+                        onKick={players[1] && isHost && players[1].username !== username ? () => handleKickPlayer(players[1].username) : undefined}
+                        onGlobalMute={players[1] && isHost && players[1].username !== username ? () => handleMutePlayer(players[1].username) : undefined}
+                        onLocalMute={players[1] && players[1].username !== username ? () => handleLocalMutePlayer(players[1].username) : undefined}
+                        onBan={players[1] && (isAdmin || isModerator) && players[1].username !== username ? () => setBanModalTarget(players[1].username) : undefined}
+                        emptyLabel="czekamy na rywala"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Multi-player grid */}
+                {!isTwoPlayer && (
+                  <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
+                    {players.map((p, i) => (
+                      <PlayerLobbyCard
+                        key={p.socketId}
+                        player={p}
+                        index={i}
+                        playerIsHost={p.username === room?.hostUsername}
+                        isCurrentUser={p.username === username}
+                        isHost={isHost}
+                        isAdminOrMod={!!(isAdmin || isModerator)}
+                        isMuted={localMutes.has(p.username)}
+                        showHp={showHp}
+                        openMenuFor={openMenuFor}
+                        setOpenMenuFor={setOpenMenuFor}
+                        onKick={isHost && p.username !== username ? () => handleKickPlayer(p.username) : undefined}
+                        onGlobalMute={isHost && p.username !== username ? () => handleMutePlayer(p.username) : undefined}
+                        onLocalMute={p.username !== username ? () => handleLocalMutePlayer(p.username) : undefined}
+                        onBan={(isAdmin || isModerator) && p.username !== username ? () => setBanModalTarget(p.username) : undefined}
+                      />
+                    ))}
+                    {Array.from({ length: emptySlots }).map((_, i) => (
+                      <PlayerLobbyCard
+                        key={`empty-${i}`}
+                        player={null}
+                        index={players.length + i}
+                        isCurrentUser={false}
+                        isHost={isHost}
+                        isAdminOrMod={false}
+                        isMuted={false}
+                        showHp={false}
+                        openMenuFor={null}
+                        setOpenMenuFor={() => {}}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {players.length < 2 && (
+                  <div className={`flex items-center gap-2.5 px-4 py-3 ${SKETCH} bg-[var(--gg-card)]`}>
+                    <img src={ggIcon('ui', 'bubble-alert')} alt="" aria-hidden draggable={false} className="w-6 shrink-0" />
+                    <span className="font-ui text-sm text-[var(--gg-muted)]">Potrzeba min. 2 graczy, żeby zacząć</span>
+                  </div>
+                )}
+
+                {/* ── Room settings panel ── */}
+                <div className={`overflow-hidden ${CARD} -rotate-[0.3deg]`}>
+                  <div className="gg-panel-head">
+                    <span className="font-num text-[13px] tracking-[2px] text-white">Ustawienia pokoju</span>
+                    <button
+                      onClick={() => setShowSettingsModal(true)}
+                      className="cursor-pointer border-2 border-[#141118] bg-[var(--gg-yellow)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)] transition-transform duration-150 hover:-translate-y-0.5"
+                    >
+                      {isHost ? 'Zmień ustawienia' : 'Zaproponuj'}
                     </button>
                   </div>
-                  <div className="px-4 divide-y" style={{ '--tw-divide-opacity': 1 } as React.CSSProperties}>
-                    <div className="flex items-center justify-between py-2.5">
-                      <span className="text-xs text-slate-500">Tryb gry</span>
-                      <span className="text-xs font-semibold" style={{ color: modeMeta.color }}>{modeMeta.label}</span>
-                    </div>
-                    <div className="flex items-center justify-between py-2.5">
-                      <span className="text-xs text-slate-500">Runda</span>
-                      <span className="text-xs font-semibold text-slate-200">{room?.settings?.timePerRound ? `${room.settings.timePerRound}s` : '∞'}</span>
-                    </div>
-                    <div className="flex items-center justify-between py-2.5">
-                      <span className="text-xs text-slate-500">Rundy</span>
-                      <span className="text-xs font-semibold text-slate-200">{room?.settings?.rounds ?? 5}</span>
-                    </div>
+                  <div className="flex flex-wrap gap-2.5 px-4 py-3.5">
+                    <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>{roundsLabel}</span>
+                    <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>{timeLabel}</span>
+                    <span
+                      className={`${TAPE} -rotate-1`}
+                      style={{ background: modeMeta.color, color: '#141118' }}
+                    >
+                      <img src={modeMeta.icon} alt="" aria-hidden draggable={false} className="w-3.5" />
+                      Tryb: {modeMeta.label}
+                    </span>
+                    <span className={`${TAPE} rotate-1`} style={{ background: restrictMeta.color, color: restrictMeta.ink }}>
+                      Panorama: {restrictMeta.label}
+                    </span>
+                    {room?.settings?.guessStress && (
+                      <span className={`${TAPE} bg-[var(--gg-purple)] text-white`}>
+                        Guess Stress −{room.settings.guessStressPercent ?? 25}%
+                      </span>
+                    )}
+                    {room?.settings?.modifiers?.length ? (
+                      room.settings.modifiers.map((m) => (
+                        <span key={m} className={`${TAPE} bg-[var(--gg-lime)] text-[#141118]`}>
+                          <ModIcon icon={MODIFIERS[m]?.icon} size={13} />
+                          {MODIFIERS[m]?.label ?? m}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="inline-flex items-center border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                        Bez modyfikatorów
+                      </span>
+                    )}
                   </div>
-                </div>
-                {!myEntry?.ready ? (
-                  <button
-                    onClick={() => handleReady(true)}
-                    disabled={players.length < 2}
-                    className="w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed min-h-[52px] text-white"
-                    style={{ background: 'linear-gradient(135deg, #7c3aed, #6366f1)', boxShadow: '0 4px 20px rgba(99,102,241,0.3)' }}
-                  >
-                    <Play className="h-4 w-4 fill-white" />
-                    Rozpocznij grę · {readyCount}/{players.length}
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => handleReady(false)}
-                    className="w-full py-3.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all min-h-[52px]"
-                    style={{ background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.35)', color: '#34d399' }}
-                  >
-                    <Check className="h-4 w-4" />
-                    Gotowy · {readyCount}/{players.length}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* CENTER: Settings panel (md+) */}
-            <div
-              className="hidden md:flex w-72 xl:w-80 shrink-0 flex-col"
-              style={{ borderLeft: '1px solid rgba(255,255,255,0.06)', borderRight: '1px solid rgba(255,255,255,0.06)' }}
-            >
-              <div className="px-4 py-3 shrink-0 flex items-center justify-between" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                <div className="flex items-center gap-2">
-                  <Settings className="h-3.5 w-3.5 text-slate-500" />
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Ustawienia</span>
-                </div>
-              </div>
-
-              <div className="flex-1 overflow-y-auto px-4">
-                <div className="flex items-center justify-between py-3.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-5 flex justify-center shrink-0">
-                      <ModeIcon className="h-3.5 w-3.5" style={{ color: modeMeta.color }} />
-                    </div>
-                    <span className="text-xs text-slate-400">Tryb gry</span>
-                  </div>
-                  <span className="text-sm font-semibold" style={{ color: modeMeta.color }}>{modeMeta.label}</span>
-                </div>
-
-                <div className="flex items-center justify-between py-3.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-5 flex justify-center shrink-0">
-                      <Clock className="h-3.5 w-3.5 text-slate-500" />
-                    </div>
-                    <span className="text-xs text-slate-400">Runda</span>
-                  </div>
-                  <span className="text-sm font-semibold text-slate-200">
-                    {room?.settings?.timePerRound ? `${room.settings.timePerRound} sekund` : 'Brak limitu'}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between py-3.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-5 flex justify-center shrink-0">
-                      <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
-                    </div>
-                    <span className="text-xs text-slate-400">Rundy</span>
-                  </div>
-                  <span className="text-sm font-semibold text-slate-200">{room?.settings?.rounds ?? 5}</span>
-                </div>
-
-                <div className="flex items-center justify-between py-3.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-5 flex justify-center shrink-0">
-                      <Zap className="h-3.5 w-3.5 text-slate-500" />
-                    </div>
-                    <span className="text-xs text-slate-400">Ograniczenia</span>
-                  </div>
-                  <span className="text-sm font-semibold" style={{ color: restrictMeta.color }}>{restrictMeta.label}</span>
-                </div>
-
-                {room?.settings?.modifiers && room.settings.modifiers.length > 0 ? (
-                  <div className="py-3.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <div className="flex items-center gap-2 mb-2.5">
-                      <Star className="h-3.5 w-3.5 text-slate-500" />
-                      <span className="text-xs text-slate-400">Modyfikatory</span>
-                      <span className="ml-auto text-xs font-bold text-slate-500">{room.settings.modifiers.length} aktywne</span>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {room.settings.modifiers.map((m) => {
-                        const mod = MODIFIERS[m]
-                        const IconEl = mod?.icon ? MODIFIER_ICONS[mod.icon] : null
-                        return (
-                          <div
-                            key={m}
-                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
-                            style={{ background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.3)', color: '#a5b4fc' }}
-                          >
-                            {IconEl}
-                            {mod?.label ?? m}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between py-3.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-5 flex justify-center shrink-0">
-                        <Star className="h-3.5 w-3.5 text-slate-500" />
-                      </div>
-                      <span className="text-xs text-slate-400">Modyfikatory</span>
-                    </div>
-                    <span className="text-sm font-semibold text-slate-600">Brak</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Bottom actions */}
-              <div className="px-4 py-4 shrink-0 space-y-2.5" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                {!myEntry?.ready ? (
-                  <button
-                    onClick={() => handleReady(true)}
-                    disabled={players.length < 2}
-                    className="w-full py-3 rounded-xl font-bold text-base flex items-center justify-center gap-2.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed min-h-[52px] text-white"
-                    style={{ background: 'linear-gradient(135deg, #7c3aed, #6366f1)', boxShadow: '0 4px 20px rgba(99,102,241,0.3)' }}
-                  >
-                    <Play className="h-4 w-4 fill-white" />
-                    Rozpocznij grę · {readyCount}/{players.length}
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => handleReady(false)}
-                    className="w-full py-3 rounded-xl font-bold text-base flex items-center justify-center gap-2.5 transition-all min-h-[52px]"
-                    style={{ background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.4)', color: '#34d399' }}
-                  >
-                    <Check className="h-5 w-5" />
-                    Gotowy · {readyCount}/{players.length}
-                  </button>
-                )}
-                <button
-                  onClick={() => setShowSettingsModal(true)}
-                  className="w-full py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors flex items-center justify-center gap-1.5 min-h-[40px]"
-                  style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}
-                >
-                  <Settings className="h-3.5 w-3.5" />
-                  {isHost ? 'Zmień ustawienia' : 'Zaproponuj ustawienia'}
-                </button>
-                {isHost && players.length >= 2 && (
-                  <p className="text-center text-[10px] text-slate-600 leading-relaxed">
-                    Jako host: zaznacz gotowość, żeby rozpocząć 60-sekundowe odliczanie
+                  <p className="m-0 px-4 pb-3.5 font-ui text-xs text-[var(--gg-meta)]">
+                    {isHost
+                      ? 'Jesteś hostem — zmień ustawienia, zanim wszyscy klikną „Gotowy”.'
+                      : 'Nie jesteś hostem? Kliknij „Zaproponuj”, aby zasugerować zmiany.'}
                   </p>
+                </div>
+
+                {/* ── Ready ── */}
+                {!myEntry?.ready ? (
+                  <button
+                    onClick={() => handleReady(true)}
+                    disabled={players.length < 2}
+                    className="w-full -rotate-[0.4deg] cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] py-4 font-display text-xl uppercase tracking-[1.5px] text-[#141118] shadow-[0_0_0_3px_var(--gg-halo),5px_7px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-1 active:translate-x-1 active:translate-y-1 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Gotowy · {readyCount}/{players.length}
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handleReady(false)}
+                    className="w-full rotate-[0.4deg] cursor-pointer rounded-[4px] border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-card)] py-4 font-display text-xl uppercase tracking-[1.5px] text-[var(--gg-lime)] transition-colors duration-150 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+                  >
+                    ✓ Gotowy · {readyCount}/{players.length}
+                  </button>
+                )}
+                {isHost && players.length >= 2 && (
+                  <span className="gg-meta text-center">
+                    Jako host: zaznacz gotowość, żeby rozpocząć 60-sekundowe odliczanie
+                  </span>
                 )}
               </div>
-            </div>
 
-            {/* RIGHT: Chat sidebar (lg+, when toggled) */}
-            {showChat && (
-              <div className="hidden lg:flex w-72 xl:w-80 shrink-0 flex-col">
-                <ChatPanel
-                  messages={chat.filter((m) => !localMutes.has(m.username))}
-                  onSend={sendChat}
-                  username={username}
-                  canChat={!/#guest$/.test(username)}
-                />
-              </div>
-            )}
+              {/* ── Chat aside (lg+) ── */}
+              {showChat && (
+                <aside className={`hidden min-h-[480px] overflow-hidden rotate-[0.4deg] lg:flex lg:flex-col ${CARD}`}>
+                  <ChatPanel
+                    messages={chat.filter((m) => !localMutes.has(m.username))}
+                    onSend={sendChat}
+                    username={username}
+                    canChat={!/#guest$/.test(username)}
+                  />
+                </aside>
+              )}
+            </div>
           </div>
-
-          {/* Mobile/tablet chat overlay */}
-          {showChat && (
-            <div className="lg:hidden fixed inset-0 z-40 flex flex-col" style={{ background: 'rgba(3,7,18,0.96)' }}>
-              <ChatPanel messages={chat.filter((m) => !localMutes.has(m.username))} onSend={sendChat} username={username} onClose={() => setShowChat(false)} canChat={!/#guest$/.test(username)} />
-            </div>
-          )}
         </div>
+
+        {/* Mobile/tablet chat overlay */}
+        {showChat && (
+          <div className="fixed inset-0 z-40 flex flex-col bg-[var(--gg-card)] lg:hidden">
+            <ChatPanel messages={chat.filter((m) => !localMutes.has(m.username))} onSend={sendChat} username={username} onClose={() => setShowChat(false)} canChat={!/#guest$/.test(username)} />
+          </div>
+        )}
       </div>
     )
   }
@@ -2504,169 +2580,157 @@ export default function VersusPage() {
     const nextRoundFmt = nextRoundIn != null && nextRoundIn > 0
       ? `${String(Math.floor(nextRoundIn / 60)).padStart(2, '0')}:${String(nextRoundIn % 60).padStart(2, '0')}`
       : null
+    const PLACE_BG = [YELLOW, '#D9DEE8', '#D69A5B']
 
     return (
-      <div className="flex flex-col" style={{ height: 'calc(100dvh - 3.5rem)', background: '#030712' }}>
-        <style>{`
-          @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-          @keyframes slideInScore { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
-          @keyframes scoreFlyIn { 0% { opacity: 0; transform: translateX(24px) scale(1.2); } 60% { transform: translateX(-2px) scale(0.95); } 100% { opacity: 1; transform: translateX(0) scale(1); } }
-          @keyframes fadeInUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-        `}</style>
+      <div className="relative flex flex-col bg-[var(--gg-paper)]" style={{ height: 'calc(100dvh - 3.5rem)' }}>
+        <ArenaGridBG />
 
         {socketDisconnected && (
-          <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm">
-            <div className="text-center p-6 rounded-2xl" style={{ background: '#0f0f1a', border: '1px solid rgba(239,68,68,0.4)' }}>
-              <div className="text-red-400 font-bold text-lg mb-2">Utracono połączenie</div>
-              <div className="text-slate-400 text-sm">Trwa ponowne łączenie…</div>
+          <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgb(11_7_19_/_0.8)]">
+            <div className={`flex flex-col items-center gap-2 px-8 py-6 text-center ${CARD} -rotate-1`}>
+              <img src={ggArt('blobBroken')} alt="" aria-hidden draggable={false} className="w-16" />
+              <div className="font-display text-lg uppercase tracking-[1px] text-[var(--gg-pink)]">Utracono połączenie</div>
+              <span className="gg-meta">Trwa ponowne łączenie…</span>
             </div>
           </div>
         )}
 
-        {/* Top bar */}
-        <div
-          className="shrink-0 px-4 py-2.5 flex items-center justify-between gap-3"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(12px)' }}
-        >
-          <div className="flex items-center gap-2.5">
-            <Swords className="h-4 w-4 text-violet-400 shrink-0" />
-            <span className="text-sm font-bold text-slate-300">Runda {roundNumber}</span>
-            <span className="text-slate-600 text-sm">·</span>
-            <span className="text-sm font-bold text-slate-500">Wyniki</span>
-          </div>
-          <div className="flex items-center gap-2">
-            {nextRoundFmt ? (
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500 hidden sm:inline">Następna za</span>
+        <div className="relative z-10 h-full overflow-y-auto">
+          <div className="mx-auto max-w-[1180px] px-4 py-6 sm:px-8">
+
+            {/* Header */}
+            <div className="mb-5 flex flex-wrap items-center gap-3.5">
+              <span className={`${TAPE} bg-[var(--gg-lime)] text-[#141118]`}>
+                Wyniki rundy {roundNumber}/{totalRounds}
+              </span>
+              <h1
+                className="m-0 font-display text-[clamp(1.4rem,3.4vw,2.25rem)] uppercase leading-none tracking-[1px] text-[var(--gg-ink)]"
+                style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
+              >
+                Piętro {roundPanorama?.floor ?? '—'}
+              </h1>
+              <span className="flex-1" />
+              {nextRoundFmt ? (
                 <span
-                  className="font-black text-white font-mono text-sm px-2.5 py-1 rounded-lg"
-                  style={{ background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.35)' }}
+                  className="border-[3px] border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-3.5 py-1.5 font-mono text-[13px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)]"
+                  style={{ animation: 'ggtick 1s ease-in-out infinite' }}
                 >
-                  {nextRoundFmt}
+                  Następna za <span className="font-num text-base">{nextRoundFmt}</span>
                 </span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 text-slate-500 text-xs">
-                <div className="w-1.5 h-1.5 rounded-full bg-indigo-500" style={{ animation: 'pulse 1.5s ease-in-out infinite' }} />
-                Następna za chwilę…
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Desktop: side by side | Mobile: stacked */}
-        <div className="flex flex-col sm:flex-row flex-1 overflow-hidden">
-
-          {/* Map panel */}
-          <div
-            className="relative flex flex-col sm:flex-1"
-            style={{ minHeight: '240px', borderRight: '1px solid rgba(255,255,255,0.06)' }}
-          >
-            {/* Distance badge */}
-            {myResult && myResult.distance !== null && !myResult.wrongFloor && (
-              <div
-                className="absolute top-3 left-3 z-10 px-3 py-2 rounded-xl"
-                style={{ background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)', animation: 'fadeInUp 0.4s ease-out' }}
-              >
-                <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">Twój strzał</p>
-                <p className="text-sm font-black text-white">
-                  {Math.round(myResult.distance)} m <span className="text-slate-500 font-normal text-xs">od celu</span>
-                </p>
-              </div>
-            )}
-            {myResult?.wrongFloor && (
-              <div
-                className="absolute top-3 left-3 z-10 px-3 py-2 rounded-xl"
-                style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.35)', animation: 'fadeInUp 0.4s ease-out' }}
-              >
-                <p className="text-xs font-bold text-rose-400">Złe piętro</p>
-              </div>
-            )}
-
-            {/* Location badge */}
-            <div
-              className="absolute top-3 right-3 z-10 px-3 py-2 rounded-xl"
-              style={{ background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.35)', backdropFilter: 'blur(8px)', animation: 'fadeInUp 0.4s 0.1s ease-out both' }}
-            >
-              <p className="text-[9px] font-bold text-emerald-500 uppercase tracking-widest mb-0.5">Prawidłowa lokalizacja</p>
-              <p className="text-sm font-black text-white">Piętro {roundPanorama?.floor}</p>
-            </div>
-
-            {/* Map itself */}
-            <div className="flex-1 flex flex-col p-3" style={{ minHeight: 0 }}>
-              {roundPanorama && (
-                <RoundResultsMap
-                  results={roundResults}
-                  panorama={roundPanorama}
-                />
+              ) : (
+                <span className="gg-meta" style={{ animation: 'ggpulse 1.5s ease-in-out infinite' }}>
+                  Następna za chwilę…
+                </span>
               )}
             </div>
-          </div>
 
-          {/* Scoreboard */}
-          <div className="sm:w-80 xl:w-96 shrink-0 flex flex-col overflow-hidden">
-            <div
-              className="px-4 py-3 shrink-0 flex items-center justify-between"
-              style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
-            >
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Tablica wyników</span>
-              <div
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold"
-                style={{ background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.25)', color: '#fbbf24' }}
-              >
-                <Zap className="h-3 w-3" />
-                +XP za dokładność
+            <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(300px,1.2fr)_minmax(300px,1fr)]">
+              {/* Map */}
+              <div className="relative min-h-[380px] -rotate-[0.4deg]">
+                <span className={`${TAPE} absolute -top-3 left-3 z-20 bg-[var(--gg-cyan)] text-[#141118]`}>
+                  Pinezki wszystkich graczy
+                </span>
+                {myResult && myResult.distance !== null && !myResult.wrongFloor && (
+                  <span
+                    className={`${TAPE} absolute -bottom-3 left-3 z-20 bg-[var(--gg-pink)] text-white`}
+                    style={{ animation: 'ggfadeinup 0.4s ease-out' }}
+                  >
+                    Ty · {Math.round(myResult.distance)} m od celu
+                  </span>
+                )}
+                {myResult?.wrongFloor && (
+                  <span
+                    className={`${TAPE} absolute -bottom-3 left-3 z-20 bg-[var(--gg-pink)] text-white`}
+                    style={{ animation: 'ggfadeinup 0.4s ease-out' }}
+                  >
+                    Ty · złe piętro
+                  </span>
+                )}
+                {roundPanorama && (
+                  <RoundResultsMap
+                    results={roundResults}
+                    panorama={roundPanorama}
+                    selfUsername={username}
+                  />
+                )}
               </div>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              {sortedResults.map((r, i) => (
-                <div
-                  key={r.username}
-                  className="px-4 py-3"
-                  style={{
-                    borderBottom: '1px solid rgba(255,255,255,0.04)',
-                    background: r.username === username ? 'rgba(99,102,241,0.06)' : 'transparent',
-                    animation: `slideInScore 0.35s ${i * 0.07}s both ease-out`,
-                  }}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="text-slate-600 font-black text-sm w-4 text-center shrink-0">{i + 1}</span>
-                    <UserAvatar username={r.username} avatarUrl={r.avatarUrl} frameEffect={r.frameEffect} size={34} />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1 flex-wrap">
-                        <span className={`text-sm font-semibold truncate ${r.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
+
+              {/* Scoreboard */}
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="gg-meta">Tablica wyników</span>
+                  <span className={`${TAPE} -rotate-1 bg-[var(--gg-yellow)] text-[#141118]`}>+XP za dokładność</span>
+                  <span className="gg-rule flex-1" />
+                </div>
+
+                {sortedResults.map((r, i) => (
+                  <div
+                    key={r.username}
+                    className={`flex items-center gap-3 px-3.5 py-3 ${CARD} ${i % 2 === 0 ? '-rotate-[0.4deg]' : 'rotate-[0.3deg]'}`}
+                    style={{
+                      borderColor: r.username === username ? PINK : undefined,
+                      opacity: r.eliminated ? 0.6 : 1,
+                      animation: `ggfadeinup 0.35s ${i * 0.07}s both ease-out`,
+                    }}
+                  >
+                    <span
+                      className="flex h-8 w-8 flex-none items-center justify-center border-2 border-[var(--gg-edge)] font-num text-[15px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]"
+                      style={{ background: PLACE_BG[i] ?? 'var(--gg-paper)', color: PLACE_BG[i] ? '#141118' : 'var(--gg-muted)' }}
+                    >
+                      {i + 1}
+                    </span>
+                    <span className="flex-none" style={{ filter: 'drop-shadow(2px 3px 0 var(--gg-shadow))' }}>
+                      <UserAvatar username={r.username} avatarUrl={r.avatarUrl} frameEffect={r.frameEffect} size={38} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate font-ui text-sm font-bold text-[var(--gg-ink)]">
                           {r.displayName || r.username}
                         </span>
-                        {r.username === username && <span className="text-[10px] text-slate-600 shrink-0">(ty)</span>}
+                        {r.username === username && <span className="gg-meta">(ty)</span>}
                         {r.title && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0" style={{ background: 'rgba(99,102,241,0.18)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.3)' }}>{r.title}</span>
+                          <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-1.5 py-px font-mono text-[8px] font-bold uppercase tracking-[1px] text-white">
+                            {r.title}
+                          </span>
                         )}
                         {r.eliminated && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0" style={{ background: 'rgba(239,68,68,0.2)', color: '#f87171' }}>WYEL.</span>
+                          <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-1.5 py-px font-mono text-[8px] font-bold uppercase tracking-[1px] text-white">
+                            Wyel.
+                          </span>
                         )}
-                      </div>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {r.wrongFloor ? 'Złe piętro' : r.distance !== null ? `${Math.round(r.distance)} m od celu` : '—'}
-                      </p>
-                      {showHp && !r.eliminated && <div className="mt-1 max-w-[100px]"><HpBar hp={r.hp} /></div>}
-                    </div>
-                    <div className="flex flex-col items-end shrink-0 gap-1">
+                      </span>
                       <span
-                        className="text-xs font-black px-2.5 py-0.5 rounded-full tabular-nums"
-                        style={{
-                          background: `${scoreColor(r.score)}22`,
-                          color: scoreColor(r.score),
-                          border: `1px solid ${scoreColor(r.score)}44`,
-                          animation: `scoreFlyIn 0.45s ${i * 0.07 + 0.1}s both`,
-                        }}
+                        className="mt-0.5 block font-mono text-[10px] uppercase tracking-[1px]"
+                        style={{ color: r.wrongFloor ? PINK : 'var(--gg-meta)' }}
+                      >
+                        {r.wrongFloor ? 'złe piętro — bez punktów' : r.distance !== null ? `${Math.round(r.distance)} m od celu` : '—'}
+                      </span>
+                      {showHp && !r.eliminated && (
+                        <span className="mt-1.5 block max-w-[120px]"><HpBar hp={r.hp} /></span>
+                      )}
+                    </span>
+                    <span className="flex flex-none flex-col items-end gap-1">
+                      <span
+                        className="font-num text-lg leading-none"
+                        style={{ color: scoreColor(r.score), animation: `ggslideup 0.45s ${i * 0.07 + 0.1}s both` }}
                       >
                         +{r.score}
                       </span>
-                      <span className="text-base font-black text-slate-100 tabular-nums">{r.totalScore}</span>
-                    </div>
+                      <span className="font-num text-[13px] leading-none text-[var(--gg-muted)]">
+                        {r.totalScore.toLocaleString('pl-PL')}
+                      </span>
+                    </span>
                   </div>
-                </div>
-              ))}
+                ))}
+
+                {sortedResults.length === 0 && (
+                  <div className={`flex flex-col items-center gap-2 px-5 py-9 ${SKETCH} bg-[var(--gg-card)]`}>
+                    <img src={ggIcon('ui', 'bubble-dots')} alt="" aria-hidden draggable={false} className="w-12 opacity-70" />
+                    <span className="gg-meta">Wyniki wejdą z socketa</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -2686,13 +2750,17 @@ export default function VersusPage() {
   const isLowTime = timeLeft !== null && timeLeft <= 10
 
   return (
-    <div className="fixed inset-0 z-[100] overflow-hidden bg-slate-950">
+    <div className="fixed inset-0 z-[100] overflow-hidden bg-[#1B1524]">
       {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.panoramaPath} className="h-full w-full" modifiers={activeModifiers} gamemode={restriction as 'standard' | 'no_move' | 'no_zoom' | 'no_move_no_zoom'} initialYaw={currentPanorama.initialYaw} />}
+      <span aria-hidden className="gg-dots pointer-events-none absolute inset-0 mix-blend-overlay opacity-40" />
+      <span aria-hidden className="pointer-events-none absolute inset-0" style={{ boxShadow: 'inset 0 0 140px rgb(0 0 0 / 0.7)' }} />
+
       {socketDisconnected && (
-        <div className="absolute inset-0 z-[200] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm">
-          <div className="text-center p-6 rounded-2xl" style={{ background: '#0f0f1a', border: '1px solid rgba(239,68,68,0.4)' }}>
-            <div className="text-red-400 font-bold text-lg mb-2">Utracono połączenie</div>
-            <div className="text-slate-400 text-sm">Trwa ponowne łączenie…</div>
+        <div className="absolute inset-0 z-[200] flex items-center justify-center bg-[rgb(11_7_19_/_0.8)]">
+          <div className={`flex flex-col items-center gap-2 px-8 py-6 text-center ${CARD} -rotate-1`}>
+            <img src={ggArt('blobBroken')} alt="" aria-hidden draggable={false} className="w-16" />
+            <div className="font-display text-lg uppercase tracking-[1px] text-[var(--gg-pink)]">Utracono połączenie</div>
+            <span className="gg-meta">Trwa ponowne łączenie…</span>
           </div>
         </div>
       )}
@@ -2706,173 +2774,156 @@ export default function VersusPage() {
         </div>
       )}
 
-      {/* TOP LEFT: Round + Timer — compact on mobile */}
-      <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5">
-        <div
-          className="px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl flex flex-col gap-0.5"
-          style={{ background: 'rgba(0,0,0,0.72)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(10px)' }}
-        >
-          <span className="hidden sm:block text-[9px] font-bold text-slate-500 uppercase tracking-widest leading-none">Runda</span>
-          <div className="flex items-baseline gap-0.5 leading-none">
-            <span className="text-sm sm:text-xl font-black text-white">{roundNumber}</span>
-            <span className="text-slate-500 text-xs sm:text-sm font-medium">/{totalRounds}</span>
-          </div>
-        </div>
-        {timeLeft !== null && (
-          <div
-            className="px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl flex flex-col gap-0.5 transition-colors duration-300"
-            style={{
-              background: isLowTime ? 'rgba(239,68,68,0.2)' : 'rgba(0,0,0,0.72)',
-              border: `1px solid ${isLowTime ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.1)'}`,
-              backdropFilter: 'blur(10px)',
-            }}
-          >
-            <span className="hidden sm:block text-[9px] font-bold uppercase tracking-widest leading-none" style={{ color: isLowTime ? '#f87171' : '#64748b' }}>Czas</span>
-            <span className="text-sm sm:text-xl font-black leading-none font-mono" style={{ color: isLowTime ? '#f87171' : '#fff' }}>
-              {String(Math.floor((timeLeft) / 60)).padStart(2, '0')}:{String((timeLeft) % 60).padStart(2, '0')}
-            </span>
+      {/* TOP LEFT: Round plate + active modifiers */}
+      <div className="absolute left-3 top-3 z-10 flex flex-col items-start gap-2.5">
+        <span className={`-rotate-[1.5deg] px-3.5 py-2 ${PLATE}`}>
+          <span className="font-num text-base tracking-[2px] text-white">
+            Runda {roundNumber}/{totalRounds}
+          </span>
+        </span>
+        {showHp && (
+          <span className={`inline-flex items-center gap-2 px-3 py-1.5 ${PLATE}`}>
+            <img src={ggArt('pixelHeart')} alt="HP" draggable={false} className="w-[18px]" />
+            <span className="font-num text-[15px] leading-none" style={{ color: hpColor(myHp) }}>{myHp}</span>
+            <span className="font-mono text-[9px] font-bold tracking-[1px] text-[#9587AE]">HP</span>
+          </span>
+        )}
+        {activeModifiers.length > 0 && (
+          <div className="hidden max-w-[240px] flex-wrap gap-1.5 sm:flex">
+            {activeModifiers.map((m) => {
+              const mod = MODIFIERS[m]
+              return (
+                <span key={m} className={`${TAPE} -rotate-1 bg-[var(--gg-yellow)] text-[#141118]`}>
+                  <ModIcon icon={mod?.icon} size={13} />
+                  {mod?.label ?? m}
+                </span>
+              )
+            })}
           </div>
         )}
       </div>
 
-      {/* TOP CENTER: Active modifiers — desktop only */}
-      {activeModifiers.length > 0 && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center gap-2 pointer-events-none">
-          {activeModifiers.map((m) => {
-            const mod = MODIFIERS[m]
-            const IconEl = mod?.icon ? MODIFIER_ICONS[mod.icon] : null
-            return (
-              <div
-                key={m}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-                style={{ background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.45)', color: '#a5b4fc', backdropFilter: 'blur(10px)' }}
-              >
-                {IconEl}
-                {mod?.label ?? m}
-              </div>
-            )
-          })}
-        </div>
+      {/* TOP CENTER: Timer */}
+      {timeLeft !== null && (
+        <span
+          className="absolute left-1/2 top-3 z-10 -translate-x-1/2 border-[3px] border-[var(--gg-edge)] px-4 py-1.5 shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)]"
+          style={{ background: isLowTime ? PINK : YELLOW, animation: 'ggtick 1s ease-in-out infinite' }}
+        >
+          <span className="font-num text-[22px] leading-none" style={{ color: isLowTime ? '#ffffff' : '#141118' }}>
+            {String(Math.floor(timeLeft / 60)).padStart(2, '0')}:{String(timeLeft % 60).padStart(2, '0')}
+          </span>
+        </span>
       )}
 
-      {/* TOP RIGHT: My score pill — compact on mobile */}
-      <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
-        <div
-          className="flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-2xl"
-          style={{ background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.4)', backdropFilter: 'blur(10px)' }}
-        >
-          <div className="hidden sm:block rounded-full overflow-hidden ring-2 ring-indigo-500/50 shrink-0">
+      {/* TOP RIGHT: My score plate + chat toggle */}
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
+        <span className={`flex items-center gap-2.5 px-3 py-1.5 ${PLATE}`}>
+          <span className="hidden shrink-0 sm:block">
             <UserAvatar username={username} avatarUrl={myAvatarUrl} frameEffect={myFrameEffect} size={30} />
-          </div>
-          <div className="min-w-0">
-            <p className="hidden sm:block text-[10px] text-slate-400 leading-none mb-0.5 truncate max-w-[80px]">Ty · {username}</p>
-            <p className="text-sm sm:text-base font-black text-white leading-none">{myScore.toLocaleString('pl-PL')}</p>
-          </div>
-          {showHp && (
-            <div className="hidden sm:block text-xs font-semibold shrink-0" style={{ color: myHp > 1000 ? '#10b981' : myHp > 500 ? '#f59e0b' : '#ef4444' }}>
-              ❤ {myHp}
-            </div>
-          )}
-        </div>
-        {/* Chat toggle */}
+          </span>
+          <span className="min-w-0">
+            <span className="hidden max-w-[90px] truncate font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#9587AE] sm:block">
+              Ty · {username}
+            </span>
+            <span className="block font-num text-base leading-none text-white">{myScore.toLocaleString('pl-PL')}</span>
+          </span>
+        </span>
         <button
           onClick={() => setShowChat(!showChat)}
-          className={`p-2 sm:p-2.5 rounded-xl transition-colors min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] flex items-center justify-center relative ${showChat ? 'bg-indigo-600' : 'bg-black/60 hover:bg-black/80'}`}
-          style={{ border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(10px)' }}
+          aria-pressed={showChat}
+          aria-label="Czat"
+          className={`flex h-10 w-10 cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-y-0.5 ${showChat ? 'bg-[var(--gg-pink)]' : 'bg-[var(--gg-deep)]'}`}
         >
-          <MessageSquare className="h-4 w-4 text-white" />
+          <img src={ggIcon('hexbtn', 'chat-a')} alt="" aria-hidden draggable={false} className="w-6" />
         </button>
       </div>
 
-      {/* RIGHT PANEL: Live leaderboard (desktop, hidden on small screens) */}
+      {/* RIGHT PANEL: Live leaderboard (desktop) */}
       {sortedPlayers.length > 1 && (
-        <div className="absolute z-10 hidden sm:block" style={{ top: '72px', right: '12px', width: '220px' }}>
-          <div
-            className="rounded-2xl overflow-hidden"
-            style={{ background: 'rgba(0,0,0,0.72)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(12px)' }}
-          >
-            <div className="px-3 py-2.5 flex items-center gap-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-              <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" style={{ animation: 'pulse 2s ease-in-out infinite' }} />
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Na żywo</span>
+        <div className="absolute z-10 hidden sm:block" style={{ top: '76px', right: '12px', width: '230px' }}>
+          <div className={`overflow-hidden ${CARD}`}>
+            <div className="gg-panel-head py-2">
+              <span className="flex items-center gap-2">
+                <span aria-hidden className="h-2 w-2 border border-[#141118] bg-[var(--gg-pink)]" style={{ animation: 'ggpulse 2s ease-in-out infinite' }} />
+                <span className="font-num text-xs tracking-[2px] text-white">Ranking na żywo</span>
+              </span>
+              <img src={ggIcon('fun', 'trophy')} alt="" aria-hidden draggable={false} className="w-[18px]" />
             </div>
             {sortedPlayers.map((p, i) => (
               <div
                 key={p.socketId}
-                className="flex items-center gap-2 px-3 py-2"
-                style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: p.username === username ? 'rgba(99,102,241,0.08)' : 'transparent', opacity: p.eliminated ? 0.4 : 1 }}
+                className="flex items-center gap-2.5 border-b-2 border-dashed border-[var(--gg-rule)] px-3 py-2 last:border-b-0"
+                style={{
+                  background: p.username === username ? 'rgb(255 61 154 / 0.12)' : 'transparent',
+                  borderLeft: p.username === username ? `4px solid ${PINK}` : undefined,
+                  opacity: p.eliminated ? 0.45 : 1,
+                }}
               >
-                <span className="text-[10px] font-black text-slate-600 w-3.5 text-center shrink-0">{i + 1}</span>
+                <span className="w-4 flex-none text-center font-num text-[13px] text-[var(--gg-meta)]">{i + 1}</span>
                 <UserAvatar username={p.username} avatarUrl={p.avatarUrl} frameEffect={p.frameEffect} size={24} />
-                <div className="flex-1 min-w-0">
-                  <span className={`text-xs font-semibold block truncate ${p.username === username ? 'text-indigo-400' : 'text-slate-200'}`}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">
                     {p.displayName || p.username}
                   </span>
-                  {gamemode === 'health_loss' && !p.eliminated && (
-                    <div className="flex items-center gap-1 mt-0.5">
-                      <Heart className="h-2.5 w-2.5 shrink-0" style={{ color: p.hp > 1000 ? '#10b981' : p.hp > 500 ? '#f59e0b' : '#ef4444' }} />
-                      <span className="text-[10px] font-bold tabular-nums" style={{ color: p.hp > 1000 ? '#10b981' : p.hp > 500 ? '#f59e0b' : '#ef4444' }}>{p.hp}</span>
-                    </div>
-                  )}
                   {(gamemode === 'health_loss' || gamemode === 'best_score') && p.eliminated && (
-                    <span className="text-[9px] font-bold" style={{ color: '#ef4444' }}>Wyeliminowany</span>
+                    <span className="font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)]">Wyeliminowany</span>
                   )}
-                </div>
-                <span className="text-xs font-black text-slate-300 tabular-nums shrink-0">{p.score.toLocaleString('pl-PL')}</span>
+                </span>
+                <span className="flex flex-none flex-col items-end gap-1">
+                  <span className="font-num text-[13px] leading-none text-[var(--gg-yellow)]">{p.score.toLocaleString('pl-PL')}</span>
+                  {gamemode === 'health_loss' && !p.eliminated && (
+                    <span className="flex items-center gap-1.5">
+                      <span className="relative block h-[7px] w-10 border-2 border-[var(--gg-edge)] bg-[var(--gg-track)]">
+                        <span
+                          className="absolute inset-y-px left-px"
+                          style={{ width: `calc(${Math.max(0, Math.min(100, (p.hp / 2000) * 100))}% - 2px)`, background: hpColor(p.hp) }}
+                        />
+                      </span>
+                      <span className="font-num text-[10px] leading-none tabular-nums" style={{ color: hpColor(p.hp) }}>{p.hp}</span>
+                    </span>
+                  )}
+                </span>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {/* BOTTOM RIGHT: Map button — compact icon on mobile, thumbnail on sm+ */}
+      {/* BOTTOM LEFT: Map button */}
       {!showMap && (
-        <div className="absolute bottom-4 right-4 z-10">
-          <button
-            onClick={openMap}
-            className="sm:hidden w-14 h-14 rounded-2xl flex items-center justify-center transition-all active:scale-95"
-            style={{ background: 'rgba(99,102,241,0.85)', boxShadow: '0 4px 20px rgba(99,102,241,0.45)', border: '1px solid rgba(99,102,241,0.6)' }}
-          >
-            <Map className="h-6 w-6 text-white" />
-          </button>
-          <button
-            onClick={openMap}
-            className="hidden sm:flex flex-col items-center gap-1.5 p-2 rounded-2xl min-w-[100px] transition-all hover:scale-105 active:scale-95 overflow-hidden"
-            style={{ background: 'rgba(3,7,18,0.85)', border: '1px solid rgba(100,116,139,0.35)', backdropFilter: 'blur(10px)' }}
-          >
-            <div className="w-24 h-14 rounded-lg overflow-hidden relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={MAP_THUMBNAIL_SRC} alt="" className="w-full h-full object-cover opacity-50" draggable={false} />
-              <div className="absolute inset-0 bg-indigo-950/40" />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <Map className="h-5 w-5 text-indigo-400/80" />
-              </div>
-            </div>
-            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Otwórz mapę</span>
-          </button>
-        </div>
+        <button
+          onClick={openMap}
+          aria-label="Otwórz mapę"
+          className="gg-graph absolute bottom-24 left-4 z-10 flex h-[104px] w-[104px] cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] p-0 shadow-[0_0_0_3px_var(--gg-halo),5px_7px_0_rgb(0_0_0_/_0.5)] transition-transform duration-150 hover:-rotate-2 hover:scale-105"
+        >
+          <img src={MAP_THUMBNAIL_SRC} alt="" aria-hidden draggable={false} className="absolute inset-0 h-full w-full object-cover opacity-25" />
+          <img src={ggArt('crosshair')} alt="" aria-hidden draggable={false} className="relative w-[46px]" />
+          <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 -rotate-2 whitespace-nowrap border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118]">
+            Mapa
+          </span>
+        </button>
       )}
 
       {/* Map panel — slide-in animation */}
       {showMap && (
         <div
-          className="absolute z-20 bottom-0 right-0 w-full sm:bottom-4 sm:right-4 sm:w-[360px] sm:rounded-2xl overflow-hidden"
-          style={{ height: 'min(66dvh, 480px)', border: '1px solid rgba(100,116,139,0.3)', boxShadow: '0 8px 32px rgba(0,0,0,0.6)', animation: 'mapSlideIn 0.2s ease-out' }}
+          className="absolute bottom-0 right-0 z-20 w-full overflow-hidden border-[3px] border-[var(--gg-edge)] sm:bottom-4 sm:right-4 sm:w-[360px] sm:shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_rgb(0_0_0_/_0.5)]"
+          style={{ height: 'min(66dvh, 480px)', animation: 'ggslideup 0.2s ease-out' }}
         >
-          <style>{`@keyframes mapSlideIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }`}</style>
           <FloorPlanMap onGuess={handleGuess} hasGuessed={hasGuessed} className="h-full" />
           <button
-            className="absolute top-3 right-3 z-30 p-2.5 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
-            style={{ background: 'rgba(0,0,0,0.7)', border: '1px solid rgba(255,255,255,0.1)' }}
+            aria-label="Zamknij mapę"
+            className="absolute right-3 top-3 z-30 flex h-11 w-11 cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] font-mono text-lg font-bold text-white shadow-[2px_3px_0_rgb(0_0_0_/_0.5)] transition-colors hover:text-[var(--gg-pink)]"
             onClick={() => setShowMap(false)}
           >
-            <X className="h-4 w-4 text-white" />
+            ×
           </button>
         </div>
       )}
 
       {/* Chat panel */}
       {showChat && (
-        <div className="absolute top-0 right-0 bottom-0 z-20 w-full sm:w-72 flex flex-col" style={{ boxShadow: '-4px 0 24px rgba(0,0,0,0.4)' }}>
+        <div className="absolute bottom-0 right-0 top-0 z-20 flex w-full flex-col border-l-[3px] border-[var(--gg-edge)] sm:w-80">
           <ChatPanel
             messages={chat.filter((m) => !localMutes.has(m.username))}
             onSend={sendChat}
@@ -2886,33 +2937,22 @@ export default function VersusPage() {
       {/* BOTTOM CENTER: Hint + Leave */}
       <div className="absolute bottom-4 left-4 z-10 flex flex-col items-start gap-2">
         {hasGuessed ? (
-          <div
-            className="flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold"
-            style={{ background: 'rgba(16,185,129,0.2)', border: '1px solid rgba(16,185,129,0.4)', color: '#34d399', backdropFilter: 'blur(8px)' }}
-          >
-            <Check className="h-3.5 w-3.5" />
+          <span className={`${TAPE} -rotate-1 bg-[var(--gg-lime)] text-[#141118]`}>
             Zgadnięto! Czekam na {allPlayersInGame.length > 2 ? 'innych' : 'przeciwnika'}…
-          </div>
+          </span>
         ) : !hasOpenedMap ? (
-          <div
-            className="px-3 py-2 rounded-full text-xs text-slate-300"
-            style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.08)', backdropFilter: 'blur(8px)' }}
-          >
-            <span className="hidden sm:inline">Przeciągnij panoramę · Otwórz mapę aby wskazać</span>
-            <span className="sm:hidden">Otwórz mapę aby wskazać</span>
-          </div>
+          <span className={`${TAPE} rotate-1 bg-[var(--gg-yellow)] text-[#141118]`}>
+            <span className="hidden sm:inline">Przeciągnij panoramę · otwórz mapę, aby wskazać</span>
+            <span className="sm:hidden">Otwórz mapę, aby wskazać</span>
+          </span>
         ) : null}
         <button
           onClick={() => setShowLeaveConfirm(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-rose-400/70 hover:text-rose-300 transition-colors"
-          style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(8px)' }}
+          className="cursor-pointer border-0 border-b-[3px] border-dashed border-[#9587AE] bg-transparent px-1 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#C2B2D8] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
         >
-          <LogOut className="h-3.5 w-3.5" />
           Opuść
         </button>
       </div>
-
-      <style>{`@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }`}</style>
     </div>
   )
 }

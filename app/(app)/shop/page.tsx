@@ -6,14 +6,16 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import Image from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
-import {
-  ShoppingBag, Loader2, ShoppingCart, Star, X, Clock, Gift, Lock, Zap, Search,
-  SlidersHorizontal, ChevronDown, Timer, CheckCircle, XCircle,
-} from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { ThemePreviewMini, ThemePreviewFull } from '@/components/ThemePreviewCard'
 import { getFontFamily } from '@/lib/shopFonts'
 import TitleBadge from '@/components/TitleBadge'
 import { UserAvatar } from '@/components/UserAvatar'
+import {
+  GGButton, GGChip, GGCornerFlag, GGCurrencyIcon, GGEmptyState, GGGrain, GGHeading,
+  GGIcon, GGMeta, GGNum, GGRarityTape, GGSurface, GG_RARITY, ggTabClass, type GGRarity,
+} from '@/components/gg'
+import { ggArt } from '@/lib/ggAssets'
 
 interface ShopItem {
   id: number
@@ -55,13 +57,11 @@ interface ShopItem {
   dailyFreeClaimed: boolean
 }
 
-const RARITY_CONFIG: Record<string, { label: string; color: string }> = {
-  common:    { label: 'Zwykły',          color: 'text-slate-400 bg-slate-800' },
-  uncommon:  { label: 'Niezwykły',       color: 'text-emerald-400 bg-emerald-900/40' },
-  rare:      { label: 'Rzadki',          color: 'text-blue-400 bg-blue-900/40' },
-  epic:      { label: 'Epicki',          color: 'text-violet-400 bg-violet-900/40' },
-  legendary: { label: 'Legendarny',      color: 'text-amber-400 bg-amber-900/40' },
-  limited:   { label: 'Limited Edition', color: 'text-rose-400 bg-rose-900/40' },
+/** The repo's rarity keys map 1:1 onto the design system's rarity tape. */
+const RARITY_KEYS = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'limited'] as const
+
+function rarityKey(rarity: string): GGRarity {
+  return (rarity in GG_RARITY ? rarity : 'common') as GGRarity
 }
 
 interface UserStats { level: number; gamesPlayed: number; totalScore: number; dailyStreak: number; accountAgeDays: number }
@@ -124,23 +124,14 @@ function useCountdown(targetIso: string) {
 function CountdownBadge({ until }: { until: string }) {
   const t = useCountdown(until)
   return (
-    <div className="flex items-center justify-center gap-1 bg-amber-950/80 text-amber-300 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md">
-      <Timer className="h-2.5 w-2.5 shrink-0" /> {t}
-    </div>
+    <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-0.5 font-mono text-[10px] font-bold tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+      <GGIcon group="fun" name="hourglass" size={12} /> {t}
+    </span>
   )
 }
 
 function CurrencyIcon({ currency, size = 14 }: { currency: string; size?: number }) {
-  return (
-    <Image
-      src={currency === 'coins' ? '/icons/Coins_money.png' : '/icons/Diamond_Gems.png'}
-      alt={currency}
-      width={size}
-      height={size}
-      className="object-contain"
-      style={{ width: size, height: size }}
-    />
-  )
+  return <GGCurrencyIcon kind={currency === 'coins' ? 'coins' : 'gems'} size={size} />
 }
 
 function FilterSection({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
@@ -148,10 +139,11 @@ function FilterSection({ title, open, onToggle, children }: { title: string; ope
     <div>
       <button
         onClick={onToggle}
-        className="w-full flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider py-1 mb-2 hover:text-slate-300 transition-colors"
+        aria-expanded={open}
+        className="mb-2 flex w-full cursor-pointer items-center justify-between py-1 font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)] transition-colors hover:text-[var(--gg-pink)]"
       >
         {title}
-        <ChevronDown className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <span aria-hidden className="font-mono text-[11px] leading-none">{open ? '−' : '+'}</span>
       </button>
       {open && children}
     </div>
@@ -193,6 +185,11 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
   const unavailable = !item.inRotation
   const locked = item.isLocked && !item.owned
   const balanceAfter = (item.currency === 'coins' ? balance.coins : balance.gems) - price
+  // Cosmetics that render their own live preview fill the well themselves —
+  // no graph paper and no spray splotch underneath them.
+  const livePreview =
+    (item.category === 'profile_theme' || item.category === 'font' ||
+     item.category === 'title' || item.category === 'avatar_frame') && !item.imageUrl
 
   const requirements = [
     item.requiredLevel > 0 && { label: `Poziom ${item.requiredLevel}`, met: (userStats?.level ?? 0) >= item.requiredLevel, current: `Twój: ${userStats?.level ?? '?'}` },
@@ -207,7 +204,7 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgb(11_7_19_/_0.78)]"
       onClick={onClose}
     >
       <motion.div
@@ -215,50 +212,68 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.92, opacity: 0, y: 20 }}
         transition={{ type: 'spring', duration: 0.4 }}
-        className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl"
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto -rotate-[0.5deg] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_rgb(0_0_0_/_0.55)]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Image / icon area */}
-        <div className={`relative overflow-hidden ${(item.category === 'profile_theme' || item.category === 'font' || item.category === 'title' || item.category === 'avatar_frame') && !item.imageUrl ? '' : 'bg-gradient-to-br from-slate-800 to-slate-900 p-8 flex items-center justify-center min-h-[200px]'}`}>
-          <button onClick={onClose} className="absolute top-3 right-3 z-10 p-2 rounded-full text-slate-400 hover:text-white hover:bg-slate-700/80 transition-colors">
-            <X className="h-4 w-4" />
+        {/* Title bar */}
+        <div className="gg-panel-head sticky top-0 z-20">
+          <h2 className="font-display text-lg uppercase tracking-[1px] text-white" style={{ textShadow: '2px 2px 0 var(--gg-pink)' }}>
+            {item.name}
+          </h2>
+          <button
+            onClick={onClose}
+            aria-label="Zamknij"
+            className="cursor-pointer border-0 bg-transparent font-mono text-lg font-bold text-white transition-colors hover:text-[var(--gg-pink)]"
+          >
+            ×
           </button>
+        </div>
+
+        {/* Art well */}
+        <div className={`relative overflow-hidden border-b-[3px] border-[var(--gg-edge)] ${livePreview ? '' : 'gg-graph p-8 flex items-center justify-center min-h-[200px]'}`}>
+          {!livePreview && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={ggArt('splotchGold')} alt="" aria-hidden draggable={false} className="pointer-events-none absolute -inset-x-[20%] -inset-y-[30%] w-[140%] select-none opacity-40" />
+          )}
+          <span className="absolute left-3 top-3 z-10">
+            <GGRarityTape rarity={rarityKey(item.rarity)} />
+          </span>
           {unavailable && (
-            <div className="absolute top-3 left-3 z-10 bg-slate-700 text-slate-300 text-xs font-bold px-2 py-1 rounded-lg">
+            <span className="absolute right-3 top-3 z-10 gg-tape bg-[var(--gg-track)] text-[var(--gg-ink)]">
               Niedostępne
-            </div>
+            </span>
           )}
           {!unavailable && item.onSale && item.salePercent > 0 && (
-            <div className="absolute top-3 left-3 z-10 bg-rose-600 text-white text-xs font-bold px-2 py-1 rounded-lg">
-              -{item.salePercent}% WYPRZEDAŻ
-            </div>
+            <span className="absolute right-3 top-3 z-10 gg-tape bg-[var(--gg-pink)] text-white">
+              -{item.salePercent}% Wyprzedaż
+            </span>
           )}
-          {item.isLimitedEdition && !unavailable && (
-            <div className="absolute top-3 left-3 z-10 bg-amber-600 text-white text-xs font-bold px-2 py-1 rounded-lg flex items-center gap-1">
-              <Timer className="h-3 w-3" /> Limitowane
-            </div>
+          {item.isLimitedEdition && !unavailable && !item.onSale && (
+            <span className="absolute right-3 top-3 z-10 gg-tape bg-[var(--gg-deep)] text-white">
+              Limitowane
+            </span>
           )}
           {item.category === 'avatar_frame' && !item.imageUrl ? (
-            <div className="w-full min-h-[200px] flex flex-col items-center justify-center gap-4 bg-gradient-to-b from-slate-900 to-slate-800">
+            <div className="gg-graph relative w-full min-h-[200px] flex flex-col items-center justify-center gap-4">
               <UserAvatar username="A" size={80} frameEffect={item.frameEffect} />
-              <span className="text-slate-500 text-xs tracking-wide">Wygląd po założeniu</span>
+              <GGMeta>Wygląd po założeniu</GGMeta>
             </div>
           ) : item.category === 'title' ? (
-            <div className="w-full min-h-[200px] flex flex-col items-center justify-center gap-4 bg-gradient-to-b from-slate-900 to-slate-800">
+            <div className="gg-graph relative w-full min-h-[200px] flex flex-col items-center justify-center gap-4">
               <TitleBadge name={item.name} icon={item.icon} effect={item.titleEffect} size="md" />
-              <span className="text-slate-500 text-xs tracking-wide">Wygląd po założeniu</span>
+              <GGMeta>Wygląd po założeniu</GGMeta>
             </div>
           ) : item.category === 'font' && !item.imageUrl ? (
-            <div className="w-full min-h-[200px] flex flex-col items-center justify-center gap-3 bg-slate-900">
-              <span style={{ fontFamily: getFontFamily(item.name), fontSize: 72, lineHeight: 1, color: '#e2e8f0' }}>Aa</span>
-              <span style={{ fontFamily: getFontFamily(item.name), fontSize: 18, color: '#94a3b8' }}>Gorka Guesser</span>
+            <div className="gg-graph relative w-full min-h-[200px] flex flex-col items-center justify-center gap-3">
+              <span style={{ fontFamily: getFontFamily(item.name), fontSize: 72, lineHeight: 1, color: 'var(--gg-ink)' }}>Aa</span>
+              <span style={{ fontFamily: getFontFamily(item.name), fontSize: 18, color: 'var(--gg-muted)' }}>Gorka Guesser</span>
             </div>
           ) : item.category === 'profile_theme' && !item.imageUrl ? (
             <ThemePreviewFull name={item.name} />
           ) : item.imageUrl ? (
-            <Image src={item.imageUrl} alt={item.name} width={160} height={160} className="object-contain max-h-40" unoptimized />
+            <Image src={item.imageUrl} alt={item.name} width={160} height={160} className="relative object-contain max-h-40 drop-shadow-[4px_5px_0_var(--gg-shadow)]" unoptimized />
           ) : (
-            <span className="text-7xl">{item.icon}</span>
+            <span className="relative text-7xl">{item.icon}</span>
           )}
         </div>
 
@@ -268,69 +283,70 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
             <motion.div key="info" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.15 }} className="p-6 space-y-4">
               {/* Header */}
               <div>
-                <div className="flex items-center gap-2 mb-1 flex-wrap">
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{CATEGORY_LABELS[item.category] ?? item.category}</span>
-                  {item.rarity !== 'common' && (
-                    <span className={`text-xs font-bold px-1.5 py-0.5 rounded-md ${RARITY_CONFIG[item.rarity]?.color ?? ''}`}>{RARITY_CONFIG[item.rarity]?.label ?? item.rarity}</span>
+                <div className="flex items-center gap-2 mb-2 flex-wrap">
+                  <GGMeta className="inline">{CATEGORY_LABELS[item.category] ?? item.category}</GGMeta>
+                  {item.isDailyFree && (
+                    <GGChip tone="lime" tilt><GGIcon group="fun" name="gift" size={12} /> Darmowy dziś</GGChip>
                   )}
-                  {item.isDailyFree && <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-md flex items-center gap-1"><Gift className="h-3 w-3" /> Darmowy dziś</span>}
-                  {isConsumable(item) && item.owned && <span className="text-xs font-bold text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded-md flex items-center gap-1"><Zap className="h-3 w-3" /> x{item.quantity}</span>}
+                  {isConsumable(item) && item.owned && (
+                    <GGChip tone="purple"><GGIcon group="ui" name="lightning-bolt" size={12} /> x{item.quantity}</GGChip>
+                  )}
                 </div>
-                <h2 className="font-display text-xl uppercase tracking-[1px] text-white">{item.name}</h2>
-                <p className="text-slate-400 text-sm mt-2 leading-relaxed">{item.description}</p>
+                <p className="font-ui text-sm leading-relaxed text-[var(--gg-muted)]">{item.description}</p>
                 {item.isLimitedEdition && item.limitedUntil && !unavailable && (
-                  <div className="mt-2 flex items-center gap-2 bg-amber-950/40 border border-amber-500/20 rounded-lg px-3 py-2">
-                    <Timer className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                    <span className="text-xs text-amber-300">Oferta wygasa za: <CountdownBadge until={item.limitedUntil} /></span>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <GGMeta className="inline">Oferta wygasa za</GGMeta>
+                    <CountdownBadge until={item.limitedUntil} />
                   </div>
                 )}
               </div>
 
               {/* Alerts */}
               {dependencyMissing && (
-                <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2.5 text-amber-400 text-sm">
-                  <Lock className="h-4 w-4 shrink-0" /><span>Wymaga wcześniejszego zakupu zależnego przedmiotu</span>
+                <div className="flex items-center gap-2 border-2 border-dashed border-[var(--gg-pink)] px-3 py-2.5 font-ui text-sm text-[var(--gg-pink)]">
+                  <GGIcon group="object" name="lock" size={16} /><span>Wymaga wcześniejszego zakupu zależnego przedmiotu</span>
                 </div>
               )}
               {unavailable && (
-                <div className="flex items-center gap-2 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl px-3 py-2.5 text-slate-400 text-sm">
-                  <Clock className="h-4 w-4 shrink-0" /><span>Niedostępne — wróci w przyszłej rotacji</span>
+                <div className="flex items-center gap-2 border-2 border-dashed border-[var(--gg-sketch)] px-3 py-2.5 font-ui text-sm text-[var(--gg-muted)]">
+                  <GGIcon group="fun" name="hourglass" size={16} /><span>Niedostępne — wróci w przyszłej rotacji</span>
                 </div>
               )}
 
               {/* Requirements */}
               {requirements.length > 0 && (
-                <div className="bg-slate-800/60 border-2 border-[var(--gg-edge)] rounded-xl p-3 space-y-2">
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Wymagania</p>
+                <div className="space-y-2 border-2 border-dashed border-[var(--gg-sketch)] p-3">
+                  <GGMeta>Wymagania</GGMeta>
                   {requirements.map((req) => (
                     <div key={req.label} className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        {req.met
-                          ? <CheckCircle className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                          : <XCircle className="h-3.5 w-3.5 text-red-400 shrink-0" />}
-                        <span className={`text-sm ${req.met ? 'text-slate-200' : 'text-slate-400'}`}>{req.label}</span>
+                        <GGIcon group="fun" name={req.met ? 'checkmark' : 'cross'} size={16} />
+                        <span className={`font-ui text-sm ${req.met ? 'text-[var(--gg-ink)]' : 'text-[var(--gg-meta)]'}`}>{req.label}</span>
                       </div>
-                      <span className="text-xs text-slate-500 shrink-0">{req.current}</span>
+                      <GGMeta className="inline shrink-0">{req.current}</GGMeta>
                     </div>
                   ))}
                 </div>
               )}
 
               {/* Last seen */}
-              <div className="flex items-center gap-1.5 text-xs text-slate-600">
-                <Clock className="h-3 w-3 shrink-0" />
-                <span>{item.lastRotatedAt ? `W rotacji: ${relativeTime(item.lastRotatedAt)}` : 'Jeszcze nie było w sklepie'}</span>
-                {item.lastSaleAt && <><span className="text-slate-800">·</span><span>Wyprzedaż: {relativeTime(item.lastSaleAt)}</span></>}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <GGMeta className="inline">{item.lastRotatedAt ? `W rotacji: ${relativeTime(item.lastRotatedAt)}` : 'Jeszcze nie było w sklepie'}</GGMeta>
+                {item.lastSaleAt && <><span className="text-[var(--gg-rule)]">·</span><GGMeta className="inline">Wyprzedaż: {relativeTime(item.lastSaleAt)}</GGMeta></>}
               </div>
 
               {/* Price */}
               {!item.isDailyFree && !unavailable && !locked && (
-                <div className="flex items-center gap-3">
-                  {item.onSale && item.originalPrice && (
-                    <div className="flex items-center gap-1 text-slate-500 text-sm line-through"><span>{item.originalPrice}</span><CurrencyIcon currency={item.currency} size={13} /></div>
-                  )}
-                  <div className={`flex items-center gap-1.5 font-bold text-xl ${item.currency === 'coins' ? 'text-amber-400' : 'text-cyan-400'}`}>
-                    <span>{price}</span><CurrencyIcon currency={item.currency} size={18} />
+                <div className="flex items-center justify-between gap-3 border-t-2 border-dashed border-[var(--gg-rule)] pt-3">
+                  <GGMeta className="inline">Cena</GGMeta>
+                  <div className="flex items-baseline gap-3">
+                    {item.onSale && item.originalPrice && (
+                      <span className="font-mono text-sm font-bold text-[var(--gg-meta)] line-through">{item.originalPrice}</span>
+                    )}
+                    <span className="flex items-center gap-1.5">
+                      <CurrencyIcon currency={item.currency} size={20} />
+                      <GGNum className={`text-2xl ${item.currency === 'coins' ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`}>{price}</GGNum>
+                    </span>
                   </div>
                 </div>
               )}
@@ -338,62 +354,66 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
               {/* Action button */}
               <div className="pt-1">
                 {unavailable ? (
-                  <button disabled className="w-full flex items-center justify-center gap-2 bg-slate-800 text-slate-500 cursor-not-allowed font-semibold py-3 rounded-xl">Niedostępne</button>
+                  <button disabled className="w-full cursor-not-allowed border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-track)] py-3 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">Niedostępne</button>
                 ) : locked ? (
-                  <button disabled className="w-full flex items-center justify-center gap-2 bg-slate-800 text-slate-500 cursor-not-allowed font-semibold py-3 rounded-xl">
-                    <Lock className="h-4 w-4" /> Zablokowane
+                  <button disabled className="flex w-full cursor-not-allowed items-center justify-center gap-2 border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-track)] py-3 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
+                    <GGIcon group="object" name="lock" size={15} /> Zablokowane
                   </button>
                 ) : item.isDailyFree ? (
-                  <button disabled={item.dailyFreeClaimed || buying === item.id} onClick={() => onClaim(item)} className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-all">
-                    {buying === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
+                  <GGButton disabled={item.dailyFreeClaimed || buying === item.id} onClick={() => onClaim(item)} size="sm" className="w-full rotate-0 bg-[var(--gg-lime)] text-[#141118]" style={{ textShadow: 'none' }}>
+                    {buying === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <GGIcon group="fun" name="gift" size={17} />}
                     {item.dailyFreeClaimed ? 'Już odebrano dziś' : 'Odbierz za darmo'}
-                  </button>
+                  </GGButton>
                 ) : item.owned && !isConsumable(item) ? (
-                  <button disabled={item.isEquipped || !['avatar_frame', 'profile_theme', 'title', 'font'].includes(item.category)} onClick={() => onEquip(item)} className="w-full flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-all">
+                  <GGButton disabled={item.isEquipped || !['avatar_frame', 'profile_theme', 'title', 'font'].includes(item.category)} onClick={() => onEquip(item)} size="sm" className="w-full rotate-0 bg-[var(--gg-lime)] text-[#141118]" style={{ textShadow: 'none' }}>
                     {item.isEquipped ? '✓ Założone' : 'Załóż'}
-                  </button>
+                  </GGButton>
                 ) : (
-                  <button disabled={buying === item.id || !canAfford || dependencyMissing} onClick={() => setConfirming(true)} className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl transition-all">
-                    <ShoppingCart className="h-4 w-4" />
+                  <GGButton disabled={buying === item.id || !canAfford || dependencyMissing} onClick={() => setConfirming(true)} size="sm" className="w-full rotate-0">
+                    <GGIcon group="object" name="shopping-cart" size={17} />
                     {!canAfford ? 'Za mało środków' : isConsumable(item) && item.owned ? `Kup jeszcze (x${item.quantity})` : 'Kup teraz'}
-                  </button>
+                  </GGButton>
                 )}
               </div>
             </motion.div>
           ) : (
             <motion.div key="confirm" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.15 }} className="p-6 space-y-5">
-              <div className="text-center space-y-0.5">
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Potwierdź zakup</p>
-                <h2 className="text-lg font-bold text-white">{item.name}</h2>
+              <div className="text-center space-y-1">
+                <GGMeta>Potwierdź zakup</GGMeta>
+                <p className="font-display text-lg uppercase tracking-[1px] text-[var(--gg-ink)]">{item.name}</p>
               </div>
 
-              <div className="bg-slate-800/60 border-2 border-[var(--gg-edge)] rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-slate-400">Cena</span>
-                  <div className={`flex items-center gap-1.5 font-bold text-lg ${item.currency === 'coins' ? 'text-amber-400' : 'text-cyan-400'}`}>
-                    {item.onSale && item.originalPrice && <span className="text-slate-500 text-sm line-through font-normal mr-1">{item.originalPrice}</span>}
-                    <span>{price}</span><CurrencyIcon currency={item.currency} size={16} />
+              <div className="space-y-3 border-2 border-dashed border-[var(--gg-sketch)] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <GGMeta className="inline">Cena</GGMeta>
+                  <div className="flex items-baseline gap-2">
+                    {item.onSale && item.originalPrice && <span className="font-mono text-sm font-bold text-[var(--gg-meta)] line-through">{item.originalPrice}</span>}
+                    <span className="flex items-center gap-1.5">
+                      <CurrencyIcon currency={item.currency} size={16} />
+                      <GGNum className={`text-xl ${item.currency === 'coins' ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`}>{price}</GGNum>
+                    </span>
                   </div>
                 </div>
                 {canAfford && (
-                  <div className="flex items-center justify-between border-t border-slate-700/40 pt-3">
-                    <span className="text-sm text-slate-400">Saldo po zakupie</span>
-                    <div className={`flex items-center gap-1.5 font-semibold ${item.currency === 'coins' ? 'text-amber-400' : 'text-cyan-400'}`}>
-                      <span>{Math.max(0, balanceAfter).toLocaleString()}</span><CurrencyIcon currency={item.currency} size={14} />
-                    </div>
+                  <div className="flex items-center justify-between gap-2 border-t-2 border-dashed border-[var(--gg-rule)] pt-3">
+                    <GGMeta className="inline">Saldo po zakupie</GGMeta>
+                    <span className="flex items-center gap-1.5">
+                      <CurrencyIcon currency={item.currency} size={14} />
+                      <GGNum className="text-base text-[var(--gg-ink)]">{Math.max(0, balanceAfter).toLocaleString()}</GGNum>
+                    </span>
                   </div>
                 )}
-                {!canAfford && <p className="text-xs text-red-400 text-center">Za mało {item.currency === 'coins' ? 'monet' : 'gemów'}</p>}
+                {!canAfford && <p className="text-center font-ui text-xs font-bold text-[var(--gg-pink)]">Za mało {item.currency === 'coins' ? 'monet' : 'gemów'}</p>}
               </div>
 
-              <div className="flex gap-3">
-                <button onClick={() => setConfirming(false)} className="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition-all text-sm">
+              <div className="flex items-center justify-end gap-3">
+                <GGButton variant="ghost" size="sm" onClick={() => setConfirming(false)}>
                   Anuluj
-                </button>
-                <button disabled={buying === item.id || !canAfford} onClick={() => onBuy(item)} className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold transition-all text-sm">
+                </GGButton>
+                <GGButton disabled={buying === item.id || !canAfford} onClick={() => onBuy(item)} size="sm">
                   {buying === item.id && <Loader2 className="h-4 w-4 animate-spin" />}
                   Tak, kup
-                </button>
+                </GGButton>
               </div>
             </motion.div>
           )}
@@ -621,42 +641,62 @@ export default function ShopPage() {
 
   const SidebarFilters = (
     <div className="space-y-4">
-      <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Filtry</p>
-
-      {/* Rarity */}
+      {/* Rarity — hard checkbox squares in the rarity colour */}
       <FilterSection title="Rzadkość" open={openRarity} onToggle={() => setOpenRarity((v) => !v)}>
-        <div className="space-y-1">
-          {[{ key: 'all', label: 'Wszystkie' }, ...Object.entries(RARITY_CONFIG).map(([k, v]) => ({ key: k, label: v.label }))].map(({ key, label }) => (
-            <button
-              key={key}
-              onClick={() => setFilterRarity(key)}
-              className={`w-full text-left px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-2 ${filterRarity === key ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'}`}
-            >
-              {key !== 'all' && <span className={`w-2 h-2 rounded-full shrink-0 ${RARITY_CONFIG[key]?.color.split(' ')[0].replace('text-', 'bg-')}`} />}
-              {label}
-            </button>
-          ))}
+        <div className="flex flex-col gap-[7px]">
+          {[{ key: 'all', label: 'Wszystkie', colour: 'var(--gg-ink)' },
+            ...RARITY_KEYS.map((k) => ({ key: k as string, label: GG_RARITY[k].label, colour: GG_RARITY[k].bg }))
+          ].map(({ key, label, colour }) => {
+            const on = filterRarity === key
+            return (
+              <button
+                key={key}
+                onClick={() => setFilterRarity(key)}
+                aria-pressed={on}
+                className="flex cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left"
+              >
+                <span
+                  aria-hidden
+                  className="h-[15px] w-[15px] flex-none border-[3px] border-[var(--gg-edge)] shadow-[2px_2px_0_var(--gg-shadow)]"
+                  style={{ background: on ? colour : 'transparent' }}
+                />
+                <span
+                  className="font-ui text-[13px] font-bold"
+                  style={{ color: on ? colour : 'var(--gg-meta)' }}
+                >
+                  {label}
+                </span>
+              </button>
+            )
+          })}
         </div>
       </FilterSection>
 
       {/* Currency */}
       <FilterSection title="Waluta" open={openWaluta} onToggle={() => setOpenWaluta((v) => !v)}>
-        <div className="flex gap-1.5">
-          {[
-            { key: 'all', label: 'Obie', img: null },
-            { key: 'coins', label: 'Monety', img: '/icons/Coins_money.png' },
-            { key: 'gems', label: 'Gemy', img: '/icons/Diamond_Gems.png' },
-          ].map(({ key, label, img }) => (
-            <button
-              key={key}
-              onClick={() => setFilterCurrency(key)}
-              className={`flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all ${filterCurrency === key ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}
-            >
-              {img && <Image src={img} alt={label} width={13} height={13} className="object-contain shrink-0" />}
-              <span className="truncate">{key === 'all' ? 'Obie' : img ? '' : label}</span>
-              {img && <span className="sr-only">{label}</span>}
-            </button>
-          ))}
+        <div className="flex flex-wrap gap-2">
+          {([
+            { key: 'all', label: 'Obie', kind: null },
+            { key: 'coins', label: 'Monety', kind: 'coins' as const },
+            { key: 'gems', label: 'Gemy', kind: 'gems' as const },
+          ]).map(({ key, label, kind }) => {
+            const on = filterCurrency === key
+            return (
+              <button
+                key={key}
+                onClick={() => setFilterCurrency(key)}
+                aria-pressed={on}
+                className={`inline-flex cursor-pointer items-center gap-1.5 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] transition-all ${
+                  on
+                    ? 'border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]'
+                    : 'border-2 border-dashed border-[var(--gg-sketch)] text-[var(--gg-muted)] hover:text-[var(--gg-pink)]'
+                }`}
+              >
+                {kind && <GGCurrencyIcon kind={kind} size={13} />}
+                {label}
+              </button>
+            )
+          })}
         </div>
       </FilterSection>
 
@@ -666,40 +706,55 @@ export default function ShopPage() {
           <input
             type="number"
             min={0}
-            placeholder="Min"
+            placeholder="0"
+            aria-label="Cena od"
             value={filterMinPrice}
             onChange={(e) => setFilterMinPrice(e.target.value)}
-            className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+            className="w-full border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-2 py-1.5 text-center font-mono text-[11px] font-bold text-[var(--gg-ink)] outline-none transition-colors placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]"
           />
-          <span className="text-slate-600 text-xs shrink-0">—</span>
+          <span className="shrink-0 font-mono text-[11px] text-[var(--gg-meta)]">—</span>
           <input
             type="number"
             min={0}
-            placeholder="Max"
+            placeholder="5000"
+            aria-label="Cena do"
             value={filterMaxPrice}
             onChange={(e) => setFilterMaxPrice(e.target.value)}
-            className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+            className="w-full border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-2 py-1.5 text-center font-mono text-[11px] font-bold text-[var(--gg-ink)] outline-none transition-colors placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]"
           />
         </div>
       </FilterSection>
 
-      {/* Additional */}
+      {/* Additional — the design's dotted toggle buttons */}
       <FilterSection title="Dodatkowe" open={openDodatkowe} onToggle={() => setOpenDodatkowe((v) => !v)}>
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           {[
             { label: 'Tylko przecenione', state: filterDiscount, set: setFilterDiscount },
             { label: 'Tylko limitowane', state: filterLimited, set: setFilterLimited },
             { label: 'Pokaż niedostępne', state: showUnavailable, set: setShowUnavailable },
           ].map(({ label, state, set }) => (
-            <label key={label} className="flex items-center gap-2 cursor-pointer group">
-              <input
-                type="checkbox"
-                checked={state}
-                onChange={(e) => set(e.target.checked)}
-                className="accent-indigo-500 w-3.5 h-3.5"
+            <button
+              key={label}
+              type="button"
+              role="switch"
+              aria-checked={state}
+              onClick={() => set(!state)}
+              className={`inline-flex cursor-pointer items-center gap-2 px-2.5 py-[7px] text-left font-mono text-[9px] font-bold uppercase tracking-[1px] transition-all ${
+                state
+                  ? '-rotate-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]'
+                  : 'border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] text-[var(--gg-muted)]'
+              }`}
+            >
+              <span
+                aria-hidden
+                className="h-2.5 w-2.5 flex-none border-2"
+                style={{
+                  borderColor: state ? '#141118' : 'var(--gg-sketch)',
+                  background: state ? '#141118' : 'transparent',
+                }}
               />
-              <span className="text-xs text-slate-400 group-hover:text-slate-200 transition-colors">{label}</span>
-            </label>
+              {label}
+            </button>
           ))}
         </div>
       </FilterSection>
@@ -707,7 +762,7 @@ export default function ShopPage() {
       {filtersActive && (
         <button
           onClick={clearFilters}
-          className="w-full text-xs text-rose-400 hover:text-rose-300 py-1.5 border border-rose-500/30 rounded-lg transition-colors"
+          className="w-full cursor-pointer border-2 border-dashed border-[var(--gg-pink)] py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)] transition-colors hover:bg-[var(--gg-pink)] hover:text-white"
         >
           Wyczyść filtry ✕
         </button>
@@ -716,112 +771,154 @@ export default function ShopPage() {
   )
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 space-y-6">
+    <div className="mx-auto max-w-[1240px] px-4 py-9 space-y-6">
 
       {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center">
-            <ShoppingBag className="h-5 w-5 text-indigo-400" />
-          </div>
-          <h1 className="font-display text-2xl uppercase tracking-[1px]">Sklep</h1>
+      <div className="flex flex-wrap items-end gap-4">
+        <div>
+          <GGHeading level={1} className="text-[clamp(2.125rem,4.6vw,3.25rem)]" style={{ textShadow: '3px 3px 0 var(--gg-pink)' }}>
+            Sklep
+          </GGHeading>
+          <p className="mt-1.5 font-ui text-sm text-[var(--gg-muted)]">Codzienna rotacja · kosmetyki, ramki, motywy i tytuły</p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 bg-slate-800 rounded-xl px-3 py-2">
-            <Image src="/icons/Coins_money.png" alt="coins" width={18} height={18} className="w-4 h-4 object-contain" />
-            <span className="font-bold text-amber-400 tabular-nums">{balance.coins.toLocaleString()}</span>
-          </div>
-          <div className="flex items-center gap-1.5 bg-slate-800 rounded-xl px-3 py-2">
-            <Image src="/icons/Diamond_Gems.png" alt="gems" width={18} height={18} className="w-4 h-4 object-contain" />
-            <span className="font-bold text-cyan-400 tabular-nums">{balance.gems}</span>
-          </div>
-        </div>
+        <span className="flex-1" />
+        {!loading && (
+          <span
+            className="inline-flex items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-3.5 py-1.5 font-mono text-xs font-bold uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)]"
+            style={{ animation: 'ggtick 1.4s ease-in-out infinite' }}
+            title="Nowe przedmioty pojawiają się codziennie o północy"
+          >
+            <GGIcon group="fun" name="hourglass" size={17} /> Rotacja za {countdown}
+          </span>
+        )}
+        <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-1.5 shadow-[2px_2px_0_var(--gg-shadow)]">
+          <GGCurrencyIcon kind="coins" size={17} />
+          <GGNum className="text-base text-[var(--gg-yellow)]">{balance.coins.toLocaleString()}</GGNum>
+        </span>
+        <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-1.5 shadow-[2px_2px_0_var(--gg-shadow)]">
+          <GGCurrencyIcon kind="gems" size={15} />
+          <GGNum className="text-base text-[var(--gg-cyan)]">{balance.gems}</GGNum>
+        </span>
       </div>
-
-      {/* Timer bar */}
-      {!loading && (
-        <div className="flex items-center gap-3 bg-slate-900 border-2 border-[var(--gg-edge)] rounded-xl px-4 py-3">
-          <Clock className="h-4 w-4 text-indigo-400 shrink-0" />
-          <span className="text-sm text-slate-400">Sklep resetuje się za</span>
-          <span className="text-sm font-mono font-bold text-indigo-300">{countdown}</span>
-          <span className="text-slate-600 text-xs ml-auto hidden sm:block">Nowe przedmioty pojawiają się codziennie o północy</span>
-        </div>
-      )}
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
+          <Loader2 className="h-8 w-8 animate-spin text-[var(--gg-pink)]" />
         </div>
       ) : (
         <>
-          {/* Featured item */}
+          {/* Featured item — grain wall, floating art, die-cut discount splotch */}
           {featured && (
             <div
-              className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-indigo-900/80 to-violet-900/80 border border-indigo-500/20 p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 cursor-pointer hover:border-indigo-500/40 transition-all"
+              className="relative -rotate-[0.3deg] cursor-pointer overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[#0d060f] shadow-[0_0_0_3px_var(--gg-halo),8px_9px_0_var(--gg-shadow)]"
               onClick={() => setPreviewItem(featured)}
             >
-              <div className="absolute inset-0 bg-gradient-to-br from-indigo-600/5 to-violet-600/5" />
-              {featured.onSale && (
-                <div className="absolute top-0 right-0 bg-rose-600 text-white text-xs font-bold px-3 py-1.5 rounded-bl-xl">
-                  -{featured.salePercent}% PROMOCJA
-                </div>
-              )}
-              {featured.isLimitedEdition && (
-                <div className="absolute top-0 left-0 bg-amber-600 text-white text-xs font-bold px-3 py-1.5 rounded-br-xl flex items-center gap-1">
-                  <Timer className="h-3 w-3" /> Limitowane
-                </div>
-              )}
-              {featured.imageUrl ? (
-                <Image src={featured.imageUrl} alt={featured.name} width={72} height={72} className="relative z-10 object-contain shrink-0" unoptimized />
-              ) : (
-                <span className="relative z-10 text-6xl shrink-0">{featured.icon}</span>
-              )}
-              <div className="relative z-10 flex-1 min-w-0">
-                <p className="text-xs font-semibold text-indigo-300 uppercase tracking-wider mb-1">
-                  {featured.isLimitedEdition ? 'Oferta limitowana' : featured.onSale ? 'Polecany — w promocji' : 'Polecany'}
-                </p>
-                <h2 className="font-display text-xl uppercase tracking-[1px] text-white truncate">{featured.name}</h2>
-                <p className="text-slate-300 text-sm mb-3 line-clamp-1">{featured.description}</p>
-                <div className="flex items-center gap-3 flex-wrap">
-                  <div>
-                    {featured.onSale && featured.originalPrice && (
-                      <div className="flex items-center gap-1 text-slate-500 text-xs line-through">
-                        <span>{featured.originalPrice}</span>
-                        <CurrencyIcon currency={featured.currency} size={11} />
-                      </div>
-                    )}
-                    <div className="flex items-center gap-1.5 font-bold text-lg text-white">
-                      <span>{effectivePrice(featured)}</span>
-                      <CurrencyIcon currency={featured.currency} size={18} />
-                    </div>
-                  </div>
-                  <button
-                    disabled={featured.owned || buying === featured.id}
-                    onClick={(e) => { e.stopPropagation(); openModal(featured, !featured.owned) }}
-                    className="flex items-center justify-center gap-2 bg-white text-slate-900 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm w-full sm:w-auto"
-                  >
-                    {buying === featured.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShoppingCart className="h-4 w-4" />}
-                    {featured.owned ? 'Posiadasz' : 'Kup teraz'}
-                  </button>
-                  {featured.isLimitedEdition && featured.limitedUntil && (
-                    <CountdownBadge until={featured.limitedUntil} />
+              <GGGrain colors={['#FF5B24', '#FFC303', '#E91E63']} back="#0d060f" softness={0.8} intensity={0.6} grain={0.55} className="absolute inset-0" />
+              <span aria-hidden className="gg-dots pointer-events-none absolute inset-0 mix-blend-overlay opacity-45" />
+
+              <div className="relative flex flex-col items-start gap-6 p-6 sm:flex-row sm:items-center sm:gap-7">
+                {/* Art + discount splotch */}
+                <div className="relative shrink-0">
+                  {featured.imageUrl ? (
+                    <Image
+                      src={featured.imageUrl}
+                      alt={featured.name}
+                      width={120}
+                      height={120}
+                      unoptimized
+                      className="object-contain drop-shadow-[6px_8px_0_rgb(0_0_0_/_0.4)]"
+                      style={{ animation: 'ggfloat 4s ease-in-out infinite' }}
+                    />
+                  ) : (
+                    <span className="block text-7xl drop-shadow-[6px_8px_0_rgb(0_0_0_/_0.4)]" style={{ animation: 'ggfloat 4s ease-in-out infinite' }}>
+                      {featured.icon}
+                    </span>
                   )}
+                  {featured.onSale && featured.salePercent > 0 && (
+                    <span className="absolute -right-5 -top-3 flex h-[66px] w-[84px] rotate-[8deg] items-center justify-center">
+                      <span
+                        aria-hidden
+                        className="absolute inset-0 bg-[var(--gg-orange)]"
+                        style={{
+                          WebkitMaskImage: `url('${ggArt('splotchGold')}')`,
+                          maskImage: `url('${ggArt('splotchGold')}')`,
+                          WebkitMaskSize: 'contain',
+                          maskSize: 'contain',
+                          WebkitMaskPosition: 'center',
+                          maskPosition: 'center',
+                          WebkitMaskRepeat: 'no-repeat',
+                          maskRepeat: 'no-repeat',
+                        }}
+                      />
+                      <span className="relative font-display text-lg text-white" style={{ textShadow: '2px 2px 0 #0D0A12' }}>
+                        -{featured.salePercent}%
+                      </span>
+                    </span>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <span className="inline-block -rotate-2 border-2 border-[#141118] bg-[var(--gg-yellow)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
+                    {featured.isLimitedEdition ? 'Oferta limitowana' : featured.onSale ? 'Polecany — w promocji' : 'Polecany'}
+                    {featured.rarity !== 'common' && ` · ${GG_RARITY[rarityKey(featured.rarity)].label}`}
+                  </span>
+                  <h2 className="mt-2.5 font-display text-[clamp(1.5rem,3.2vw,2.25rem)] uppercase leading-[1.05] tracking-[1px] text-white" style={{ textShadow: '3px 3px 0 var(--gg-pink-deep)' }}>
+                    {featured.name}
+                  </h2>
+                  <p className="mt-1.5 line-clamp-1 font-ui text-sm text-[#FFE9F4]">{featured.description}</p>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-4">
+                    <span className="inline-flex items-baseline gap-2.5">
+                      {featured.onSale && featured.originalPrice && (
+                        <span className="font-mono text-sm font-bold text-white/55 line-through">{featured.originalPrice}</span>
+                      )}
+                      <span className="inline-flex items-center gap-1.5">
+                        <CurrencyIcon currency={featured.currency} size={20} />
+                        <GGNum className={`text-[28px] ${featured.currency === 'coins' ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`} style={{ textShadow: '2px 2px 0 rgb(0 0 0 / 0.4)' }}>
+                          {effectivePrice(featured)}
+                        </GGNum>
+                      </span>
+                    </span>
+                    <GGButton
+                      size="sm"
+                      disabled={featured.owned || buying === featured.id}
+                      onClick={(e) => { e.stopPropagation(); openModal(featured, !featured.owned) }}
+                    >
+                      {buying === featured.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                      {featured.owned ? 'Posiadasz' : 'Kup teraz'}
+                    </GGButton>
+                    {!featured.owned && (
+                      <button
+                        onClick={(e) => toggleWishlist(e, featured)}
+                        title={wishlistIds.has(featured.id) ? 'Usuń z listy życzeń' : 'Dodaj do listy życzeń'}
+                        aria-pressed={wishlistIds.has(featured.id)}
+                        className="cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-rotate-6 hover:scale-110"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={ggArt('pixelHeart')}
+                          alt="Lista życzeń"
+                          draggable={false}
+                          className={`w-8 select-none drop-shadow-[2px_3px_0_rgb(0_0_0_/_0.4)] ${wishlistIds.has(featured.id) ? '' : 'opacity-30'}`}
+                        />
+                      </button>
+                    )}
+                    {featured.isLimitedEdition && featured.limitedUntil && (
+                      <CountdownBadge until={featured.limitedUntil} />
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
           {/* Super-category tabs */}
-          <div className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-slate-800">
+          <div className="flex flex-wrap gap-2">
             {SUPER_CATS.map((sc) => (
               <button
                 key={sc.key}
                 onClick={() => { setSuperCat(sc.key); setCategory('all') }}
-                className={`flex-shrink-0 px-4 py-2.5 text-sm font-semibold transition-all border-b-2 -mb-px ${
-                  superCat === sc.key
-                    ? 'border-indigo-500 text-indigo-300'
-                    : 'border-transparent text-slate-500 hover:text-slate-300'
-                }`}
+                className={ggTabClass(superCat === sc.key, 'lime')}
               >
                 {sc.label}
               </button>
@@ -829,27 +926,38 @@ export default function ShopPage() {
           </div>
 
           {/* Sidebar + grid */}
-          <div className="lg:grid lg:grid-cols-[220px_1fr] gap-6 items-start">
+          <div className="lg:grid lg:grid-cols-[250px_minmax(0,1fr)] gap-6 items-start">
 
             {/* ── Desktop sidebar ─────────────────────────── */}
             <div className="hidden lg:flex flex-col gap-5 sticky top-4">
               {/* Search */}
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500 pointer-events-none" />
-                <input
-                  type="text"
-                  placeholder="Szukaj przedmiotu..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl pl-8 pr-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
-                />
-              </div>
+              <input
+                type="text"
+                placeholder="SZUKAJ PRZEDMIOTU…"
+                aria-label="Szukaj przedmiotu"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-card)] px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] outline-none transition-colors placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]"
+              />
 
-              {SidebarFilters}
+              <GGSurface tilt="l" className="overflow-hidden">
+                <div className="gg-panel-head">
+                  <span className="font-num text-[13px] tracking-[2px] text-white">FILTRY</span>
+                  {filtersActive && (
+                    <button
+                      onClick={clearFilters}
+                      className="cursor-pointer border-0 bg-transparent font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#C2B2D8] transition-colors hover:text-[var(--gg-pink)]"
+                    >
+                      Wyczyść ✕
+                    </button>
+                  )}
+                </div>
+                <div className="p-3.5">{SidebarFilters}</div>
+              </GGSurface>
 
               {/* Podkategorie */}
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Podkategorie</p>
+              <div className="space-y-1.5">
+                <GGMeta>Podkategorie</GGMeta>
                 {subCategories.map((c) => {
                   const count = c === 'all'
                     ? superFiltered.filter((i) => showUnavailable || i.inRotation).length
@@ -858,14 +966,14 @@ export default function ShopPage() {
                     <button
                       key={c}
                       onClick={() => setCategory(c)}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-left transition-all ${
-                        category === c ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                      className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left font-ui text-[13px] font-bold transition-all ${
+                        category === c
+                          ? '-rotate-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] text-white shadow-[2px_2px_0_var(--gg-shadow)]'
+                          : 'border-2 border-dashed border-[var(--gg-sketch)] text-[var(--gg-muted)] hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]'
                       }`}
                     >
                       {CATEGORY_LABELS[c] ?? c}
-                      <span className={`text-xs px-1.5 py-0.5 rounded-md font-semibold ${category === c ? 'bg-indigo-500 text-white' : 'bg-slate-800 text-slate-400'}`}>
-                        {count}
-                      </span>
+                      <GGNum className="text-sm">{count}</GGNum>
                     </button>
                   )
                 })}
@@ -876,50 +984,48 @@ export default function ShopPage() {
               {/* ── Mobile: search + filter toggle ────── */}
               <div className="lg:hidden space-y-2">
                 <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500 pointer-events-none" />
-                    <input
-                      type="text"
-                      placeholder="Szukaj..."
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl pl-8 pr-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
-                    />
-                  </div>
+                  <input
+                    type="text"
+                    placeholder="SZUKAJ…"
+                    aria-label="Szukaj przedmiotu"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="min-w-0 flex-1 border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-card)] px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] outline-none transition-colors placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]"
+                  />
                   <button
                     onClick={() => setMobileFiltersOpen((v) => !v)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-sm font-medium transition-all ${
+                    aria-expanded={mobileFiltersOpen}
+                    className={`flex shrink-0 cursor-pointer items-center gap-1.5 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] transition-all ${
                       mobileFiltersOpen || filtersActive
-                        ? 'bg-indigo-600 border-indigo-500 text-white'
-                        : 'bg-slate-800 border-slate-700 text-slate-400'
+                        ? '-rotate-1 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-yellow)] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]'
+                        : 'border-[3px] border-dashed border-[var(--gg-sketch)] text-[var(--gg-muted)]'
                     }`}
                   >
-                    <SlidersHorizontal className="h-4 w-4" />
-                    <ChevronDown className={`h-3 w-3 transition-transform ${mobileFiltersOpen ? 'rotate-180' : ''}`} />
-                    {filtersActive && <span className="w-1.5 h-1.5 rounded-full bg-indigo-300" />}
+                    Filtry
+                    <span aria-hidden className="font-mono text-[11px] leading-none">{mobileFiltersOpen ? '−' : '+'}</span>
                   </button>
                 </div>
                 <AnimatePresence>
                   {mobileFiltersOpen && (
                     <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-                      <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-xl p-4 space-y-4">
+                      <div className="border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-card)] p-4">
                         {SidebarFilters}
                       </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
-                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sticky top-0 z-10 bg-slate-950/90 backdrop-blur-sm -mx-4 px-4 pt-1">
+                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {subCategories.map((c) => (
-                    <button key={c} onClick={() => setCategory(c)} className={`flex-shrink-0 px-3 py-2 min-h-[36px] rounded-full text-xs font-medium transition-all ${category === c ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
+                    <button key={c} onClick={() => setCategory(c)} className={`${ggTabClass(category === c, 'purple', 'sm')} min-h-[36px] flex-shrink-0`}>
                       {CATEGORY_LABELS[c] ?? c}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Item grid */}
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-                {filtered.map((item) => {
+              {/* Item grid — tilted die-cut cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-[18px]">
+                {filtered.map((item, idx) => {
                   const price = effectivePrice(item)
                   const canAfford = item.currency === 'coins' ? balance.coins >= price : balance.gems >= price
                   const unavailable = !item.inRotation
@@ -932,150 +1038,116 @@ export default function ShopPage() {
                   if (item.requiredTotalScore > 0) lockReqs.push(`${item.requiredTotalScore.toLocaleString()} pkt`)
                   if (item.requiredDailyStreak > 0) lockReqs.push(`Seria ${item.requiredDailyStreak} dni`)
 
+                  // One corner flag per card, in priority order — the design pins
+                  // exactly one badge to the top-left of a tile.
+                  const flag: { tone: 'pink' | 'lime' | 'yellow' | 'ink' | 'muted'; text: string } | null =
+                    unavailable ? { tone: 'muted', text: 'Wróci w rotacji' }
+                    : item.isDailyFree ? { tone: 'lime', text: 'Darmowy dziś' }
+                    : item.owned && !isConsumable(item) ? { tone: 'lime', text: item.isEquipped ? '★ Założone' : '✓ Posiadasz' }
+                    : isConsumable(item) && item.owned ? { tone: 'yellow', text: `x${item.quantity}` }
+                    : locked ? { tone: 'muted', text: lockReqs.length ? `🔒 ${lockReqs[0]}` : '🔒 Zablokowane' }
+                    : item.onSale && item.salePercent > 0 ? { tone: 'pink', text: `-${item.salePercent}% Wyprzedaż` }
+                    : item.isLimitedEdition ? { tone: 'ink', text: 'Limitowane' }
+                    : null
+
                   return (
                     <div
                       key={item.id}
                       onClick={() => openModal(item)}
-                      className={`relative bg-slate-900 rounded-xl p-4 flex flex-col gap-3 transition-all duration-200 border cursor-pointer ${
-                        item.isDailyFree && !unavailable
-                          ? 'ring-2 ring-emerald-500 border-emerald-500/30'
-                          : 'border-slate-800'
-                      } ${
-                        unavailable
-                          ? 'opacity-40 grayscale'
-                          : 'hover:bg-slate-800 hover:shadow-lg hover:shadow-black/20 hover:-translate-y-0.5'
+                      className={`gg-surface gg-lift relative flex cursor-pointer flex-col overflow-hidden ${idx % 2 ? 'rotate-[0.4deg]' : '-rotate-[0.5deg]'} ${
+                        unavailable ? 'opacity-70 grayscale' : ''
                       }`}
                     >
-                      {/* Badges row */}
-                      {unavailable && (
-                        <div className="absolute top-2 right-2 bg-slate-700 text-slate-400 text-[10px] font-bold px-1.5 py-0.5 rounded-md">
-                          Niedostępne
-                        </div>
-                      )}
-                      {locked && !unavailable && (
-                        <div className="absolute top-2 right-2 bg-slate-800/90 text-slate-400 p-1 rounded-md">
-                          <Lock className="h-3 w-3" />
-                        </div>
-                      )}
-                      {!unavailable && item.isDailyFree && (
-                        <div className="absolute top-2 left-2 bg-emerald-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-0.5">
-                          <Gift className="h-2.5 w-2.5" /> Gratis
-                        </div>
-                      )}
-                      {!unavailable && item.isLimitedEdition && (
-                        <div className="absolute top-2 left-2 bg-amber-600/90 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-0.5">
-                          <Timer className="h-2.5 w-2.5" /> Limit.
-                        </div>
-                      )}
-                      {!unavailable && item.onSale && !item.owned && !item.isDailyFree && (
-                        <div className="absolute top-2 right-2 bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md">
-                          -{item.salePercent}%
-                        </div>
-                      )}
-                      {!unavailable && item.owned && !isConsumable(item) && (
-                        <div className="absolute top-2 right-2 bg-emerald-600/90 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md">
-                          {item.isEquipped ? '★ Założone' : '✓ Posiadasz'}
-                        </div>
-                      )}
-                      {!unavailable && isConsumable(item) && item.owned && (
-                        <div className="absolute top-2 right-2 bg-indigo-600/90 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md">
-                          x{item.quantity}
-                        </div>
+                      {flag && <GGCornerFlag tone={flag.tone}>{flag.text}</GGCornerFlag>}
+
+                      {/* Wishlist heart */}
+                      {!item.owned && !unavailable && (
+                        <button
+                          onClick={(e) => toggleWishlist(e, item)}
+                          title={wishlistIds.has(item.id) ? 'Usuń z listy życzeń' : 'Dodaj do listy życzeń'}
+                          aria-pressed={wishlistIds.has(item.id)}
+                          className="absolute right-2 top-2 z-[2] cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-rotate-6 hover:scale-125"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={ggArt('pixelHeart')}
+                            alt="Lista życzeń"
+                            draggable={false}
+                            className={`w-[26px] select-none drop-shadow-[1px_2px_0_var(--gg-shadow)] ${wishlistIds.has(item.id) ? '' : 'opacity-30'}`}
+                          />
+                        </button>
                       )}
 
-                      {/* Icon */}
-                      <div className="w-16 h-16 rounded-xl overflow-hidden mt-2">
+                      {/* Art well — graph paper */}
+                      <div className="gg-graph relative flex h-[110px] items-center justify-center overflow-hidden border-b-[3px] border-[var(--gg-edge)]">
                         {item.category === 'avatar_frame' && !item.imageUrl ? (
-                          <div className="w-full h-full bg-slate-800/60 rounded-xl flex items-center justify-center">
-                            <UserAvatar username="A" size={44} frameEffect={item.frameEffect} />
-                          </div>
+                          <UserAvatar username="A" size={62} frameEffect={item.frameEffect} />
                         ) : item.category === 'title' ? (
-                          <div className="w-full h-full bg-slate-800/60 rounded-xl flex items-center justify-center px-1">
+                          <div className="flex w-full items-center justify-center px-2">
                             <TitleBadge name={item.name} icon={item.icon} effect={item.titleEffect} size="sm" />
                           </div>
                         ) : item.category === 'font' && !item.imageUrl ? (
-                          <div className="w-full h-full bg-slate-800/60 rounded-xl flex items-center justify-center">
-                            <span style={{ fontFamily: getFontFamily(item.name), fontSize: 28, color: '#e2e8f0', fontWeight: 700 }}>Aa</span>
-                          </div>
+                          <span style={{ fontFamily: getFontFamily(item.name), fontSize: 44, color: 'var(--gg-ink)', fontWeight: 700, lineHeight: 1 }}>Aa</span>
                         ) : item.category === 'profile_theme' && !item.imageUrl ? (
-                          <ThemePreviewMini name={item.name} />
+                          <div className="h-[74px] w-[74px]"><ThemePreviewMini name={item.name} /></div>
                         ) : item.imageUrl ? (
-                          <div className="w-full h-full bg-slate-800/60 flex items-center justify-center">
-                            <Image src={item.imageUrl} alt={item.name} width={56} height={56} className="object-contain" unoptimized />
-                          </div>
+                          <Image src={item.imageUrl} alt={item.name} width={74} height={74} className="object-contain drop-shadow-[3px_4px_0_var(--gg-shadow)]" unoptimized />
                         ) : (
-                          <div className="w-full h-full bg-slate-800/60 flex items-center justify-center">
-                            <span className="text-3xl">{item.icon}</span>
-                          </div>
+                          <span className="text-5xl drop-shadow-[3px_4px_0_var(--gg-shadow)]">{item.icon}</span>
+                        )}
+                        {locked && !unavailable && (
+                          <span className="absolute bottom-1.5 right-1.5">
+                            <GGIcon group="object" name="lock" size={18} />
+                          </span>
                         )}
                       </div>
 
                       {/* Info */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
-                          <p className="font-semibold text-slate-100 text-sm leading-tight">{item.name}</p>
-                          {item.rarity !== 'common' && (
-                            <span className={`text-[10px] font-bold px-1 py-0.5 rounded ${RARITY_CONFIG[item.rarity]?.color ?? ''}`}>
-                              {RARITY_CONFIG[item.rarity]?.label}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-slate-500 text-xs line-clamp-2">{item.description}</p>
-                      </div>
+                      <div className="flex flex-1 flex-col gap-1.5 p-3.5">
+                        <GGRarityTape rarity={rarityKey(item.rarity)} />
+                        <p className="font-ui text-[15px] font-bold leading-tight text-[var(--gg-ink)]">{item.name}</p>
+                        <GGMeta>{CATEGORY_LABELS[item.category] ?? item.category}</GGMeta>
+                        <p className="line-clamp-2 font-ui text-xs text-[var(--gg-meta)]">{item.description}</p>
 
-                      {/* Limited countdown */}
-                      {item.isLimitedEdition && item.limitedUntil && !unavailable && (
-                        <CountdownBadge until={item.limitedUntil} />
-                      )}
-
-                      {/* Price + actions */}
-                      <div className="flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
-                        {item.isDailyFree ? (
-                          <span className="text-emerald-400 text-xs font-bold flex items-center gap-1">
-                            <Gift className="h-3 w-3" /> Gratis
-                          </span>
-                        ) : (
-                          <div>
-                            {item.onSale && item.originalPrice && (
-                              <div className="flex items-center gap-0.5 text-slate-600 text-[10px] line-through">
-                                <span>{item.originalPrice}</span>
-                                <CurrencyIcon currency={item.currency} size={10} />
-                              </div>
-                            )}
-                            <div className={`flex items-center gap-1 font-bold text-sm ${item.currency === 'coins' ? 'text-amber-400' : 'text-cyan-400'}`}>
-                              <span>{price}</span>
-                              <CurrencyIcon currency={item.currency} size={13} />
-                            </div>
-                          </div>
+                        {/* Limited countdown */}
+                        {item.isLimitedEdition && item.limitedUntil && !unavailable && (
+                          <span className="mt-1"><CountdownBadge until={item.limitedUntil} /></span>
                         )}
 
-                        <div className="flex items-center gap-1.5">
-                          {!item.owned && !unavailable && (
-                            <button
-                              onClick={(e) => toggleWishlist(e, item)}
-                              title={wishlistIds.has(item.id) ? 'Usuń z listy życzeń' : 'Dodaj do listy życzeń'}
-                              className={`p-2 min-w-[36px] min-h-[44px] flex items-center justify-center rounded-lg border transition-all ${
-                                wishlistIds.has(item.id)
-                                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-400'
-                                  : 'bg-slate-800 border-slate-700 text-slate-500 hover:text-amber-400 hover:border-amber-500/40'
-                              }`}
-                            >
-                              <Star className={`h-3.5 w-3.5 ${wishlistIds.has(item.id) ? 'fill-amber-400' : ''}`} />
-                            </button>
+                        {/* Price + actions */}
+                        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2" onClick={(e) => e.stopPropagation()}>
+                          {item.isDailyFree ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <GGIcon group="fun" name="gift" size={16} />
+                              <GGNum className="text-[17px] text-[var(--gg-lime)]">Gratis</GGNum>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-baseline gap-1.5">
+                              {item.onSale && item.originalPrice && (
+                                <span className="font-mono text-[10px] font-bold text-[var(--gg-meta)] line-through">{item.originalPrice}</span>
+                              )}
+                              <span className="inline-flex items-center gap-1.5">
+                                <CurrencyIcon currency={item.currency} size={16} />
+                                <GGNum className={`text-[17px] ${item.currency === 'coins' ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`}>{price}</GGNum>
+                              </span>
+                            </span>
                           )}
+
+                          <span className="flex-1" />
+
                           {unavailable ? (
-                            <button disabled className="flex items-center justify-center gap-1 bg-slate-800 text-slate-500 cursor-not-allowed text-xs font-semibold px-3 py-2 min-h-[44px] rounded-lg">
+                            <button disabled className="cursor-not-allowed border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-track)] px-2.5 py-[7px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
                               Niedostępne
                             </button>
                           ) : locked ? (
-                            <button disabled className="flex items-center justify-center gap-1 bg-amber-900/60 text-amber-500 cursor-not-allowed text-xs font-semibold px-3 py-2 min-h-[44px] rounded-lg">
-                              <Lock className="h-3 w-3" /> Zablokowane
+                            <button disabled title={lockReqs.join(' · ')} className="flex cursor-not-allowed items-center gap-1 border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-track)] px-2.5 py-[7px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
+                              {lockReqs[0] ?? 'Zablokowane'}
                             </button>
                           ) : item.isDailyFree ? (
                             <button
                               disabled={item.dailyFreeClaimed || buying === item.id}
                               onClick={() => handleClaim(item)}
-                              className="flex items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold px-3 py-2 min-h-[44px] rounded-lg transition-all"
+                              className="inline-flex cursor-pointer items-center gap-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3.5 py-[7px] font-display text-[13px] uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               {buying === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : item.dailyFreeClaimed ? 'Odebrano' : 'Odbierz'}
                             </button>
@@ -1083,7 +1155,7 @@ export default function ShopPage() {
                             <button
                               disabled={item.isEquipped || !['avatar_frame', 'profile_theme', 'title'].includes(item.category)}
                               onClick={() => handleEquip(item)}
-                              className="flex items-center justify-center gap-1 bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold px-3 py-2 min-h-[44px] rounded-lg transition-all"
+                              className="inline-flex cursor-pointer items-center gap-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3.5 py-[7px] font-display text-[13px] uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               {item.isEquipped ? 'Założone' : 'Załóż'}
                             </button>
@@ -1091,7 +1163,8 @@ export default function ShopPage() {
                             <button
                               disabled={buying === item.id || !canAfford}
                               onClick={(e) => { e.stopPropagation(); openModal(item, true) }}
-                              className="flex items-center justify-center gap-1 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold px-3 py-2 min-h-[44px] rounded-lg transition-all"
+                              className="inline-flex cursor-pointer items-center gap-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-[7px] font-display text-[13px] uppercase tracking-[1px] text-white shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                              style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
                             >
                               {buying === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : !canAfford ? 'Za mało' : 'Kup'}
                             </button>
@@ -1102,8 +1175,12 @@ export default function ShopPage() {
                   )
                 })}
                 {filtered.length === 0 && (
-                  <div className="col-span-full text-center py-12 text-slate-500 text-sm">
-                    Brak przedmiotów w tej kategorii
+                  <div className="col-span-full border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-card)]">
+                    <GGEmptyState
+                      icon={<GGIcon group="object" name="shopping-cart" size={60} className="opacity-70" />}
+                      title="półki czekają"
+                      hint="Brak przedmiotów w tej kategorii"
+                    />
                   </div>
                 )}
               </div>

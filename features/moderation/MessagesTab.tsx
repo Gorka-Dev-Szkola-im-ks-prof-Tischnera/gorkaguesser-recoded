@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { toast } from 'sonner'
-import { MessageCircle, CheckCircle2, XCircle, RefreshCw, Send, ChevronLeft, User, Clock } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
+import { GGIcon, GGEmptyState } from '@/components/gg'
 
 interface ThreadSummary {
   id: number
@@ -29,12 +30,23 @@ interface Thread extends ThreadSummary {
   messages: Message[]
 }
 
+/** Status tape — hard colour block, black edge, offset shadow. */
+const TAPE =
+  'inline-flex items-center border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]'
+
 const STATUS_STYLES: Record<string, string> = {
-  open: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
-  closed: 'bg-slate-700 text-slate-400 border-slate-600',
-  solved: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30',
+  open: 'bg-[var(--gg-lime)] text-[#141118]',
+  closed: 'bg-[var(--gg-track)] text-[var(--gg-muted)]',
+  solved: 'bg-[var(--gg-cyan)] text-[#141118]',
 }
 const STATUS_LABELS: Record<string, string> = { open: 'Otwarte', closed: 'Zamknięte', solved: 'Rozwiązane' }
+
+/** Mono micro-caption that must keep its own casing (nicks, timestamps). */
+const META_LINE = 'font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-meta)]'
+
+/** Square die-cut icon control on the thread header bar. */
+const HEAD_BTN =
+  'flex cursor-pointer items-center justify-center border-2 border-[var(--gg-edge)] p-1.5 shadow-[2px_2px_0_rgb(0_0_0_/_0.4)] transition-transform duration-150 hover:-translate-x-px hover:-translate-y-px disabled:opacity-50'
 
 function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime()
@@ -122,64 +134,68 @@ export default function MessagesTab({ defaultThreadId }: { defaultThreadId?: num
 
   if (activeThread) {
     return (
-      <div className="flex flex-col h-[70vh]">
+      <div className="gg-surface mt-4 flex h-[70vh] flex-col overflow-hidden">
         {/* Thread header */}
-        <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-800 mb-3">
-          <div className="flex items-start gap-3">
-            <button onClick={() => setActiveThread(null)} className="mt-0.5 text-slate-500 hover:text-white transition-colors">
-              <ChevronLeft className="w-5 h-5" />
+        <div className="gg-panel-head flex-none flex-wrap">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <button
+              onClick={() => setActiveThread(null)}
+              aria-label="Wróć do listy wątków"
+              className="mt-0.5 flex-none cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5"
+            >
+              <GGIcon group="ui" name="arrow-left" size={18} alt="Wróć" />
             </button>
-            <div>
-              <p className="font-semibold text-slate-200 text-sm">{activeThread.subject}</p>
-              <p className="text-xs text-slate-500 mt-0.5">
+            <div className="min-w-0">
+              <p className="truncate font-ui text-[13px] font-bold text-white">{activeThread.subject}</p>
+              <p className={META_LINE}>
                 {activeThread.user ? activeThread.user.username : (activeThread.guestName ?? 'Anonim')}
                 {activeThread.guestEmail && ` · ${activeThread.guestEmail}`}
                 {' · '}{timeAgo(activeThread.createdAt)}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <span className={`text-xs px-2 py-0.5 rounded-full border ${STATUS_STYLES[activeThread.status]}`}>
+          <div className="flex flex-none items-center gap-2">
+            <span className={`${TAPE} ${STATUS_STYLES[activeThread.status]}`}>
               {STATUS_LABELS[activeThread.status]}
             </span>
             {activeThread.status !== 'solved' && (
               <button onClick={() => setStatus('solved')} disabled={statusUpdating}
-                className="p-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-400 transition-colors" title="Oznacz jako rozwiązane">
-                <CheckCircle2 className="w-4 h-4" />
+                className={`${HEAD_BTN} bg-[var(--gg-lime)]`} title="Oznacz jako rozwiązane" aria-label="Oznacz jako rozwiązane">
+                <GGIcon group="fun" name="checkmark" size={14} />
               </button>
             )}
             {activeThread.status !== 'closed' ? (
               <button onClick={() => setStatus('closed')} disabled={statusUpdating}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 transition-colors" title="Zamknij">
-                <XCircle className="w-4 h-4" />
+                className={`${HEAD_BTN} bg-[var(--gg-pink)]`} title="Zamknij" aria-label="Zamknij wątek">
+                <GGIcon group="fun" name="cross" size={14} />
               </button>
             ) : (
               <button onClick={() => setStatus('open')} disabled={statusUpdating}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 transition-colors" title="Otwórz ponownie">
-                <RefreshCw className="w-4 h-4" />
+                className={`${HEAD_BTN} bg-[var(--gg-yellow)]`} title="Otwórz ponownie" aria-label="Otwórz wątek ponownie">
+                <GGIcon group="ui" name="refresh" size={14} />
               </button>
             )}
           </div>
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+        <div className="gg-graph-lite flex-1 space-y-3 overflow-y-auto p-4">
           {threadLoading ? (
-            <div className="flex justify-center py-12"><div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" /></div>
+            <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-[var(--gg-pink)]" /></div>
           ) : activeThread.messages.map(msg => (
             <div key={msg.id} className={`flex gap-2.5 ${msg.isAdmin ? 'flex-row-reverse' : ''}`}>
-              <div className="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <User className="w-3.5 h-3.5 text-slate-400" />
-              </div>
-              <div className={`max-w-[75%] ${msg.isAdmin ? 'items-end' : 'items-start'} flex flex-col gap-1`}>
-                <div className={`px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed ${
+              <span className="mt-0.5 flex h-7 w-7 flex-none items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] shadow-[2px_2px_0_var(--gg-shadow)]">
+                <GGIcon group="emoji" name="smiley" size={15} />
+              </span>
+              <div className={`flex max-w-[75%] flex-col gap-1 ${msg.isAdmin ? 'items-end' : 'items-start'}`}>
+                <div className={`border-2 border-[var(--gg-edge)] px-3.5 py-2.5 font-ui text-[13px] leading-relaxed shadow-[3px_3px_0_var(--gg-shadow)] ${
                   msg.isAdmin
-                    ? 'bg-indigo-600 text-white rounded-tr-sm'
-                    : 'bg-slate-800 text-slate-200 rounded-tl-sm'
+                    ? 'bg-[var(--gg-pink)] text-white'
+                    : 'bg-[var(--gg-card)] text-[var(--gg-ink)]'
                 }`}>
                   {msg.body}
                 </div>
-                <span className="text-xs text-slate-600 px-1">
+                <span className={META_LINE}>
                   {msg.isAdmin ? (msg.author?.username ?? 'Moderator') : (msg.author?.username ?? msg.guestName ?? 'Użytkownik')}
                   {' · '}{timeAgo(msg.createdAt)}
                 </span>
@@ -191,67 +207,81 @@ export default function MessagesTab({ defaultThreadId }: { defaultThreadId?: num
 
         {/* Reply box */}
         {activeThread.status !== 'closed' ? (
-          <div className="flex gap-2 pt-3 border-t border-slate-800">
+          <div className="flex flex-none gap-2 border-t-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-3">
             <textarea
               value={reply}
               onChange={e => setReply(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply() } }}
-              placeholder="Napisz odpowiedź... (Enter = wyślij)"
+              placeholder="Napisz odpowiedź… (Enter = wyślij)"
               rows={2}
-              className="flex-1 px-3 py-2 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+              className="flex-1 resize-none border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-3 py-2 font-ui text-sm text-[var(--gg-ink)] outline-none placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]"
             />
             <button onClick={sendReply} disabled={sending || !reply.trim()}
-              className="px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-700 disabled:text-slate-500 text-white transition-colors self-end py-2">
-              <Send className="w-4 h-4" />
+              aria-label="Wyślij odpowiedź"
+              className="flex-none cursor-pointer self-end rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-2.5 text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50">
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <GGIcon group="fun" name="rocket" size={16} alt="Wyślij" />}
             </button>
           </div>
         ) : (
-          <p className="text-center text-xs text-slate-600 pt-3 border-t border-slate-800">Wątek zamknięty — otwórz ponownie, aby odpowiedzieć.</p>
+          <p className="flex-none border-t-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] py-3 text-center">
+            <span className="gg-meta">WĄTEK ZAMKNIĘTY — OTWÓRZ PONOWNIE, ABY ODPOWIEDZIEĆ</span>
+          </p>
         )}
       </div>
     )
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-400">{threads.length} zgłoszeń</p>
-        <button onClick={fetchThreads} className="text-xs text-slate-500 hover:text-white flex items-center gap-1 transition-colors">
-          <RefreshCw className="w-3 h-3" /> Odśwież
+    <div className="mt-4 space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="gg-meta">
+          <span className="font-num text-base text-[var(--gg-ink)] tabular-nums">{threads.length}</span> ZGŁOSZEŃ
+        </span>
+        <button
+          onClick={fetchThreads}
+          className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+        >
+          <GGIcon group="ui" name="refresh" size={13} /> Odśwież
         </button>
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-12"><div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" /></div>
+        <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-[var(--gg-pink)]" /></div>
       ) : threads.length === 0 ? (
-        <div className="text-center py-16 text-slate-600">
-          <MessageCircle className="w-10 h-10 mx-auto mb-3 opacity-30" />
-          <p className="text-sm">Brak wiadomości kontaktowych</p>
+        <div className="gg-sketch">
+          <GGEmptyState
+            className="py-12"
+            icon={<GGIcon group="ui" name="bubble-dots" size={44} className="opacity-60" />}
+            title="skrzynka pusta"
+            hint="BRAK WIADOMOŚCI KONTAKTOWYCH"
+          />
         </div>
-      ) : threads.map(t => (
-        <button key={t.id} onClick={() => openThread(t.id)}
-          className="w-full text-left p-4 rounded-xl bg-slate-800/60 hover:bg-slate-800 border-2 border-[var(--gg-edge)] transition-all">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 mb-1">
-                <span className={`text-xs px-1.5 py-0.5 rounded border ${STATUS_STYLES[t.status]}`}>
-                  {STATUS_LABELS[t.status]}
-                </span>
-                <span className="text-sm font-medium text-slate-200 truncate">{t.subject}</span>
+      ) : (
+        <div className="gg-surface overflow-hidden">
+          {threads.map(t => (
+            <button key={t.id} onClick={() => openThread(t.id)}
+              className="block w-full cursor-pointer border-0 border-b-2 border-dashed border-[var(--gg-rule)] bg-transparent p-3.5 text-left transition-colors last:border-b-0 hover:bg-[var(--gg-paper)]">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex flex-wrap items-center gap-2">
+                    <span className={`${TAPE} ${STATUS_STYLES[t.status]}`}>
+                      {STATUS_LABELS[t.status]}
+                    </span>
+                    <span className="truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">{t.subject}</span>
+                  </div>
+                  <p className="truncate font-ui text-[12px] text-[var(--gg-muted)]">
+                    {t.messages[0]?.body ?? ''}
+                  </p>
+                </div>
+                <div className="flex-none text-right">
+                  <p className="font-mono text-[10px] font-bold text-[var(--gg-ink)]">{t.user?.username ?? t.guestName ?? 'Anonim'}</p>
+                  <p className={META_LINE}>{timeAgo(t.updatedAt)}</p>
+                </div>
               </div>
-              <p className="text-xs text-slate-500 truncate">
-                {t.messages[0]?.body ?? ''}
-              </p>
-            </div>
-            <div className="text-right flex-shrink-0">
-              <p className="text-xs text-slate-500">{t.user?.username ?? t.guestName ?? 'Anonim'}</p>
-              <p className="text-xs text-slate-600 mt-0.5 flex items-center gap-1 justify-end">
-                <Clock className="w-3 h-3" />{timeAgo(t.updatedAt)}
-              </p>
-            </div>
-          </div>
-        </button>
-      ))}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

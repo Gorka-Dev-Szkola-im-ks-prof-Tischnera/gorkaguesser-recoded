@@ -1,19 +1,78 @@
 'use client'
 
-import { useEffect, useState, useRef, useId, type ReactNode } from 'react'
+import { useEffect, useState, useRef, type ReactNode } from 'react'
 import { useSession } from 'next-auth/react'
 import Image from 'next/image'
 import { toast } from 'sonner'
-import { Settings, Upload, Loader2, BarChart3, Eye, EyeOff, Palette, Plus, X, Tag, Pencil, RefreshCw, Wallet, Save, ShieldOff, UserPen, Clock, TrendingUp, Activity, Trophy, ShoppingBag, Users2, Gamepad2, Coins, Mail, Download, FileUp } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import LocationPicker from '@/features/moderation/LocationPicker'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import type { Floor } from '@/lib/constants'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { GGIcon, GGCurrencyIcon, GGEmptyState } from '@/components/gg'
+
+/* ── The admin voice ──────────────────────────────────────────────────────
+   This screen is a working tool, so it leans on the flat/dense end of the
+   design: hard edges and dashed row rules instead of the heavy halo card,
+   status tape instead of pill badges, Palamecia on every figure, and tilt
+   kept to a fraction of a degree so long tables stay readable.
+   ─────────────────────────────────────────────────────────────────────── */
+
+/** Mono micro-caption; `gg-meta` where the copy is already upper-case. */
+const META_LINE = 'font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-meta)]'
+
+/** Table column head inside a `gg-panel-head` bar. */
+const TH = 'font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#9587AE]'
+
+/** A table row: dashed tape rule underneath, nothing else. */
+const ROW = 'flex items-center gap-3 border-b-2 border-dashed border-[var(--gg-rule)] px-4 py-2.5 last:border-b-0'
+
+/** Status tape — hard colour block, black edge, offset shadow. */
+const TAPE =
+  'inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]'
+
+/** Micro action button in a dense row. Pair with a background + ink class. */
+const MICRO_BTN =
+  'inline-flex cursor-pointer items-center gap-1 border-2 border-[var(--gg-edge)] font-mono text-[9px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-px hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-40'
+
+/** Dashed outline button — the design's IMPORT CSV / EKSPORT voice. */
+const SKETCH_BTN =
+  'inline-flex cursor-pointer items-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-card)] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)] disabled:cursor-not-allowed disabled:opacity-50'
+
+/** Loud primary. `tone` swaps the block colour; pink is the default voice. */
+const CTA_PINK =
+  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-5 py-2.5 font-display text-[15px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60'
+const CTA_LIME =
+  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-5 py-2.5 font-display text-[15px] uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60'
+const CTA_YELLOW =
+  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-5 py-2.5 font-display text-[15px] uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60'
+
+/** Dashed sketch field — inputs in the design are drawn, not moulded. */
+const FIELD_BASE =
+  'w-full border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-3.5 py-2.5 text-[var(--gg-ink)] outline-none placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]'
+const FIELD = `${FIELD_BASE} font-mono text-[13px]`
+
+/** Native <select> dressed as a sketch field. */
+const SELECT =
+  'w-full appearance-none border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-3.5 py-2.5 font-mono text-[12px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] outline-none focus:border-solid focus:border-[var(--gg-pink)]'
+
+/** Scrim + die-cut dialog shell shared by every modal on this screen. */
+const MODAL_SCRIM = 'fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[rgb(11_7_19_/_0.78)] p-4 pt-8'
+const MODAL_BOX =
+  '-rotate-[0.4deg] rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_rgb(0_0_0_/_0.55)]'
+
+/** The rail button in the tab bar: dashed and quiet, then a hard yellow plate. */
+const ADMIN_TAB = [
+  'h-auto flex-none cursor-pointer gap-2 rounded-none border-2 border-transparent px-3 py-2',
+  'font-ui text-[13px] font-bold uppercase tracking-[0.5px]',
+  'text-[#C2B2D8] dark:text-[#C2B2D8]',
+  'transition-all duration-150 hover:text-[var(--gg-pink)] dark:hover:text-[var(--gg-pink)]',
+  'data-active:-rotate-1',
+  'data-active:border-[var(--gg-edge)] dark:data-active:border-[var(--gg-edge)]',
+  'data-active:bg-[var(--gg-yellow)] dark:data-active:bg-[var(--gg-yellow)]',
+  'data-active:text-[#141118] dark:data-active:text-[#141118]',
+  'group-data-[variant=default]/tabs-list:data-active:shadow-[2px_3px_0_rgb(0_0_0_/_0.45)]',
+].join(' ')
 
 interface Panorama { id: number; name: string; floor: number; x: number; y: number; panoramaPath: string; isActive: boolean; createdAt: string; validFloors?: string }
 
@@ -71,12 +130,21 @@ function formatDuration(ms: number): string {
   return `${days}d ${hours % 24}h`
 }
 
-function MiniLineChart({ data, color = '#818cf8' }: { data: DayPoint[]; color?: string }) {
-  const uid = useId().replace(/:/g, '')
-  const gradId = `grad-${uid}`
-  if (!data.length) {
-    return <div className="h-20 flex items-center justify-center text-slate-600 text-xs">Brak danych</div>
-  }
+/** Empty-chart placeholder in the design's micro-caption voice. */
+function NoChartData() {
+  return (
+    <div className="flex h-20 items-center justify-center">
+      <span className="gg-meta">BRAK DANYCH</span>
+    </div>
+  )
+}
+
+/**
+ * Hard-edged trend line: no gradient wash, a flat tint under a 2px stroke and
+ * square vertices, ruled against the dashed tape colour.
+ */
+function MiniLineChart({ data, color = 'var(--gg-purple)' }: { data: DayPoint[]; color?: string }) {
+  if (!data.length) return <NoChartData />
   const W = 300, H = 80, PAD = 10
   const maxVal = Math.max(...data.map(d => d.count), 1)
   const xs = data.map((_, i) => PAD + (i / Math.max(data.length - 1, 1)) * (W - PAD * 2))
@@ -84,86 +152,76 @@ function MiniLineChart({ data, color = '#818cf8' }: { data: DayPoint[]; color?: 
   const line = xs.map((x, i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${ys[i].toFixed(1)}`).join(' ')
   const area = `M${xs[0].toFixed(1)},${H - PAD} ${line.slice(1)} L${xs[xs.length - 1].toFixed(1)},${H - PAD}Z`
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-20" preserveAspectRatio="none">
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.3" />
-          <stop offset="100%" stopColor={color} stopOpacity="0.02" />
-        </linearGradient>
-      </defs>
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-20 w-full" preserveAspectRatio="none" role="img" aria-label="Wykres trendu">
       {[0.25, 0.5, 0.75, 1].map(f => (
-        <line key={f} x1={PAD} y1={PAD + (1 - f) * (H - PAD * 2)} x2={W - PAD} y2={PAD + (1 - f) * (H - PAD * 2)} stroke="#1e293b" strokeWidth="1" />
+        <line key={f} x1={PAD} y1={PAD + (1 - f) * (H - PAD * 2)} x2={W - PAD} y2={PAD + (1 - f) * (H - PAD * 2)} stroke="var(--gg-rule)" strokeWidth="1" strokeDasharray="4 5" />
       ))}
-      <path d={area} fill={`url(#${gradId})`} />
-      <path d={line} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+      <path d={area} fill={color} opacity="0.18" />
+      <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="miter" />
       {xs.map((x, i) => (
-        <circle key={i} cx={x} cy={ys[i]} r="2.5" fill={color}>
+        <rect key={i} x={x - 2} y={ys[i] - 2} width="4" height="4" fill={color} stroke="var(--gg-edge)" strokeWidth="1">
           <title>{data[i].date}: {data[i].count}</title>
-        </circle>
+        </rect>
       ))}
     </svg>
   )
 }
 
-function MiniBarChart({ data, color = '#818cf8' }: { data: DayPoint[]; color?: string }) {
-  if (!data.length) {
-    return <div className="h-20 flex items-center justify-center text-slate-600 text-xs">Brak danych</div>
-  }
-  const W = 300, H = 80, PAD = 10
+/**
+ * The design's bar chart, drawn as real elements rather than SVG so every bar
+ * keeps its black edge and hard offset shadow.
+ */
+function MiniBarChart({ data, color = 'var(--gg-purple)' }: { data: DayPoint[]; color?: string }) {
+  if (!data.length) return <NoChartData />
   const maxVal = Math.max(...data.map(d => d.count), 1)
-  const barCount = data.length
-  const slotW = (W - PAD * 2) / barCount
-  const barW = Math.max(slotW * 0.7, 1)
-  const drawH = H - PAD * 2
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-20">
-      {[0.5, 1].map(f => (
-        <line key={f} x1={PAD} y1={PAD + (1 - f) * drawH} x2={W - PAD} y2={PAD + (1 - f) * drawH} stroke="#1e293b" strokeWidth="1" />
+    <div className="flex h-20 items-end gap-[3px]">
+      {data.map((d, i) => (
+        <span
+          key={i}
+          title={`${d.date}: ${d.count}`}
+          className="min-w-[3px] flex-1 border-2 border-[var(--gg-edge)] shadow-[2px_2px_0_var(--gg-shadow)]"
+          style={{ height: `${Math.max((d.count / maxVal) * 100, 3)}%`, background: color }}
+        />
       ))}
-      {data.map((d, i) => {
-        const bh = Math.max((d.count / maxVal) * drawH, 1)
-        const x = PAD + i * slotW + (slotW - barW) / 2
-        return (
-          <rect key={i} x={x} y={PAD + drawH - bh} width={barW} height={bh} fill={color} rx="1" opacity="0.85">
-            <title>{d.date}: {d.count}</title>
-          </rect>
-        )
-      })}
-    </svg>
+    </div>
   )
 }
 
-function HorizBarChart({ data, color = 'bg-indigo-500' }: { data: { label: string; value: number }[]; color?: string }) {
+/** Inset track + hard-edged accent fill + Palamecia figure. */
+function HorizBarChart({ data, color = 'var(--gg-purple)' }: { data: { label: string; value: number }[]; color?: string }) {
   const max = Math.max(...data.map(d => d.value), 1)
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {data.map(d => (
-        <div key={d.label} className="flex items-center gap-2 text-xs">
-          <span className="text-slate-400 w-32 shrink-0 truncate">{d.label}</span>
-          <div className="flex-1 bg-slate-800 rounded-full h-1.5">
-            <div className={`h-1.5 rounded-full ${color}`} style={{ width: `${(d.value / max) * 100}%` }} />
+        <div key={d.label} className="flex items-center gap-2.5">
+          <span className="w-32 shrink-0 truncate font-ui text-[12px] text-[var(--gg-muted)]">{d.label}</span>
+          <div className="h-3 flex-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-track)]">
+            <div className="h-full" style={{ width: `${(d.value / max) * 100}%`, background: color }} />
           </div>
-          <span className="text-slate-300 w-10 text-right shrink-0 font-medium tabular-nums">{d.value.toLocaleString()}</span>
+          <span className="w-14 shrink-0 text-right font-num text-[14px] text-[var(--gg-ink)] tabular-nums">{d.value.toLocaleString()}</span>
         </div>
       ))}
     </div>
   )
 }
 
-function StatCard({ icon, label, value, sub, accent }: { icon: ReactNode; label: string; value: string | number; sub?: string; accent?: string }) {
+/** A KPI tile: die-cut card, icon + micro-label, Palamecia figure, delta line. */
+function StatCard({ icon, label, value, sub, accent, tilt = 0 }: { icon: ReactNode; label: string; value: string | number; sub?: string; accent?: string; tilt?: number }) {
   return (
-    <Card className="border-slate-800 bg-slate-900">
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className={`text-xl font-bold tabular-nums truncate ${accent ?? 'text-indigo-400'}`}>{typeof value === 'number' ? value.toLocaleString() : value}</p>
-            <p className="text-slate-400 text-xs mt-0.5 truncate">{label}</p>
-            {sub && <p className="text-slate-600 text-xs mt-0.5 truncate">{sub}</p>}
-          </div>
-          <div className="text-slate-600 shrink-0 mt-0.5">{icon}</div>
-        </div>
-      </CardContent>
-    </Card>
+    <div
+      className="gg-surface px-4 py-3.5"
+      style={{ transform: tilt ? `rotate(${tilt}deg)` : undefined }}
+    >
+      <div className="flex items-center gap-2.5">
+        <span className="flex-none">{icon}</span>
+        <span className="gg-meta truncate">{label}</span>
+      </div>
+      <p className="mt-2 truncate font-num text-[26px] leading-none tabular-nums" style={{ color: accent ?? 'var(--gg-ink)' }}>
+        {typeof value === 'number' ? value.toLocaleString() : value}
+      </p>
+      {sub && <p className={`mt-1.5 truncate ${META_LINE}`}>{sub}</p>}
+    </div>
   )
 }
 
@@ -686,229 +744,295 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 space-y-6">
-      <div className="flex items-center gap-3">
-        <Settings className="h-6 w-6 text-indigo-400" />
-        <h1 className="font-display text-2xl uppercase tracking-[1px]">{isModOnly ? 'Panel moderatora' : 'Panel admina'}</h1>
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
+      {/* Header bar — title plate, role tape and the live counter */}
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="flex h-11 w-11 flex-none -rotate-2 items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] shadow-[2px_3px_0_var(--gg-shadow)]">
+          <GGIcon group="ui" name="gear" size={22} />
+        </span>
+        <h1
+          className="font-display text-[clamp(1.35rem,2.6vw,1.85rem)] uppercase tracking-[1px] text-[var(--gg-ink)]"
+          style={{ textShadow: '2px 2px 0 var(--gg-purple)' }}
+        >
+          {isModOnly ? 'Panel moderatora' : 'Panel admina'}
+        </h1>
+        <span className="rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2 py-0.5 font-mono text-[9px] font-bold tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">
+          {isModOnly ? 'MOD' : 'ADMIN'}
+        </span>
+        <span className="ml-auto inline-flex items-center gap-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+          <span aria-hidden className="h-2 w-2 rounded-full bg-[#141118]" style={{ animation: 'ggpulse 1.6s infinite' }} />
+          <span className="font-num text-[13px] tabular-nums">{stats?.activeToday ?? 0}</span> AKTYWNYCH DZIŚ
+        </span>
       </div>
 
       <Tabs defaultValue="panoramas">
-        <TabsList className="bg-slate-800 flex-wrap h-auto gap-1">
-          <TabsTrigger value="panoramas">Panoramy</TabsTrigger>
-          {!isModOnly && <TabsTrigger value="upload">Dodaj panoramę</TabsTrigger>}
-          {!isModOnly && <TabsTrigger value="stats">Statystyki</TabsTrigger>}
-          {!isModOnly && <TabsTrigger value="users">Użytkownicy</TabsTrigger>}
-          {!isModOnly && (
-            <TabsTrigger value="cosmetics" className="flex items-center gap-1.5">
-              <Palette className="h-3.5 w-3.5" /> Kosmetyki
-            </TabsTrigger>
-          )}
-          {!isModOnly && <TabsTrigger value="season">Sezon</TabsTrigger>}
-          {!isModOnly && <TabsTrigger value="codes">🎟️ Kody</TabsTrigger>}
-          {!isModOnly && <TabsTrigger value="email" className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> Email</TabsTrigger>}
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-none border-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] p-1.5 shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_var(--gg-shadow)] group-data-horizontal/tabs:h-auto">
+          <TabsTrigger value="panoramas" className={ADMIN_TAB}>
+            <GGIcon group="nature" name="mountain" size={16} /> Panoramy
+          </TabsTrigger>
+          {!isModOnly && <TabsTrigger value="upload" className={ADMIN_TAB}><GGIcon group="fun" name="target" size={16} /> Dodaj panoramę</TabsTrigger>}
+          {!isModOnly && <TabsTrigger value="stats" className={ADMIN_TAB}><GGIcon group="fun" name="chart" size={16} /> Statystyki</TabsTrigger>}
+          {!isModOnly && <TabsTrigger value="users" className={ADMIN_TAB}><GGIcon group="emoji" name="smiley" size={16} /> Użytkownicy</TabsTrigger>}
+          {!isModOnly && <TabsTrigger value="cosmetics" className={ADMIN_TAB}><GGIcon group="fun" name="paintbrush" size={16} /> Kosmetyki</TabsTrigger>}
+          {!isModOnly && <TabsTrigger value="season" className={ADMIN_TAB}><GGIcon group="nature" name="star" size={16} /> Sezon</TabsTrigger>}
+          {!isModOnly && <TabsTrigger value="codes" className={ADMIN_TAB}><GGIcon group="object" name="key" size={16} /> Kody</TabsTrigger>}
+          {!isModOnly && <TabsTrigger value="email" className={ADMIN_TAB}><GGIcon group="object" name="book" size={16} /> E-mail</TabsTrigger>}
         </TabsList>
 
-        <TabsContent value="panoramas" className="space-y-3 mt-4">
-          {panoramas.map((p) => (
-            <Card key={p.id} className={`border-slate-800 bg-slate-900 ${!p.isActive ? 'opacity-60' : ''}`}>
-              <CardContent className="p-3 flex items-center gap-3">
-                <div className="w-16 h-10 rounded bg-slate-700 overflow-hidden flex-shrink-0 relative">
+        <TabsContent value="panoramas" className="mt-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="gg-meta">
+              <span className="font-num text-base text-[var(--gg-ink)] tabular-nums">{panoramas.length}</span> PANORAM
+            </span>
+            <span className={`${TAPE} bg-[var(--gg-lime)] text-[#141118]`}>
+              W GRZE: {panoramas.filter((p) => p.isActive).length}
+            </span>
+            <span className={`${TAPE} bg-[var(--gg-track)] text-[var(--gg-muted)]`}>
+              UKRYTE: {panoramas.filter((p) => !p.isActive).length}
+            </span>
+          </div>
+
+          <div className="gg-surface overflow-hidden">
+            <div className="gg-panel-head">
+              <span className={`w-[62px] flex-none ${TH}`}>Podgl.</span>
+              <span className={`flex-1 ${TH}`}>Nazwa</span>
+              <span className={`hidden w-[110px] flex-none sm:block ${TH}`}>Pozycja</span>
+              <span className={`w-[86px] flex-none ${TH}`}>Status</span>
+              <span className={`w-[52px] flex-none text-right ${TH}`}>Akcje</span>
+            </div>
+            {panoramas.map((p) => (
+              <div key={p.id} className={`${ROW} ${!p.isActive ? 'opacity-60' : ''}`}>
+                <div className="relative h-[42px] w-[62px] flex-none overflow-hidden border-2 border-[var(--gg-edge)] bg-[var(--gg-track)]">
                   <Image src={p.panoramaPath} alt={p.name} fill className="object-cover" />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium truncate">{p.name}</p>
-                  <p className="text-slate-400 text-xs">Piętro {p.floor} · x:{Math.round(p.x)} y:{Math.round(p.y)}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">{p.name}</p>
+                  <p className={META_LINE}>PIĘTRO {p.floor} · x {Math.round(p.x)} · y {Math.round(p.y)}</p>
                 </div>
-                <Badge variant={p.isActive ? 'default' : 'secondary'} className="flex-shrink-0">
-                  {p.isActive ? 'Aktywna' : 'Nieaktywna'}
-                </Badge>
-                <Button variant="ghost" size="sm" onClick={() => openEdit(p)} className="flex-shrink-0 text-slate-400 hover:text-slate-200">
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                {!isModOnly && (
-                  <Button variant="ghost" size="sm" onClick={() => toggleActive(p)} className="flex-shrink-0">
-                    {p.isActive ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-          {panoramas.length === 0 && <p className="text-slate-400 text-center py-8">Brak panoram</p>}
+                <span className="hidden w-[110px] flex-none font-num text-[14px] text-[var(--gg-ink)] tabular-nums sm:block">
+                  {Math.round(p.x)} · {Math.round(p.y)}
+                </span>
+                <span className="w-[86px] flex-none">
+                  <span className={`${TAPE} ${p.isActive ? 'bg-[var(--gg-lime)] text-[#141118]' : 'bg-[var(--gg-track)] text-[var(--gg-muted)]'}`}>
+                    {p.isActive ? 'Aktywna' : 'Ukryta'}
+                  </span>
+                </span>
+                <span className="flex w-[52px] flex-none justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(p)}
+                    title="Edytuj"
+                    className="cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:scale-110"
+                  >
+                    <GGIcon group="fun" name="paintbrush" size={20} alt="Edytuj" />
+                  </button>
+                  {!isModOnly && (
+                    <button
+                      type="button"
+                      onClick={() => toggleActive(p)}
+                      title={p.isActive ? 'Ukryj panoramę' : 'Przywróć panoramę'}
+                      className="cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:scale-110"
+                    >
+                      <GGIcon group="fun" name={p.isActive ? 'cross' : 'checkmark'} size={20} alt={p.isActive ? 'Ukryj' : 'Przywróć'} />
+                    </button>
+                  )}
+                </span>
+              </div>
+            ))}
+            {panoramas.length === 0 && (
+              <GGEmptyState
+                className="py-11"
+                icon={<GGIcon group="nature" name="mountain" size={44} ink className="opacity-50" />}
+                title="brak panoram"
+                hint="DODAJ PIERWSZĄ LOKACJĘ"
+              />
+            )}
+          </div>
         </TabsContent>
 
         <TabsContent value="upload" className="mt-4">
-          <Card className="border-slate-800 bg-slate-900">
-            <CardHeader><CardTitle>Dodaj nową panoramę</CardTitle></CardHeader>
-            <CardContent>
-              <form onSubmit={handleUpload} className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label>Zdjęcie panoramiczne</Label>
-                  <Input ref={fileRef} type="file" accept="image/*" required onChange={handleFileSelect} className="bg-slate-800 border-slate-700" />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="name">Nazwa lokacji</Label>
-                    <Input id="name" name="name" required placeholder="np. Sala 205" className="bg-slate-800 border-slate-700" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="floor">Piętro</Label>
-                    <Input id="floor" name="floor" type="number" min={1} max={5} defaultValue={1} required className="bg-slate-800 border-slate-700" />
-                  </div>
-                </div>
+          <div className="gg-surface -rotate-[0.3deg] overflow-hidden">
+            <div className="gg-panel-head">
+              <span className="font-num text-[13px] tracking-[2px] text-white">DODAJ PANORAMĘ</span>
+              <span className={TH}>JPG / PNG · 2:1</span>
+            </div>
+            <form onSubmit={handleUpload} className="space-y-4 p-4 sm:p-5">
+              <label className="gg-graph flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] p-4 text-center">
+                <GGIcon group="nature" name="mountain" size={42} ink className="opacity-70" />
+                <span className="font-ui text-sm font-bold text-[var(--gg-ink)]">
+                  {previewUrl ? 'Plik wybrany — wybierz ponownie, aby zmienić' : 'Wgraj plik equirectangular 2:1'}
+                </span>
+                <span className="gg-meta">JPG / PNG · MAX 20 MB</span>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  required
+                  onChange={handleFileSelect}
+                  className="mt-1 max-w-full cursor-pointer font-mono text-[11px] text-[var(--gg-muted)] file:mr-3 file:cursor-pointer file:border-2 file:border-[var(--gg-edge)] file:bg-[var(--gg-yellow)] file:px-3 file:py-1.5 file:font-mono file:text-[10px] file:font-bold file:uppercase file:tracking-[1px] file:text-[#141118]"
+                />
+              </label>
 
-                {/* Coordinate picker — pan, zoom, click to set location */}
-                <div className="space-y-1.5">
-                  <Label>Lokalizacja na mapie <span className="text-slate-500 font-normal">(przeciągnij = pan, scroll = zoom, klik = pin)</span></Label>
-                  <LocationPicker value={pickerValue} onChange={handlePickerChange} />
-                  {pickerSet
-                    ? <p className="text-emerald-400 text-sm">✓ Piętro {pickerValue.floor}, x: {Math.round(pickerValue.x)}, y: {Math.round(pickerValue.y)}</p>
-                    : <p className="text-amber-400 text-sm">Kliknij na mapie powyżej, aby ustawić lokalizację</p>}
-                </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1.5">
+                  <span className="gg-meta">NAZWA LOKACJI</span>
+                  <input id="name" name="name" required placeholder="np. Sala 205" className={`${FIELD_BASE} font-ui text-sm font-bold`} />
+                </label>
+                <label className="flex flex-col gap-1.5">
+                  <span className="gg-meta">PIĘTRO</span>
+                  <input id="floor" name="floor" type="number" min={1} max={5} defaultValue={1} required className={FIELD} />
+                </label>
+              </div>
 
-                <Button type="submit" disabled={uploading} className="gap-2 bg-indigo-600 hover:bg-indigo-500">
-                  {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                  Dodaj panoramę
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
+              {/* Coordinate picker — pan, zoom, click to set location */}
+              <div className="flex flex-col gap-1.5">
+                <span className="gg-meta">LOKALIZACJA NA MAPIE — PRZECIĄGNIJ = PAN, SCROLL = ZOOM, KLIK = PINEZKA</span>
+                <LocationPicker value={pickerValue} onChange={handlePickerChange} />
+                {pickerSet
+                  ? <span className={`${TAPE} self-start bg-[var(--gg-lime)] text-[#141118]`}>PIĘTRO {pickerValue.floor} · x {Math.round(pickerValue.x)} · y {Math.round(pickerValue.y)}</span>
+                  : <span className={`${TAPE} self-start bg-[var(--gg-yellow)] text-[#141118]`}>USTAW PINEZKĘ CELU NA MAPIE</span>}
+              </div>
+
+              <button type="submit" disabled={uploading} className={CTA_LIME}>
+                {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GGIcon group="ui" name="arrow-up" size={16} />}
+                Dodaj do gry
+              </button>
+            </form>
+          </div>
         </TabsContent>
 
         <TabsContent value="stats" className="mt-4">
           {!stats ? (
-            <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-indigo-400" /></div>
+            <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-[var(--gg-pink)]" /></div>
           ) : (
             <div className="space-y-5">
 
               {/* ── Row 1: Core counters ── */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <StatCard icon={<Users2 className="h-4 w-4" />} label="Użytkownicy" value={stats.totalUsers} />
-                <StatCard icon={<Gamepad2 className="h-4 w-4" />} label="Rozegrane gry" value={stats.totalGames} />
-                <StatCard icon={<Activity className="h-4 w-4" />} label="Aktywni dziś" value={stats.activeToday} accent="text-emerald-400" />
-                <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Aktywni (7 dni)" value={stats.activeLast7Days} accent="text-cyan-400" />
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <StatCard tilt={-0.6} icon={<GGIcon group="emoji" name="smiley" size={24} />} label="Użytkownicy" value={stats.totalUsers} />
+                <StatCard tilt={0.5} icon={<GGIcon group="fun" name="dice" size={24} />} label="Rozegrane gry" value={stats.totalGames} />
+                <StatCard tilt={-0.4} icon={<GGIcon group="nature" name="fire" size={24} />} label="Aktywni dziś" value={stats.activeToday} accent="var(--gg-lime)" />
+                <StatCard tilt={0.6} icon={<GGIcon group="ui" name="lightning-bolt" size={24} />} label="Aktywni (7 dni)" value={stats.activeLast7Days} accent="var(--gg-cyan)" />
               </div>
 
               {/* ── Row 2: Playtime & rounds ── */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <StatCard icon={<Clock className="h-4 w-4" />} label="Łączny czas gry" value={formatDuration(stats.totalPlaytimeMs)} />
-                <StatCard icon={<Clock className="h-4 w-4" />} label="Śr. czas / gracz" value={formatDuration(stats.avgPlaytimeMsPerPlayer)} />
-                <StatCard icon={<BarChart3 className="h-4 w-4" />} label="Rozegrane rundy" value={stats.totalRoundsPlayed} />
-                <StatCard icon={<Trophy className="h-4 w-4" />} label="Panoramy aktywne" value={stats.totalPanoramas} accent="text-amber-400" />
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <StatCard tilt={0.5} icon={<GGIcon group="fun" name="hourglass" size={24} />} label="Łączny czas gry" value={formatDuration(stats.totalPlaytimeMs)} />
+                <StatCard tilt={-0.5} icon={<GGIcon group="fun" name="hourglass" size={24} />} label="Śr. czas / gracz" value={formatDuration(stats.avgPlaytimeMsPerPlayer)} />
+                <StatCard tilt={0.4} icon={<GGIcon group="fun" name="chart" size={24} />} label="Rozegrane rundy" value={stats.totalRoundsPlayed} />
+                <StatCard tilt={-0.6} icon={<GGIcon group="nature" name="mountain" size={24} />} label="Panoramy aktywne" value={stats.totalPanoramas} accent="var(--gg-yellow)" />
               </div>
 
               {/* ── Row 3: Economy ── */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <StatCard icon={<span className="text-base">🪙</span>} label="Monety w obiegu" value={stats.totalCoinsInCirculation} accent="text-amber-400" />
-                <StatCard icon={<span className="text-base">💎</span>} label="Gemy w obiegu" value={stats.totalGemsInCirculation} accent="text-cyan-400" />
-                <StatCard icon={<Coins className="h-4 w-4" />} label="Monety zarobione (gry)" value={stats.totalCoinsEarnedAllTime} accent="text-amber-400" />
-                <StatCard icon={<ShoppingBag className="h-4 w-4" />} label="Zakupy w sklepie" value={stats.totalInventoryItems} />
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <StatCard tilt={-0.4} icon={<GGCurrencyIcon kind="coins" size={24} />} label="Monety w obiegu" value={stats.totalCoinsInCirculation} accent="var(--gg-yellow)" />
+                <StatCard tilt={0.6} icon={<GGCurrencyIcon kind="gems" size={24} />} label="Gemy w obiegu" value={stats.totalGemsInCirculation} accent="var(--gg-cyan)" />
+                <StatCard tilt={-0.5} icon={<GGCurrencyIcon kind="coins" size={24} />} label="Monety zarobione (gry)" value={stats.totalCoinsEarnedAllTime} accent="var(--gg-yellow)" />
+                <StatCard tilt={0.4} icon={<GGIcon group="object" name="shopping-cart" size={24} />} label="Zakupy w sklepie" value={stats.totalInventoryItems} />
               </div>
 
               {/* ── Row 4: Quests / versus / misc ── */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <StatCard icon={<Trophy className="h-4 w-4" />} label="Ukończone zadania" value={stats.totalQuestCompletions} accent="text-indigo-400" />
-                <StatCard icon={<Trophy className="h-4 w-4" />} label="Odebrane nagrody zadań" value={stats.totalQuestClaims} accent="text-indigo-400" />
-                <StatCard icon={<Gamepad2 className="h-4 w-4" />} label="Gry versus" value={stats.totalVersusGames} accent="text-rose-400" />
-                <StatCard icon={<Activity className="h-4 w-4" />} label="Nagrody z reklam" value={stats.totalAdRewards} />
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <StatCard tilt={0.5} icon={<GGIcon group="fun" name="trophy" size={24} />} label="Ukończone zadania" value={stats.totalQuestCompletions} accent="var(--gg-purple)" />
+                <StatCard tilt={-0.6} icon={<GGIcon group="fun" name="gift" size={24} />} label="Odebrane nagrody zadań" value={stats.totalQuestClaims} accent="var(--gg-purple)" />
+                <StatCard tilt={0.4} icon={<GGIcon group="emoji" name="fist-bump" size={24} />} label="Gry versus" value={stats.totalVersusGames} accent="var(--gg-pink)" />
+                <StatCard tilt={-0.4} icon={<GGIcon group="fun" name="rocket" size={24} />} label="Nagrody z reklam" value={stats.totalAdRewards} />
               </div>
 
               {/* ── Charts row ── */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <Card className="border-slate-800 bg-slate-900">
-                  <CardHeader className="pb-1">
-                    <CardTitle className="text-sm flex items-center gap-2 text-slate-300">
-                      <Users2 className="h-3.5 w-3.5" />Nowe rejestracje · 30 dni
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-1">
-                    <MiniBarChart data={stats.registrationsPerDay} color="#818cf8" />
-                    <p className="text-xs text-slate-500 mt-1">
-                      Łącznie: <span className="text-indigo-400 font-medium">{stats.registrationsPerDay.reduce((s, d) => s + d.count, 0)}</span> nowych
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="gg-surface -rotate-[0.3deg] overflow-hidden">
+                  <div className="gg-panel-head">
+                    <span className="font-num text-[13px] tracking-[2px] text-white">NOWE REJESTRACJE · 30 DNI</span>
+                  </div>
+                  <div className="p-4">
+                    <MiniBarChart data={stats.registrationsPerDay} color="var(--gg-purple)" />
+                    <p className="mt-2 gg-meta">
+                      ŁĄCZNIE <span className="font-num text-[15px] text-[var(--gg-purple)] tabular-nums">{stats.registrationsPerDay.reduce((s, d) => s + d.count, 0)}</span> NOWYCH
                     </p>
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
 
-                <Card className="border-slate-800 bg-slate-900">
-                  <CardHeader className="pb-1">
-                    <CardTitle className="text-sm flex items-center gap-2 text-slate-300">
-                      <Gamepad2 className="h-3.5 w-3.5" />Gry dziennie · 30 dni
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-1">
-                    <MiniLineChart data={stats.gamesPerDay} color="#34d399" />
-                    <p className="text-xs text-slate-500 mt-1">
-                      Dziś: <span className="text-emerald-400 font-medium">{stats.gamesPerDay.at(-1)?.count ?? 0}</span> gier
+                <div className="gg-surface rotate-[0.4deg] overflow-hidden">
+                  <div className="gg-panel-head">
+                    <span className="font-num text-[13px] tracking-[2px] text-white">GRY DZIENNIE · 30 DNI</span>
+                  </div>
+                  <div className="p-4">
+                    <MiniLineChart data={stats.gamesPerDay} color="var(--gg-lime)" />
+                    <p className="mt-2 gg-meta">
+                      DZIŚ <span className="font-num text-[15px] text-[var(--gg-lime)] tabular-nums">{stats.gamesPerDay.at(-1)?.count ?? 0}</span> GIER
                     </p>
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
 
-                <Card className="border-slate-800 bg-slate-900">
-                  <CardHeader className="pb-1">
-                    <CardTitle className="text-sm flex items-center gap-2 text-slate-300">
-                      <Activity className="h-3.5 w-3.5" />Aktywni gracze (DAU) · 30 dni
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-1">
-                    <MiniLineChart data={stats.dauPerDay} color="#60a5fa" />
-                    <div className="flex items-center gap-3 mt-1 flex-wrap">
-                      <span className="text-xs text-slate-500">Dziś <span className="text-blue-400 font-medium">{stats.activeToday}</span></span>
-                      <span className="text-xs text-slate-500">7d <span className="text-blue-400 font-medium">{stats.activeLast7Days}</span></span>
-                      <span className="text-xs text-slate-500">30d <span className="text-blue-400 font-medium">{stats.activeLast30Days}</span></span>
+                <div className="gg-surface -rotate-[0.3deg] overflow-hidden">
+                  <div className="gg-panel-head">
+                    <span className="font-num text-[13px] tracking-[2px] text-white">AKTYWNI (DAU) · 30 DNI</span>
+                  </div>
+                  <div className="p-4">
+                    <MiniLineChart data={stats.dauPerDay} color="var(--gg-cyan)" />
+                    <div className="mt-2 flex flex-wrap items-center gap-3">
+                      <span className="gg-meta">DZIŚ <span className="font-num text-[15px] text-[var(--gg-cyan)] tabular-nums">{stats.activeToday}</span></span>
+                      <span className="gg-meta">7D <span className="font-num text-[15px] text-[var(--gg-cyan)] tabular-nums">{stats.activeLast7Days}</span></span>
+                      <span className="gg-meta">30D <span className="font-num text-[15px] text-[var(--gg-cyan)] tabular-nums">{stats.activeLast30Days}</span></span>
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
               </div>
 
               {/* ── Coins earned per day ── */}
-              <Card className="border-slate-800 bg-slate-900">
-                <CardHeader className="pb-1">
-                  <CardTitle className="text-sm flex items-center gap-2 text-slate-300">
-                    <Coins className="h-3.5 w-3.5" />Monety zarobione dziennie · 30 dni
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-1">
+              <div className="gg-surface overflow-hidden">
+                <div className="gg-panel-head">
+                  <span className="font-num text-[13px] tracking-[2px] text-white">MONETY ZAROBIONE DZIENNIE · 30 DNI</span>
+                  <span className="font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-yellow)]">
+                    {stats.coinsPerDay.reduce((s, d) => s + d.coins, 0).toLocaleString()} M
+                  </span>
+                </div>
+                <div className="p-4">
                   <MiniBarChart
                     data={stats.coinsPerDay.map(d => ({ date: d.date, count: d.coins }))}
-                    color="#f59e0b"
+                    color="var(--gg-yellow)"
                   />
-                  <p className="text-xs text-slate-500 mt-1">
-                    Łącznie: <span className="text-amber-400 font-medium">{stats.coinsPerDay.reduce((s, d) => s + d.coins, 0).toLocaleString()}</span> monet w ostatnich 30 dniach
-                  </p>
-                </CardContent>
-              </Card>
+                  <p className="mt-2 gg-meta">ŁĄCZNIE W OSTATNICH 30 DNIACH</p>
+                </div>
+              </div>
 
               {/* ── Avg scores ── */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Card className="border-slate-800 bg-slate-900">
-                  <CardHeader><CardTitle className="text-sm flex items-center gap-2 text-slate-300"><BarChart3 className="h-3.5 w-3.5" />Statystyki rund</CardTitle></CardHeader>
-                  <CardContent className="space-y-3">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="gg-surface -rotate-[0.3deg] overflow-hidden">
+                  <div className="gg-panel-head">
+                    <span className="font-num text-[13px] tracking-[2px] text-white">STATYSTYKI RUND</span>
+                  </div>
+                  <div className="space-y-3.5 p-4">
                     <HorizBarChart
                       data={[
                         { label: 'Śr. wynik / rundę', value: stats.avgScorePerRound },
                         { label: 'Śr. odległość (px)', value: stats.avgDistancePerRound },
                       ]}
-                      color="bg-indigo-500"
+                      color="var(--gg-purple)"
                     />
-                    <div className="grid grid-cols-3 gap-2 pt-1">
+                    <div className="grid grid-cols-3 gap-2 border-t-2 border-dashed border-[var(--gg-rule)] pt-3">
                       <div className="text-center">
-                        <p className="text-lg font-bold text-indigo-400 tabular-nums">{stats.avgScorePerRound}</p>
-                        <p className="text-xs text-slate-500">Śr. pkt/rundę</p>
+                        <p className="font-num text-[20px] text-[var(--gg-purple)] tabular-nums">{stats.avgScorePerRound}</p>
+                        <span className="gg-meta">ŚR. PKT/RUNDĘ</span>
                       </div>
                       <div className="text-center">
-                        <p className="text-lg font-bold text-rose-400 tabular-nums">{stats.avgDistancePerRound}</p>
-                        <p className="text-xs text-slate-500">Śr. odległość</p>
+                        <p className="font-num text-[20px] text-[var(--gg-pink)] tabular-nums">{stats.avgDistancePerRound}</p>
+                        <span className="gg-meta">ŚR. ODLEGŁOŚĆ</span>
                       </div>
                       <div className="text-center">
-                        <p className="text-lg font-bold text-amber-400 tabular-nums">{stats.totalRoundsPlayed.toLocaleString()}</p>
-                        <p className="text-xs text-slate-500">Rund ogółem</p>
+                        <p className="font-num text-[20px] text-[var(--gg-yellow)] tabular-nums">{stats.totalRoundsPlayed.toLocaleString()}</p>
+                        <span className="gg-meta">RUND OGÓŁEM</span>
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
 
-                <Card className="border-slate-800 bg-slate-900">
-                  <CardHeader><CardTitle className="text-sm flex items-center gap-2 text-slate-300"><Users2 className="h-3.5 w-3.5" />Stan kont</CardTitle></CardHeader>
-                  <CardContent>
+                <div className="gg-surface rotate-[0.4deg] overflow-hidden">
+                  <div className="gg-panel-head">
+                    <span className="font-num text-[13px] tracking-[2px] text-white">STAN KONT</span>
+                  </div>
+                  <div className="p-4">
                     <HorizBarChart
                       data={[
                         { label: 'Aktywni (30 dni)', value: stats.activeLast30Days },
@@ -916,115 +1040,131 @@ export default function AdminPage() {
                         { label: 'Aktywni dziś', value: stats.activeToday },
                         { label: 'Zbanowani', value: stats.bannedUsers },
                       ]}
-                      color="bg-cyan-500"
+                      color="var(--gg-cyan)"
                     />
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
               </div>
 
               {/* ── Najtrudniejsze lokacje ── */}
-              <Card className="border-slate-800 bg-slate-900">
-                <CardHeader>
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <BarChart3 className="h-4 w-4" />Najtrudniejsze lokacje (top 10)
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="overflow-x-auto">
-                  {stats.hardestPanoramas.length === 0 ? (
-                    <p className="text-slate-400 py-4 text-center text-sm">Brak danych (potrzeba min. 3 zgadnięć)</p>
-                  ) : (
-                    <table className="w-full text-sm">
+              <div className="gg-surface overflow-hidden">
+                <div className="gg-panel-head">
+                  <span className="font-num text-[13px] tracking-[2px] text-white">NAJTRUDNIEJSZE LOKACJE · TOP 10</span>
+                </div>
+                {stats.hardestPanoramas.length === 0 ? (
+                  <GGEmptyState
+                    className="py-10"
+                    icon={<GGIcon group="emoji" name="ghost" size={40} className="opacity-65" />}
+                    title="za mało danych"
+                    hint="POTRZEBA MIN. 3 ZGADNIĘĆ"
+                  />
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[560px]">
                       <thead>
-                        <tr className="text-slate-500 text-xs border-b border-slate-800">
-                          <th className="pb-2 text-left w-6">#</th>
-                          <th className="pb-2 text-left">Lokacja</th>
-                          <th className="pb-2 text-right">Śr. wynik</th>
-                          <th className="pb-2 text-right hidden sm:table-cell">Śr. odl.</th>
-                          <th className="pb-2 text-right hidden sm:table-cell">Złe piętro</th>
-                          <th className="pb-2 text-right">Zgadnięcia</th>
+                        <tr className="border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)]">
+                          <th className={`w-8 px-3 py-2 text-left ${TH}`}>#</th>
+                          <th className={`px-3 py-2 text-left ${TH}`}>Lokacja</th>
+                          <th className={`px-3 py-2 text-right ${TH}`}>Śr. wynik</th>
+                          <th className={`hidden px-3 py-2 text-right sm:table-cell ${TH}`}>Śr. odl.</th>
+                          <th className={`hidden px-3 py-2 text-right sm:table-cell ${TH}`}>Złe piętro</th>
+                          <th className={`px-3 py-2 text-right ${TH}`}>Zgadnięcia</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/50">
+                      <tbody>
                         {stats.hardestPanoramas.map((p, idx) => (
-                          <tr key={p.panoramaId} className="hover:bg-slate-800/30 transition-colors">
-                            <td className="py-2 text-slate-600 text-xs">{idx + 1}</td>
-                            <td className="py-2">
-                              <span className="text-slate-300 font-medium">{p.name}</span>
-                              <div className="flex items-center gap-1 mt-0.5">
-                                <span className="text-[10px] bg-slate-800 text-slate-400 border-2 border-[var(--gg-edge)] rounded px-1 py-0.5">{p.building}</span>
-                                <span className="text-[10px] bg-slate-800 text-slate-500 border-2 border-[var(--gg-edge)] rounded px-1 py-0.5">P{p.floor}</span>
+                          <tr key={p.panoramaId} className="border-b-2 border-dashed border-[var(--gg-rule)] transition-colors last:border-b-0 hover:bg-[var(--gg-paper)]">
+                            <td className="px-3 py-2 font-num text-[14px] text-[var(--gg-meta)] tabular-nums">{idx + 1}</td>
+                            <td className="px-3 py-2">
+                              <span className="font-ui text-[13px] font-bold text-[var(--gg-ink)]">{p.name}</span>
+                              <div className="mt-1 flex items-center gap-1.5">
+                                <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-1.5 py-px font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-ink)]">{p.building}</span>
+                                <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] px-1.5 py-px font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-muted)]">P{p.floor}</span>
                               </div>
                             </td>
-                            <td className="py-2 text-right">
-                              <Badge variant="secondary">{p.avgScore} pkt</Badge>
+                            <td className="px-3 py-2 text-right">
+                              <span className={`${TAPE} bg-[var(--gg-yellow)] text-[#141118]`}>{p.avgScore} PKT</span>
                             </td>
-                            <td className="py-2 text-right text-slate-400 hidden sm:table-cell">
+                            <td className="hidden px-3 py-2 text-right font-num text-[14px] text-[var(--gg-ink)] tabular-nums sm:table-cell">
                               {p.avgDistance != null ? `${p.avgDistance} px` : '—'}
                             </td>
-                            <td className="py-2 text-right hidden sm:table-cell">
-                              <span className={`text-xs font-medium ${p.wrongFloorRate > 0.3 ? 'text-rose-400' : 'text-slate-500'}`}>
+                            <td className="hidden px-3 py-2 text-right sm:table-cell">
+                              <span
+                                className="font-num text-[14px] tabular-nums"
+                                style={{ color: p.wrongFloorRate > 0.3 ? 'var(--gg-pink)' : 'var(--gg-meta)' }}
+                              >
                                 {Math.round(p.wrongFloorRate * 100)}%
                               </span>
                             </td>
-                            <td className="py-2 text-right text-slate-400 text-xs tabular-nums">{p.guesses}</td>
+                            <td className="px-3 py-2 text-right font-num text-[14px] text-[var(--gg-ink)] tabular-nums">{p.guesses}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
-                  )}
-                </CardContent>
-              </Card>
+                  </div>
+                )}
+              </div>
 
             </div>
           )}
         </TabsContent>
-        <TabsContent value="users" className="space-y-3 mt-4">
+        <TabsContent value="users" className="mt-4 space-y-3">
           {/* Top bar: total count + notify button */}
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <p className="text-sm text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="gg-meta">
               {usersTotal > 0 ? (
                 <>
-                  <span className="text-slate-200 font-medium">{usersTotal}</span> użytkowników
-                  {' · '}strona <span className="text-slate-200 font-medium">{usersPage}</span> z <span className="text-slate-200 font-medium">{Math.ceil(usersTotal / USERS_PAGE_SIZE)}</span>
+                  <span className="font-num text-base text-[var(--gg-ink)] tabular-nums">{usersTotal}</span> UŻYTKOWNIKÓW · STRONA{' '}
+                  <span className="font-num text-base text-[var(--gg-ink)] tabular-nums">{usersPage}</span> Z{' '}
+                  <span className="font-num text-base text-[var(--gg-ink)] tabular-nums">{Math.ceil(usersTotal / USERS_PAGE_SIZE)}</span>
                 </>
-              ) : 'Ładowanie…'}
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
+              ) : 'ŁADOWANIE…'}
+            </span>
+            <button
+              type="button"
               onClick={handleNotifyVerify}
               disabled={notifying}
-              className="border-violet-700/50 text-violet-400 hover:text-violet-300 hover:border-violet-500/50 text-xs"
+              className={SKETCH_BTN}
             >
-              {notifying ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Mail className="h-3.5 w-3.5 mr-1.5" />}
-              Powiadom wszystkich o weryfikacji e-mail
-            </Button>
+              {notifying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GGIcon group="object" name="book" size={14} />}
+              Powiadom o weryfikacji e-mail
+            </button>
           </div>
 
           {/* Modals */}
           {unbanTarget && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-              <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
-                <h2 className="font-bold text-lg">Odbanuj użytkownika</h2>
-                <p className="text-slate-400 text-sm">Czy na pewno chcesz odbanować <span className="text-white font-semibold">{unbanTarget.username}</span>?</p>
-                {unbanTarget.banReason && <p className="text-xs text-rose-400 bg-rose-500/10 rounded-lg px-3 py-2">Powód bana: {unbanTarget.banReason}</p>}
-                <div className="flex gap-3">
-                  <Button variant="outline" onClick={() => setUnbanTarget(null)} className="flex-1 border-slate-700">Anuluj</Button>
-                  <Button onClick={handleUnban} disabled={unbanning} className="flex-1 bg-emerald-600 hover:bg-emerald-500">
-                    {unbanning ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Odbanuj'}
-                  </Button>
+            <div className={MODAL_SCRIM}>
+              <div className={`${MODAL_BOX} w-full max-w-sm overflow-hidden`}>
+                <div className="gg-panel-head">
+                  <span className="font-display text-lg tracking-[1px] text-white" style={{ textShadow: '2px 2px 0 var(--gg-lime)' }}>Odbanuj gracza</span>
+                </div>
+                <div className="space-y-4 p-5">
+                  <p className="font-ui text-[13px] text-[var(--gg-muted)]">Czy na pewno chcesz odbanować <span className="font-bold text-[var(--gg-ink)]">{unbanTarget.username}</span>?</p>
+                  {unbanTarget.banReason && (
+                    <p className="border-l-[3px] border-[var(--gg-pink)] bg-[var(--gg-paper)] px-3 py-2 font-ui text-[12px] text-[var(--gg-muted)]">
+                      <span className="gg-meta inline-block">POWÓD BANA</span><br />{unbanTarget.banReason}
+                    </p>
+                  )}
+                  <div className="flex gap-3">
+                    <button type="button" onClick={() => setUnbanTarget(null)} className={`${SKETCH_BTN} flex-1 justify-center`}>Anuluj</button>
+                    <button type="button" onClick={handleUnban} disabled={unbanning} className={`${CTA_LIME} flex-1`}>
+                      {unbanning ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Odbanuj'}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
           {renameTarget && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-              <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
-                <h2 className="font-bold text-lg">Zmień nick</h2>
-                <p className="text-slate-400 text-sm">Aktualny nick: <span className="text-white font-semibold">{renameTarget.username}</span></p>
-                <form onSubmit={handleRename} className="space-y-3">
-                  <Input
+            <div className={MODAL_SCRIM}>
+              <div className={`${MODAL_BOX} w-full max-w-sm overflow-hidden`}>
+                <div className="gg-panel-head">
+                  <span className="font-display text-lg tracking-[1px] text-white" style={{ textShadow: '2px 2px 0 var(--gg-purple)' }}>Zmień nick</span>
+                </div>
+                <form onSubmit={handleRename} className="space-y-4 p-5">
+                  <p className={META_LINE}>AKTUALNY NICK: <span className="font-ui text-[13px] font-bold text-[var(--gg-ink)]">{renameTarget.username}</span></p>
+                  <input
                     value={renameValue}
                     onChange={(e) => setRenameValue(e.target.value)}
                     placeholder="Nowy nick (3-20 znaków)"
@@ -1032,13 +1172,13 @@ export default function AdminPage() {
                     maxLength={20}
                     pattern="[a-zA-Z0-9_]+"
                     required
-                    className="bg-slate-800 border-slate-700"
+                    className={FIELD}
                   />
                   <div className="flex gap-3">
-                    <Button type="button" variant="outline" onClick={() => { setRenameTarget(null); setRenameValue('') }} className="flex-1 border-slate-700">Anuluj</Button>
-                    <Button type="submit" disabled={renaming} className="flex-1 bg-indigo-600 hover:bg-indigo-500">
+                    <button type="button" onClick={() => { setRenameTarget(null); setRenameValue('') }} className={`${SKETCH_BTN} flex-1 justify-center`}>Anuluj</button>
+                    <button type="submit" disabled={renaming} className={`${CTA_YELLOW} flex-1`}>
                       {renaming ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Zapisz'}
-                    </Button>
+                    </button>
                   </div>
                 </form>
               </div>
@@ -1046,25 +1186,27 @@ export default function AdminPage() {
           )}
 
           {banTarget && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-              <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
-                <h2 className="font-bold text-lg text-rose-400">Zbanuj użytkownika</h2>
-                <p className="text-slate-400 text-sm">Banowanie: <span className="text-white font-semibold">{banTarget.username}</span></p>
-                <form onSubmit={handleBan} className="space-y-3">
-                  <Input
+            <div className={MODAL_SCRIM}>
+              <div className={`${MODAL_BOX} w-full max-w-sm overflow-hidden`} style={{ borderColor: 'var(--gg-pink)' }}>
+                <div className="flex items-center justify-between gap-2.5 border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-4.5 py-3">
+                  <span className="font-display text-lg tracking-[1px] text-white" style={{ textShadow: '2px 2px 0 var(--gg-pink-deep)' }}>Zbanuj gracza</span>
+                </div>
+                <form onSubmit={handleBan} className="space-y-4 p-5">
+                  <p className={META_LINE}>BANOWANIE: <span className="font-ui text-[13px] font-bold text-[var(--gg-ink)]">{banTarget.username}</span></p>
+                  <input
                     value={banReason}
                     onChange={(e) => setBanReason(e.target.value)}
                     placeholder="Powód bana (wymagany)"
                     minLength={1}
                     maxLength={500}
                     required
-                    className="bg-slate-800 border-slate-700"
+                    className={FIELD}
                   />
                   <div className="flex gap-3">
-                    <Button type="button" variant="outline" onClick={() => { setBanTarget(null); setBanReason('') }} className="flex-1 border-slate-700">Anuluj</Button>
-                    <Button type="submit" disabled={banning} className="flex-1 bg-rose-600 hover:bg-rose-500">
+                    <button type="button" onClick={() => { setBanTarget(null); setBanReason('') }} className={`${SKETCH_BTN} flex-1 justify-center`}>Anuluj</button>
+                    <button type="submit" disabled={banning} className={`${CTA_PINK} flex-1`} style={{ textShadow: '2px 2px 0 var(--gg-pink-deep)' }}>
                       {banning ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Zbanuj'}
-                    </Button>
+                    </button>
                   </div>
                 </form>
               </div>
@@ -1072,185 +1214,216 @@ export default function AdminPage() {
           )}
 
           {/* User search */}
-          <Input
+          <input
             value={userListSearch}
             onChange={(e) => setUserListSearch(e.target.value)}
-            placeholder="Szukaj po nazwie lub emailu…"
-            className="bg-slate-800 border-slate-700"
+            placeholder="NICK LUB E-MAIL…"
+            className={`${FIELD} font-bold tracking-[1px]`}
           />
 
-          {users.filter((u) => {
-            if (!userListSearch.trim()) return true
-            const q = userListSearch.toLowerCase()
-            return u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
-          }).map((u) => (
-            <div key={u.id} className={`border rounded-xl p-3 flex items-center gap-3 flex-wrap ${u.isBanned ? 'bg-rose-950/20 border-rose-800/40' : 'bg-slate-900 border-slate-800/60'}`}>
-              <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${u.isBanned ? 'bg-rose-500/20 border border-rose-500/30 text-rose-300' : 'bg-indigo-500/20 border border-indigo-500/30 text-indigo-300'}`}>
-                {(u.displayName || u.username)[0].toUpperCase()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-medium text-slate-200 truncate">{u.displayName || u.username}</span>
-                  <span className="text-xs text-slate-500">@{u.username}</span>
-                  {u.isAdmin && <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded px-1 py-0.5">ADMIN</span>}
-                  {u.isModerator && <span className="text-[10px] font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded px-1 py-0.5">MOD</span>}
-                  {u.isBanned && <span className="text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded px-1 py-0.5">ZBANOWANY</span>}
-                </div>
-                <div className="flex items-center gap-3 mt-0.5 flex-wrap">
-                  <p className="text-slate-500 text-xs truncate">{u.email} · {u.gamesPlayed} gier</p>
-                  <span className="text-xs text-amber-400 font-semibold tabular-nums">{u.coins?.toLocaleString() ?? 0} 🪙</span>
-                  <span className="text-xs text-cyan-400 font-semibold tabular-nums">{u.gems ?? 0} 💎</span>
-                  {u.isBanned && u.banReason && <span className="text-xs text-rose-500 truncate">Powód: {u.banReason}</span>}
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                {u.isBanned ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setUnbanTarget(u)}
-                    className="text-xs border-emerald-700/50 text-emerald-400 hover:text-emerald-300 hover:border-emerald-500/50"
-                  >
-                    <ShieldOff className="h-3 w-3 mr-1" />
-                    Odbanuj
-                  </Button>
-                ) : !u.isAdmin && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => { setBanTarget(u); setBanReason('') }}
-                    className="text-xs border-rose-700/50 text-rose-400 hover:text-rose-300 hover:border-rose-500/50"
-                  >
-                    <ShieldOff className="h-3 w-3 mr-1" />
-                    Banuj
-                  </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => { setRenameTarget(u); setRenameValue(u.username) }}
-                  className="text-xs border-slate-700 text-slate-300 hover:text-white hover:border-slate-500"
-                >
-                  <UserPen className="h-3 w-3 mr-1" />
-                  Nick
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => { setGrantTarget(u); setGrantCoins(''); setGrantGems('') }}
-                  className="text-xs border-slate-700 text-amber-400 hover:text-amber-300 hover:border-amber-500/50"
-                >
-                  <Wallet className="h-3 w-3 mr-1" />
-                  Waluta
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={u.isAdmin || togglingMod === u.id}
-                  onClick={() => toggleMod(u)}
-                  className={`text-xs border-slate-700 ${u.isAdmin ? 'opacity-30 cursor-not-allowed' : u.isModerator ? 'text-rose-400 hover:text-rose-300 hover:border-rose-500/50' : 'text-cyan-400 hover:text-cyan-300 hover:border-cyan-500/50'}`}
-                >
-                  {togglingMod === u.id ? <Loader2 className="h-3 w-3 animate-spin" /> : u.isModerator ? 'Odbierz MOD' : 'Nadaj MOD'}
-                </Button>
-              </div>
+          <div className="gg-surface overflow-hidden">
+            <div className="gg-panel-head">
+              <span className={`flex-1 ${TH}`}>Gracz</span>
+              <span className={`hidden w-[90px] flex-none sm:block ${TH}`}>Monety</span>
+              <span className={`hidden w-[70px] flex-none sm:block ${TH}`}>Gemy</span>
+              <span className={`w-[86px] flex-none ${TH}`}>Rola</span>
+              <span className={`w-[210px] flex-none ${TH}`}>Akcje</span>
             </div>
-          ))}
-          {usersLoading && (
-            <div className="flex justify-center py-6">
-              <Loader2 className="h-5 w-5 animate-spin text-indigo-400" />
-            </div>
-          )}
-          {!usersLoading && users.filter((u) => {
-            if (!userListSearch.trim()) return true
-            const q = userListSearch.toLowerCase()
-            return u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
-          }).length === 0 && <p className="text-slate-400 text-center py-8">Brak użytkowników</p>}
+
+            {users.filter((u) => {
+              if (!userListSearch.trim()) return true
+              const q = userListSearch.toLowerCase()
+              return u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
+            }).map((u) => (
+              <div key={u.id} className={`${ROW} flex-wrap ${u.isBanned ? 'opacity-65' : ''}`}>
+                <span className="flex h-9 w-9 flex-none items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] font-num text-[15px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+                  {(u.displayName || u.username)[0].toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">{u.displayName || u.username}</span>
+                    <span className={META_LINE}>@{u.username}</span>
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                    <span className={`${META_LINE} truncate`}>{u.email} · {u.gamesPlayed} gier</span>
+                    <span className="inline-flex items-center gap-1 font-num text-[11px] text-[var(--gg-yellow)] tabular-nums sm:hidden">
+                      <GGCurrencyIcon kind="coins" size={12} />{u.coins?.toLocaleString() ?? 0}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-num text-[11px] text-[var(--gg-cyan)] tabular-nums sm:hidden">
+                      <GGCurrencyIcon kind="gems" size={12} />{u.gems ?? 0}
+                    </span>
+                    {u.isBanned && u.banReason && <span className="font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-pink)]">POWÓD: {u.banReason}</span>}
+                  </div>
+                </div>
+                <span className="hidden w-[90px] flex-none font-num text-[15px] text-[var(--gg-yellow)] tabular-nums sm:block">{u.coins?.toLocaleString() ?? 0}</span>
+                <span className="hidden w-[70px] flex-none font-num text-[15px] text-[var(--gg-cyan)] tabular-nums sm:block">{u.gems ?? 0}</span>
+                <span className="w-[86px] flex-none">
+                  {u.isBanned ? (
+                    <span className={`${TAPE} bg-[var(--gg-track)] text-[var(--gg-muted)]`}>BAN</span>
+                  ) : u.isAdmin ? (
+                    <span className={`${TAPE} bg-[var(--gg-pink)] text-white`}>ADMIN</span>
+                  ) : u.isModerator ? (
+                    <span className={`${TAPE} bg-[var(--gg-cyan)] text-[#141118]`}>MOD</span>
+                  ) : (
+                    <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>GRACZ</span>
+                  )}
+                </span>
+                <div className="flex w-[210px] flex-none flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => { setRenameTarget(u); setRenameValue(u.username) }}
+                    className={`${MICRO_BTN} px-2 py-1 bg-[var(--gg-paper)] text-[var(--gg-ink)]`}
+                  >
+                    Nazwa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setGrantTarget(u); setGrantCoins(''); setGrantGems('') }}
+                    className={`${MICRO_BTN} px-2 py-1 bg-[var(--gg-yellow)] text-[#141118]`}
+                  >
+                    Waluta
+                  </button>
+                  {u.isBanned ? (
+                    <button
+                      type="button"
+                      onClick={() => setUnbanTarget(u)}
+                      className={`${MICRO_BTN} px-2 py-1 bg-[var(--gg-lime)] text-[#141118]`}
+                    >
+                      Odbanuj
+                    </button>
+                  ) : !u.isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => { setBanTarget(u); setBanReason('') }}
+                      className={`${MICRO_BTN} px-2 py-1 bg-[var(--gg-pink)] text-white`}
+                    >
+                      Ban
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={u.isAdmin || togglingMod === u.id}
+                    onClick={() => toggleMod(u)}
+                    className={`${MICRO_BTN} px-2 py-1 ${u.isModerator ? 'bg-[var(--gg-track)] text-[var(--gg-muted)]' : 'bg-[var(--gg-cyan)] text-[#141118]'}`}
+                  >
+                    {togglingMod === u.id ? <Loader2 className="h-3 w-3 animate-spin" /> : u.isModerator ? 'Odbierz MOD' : 'Nadaj MOD'}
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            {usersLoading && (
+              <div className="flex justify-center py-6">
+                <Loader2 className="h-5 w-5 animate-spin text-[var(--gg-pink)]" />
+              </div>
+            )}
+            {!usersLoading && users.filter((u) => {
+              if (!userListSearch.trim()) return true
+              const q = userListSearch.toLowerCase()
+              return u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
+            }).length === 0 && (
+              <GGEmptyState
+                className="py-11"
+                icon={<GGIcon group="emoji" name="smiley" size={44} className="opacity-60" />}
+                title="pusto"
+                hint="BRAK UŻYTKOWNIKÓW"
+              />
+            )}
+          </div>
 
           {/* Pagination */}
           {usersTotal > USERS_PAGE_SIZE && !userListSearch.trim() && (
             <div className="flex items-center justify-center gap-2 pt-2">
-              <Button
-                size="sm"
-                variant="outline"
+              <button
+                type="button"
                 disabled={usersPage <= 1 || usersLoading}
                 onClick={() => fetchUsers(usersPage - 1)}
-                className="border-slate-700 text-slate-300 hover:text-white disabled:opacity-40"
+                className={SKETCH_BTN}
               >
-                ← Poprzednia
-              </Button>
-              <span className="text-sm text-slate-400 tabular-nums px-2">
+                <GGIcon group="ui" name="arrow-left" size={13} /> Poprzednia
+              </button>
+              <span className="px-2 font-num text-[15px] text-[var(--gg-ink)] tabular-nums">
                 {usersPage} / {Math.ceil(usersTotal / USERS_PAGE_SIZE)}
               </span>
-              <Button
-                size="sm"
-                variant="outline"
+              <button
+                type="button"
                 disabled={usersPage >= Math.ceil(usersTotal / USERS_PAGE_SIZE) || usersLoading}
                 onClick={() => fetchUsers(usersPage + 1)}
-                className="border-slate-700 text-slate-300 hover:text-white disabled:opacity-40"
+                className={SKETCH_BTN}
               >
-                Następna →
-              </Button>
+                Następna <GGIcon group="ui" name="arrow-right" size={13} />
+              </button>
             </div>
           )}
         </TabsContent>
 
         {/* ── COSMETICS TAB ── */}
-        <TabsContent value="cosmetics" className="space-y-4 mt-4">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <p className="text-sm text-slate-400">{cosmetics.length} kosmetyków</p>
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={resettingShop}
-                onClick={async () => {
-                  setResettingShop(true)
-                  const res = await fetch('/api/admin/shop-reset', { method: 'POST' })
-                  setResettingShop(false)
-                  if (res.ok) {
-                    toast.success('Rotacja sklepu zresetowana — 6 nowych przedmiotów zostanie wylosowanych przy następnym otwarciu sklepu')
-                  } else {
-                    toast.error('Błąd resetowania')
-                  }
-                }}
-                className="gap-1.5 border-slate-700 text-slate-300 hover:text-white"
-              >
-                {resettingShop ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                Resetuj rotację sklepu
-              </Button>
-              <Button size="sm" onClick={() => { setEditingCosmetic(null); setCosImagePreview(null); setCosCategory('avatar_frame'); setShowAddCosmetic(true) }} className="gap-1.5 bg-indigo-600 hover:bg-indigo-500">
-                <Plus className="h-3.5 w-3.5" /> Dodaj kosmetyk
-              </Button>
-            </div>
+        <TabsContent value="cosmetics" className="mt-4 space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => { setEditingCosmetic(null); setCosImagePreview(null); setCosCategory('avatar_frame'); setShowAddCosmetic(true) }}
+              className={`${CTA_LIME} -rotate-1`}
+            >
+              + Nowy przedmiot
+            </button>
+            <button
+              type="button"
+              disabled={resettingShop}
+              onClick={async () => {
+                setResettingShop(true)
+                const res = await fetch('/api/admin/shop-reset', { method: 'POST' })
+                setResettingShop(false)
+                if (res.ok) {
+                  toast.success('Rotacja sklepu zresetowana — 6 nowych przedmiotów zostanie wylosowanych przy następnym otwarciu sklepu')
+                } else {
+                  toast.error('Błąd resetowania')
+                }
+              }}
+              className={SKETCH_BTN}
+            >
+              {resettingShop ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GGIcon group="ui" name="refresh" size={14} />}
+              Resetuj rotację sklepu
+            </button>
+            <span className="ml-auto gg-meta">
+              <span className="font-num text-base text-[var(--gg-ink)] tabular-nums">{cosmetics.length}</span> PRZEDMIOTÓW
+            </span>
           </div>
 
           {/* Add/Edit modal */}
           {(showAddCosmetic || editingCosmetic) && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-              <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 w-full max-w-lg space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-bold text-lg">{editingCosmetic ? 'Edytuj kosmetyk' : 'Dodaj kosmetyk'}</h2>
-                  <button onClick={() => { setShowAddCosmetic(false); setEditingCosmetic(null); setCosImagePreview(null); setCosParticlePreview(null); setCosCategory('avatar_frame') }} className="text-slate-500 hover:text-slate-300 transition-colors">
-                    <X className="h-4 w-4" />
+            <div className={MODAL_SCRIM}>
+              <div className={`${MODAL_BOX} max-h-[90vh] w-full max-w-lg overflow-y-auto`}>
+                <div className="gg-panel-head sticky top-0 z-10">
+                  <span className="font-display text-lg tracking-[1px] text-white" style={{ textShadow: '2px 2px 0 var(--gg-lime)' }}>
+                    {editingCosmetic ? 'Edytuj kosmetyk' : 'Nowy przedmiot'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => { setShowAddCosmetic(false); setEditingCosmetic(null); setCosImagePreview(null); setCosParticlePreview(null); setCosCategory('avatar_frame') }}
+                    aria-label="Zamknij"
+                    className="cursor-pointer border-0 bg-transparent font-mono text-lg font-bold text-white transition-colors hover:text-[var(--gg-pink)]"
+                  >
+                    ×
                   </button>
                 </div>
-                <form onSubmit={handleSaveCosmetic} className="space-y-3">
+                <form onSubmit={handleSaveCosmetic} className="space-y-3.5 p-5">
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="col-span-2 space-y-1.5">
-                      <Label>Nazwa</Label>
-                      <Input name="name" required defaultValue={editingCosmetic?.name} className="bg-slate-800 border-slate-700" />
-                    </div>
-                    <div className="col-span-2 space-y-1.5">
-                      <Label>Opis</Label>
-                      <Input name="description" required defaultValue={editingCosmetic?.description} className="bg-slate-800 border-slate-700" />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Ikona (emoji)</Label>
-                      <Input name="icon" defaultValue={editingCosmetic?.icon ?? '📦'} className="bg-slate-800 border-slate-700" />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Kategoria</Label>
-                      <select name="category" required value={cosCategory} onChange={(e) => setCosCategory(e.target.value)} className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100">
+                    <label className="col-span-2 flex flex-col gap-1.5">
+                      <span className="gg-meta">NAZWA</span>
+                      <input name="name" required defaultValue={editingCosmetic?.name} className={`${FIELD_BASE} font-ui text-sm font-bold`} />
+                    </label>
+                    <label className="col-span-2 flex flex-col gap-1.5">
+                      <span className="gg-meta">OPIS</span>
+                      <input name="description" required defaultValue={editingCosmetic?.description} className={`${FIELD_BASE} font-ui text-sm`} />
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                      <span className="gg-meta">IKONA (EMOJI)</span>
+                      <input name="icon" defaultValue={editingCosmetic?.icon ?? '📦'} className={FIELD} />
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                      <span className="gg-meta">KATEGORIA</span>
+                      <select name="category" required value={cosCategory} onChange={(e) => setCosCategory(e.target.value)} className={SELECT}>
                         <option value="avatar_frame">Ramka avatara</option>
                         <option value="profile_theme">Motyw profilu</option>
                         <option value="boost">Boost</option>
@@ -1259,38 +1432,38 @@ export default function AdminPage() {
                         <option value="features">Funkcja (animacja)</option>
                         <option value="cosmetic">Kosmetyk</option>
                       </select>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Typ przedmiotu</Label>
-                      <select name="itemType" required defaultValue={editingCosmetic?.itemType ?? 'cosmetic'} className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100">
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                      <span className="gg-meta">TYP PRZEDMIOTU</span>
+                      <select name="itemType" required defaultValue={editingCosmetic?.itemType ?? 'cosmetic'} className={SELECT}>
                         <option value="cosmetic">Kosmetyk</option>
                         <option value="consumable">Konsumable</option>
                         <option value="unlock">Odblokowanie</option>
                       </select>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Cena</Label>
-                      <Input name="price" type="number" min={0} required defaultValue={editingCosmetic?.price ?? 100} className="bg-slate-800 border-slate-700" />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Waluta</Label>
-                      <select name="currency" required defaultValue={editingCosmetic?.currency ?? 'coins'} className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100">
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                      <span className="gg-meta">CENA</span>
+                      <input name="price" type="number" min={0} required defaultValue={editingCosmetic?.price ?? 100} className={FIELD} />
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                      <span className="gg-meta">WALUTA</span>
+                      <select name="currency" required defaultValue={editingCosmetic?.currency ?? 'coins'} className={SELECT}>
                         <option value="coins">Monety</option>
                         <option value="gems">Gemy</option>
                       </select>
-                    </div>
-                    <div className="col-span-2 space-y-1.5">
-                      <Label>Obraz (PNG/GIF — opcjonalnie)</Label>
-                      {cosImagePreview && <img src={cosImagePreview} alt="" className="h-16 rounded-lg object-contain bg-slate-800 p-1" />}
-                      {!cosImagePreview && editingCosmetic?.imageUrl && <img src={editingCosmetic.imageUrl} alt="" className="h-16 rounded-lg object-contain bg-slate-800 p-1" />}
-                      <Input ref={cosFileRef} type="file" accept="image/*" className="bg-slate-800 border-slate-700" onChange={(e) => {
+                    </label>
+                    <label className="col-span-2 flex flex-col gap-1.5">
+                      <span className="gg-meta">OBRAZ (PNG/GIF — OPCJONALNIE)</span>
+                      {cosImagePreview && <img src={cosImagePreview} alt="" className="h-16 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] object-contain p-1" />}
+                      {!cosImagePreview && editingCosmetic?.imageUrl && <img src={editingCosmetic.imageUrl} alt="" className="h-16 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] object-contain p-1" />}
+                      <input ref={cosFileRef} type="file" accept="image/*" className={`${FIELD} cursor-pointer file:mr-3 file:cursor-pointer file:border-2 file:border-[var(--gg-edge)] file:bg-[var(--gg-yellow)] file:px-3 file:py-1 file:font-mono file:text-[10px] file:font-bold file:uppercase file:tracking-[1px] file:text-[#141118]`} onChange={(e) => {
                         const f = e.target.files?.[0]
                         if (f) setCosImagePreview(URL.createObjectURL(f))
                       }} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Rzadkość</Label>
-                      <select name="rarity" defaultValue={editingCosmetic?.rarity ?? 'common'} className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100">
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                      <span className="gg-meta">RZADKOŚĆ</span>
+                      <select name="rarity" defaultValue={editingCosmetic?.rarity ?? 'common'} className={SELECT}>
                         <option value="common">Zwykły</option>
                         <option value="uncommon">Niezwykły</option>
                         <option value="rare">Rzadki</option>
@@ -1298,61 +1471,67 @@ export default function AdminPage() {
                         <option value="legendary">Legendarny</option>
                         <option value="limited">Limited Edition</option>
                       </select>
-                    </div>
+                    </label>
                     {cosCategory === 'title' && (
-                      <div className="space-y-1.5">
-                        <Label>Efekt tytułu</Label>
-                        <select name="titleEffect" defaultValue={editingCosmetic?.titleEffect ?? ''} className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-100">
+                      <label className="flex flex-col gap-1.5">
+                        <span className="gg-meta">EFEKT TYTUŁU</span>
+                        <select name="titleEffect" defaultValue={editingCosmetic?.titleEffect ?? ''} className={SELECT}>
                           <option value="">Brak efektu</option>
                           <option value="glow">Glow (świecący)</option>
                           <option value="shiny">Shiny (lśniący)</option>
                           <option value="rainbow">Rainbow (tęczowy)</option>
                           <option value="particles">Particles (cząsteczki)</option>
                         </select>
-                      </div>
+                      </label>
                     )}
-                    <div className="space-y-1.5">
-                      <Label>Kolor cząsteczek (hex)</Label>
+                    <div className="flex flex-col gap-1.5">
+                      <span className="gg-meta">KOLOR CZĄSTECZEK (HEX)</span>
                       <div className="flex gap-2">
-                        <Input name="particleColor" defaultValue={editingCosmetic?.particleColor ?? ''} placeholder="#a78bfa" className="bg-slate-800 border-slate-700 flex-1" />
-                        <input type="color" defaultValue={editingCosmetic?.particleColor ?? '#a78bfa'} onChange={(e) => { const el = document.querySelector('input[name=particleColor]') as HTMLInputElement; if (el) el.value = e.target.value }} className="h-10 w-12 rounded-lg bg-slate-800 border-2 border-[var(--gg-edge)] cursor-pointer" />
+                        <input name="particleColor" defaultValue={editingCosmetic?.particleColor ?? ''} placeholder="#a78bfa" className={`${FIELD} flex-1`} />
+                        <input
+                          type="color"
+                          aria-label="Wybierz kolor cząsteczek"
+                          defaultValue={editingCosmetic?.particleColor ?? '#a78bfa'}
+                          onChange={(e) => { const el = document.querySelector('input[name=particleColor]') as HTMLInputElement; if (el) el.value = e.target.value }}
+                          className="h-11 w-12 flex-none cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] p-1 shadow-[2px_2px_0_var(--gg-shadow)]"
+                        />
                       </div>
                     </div>
-                    <div className="col-span-2 space-y-1.5">
-                      <Label>Obraz cząsteczek (PNG — opcjonalnie)</Label>
-                      {cosParticlePreview && <img src={cosParticlePreview} alt="" className="h-8 rounded-lg object-contain bg-slate-800 p-1" />}
-                      {!cosParticlePreview && editingCosmetic?.particleImageUrl && <img src={editingCosmetic.particleImageUrl} alt="" className="h-8 rounded-lg object-contain bg-slate-800 p-1" />}
-                      <Input ref={cosParticleFileRef} type="file" accept="image/png,image/gif,image/webp" className="bg-slate-800 border-slate-700" onChange={(e) => {
+                    <label className="col-span-2 flex flex-col gap-1.5">
+                      <span className="gg-meta">OBRAZ CZĄSTECZEK (PNG — OPCJONALNIE)</span>
+                      {cosParticlePreview && <img src={cosParticlePreview} alt="" className="h-8 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] object-contain p-1" />}
+                      {!cosParticlePreview && editingCosmetic?.particleImageUrl && <img src={editingCosmetic.particleImageUrl} alt="" className="h-8 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] object-contain p-1" />}
+                      <input ref={cosParticleFileRef} type="file" accept="image/png,image/gif,image/webp" className={`${FIELD} cursor-pointer file:mr-3 file:cursor-pointer file:border-2 file:border-[var(--gg-edge)] file:bg-[var(--gg-yellow)] file:px-3 file:py-1 file:font-mono file:text-[10px] file:font-bold file:uppercase file:tracking-[1px] file:text-[#141118]`} onChange={(e) => {
                         const f = e.target.files?.[0]
                         if (f) setCosParticlePreview(URL.createObjectURL(f))
                       }} />
-                    </div>
-                    <div className="col-span-2 flex items-center gap-4 flex-wrap">
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" name="isDailyFree" value="true" defaultChecked={editingCosmetic?.isDailyFree} className="accent-indigo-500" />
-                        <span className="text-sm text-slate-300">Darmowy dzienny</span>
+                    </label>
+                    <div className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-2.5 border-y-2 border-dashed border-[var(--gg-rule)] py-3">
+                      <label className="flex cursor-pointer items-center gap-2">
+                        <input type="checkbox" name="isDailyFree" value="true" defaultChecked={editingCosmetic?.isDailyFree} className="h-4 w-4 accent-[var(--gg-lime)]" />
+                        <span className="font-ui text-[12px] font-bold text-[var(--gg-muted)]">Darmowy dzienny</span>
                       </label>
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" name="isPermanent" value="true" defaultChecked={(editingCosmetic as AdminCosmetic & { isPermanent?: boolean })?.isPermanent} className="accent-indigo-500" />
-                        <span className="text-sm text-slate-300">Stały (zawsze w sklepie)</span>
+                      <label className="flex cursor-pointer items-center gap-2">
+                        <input type="checkbox" name="isPermanent" value="true" defaultChecked={(editingCosmetic as AdminCosmetic & { isPermanent?: boolean })?.isPermanent} className="h-4 w-4 accent-[var(--gg-lime)]" />
+                        <span className="font-ui text-[12px] font-bold text-[var(--gg-muted)]">Stały (zawsze w sklepie)</span>
                       </label>
-                      <label className="flex items-center gap-2 cursor-pointer">
+                      <label className="flex cursor-pointer items-center gap-2">
                         <input
                           type="checkbox"
                           name="isLimitedEdition"
                           value="true"
                           defaultChecked={(editingCosmetic as AdminCosmetic & { isLimitedEdition?: boolean })?.isLimitedEdition}
-                          className="accent-rose-500"
+                          className="h-4 w-4 accent-[var(--gg-pink)]"
                           onChange={(e) => {
                             const el = document.getElementById('limitedUntilField') as HTMLDivElement | null
                             if (el) el.style.display = e.target.checked ? 'block' : 'none'
                           }}
                         />
-                        <span className="text-sm text-slate-300">Limitowana edycja <span className="text-rose-400">(tylko admin)</span></span>
+                        <span className="font-ui text-[12px] font-bold text-[var(--gg-muted)]">Limitowana edycja <span className="text-[var(--gg-pink)]">(tylko admin)</span></span>
                       </label>
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" name="isActive" value="true" defaultChecked={editingCosmetic?.isActive ?? true} className="accent-indigo-500" />
-                        <span className="text-sm text-slate-300">Aktywny</span>
+                      <label className="flex cursor-pointer items-center gap-2">
+                        <input type="checkbox" name="isActive" value="true" defaultChecked={editingCosmetic?.isActive ?? true} className="h-4 w-4 accent-[var(--gg-lime)]" />
+                        <span className="font-ui text-[12px] font-bold text-[var(--gg-muted)]">Aktywny</span>
                       </label>
                     </div>
                     <div
@@ -1360,24 +1539,24 @@ export default function AdminPage() {
                       className="col-span-2 space-y-1.5"
                       style={{ display: (editingCosmetic as AdminCosmetic & { isLimitedEdition?: boolean })?.isLimitedEdition ? 'block' : 'none' }}
                     >
-                      <Label>Dostępny do (czas wygaśnięcia oferty)</Label>
-                      <Input
+                      <span className="gg-meta">DOSTĘPNY DO (WYGAŚNIĘCIE OFERTY)</span>
+                      <input
                         name="limitedUntil"
                         type="datetime-local"
                         defaultValue={(editingCosmetic as AdminCosmetic & { limitedUntil?: string })?.limitedUntil?.slice(0, 16) ?? ''}
-                        className="bg-slate-800 border-slate-700"
+                        className={FIELD}
                       />
-                      <p className="text-xs text-slate-500">Zostaw puste, aby oferta nie wygasała automatycznie</p>
+                      <span className="gg-meta">ZOSTAW PUSTE, ABY OFERTA NIE WYGASAŁA</span>
                     </div>
                   </div>
-                  <div className="flex gap-2 pt-2">
-                    <Button type="submit" disabled={savingCosmetic} className="flex-1 bg-indigo-600 hover:bg-indigo-500 gap-2">
+                  <div className="flex gap-2 pt-1">
+                    <button type="submit" disabled={savingCosmetic} className={`${CTA_LIME} flex-1`}>
                       {savingCosmetic ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                       {editingCosmetic ? 'Zapisz zmiany' : 'Dodaj'}
-                    </Button>
-                    <Button type="button" variant="outline" onClick={() => { setShowAddCosmetic(false); setEditingCosmetic(null); setCosImagePreview(null); setCosParticlePreview(null) }} className="border-slate-700">
+                    </button>
+                    <button type="button" onClick={() => { setShowAddCosmetic(false); setEditingCosmetic(null); setCosImagePreview(null); setCosParticlePreview(null) }} className={SKETCH_BTN}>
                       Anuluj
-                    </Button>
+                    </button>
                   </div>
                 </form>
               </div>
@@ -1386,191 +1565,223 @@ export default function AdminPage() {
 
           {/* Sale modal */}
           {saleTarget && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-              <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-bold">Ustaw wyprzedaż — {saleTarget.name}</h2>
-                  <button onClick={() => setSaleTarget(null)} className="text-slate-500 hover:text-slate-300 transition-colors"><X className="h-4 w-4" /></button>
+            <div className={MODAL_SCRIM}>
+              <div className={`${MODAL_BOX} w-full max-w-sm overflow-hidden`}>
+                <div className="gg-panel-head">
+                  <span className="font-display text-lg tracking-[1px] text-white" style={{ textShadow: '2px 2px 0 var(--gg-pink)' }}>Wyprzedaż</span>
+                  <button type="button" onClick={() => setSaleTarget(null)} aria-label="Zamknij" className="cursor-pointer border-0 bg-transparent font-mono text-lg font-bold text-white transition-colors hover:text-[var(--gg-pink)]">×</button>
                 </div>
-                <form onSubmit={handleSetSale} className="space-y-3">
-                  <div className="space-y-1.5">
-                    <Label>Zniżka (%)</Label>
-                    <Input name="salePercent" type="number" min={1} max={90} required defaultValue={20} className="bg-slate-800 border-slate-700" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Koniec wyprzedaży</Label>
-                    <Input name="saleEndsAt" type="datetime-local" required className="bg-slate-800 border-slate-700" />
-                  </div>
-                  <Button type="submit" className="w-full bg-rose-600 hover:bg-rose-500">Ustaw</Button>
+                <form onSubmit={handleSetSale} className="space-y-3.5 p-5">
+                  <p className={META_LINE}>PRZEDMIOT: <span className="font-ui text-[13px] font-bold text-[var(--gg-ink)]">{saleTarget.name}</span></p>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="gg-meta">ZNIŻKA (%)</span>
+                    <input name="salePercent" type="number" min={1} max={90} required defaultValue={20} className={FIELD} />
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="gg-meta">KONIEC WYPRZEDAŻY</span>
+                    <input name="saleEndsAt" type="datetime-local" required className={FIELD} />
+                  </label>
+                  <button type="submit" className={`${CTA_PINK} w-full`} style={{ textShadow: '2px 2px 0 var(--gg-pink-deep)' }}>Ustaw</button>
                 </form>
               </div>
             </div>
           )}
 
           {/* Cosmetics list */}
-          <div className="space-y-2">
-            {cosmetics.map((c) => (
-              <div key={c.id} className={`bg-slate-900 border-2 border-[var(--gg-edge)] rounded-xl p-3 flex items-center gap-3 ${!c.isActive ? 'opacity-50' : ''}`}>
-                <div className="w-10 h-10 bg-slate-800 rounded-lg flex items-center justify-center overflow-hidden shrink-0">
-                  {c.imageUrl ? (
-                    <Image src={c.imageUrl} alt={c.name} width={40} height={40} className="object-contain" unoptimized />
-                  ) : (
-                    <span className="text-xl">{c.icon}</span>
-                  )}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {cosmetics.map((c, i) => (
+              <div
+                key={c.id}
+                className={`gg-surface flex flex-col gap-2.5 p-3.5 ${!c.isActive ? 'opacity-60' : ''}`}
+                style={{ transform: `rotate(${i % 2 ? 0.5 : -0.5}deg)` }}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-10 w-10 flex-none items-center justify-center overflow-hidden border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] shadow-[2px_2px_0_var(--gg-shadow)]">
+                    {c.imageUrl ? (
+                      <Image src={c.imageUrl} alt={c.name} width={36} height={36} className="object-contain" unoptimized />
+                    ) : (
+                      <span className="text-xl">{c.icon}</span>
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">{c.name}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1">
+                      <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] px-1.5 py-px font-mono text-[8px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">{c.category}</span>
+                      {c.onSale && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-1.5 py-px font-mono text-[8px] font-bold tracking-[1px] text-white">-{c.salePercent}%</span>}
+                      {c.isDailyFree && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-1.5 py-px font-mono text-[8px] font-bold uppercase tracking-[1px] text-[#141118]">Gratis</span>}
+                    </span>
+                  </span>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-medium text-slate-200 text-sm truncate">{c.name}</span>
-                    <span className="text-[10px] bg-slate-800 text-slate-400 border-2 border-[var(--gg-edge)] px-1 py-0.5 rounded">{c.category}</span>
-                    {c.onSale && <span className="text-[10px] bg-rose-900/50 text-rose-300 border border-rose-800 px-1 py-0.5 rounded">-{c.salePercent}%</span>}
-                    {c.isDailyFree && <span className="text-[10px] bg-emerald-900/50 text-emerald-300 border border-emerald-800 px-1 py-0.5 rounded">Gratis</span>}
-                  </div>
-                  <p className="text-xs text-slate-500">{c.price} {c.currency} · {c.itemType}</p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <Button size="sm" variant="ghost" onClick={() => { setEditingCosmetic(c); setCosCategory(c.category); setShowAddCosmetic(false); setCosImagePreview(null) }} className="h-7 w-7 p-0 text-slate-500 hover:text-slate-200">
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setSaleTarget(c)} className="h-7 w-7 p-0 text-slate-500 hover:text-rose-400">
-                    <Tag className="h-3.5 w-3.5" />
-                  </Button>
+                <div className="flex items-center gap-2 border-t-2 border-dashed border-[var(--gg-rule)] pt-2.5">
+                  <span className="font-num text-[15px] text-[var(--gg-ink)] tabular-nums">{c.price}</span>
+                  <GGCurrencyIcon kind={c.currency === 'gems' ? 'gems' : 'coins'} size={14} />
+                  <span className={META_LINE}>{c.itemType}</span>
+                  <span className="flex-1" />
+                  <button
+                    type="button"
+                    onClick={() => { setEditingCosmetic(c); setCosCategory(c.category); setShowAddCosmetic(false); setCosImagePreview(null) }}
+                    title="Edytuj"
+                    className="cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:scale-110"
+                  >
+                    <GGIcon group="fun" name="paintbrush" size={18} alt="Edytuj" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSaleTarget(c)}
+                    title="Ustaw wyprzedaż"
+                    className="cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:scale-110"
+                  >
+                    <GGIcon group="fun" name="gift" size={18} alt="Ustaw wyprzedaż" />
+                  </button>
                   {c.isActive && (
-                    <Button size="sm" variant="ghost" onClick={() => handleSoftDelete(c.id)} className="h-7 w-7 p-0 text-slate-500 hover:text-rose-400">
-                      <EyeOff className="h-3.5 w-3.5" />
-                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => handleSoftDelete(c.id)}
+                      title="Ukryj w sklepie"
+                      className="cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:scale-110"
+                    >
+                      <GGIcon group="fun" name="cross" size={18} alt="Ukryj w sklepie" />
+                    </button>
                   )}
                 </div>
               </div>
             ))}
             {cosmetics.length === 0 && (
-              <p className="text-slate-400 text-center py-8">Brak kosmetyków. Dodaj pierwszy!</p>
+              <div className="gg-sketch sm:col-span-2 lg:col-span-3">
+                <GGEmptyState
+                  className="py-11"
+                  icon={<GGIcon group="fun" name="paintbrush" size={44} className="opacity-60" />}
+                  title="brak kosmetyków"
+                  hint="DODAJ PIERWSZY PRZEDMIOT"
+                />
+              </div>
             )}
           </div>
         </TabsContent>
 
         {/* ── SEASON TAB ── */}
-        <TabsContent value="season" className="mt-4 space-y-4">
+        <TabsContent value="season" className="mt-4 grid items-start gap-4 lg:grid-cols-2">
 
           {/* Export card */}
-          <Card className="border-slate-800 bg-slate-900">
-            <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2">
-                <Download className="h-4 w-4 text-indigo-400" />
-                Eksport sezonu (ZIP)
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <p className="text-sm text-slate-400">
+          <div className="gg-surface -rotate-[0.3deg] overflow-hidden">
+            <div className="gg-panel-head">
+              <span className="font-num text-[13px] tracking-[2px] text-white">EKSPORT SEZONU (ZIP)</span>
+            </div>
+            <div className="space-y-3.5 p-4">
+              <p className="font-ui text-[13px] leading-[1.55] text-[var(--gg-muted)]">
                 Pobiera archiwum ZIP z danymi wszystkich graczy i historią sezonów.
-                Zawiera plik <code className="text-slate-300 bg-slate-800 px-1 rounded">players.json</code> do późniejszego importu
+                Zawiera plik <code className="border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-1 font-mono text-[11px] text-[var(--gg-ink)]">players.json</code> do późniejszego importu
                 oraz wyniki każdego zakończonego sezonu.
               </p>
-              <Button
-                variant="outline"
+              <button
+                type="button"
                 disabled={exportingZip}
                 onClick={handleExportZip}
-                className="gap-2 border-indigo-700/50 text-indigo-400 hover:text-indigo-300 hover:border-indigo-500/50"
+                className={SKETCH_BTN}
               >
-                {exportingZip ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                {exportingZip ? <Loader2 className="h-4 w-4 animate-spin" /> : <GGIcon group="ui" name="arrow-down" size={14} />}
                 Pobierz kopię zapasową (.zip)
-              </Button>
-            </CardContent>
-          </Card>
+              </button>
+            </div>
+          </div>
 
           {/* Import card */}
-          <Card className="border-slate-800 bg-slate-900">
-            <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2">
-                <FileUp className="h-4 w-4 text-emerald-400" />
-                Import graczy
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-slate-400">
-                Przywraca statystyki graczy z pliku <code className="text-slate-300 bg-slate-800 px-1 rounded">players.json</code> pobranego
+          <div className="gg-surface rotate-[0.4deg] overflow-hidden">
+            <div className="gg-panel-head">
+              <span className="font-num text-[13px] tracking-[2px] text-white">IMPORT GRACZY</span>
+            </div>
+            <div className="space-y-4 p-4">
+              <p className="font-ui text-[13px] leading-[1.55] text-[var(--gg-muted)]">
+                Przywraca statystyki graczy z pliku <code className="border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-1 font-mono text-[11px] text-[var(--gg-ink)]">players.json</code> pobranego
                 wcześniej jako ZIP. Gracze są dopasowywani po nazwie użytkownika — konta, których nie ma w bazie, są pomijane.
               </p>
-              <form onSubmit={handleImportPlayers} className="space-y-3">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Plik players.json</label>
+              <form onSubmit={handleImportPlayers} className="space-y-3.5">
+                <label className="flex flex-col gap-1.5">
+                  <span className="gg-meta">PLIK PLAYERS.JSON</span>
                   <input
                     ref={importFileRef}
                     type="file"
                     accept=".json,application/json"
                     required
                     onChange={(e) => { setImportFile(e.target.files?.[0] ?? null); setImportResult(null) }}
-                    className="block w-full text-sm text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-700 file:text-slate-200 hover:file:bg-slate-600 file:cursor-pointer cursor-pointer"
+                    className="block w-full cursor-pointer border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] p-2.5 font-mono text-[11px] text-[var(--gg-muted)] file:mr-3 file:cursor-pointer file:border-2 file:border-[var(--gg-edge)] file:bg-[var(--gg-yellow)] file:px-3 file:py-1 file:font-mono file:text-[10px] file:font-bold file:uppercase file:tracking-[1px] file:text-[#141118]"
                   />
-                </div>
-                <div className="flex items-center gap-4 flex-wrap">
-                  <label className="flex items-center gap-2 cursor-pointer text-sm">
+                </label>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex cursor-pointer items-center gap-2">
                     <input
                       type="checkbox"
                       checked={importRestoreCoins}
                       onChange={(e) => setImportRestoreCoins(e.target.checked)}
-                      className="accent-amber-500"
+                      className="h-4 w-4 accent-[var(--gg-yellow)]"
                     />
-                    <span className="text-slate-300">Przywróć monety 🪙</span>
+                    <GGCurrencyIcon kind="coins" size={14} />
+                    <span className="font-ui text-[12px] font-bold text-[var(--gg-muted)]">Przywróć monety</span>
                   </label>
-                  <label className="flex items-center gap-2 cursor-pointer text-sm">
+                  <label className="flex cursor-pointer items-center gap-2">
                     <input
                       type="checkbox"
                       checked={importRestoreGems}
                       onChange={(e) => setImportRestoreGems(e.target.checked)}
-                      className="accent-cyan-500"
+                      className="h-4 w-4 accent-[var(--gg-cyan)]"
                     />
-                    <span className="text-slate-300">Przywróć gemy 💎</span>
+                    <GGCurrencyIcon kind="gems" size={14} />
+                    <span className="font-ui text-[12px] font-bold text-[var(--gg-muted)]">Przywróć gemy</span>
                   </label>
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="border-l-[3px] border-[var(--gg-cyan)] bg-[var(--gg-paper)] px-3 py-2 font-ui text-[12px] leading-[1.5] text-[var(--gg-muted)]">
                   Zawsze przywracane: poziom, XP, wynik, liczba gier, wygrane, trofea.<br />
                   Monety i gemy domyślnie pominięte (zaznacz powyżej jeśli chcesz je też przywrócić).
                 </p>
-                <Button
+                <button
                   type="submit"
                   disabled={importing || !importFile}
-                  className="gap-2 bg-emerald-700 hover:bg-emerald-600 text-white"
+                  className={CTA_LIME}
                 >
-                  {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
+                  {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <GGIcon group="ui" name="arrow-up" size={16} />}
                   Importuj graczy
-                </Button>
+                </button>
               </form>
               {importResult && (
-                <div className="rounded-xl border-2 border-[var(--gg-edge)] bg-slate-950 p-4 space-y-1.5 text-sm">
-                  <p className="font-semibold text-slate-200">Wynik importu</p>
-                  <p className="text-emerald-400">Zaktualizowano: <span className="font-bold">{importResult.updated}</span></p>
-                  <p className="text-slate-400">Pominięto (nie znaleziono): <span className="font-bold">{importResult.skipped}</span></p>
-                  <p className="text-slate-500 text-xs">Plik zawierał {importResult.total} rekordów</p>
+                <div className="gg-graph-lite space-y-1.5 border-[3px] border-[var(--gg-edge)] p-3.5">
+                  <span className="gg-meta">WYNIK IMPORTU</span>
+                  <p className="font-ui text-[13px] text-[var(--gg-muted)]">
+                    Zaktualizowano: <span className="font-num text-[16px] text-[var(--gg-lime)] tabular-nums">{importResult.updated}</span>
+                  </p>
+                  <p className="font-ui text-[13px] text-[var(--gg-muted)]">
+                    Pominięto (nie znaleziono): <span className="font-num text-[16px] text-[var(--gg-ink)] tabular-nums">{importResult.skipped}</span>
+                  </p>
+                  <span className="gg-meta">PLIK ZAWIERAŁ {importResult.total} REKORDÓW</span>
                   {importResult.errors.length > 0 && (
-                    <div className="mt-2 space-y-0.5">
-                      <p className="text-rose-400 text-xs font-semibold">Błędy ({importResult.errors.length}):</p>
+                    <div className="mt-2 space-y-0.5 border-t-2 border-dashed border-[var(--gg-rule)] pt-2">
+                      <span className="font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-pink)]">BŁĘDY ({importResult.errors.length})</span>
                       {importResult.errors.map((e, i) => (
-                        <p key={i} className="text-rose-500 text-xs font-mono">{e}</p>
+                        <p key={i} className="font-mono text-[11px] text-[var(--gg-pink)]">{e}</p>
                       ))}
                     </div>
                   )}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
 
-          {/* Season reset card */}
-          <Card className="border-slate-800 bg-slate-900">
-            <CardHeader>
-              <CardTitle className="text-base">Reset sezonu</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-slate-400">
+          {/* Season reset card — the design's risk zone */}
+          <div className="gg-surface -rotate-[0.4deg] overflow-hidden lg:col-span-2" style={{ borderColor: 'var(--gg-pink)' }}>
+            <div className="flex items-center justify-between gap-2.5 border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-4.5 py-3">
+              <span className="font-num text-[13px] tracking-[2px] text-white">STREFA RYZYKA · RESET SEZONU</span>
+            </div>
+            <div className="space-y-4 p-4">
+              <p className="font-ui text-[13px] leading-[1.55] text-[var(--gg-muted)]">
                 Zamyka aktualny sezon, zapisuje top 100 graczy w historii i zeruje poziomy,
                 doświadczenie, wyniki, liczniki gier i wygrane. Monety, klejnoty i kosmetyki
                 są zachowywane. Odebrane nagrody z Battle Passa są kasowane (można je
                 zdobyć ponownie).
               </p>
-              <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+              <p className="border-l-[3px] border-[var(--gg-yellow)] bg-[var(--gg-paper)] px-3 py-2 font-ui text-[12px] leading-[1.5] text-[var(--gg-muted)]">
                 Zalecane: najpierw pobierz kopię zapasową ZIP powyżej, a dopiero potem wykonaj reset.
               </p>
-              <Button
-                variant="destructive"
+              <button
+                type="button"
                 disabled={resettingSeason}
                 onClick={async () => {
                   if (!confirm('Na pewno? Ta operacja jest nieodwracalna i zresetuje poziomy wszystkich graczy.')) return
@@ -1592,328 +1803,341 @@ export default function AdminPage() {
                     setResettingSeason(false)
                   }
                 }}
-                className="gap-2"
+                className={CTA_PINK}
+                style={{ textShadow: '2px 2px 0 var(--gg-pink-deep)' }}
               >
                 {resettingSeason && <Loader2 className="h-4 w-4 animate-spin" />}
-                Zakończ sezon i zresetuj rankingi
-              </Button>
+                Zakończ sezon teraz
+              </button>
               {lastSeasonReset && (
-                <p className="text-xs text-slate-400">
-                  Ostatni reset: Sezon {lastSeasonReset.closedSeason} → Sezon {lastSeasonReset.newSeason}
-                  {' '}({lastSeasonReset.snapshotCount} graczy w historii)
+                <p className="gg-meta">
+                  OSTATNI RESET: SEZON <span className="font-num text-[15px] text-[var(--gg-ink)] tabular-nums">{lastSeasonReset.closedSeason}</span> →
+                  SEZON <span className="font-num text-[15px] text-[var(--gg-ink)] tabular-nums">{lastSeasonReset.newSeason}</span>
+                  {' '}· <span className="font-num text-[15px] text-[var(--gg-ink)] tabular-nums">{lastSeasonReset.snapshotCount}</span> GRACZY W HISTORII
                 </p>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </TabsContent>
 
         {/* ── CODES TAB ── */}
         {!isModOnly && (
-          <TabsContent value="codes" className="space-y-5 mt-4">
+          <TabsContent value="codes" className="mt-4 space-y-5">
 
             {/* Stats row */}
             <div className="grid grid-cols-3 gap-3">
-              <Card className="border-slate-800 bg-slate-900">
-                <CardContent className="p-4 text-center">
-                  <p className="text-2xl font-black text-slate-100">{codes.length}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">Wszystkich</p>
-                </CardContent>
-              </Card>
-              <Card className="border-slate-800 bg-slate-900">
-                <CardContent className="p-4 text-center">
-                  <p className="text-2xl font-black text-amber-400">{codes.filter((c) => c.type === 'one_time' && c.isActive).length}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">Jednorazowe aktywne</p>
-                </CardContent>
-              </Card>
-              <Card className="border-slate-800 bg-slate-900">
-                <CardContent className="p-4 text-center">
-                  <p className="text-2xl font-black text-indigo-400">{codes.filter((c) => c.type === 'permanent' && c.isActive).length}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">Stałe aktywne</p>
-                </CardContent>
-              </Card>
+              <StatCard tilt={-0.5} icon={<GGIcon group="object" name="key" size={22} />} label="Wszystkich" value={codes.length} />
+              <StatCard tilt={0.5} icon={<GGIcon group="fun" name="hourglass" size={22} />} label="Jednorazowe aktywne" value={codes.filter((c) => c.type === 'one_time' && c.isActive).length} accent="var(--gg-yellow)" />
+              <StatCard tilt={-0.4} icon={<GGIcon group="fun" name="treasure-chest" size={22} />} label="Stałe aktywne" value={codes.filter((c) => c.type === 'permanent' && c.isActive).length} accent="var(--gg-purple)" />
             </div>
 
             {/* Generate one-time codes */}
-            <Card className="border-slate-800 bg-slate-900">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm text-slate-200 flex items-center gap-2">⚡ Generuj kody jednorazowe</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="space-y-1.5">
-                    <Label>Ile kodów</Label>
-                    <Input type="number" min={1} max={100} value={genCount} onChange={(e) => setGenCount(e.target.value)} placeholder="5" className="bg-slate-800 border-slate-700" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="flex items-center gap-1">🪙 Monety</Label>
-                    <Input type="number" min={0} value={genCoins} onChange={(e) => setGenCoins(e.target.value)} placeholder="100" className="bg-slate-800 border-slate-700" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="flex items-center gap-1">💎 Gemy</Label>
-                    <Input type="number" min={0} value={genGems} onChange={(e) => setGenGems(e.target.value)} placeholder="0" className="bg-slate-800 border-slate-700" />
-                  </div>
+            <div className="gg-surface -rotate-[0.3deg] overflow-hidden">
+              <div className="gg-panel-head">
+                <span className="font-num text-[13px] tracking-[2px] text-white">GENERUJ KODY JEDNORAZOWE</span>
+              </div>
+              <div className="space-y-3.5 p-4">
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="flex min-w-[120px] flex-1 flex-col gap-1.5">
+                    <span className="gg-meta">ILE KODÓW</span>
+                    <input type="number" min={1} max={100} value={genCount} onChange={(e) => setGenCount(e.target.value)} placeholder="5" className={FIELD} />
+                  </label>
+                  <label className="flex min-w-[120px] flex-1 flex-col gap-1.5">
+                    <span className="gg-meta">MONETY</span>
+                    <input type="number" min={0} value={genCoins} onChange={(e) => setGenCoins(e.target.value)} placeholder="100" className={FIELD} />
+                  </label>
+                  <label className="flex min-w-[120px] flex-1 flex-col gap-1.5">
+                    <span className="gg-meta">GEMY</span>
+                    <input type="number" min={0} value={genGems} onChange={(e) => setGenGems(e.target.value)} placeholder="0" className={FIELD} />
+                  </label>
+                  <button type="button" onClick={handleGenerateCodes} disabled={generating} className={CTA_LIME}>
+                    {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    Generuj
+                  </button>
                 </div>
-                <Button onClick={handleGenerateCodes} disabled={generating} className="bg-indigo-600 hover:bg-indigo-500 text-white">
-                  {generating ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                  Generuj kody
-                </Button>
                 {generatedCodes.length > 0 && (
                   <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs text-slate-400">Wygenerowano {generatedCodes.length} kodów</p>
-                      <Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(generatedCodes.join('\n'))} className="text-xs border-slate-700 text-slate-400 hover:text-slate-200">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="gg-meta">
+                        WYGENEROWANO <span className="font-num text-base text-[var(--gg-ink)] tabular-nums">{generatedCodes.length}</span> KODÓW
+                      </span>
+                      <button type="button" onClick={() => navigator.clipboard.writeText(generatedCodes.join('\n'))} className={`${MICRO_BTN} px-2 py-1 bg-[var(--gg-yellow)] text-[#141118]`}>
                         Kopiuj wszystkie
-                      </Button>
+                      </button>
                     </div>
-                    <div className="flex flex-wrap gap-1.5 p-3 rounded-xl bg-slate-950 border-2 border-[var(--gg-edge)] max-h-40 overflow-y-auto">
+                    <div className="gg-graph-lite flex max-h-40 flex-wrap gap-1.5 overflow-y-auto border-[3px] border-[var(--gg-edge)] p-3">
                       {generatedCodes.map((c) => (
-                        <span key={c} onClick={() => navigator.clipboard.writeText(c)} title="Kliknij, aby skopiować" className="font-mono text-xs font-bold text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-2 py-1 rounded-lg cursor-pointer hover:bg-indigo-500/20 transition-colors select-all">
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => navigator.clipboard.writeText(c)}
+                          title="Kliknij, aby skopiować"
+                          className="cursor-pointer select-all border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-2 py-1 font-mono text-[11px] font-bold tracking-[2px] text-white shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-px hover:-translate-y-px"
+                        >
                           {c}
-                        </span>
+                        </button>
                       ))}
                     </div>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </div>
 
             {/* Add single code manually */}
-            <Card className="border-slate-800 bg-slate-900">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm text-slate-200 flex items-center gap-2">➕ Dodaj kod ręcznie</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label>Kod <span className="text-slate-600 font-normal">(puste = auto)</span></Label>
-                    <Input value={manualCode} onChange={(e) => setManualCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="AB3CK" maxLength={16} className="bg-slate-800 border-slate-700 font-mono tracking-widest" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Typ</Label>
-                    <div className="flex rounded-lg overflow-hidden border-2 border-[var(--gg-edge)]">
-                      <button onClick={() => setManualType('one_time')} className={`flex-1 py-2 text-xs font-semibold transition-colors ${manualType === 'one_time' ? 'bg-amber-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-slate-200'}`}>
+            <div className="gg-surface rotate-[0.3deg] overflow-hidden">
+              <div className="gg-panel-head">
+                <span className="font-num text-[13px] tracking-[2px] text-white">DODAJ KOD RĘCZNIE</span>
+              </div>
+              <div className="space-y-3.5 p-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="flex flex-col gap-1.5">
+                    <span className="gg-meta">KOD (PUSTE = AUTO)</span>
+                    <input value={manualCode} onChange={(e) => setManualCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="AB3CK" maxLength={16} className={`${FIELD} font-bold tracking-[2px]`} />
+                  </label>
+                  <div className="flex flex-col gap-1.5">
+                    <span className="gg-meta">TYP</span>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => setManualType('one_time')} aria-pressed={manualType === 'one_time'} className={`${MICRO_BTN} flex-1 justify-center px-2 py-2.5 ${manualType === 'one_time' ? 'bg-[var(--gg-yellow)] text-[#141118]' : 'bg-[var(--gg-track)] text-[var(--gg-muted)]'}`}>
                         Jednorazowy
                       </button>
-                      <button onClick={() => setManualType('permanent')} className={`flex-1 py-2 text-xs font-semibold transition-colors ${manualType === 'permanent' ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-slate-200'}`}>
+                      <button type="button" onClick={() => setManualType('permanent')} aria-pressed={manualType === 'permanent'} className={`${MICRO_BTN} flex-1 justify-center px-2 py-2.5 ${manualType === 'permanent' ? 'bg-[var(--gg-purple)] text-white' : 'bg-[var(--gg-track)] text-[var(--gg-muted)]'}`}>
                         Stały
                       </button>
                     </div>
                   </div>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="gg-meta">MONETY</span>
+                    <input type="number" min={0} value={manualCoins} onChange={(e) => setManualCoins(e.target.value)} placeholder="0" className={FIELD} />
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="gg-meta">GEMY</span>
+                    <input type="number" min={0} value={manualGems} onChange={(e) => setManualGems(e.target.value)} placeholder="0" className={FIELD} />
+                  </label>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label className="flex items-center gap-1">🪙 Monety</Label>
-                    <Input type="number" min={0} value={manualCoins} onChange={(e) => setManualCoins(e.target.value)} placeholder="0" className="bg-slate-800 border-slate-700" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="flex items-center gap-1">💎 Gemy</Label>
-                    <Input type="number" min={0} value={manualGems} onChange={(e) => setManualGems(e.target.value)} placeholder="0" className="bg-slate-800 border-slate-700" />
-                  </div>
-                </div>
-                <Button onClick={handleAddCode} disabled={addingCode} className="bg-emerald-600 hover:bg-emerald-500 text-white">
-                  {addingCode ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                <button type="button" onClick={handleAddCode} disabled={addingCode} className={CTA_YELLOW}>
+                  {addingCode ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   Dodaj kod
-                </Button>
-              </CardContent>
-            </Card>
+                </button>
+              </div>
+            </div>
 
             {/* Code list */}
-            <Card className="border-slate-800 bg-slate-900">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between gap-3">
-                  <CardTitle className="text-sm text-slate-200">📋 Lista kodów</CardTitle>
-                  <Input value={codeSearch} onChange={(e) => setCodeSearch(e.target.value)} placeholder="Szukaj kodu…" className="max-w-[200px] h-7 text-xs bg-slate-800 border-slate-700" />
-                </div>
-              </CardHeader>
-              <CardContent className="p-0">
-                {codesLoading ? (
-                  <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-slate-500" /></div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-800 text-slate-500">
-                          <th className="text-left px-4 py-2.5 font-semibold">Kod</th>
-                          <th className="text-left px-4 py-2.5 font-semibold">Typ</th>
-                          <th className="text-left px-4 py-2.5 font-semibold">Nagroda</th>
-                          <th className="text-left px-4 py-2.5 font-semibold">Status</th>
-                          <th className="text-left px-4 py-2.5 font-semibold">Użycia</th>
-                          <th className="px-4 py-2.5" />
+            <div className="gg-surface overflow-hidden">
+              <div className="gg-panel-head">
+                <span className="font-num text-[13px] tracking-[2px] text-white">LISTA KODÓW</span>
+                <input
+                  value={codeSearch}
+                  onChange={(e) => setCodeSearch(e.target.value)}
+                  placeholder="SZUKAJ KODU…"
+                  className="w-[180px] border-[3px] border-dashed border-[#5E4F7C] bg-transparent px-2.5 py-1 font-mono text-[10px] font-bold tracking-[1px] text-white outline-none placeholder:text-[#9587AE] focus:border-solid focus:border-[var(--gg-pink)]"
+                />
+              </div>
+              {codesLoading ? (
+                <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-[var(--gg-pink)]" /></div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[620px]">
+                    <thead>
+                      <tr className="border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)]">
+                        <th className={`px-4 py-2 text-left ${TH}`}>Kod</th>
+                        <th className={`px-4 py-2 text-left ${TH}`}>Typ</th>
+                        <th className={`px-4 py-2 text-left ${TH}`}>Nagroda</th>
+                        <th className={`px-4 py-2 text-left ${TH}`}>Status</th>
+                        <th className={`px-4 py-2 text-left ${TH}`}>Użycia</th>
+                        <th className={`px-4 py-2 ${TH}`}><span className="sr-only">Akcje</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {codes
+                        .filter((c) => !codeSearch || c.code.includes(codeSearch.toUpperCase()))
+                        .map((c) => (
+                        <tr key={c.id} className="border-b-2 border-dashed border-[var(--gg-rule)] transition-colors last:border-b-0 hover:bg-[var(--gg-paper)]">
+                          <td className="px-4 py-2.5 font-mono text-[12px] font-bold tracking-[2px] text-[var(--gg-ink)]">{c.code}</td>
+                          <td className="px-4 py-2.5">
+                            <span className={`${TAPE} ${c.type === 'one_time' ? 'bg-[var(--gg-yellow)] text-[#141118]' : 'bg-[var(--gg-purple)] text-white'}`}>
+                              {c.type === 'one_time' ? 'Jednorazowy' : 'Stały'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              {c.coins > 0 && (
+                                <span className="inline-flex items-center gap-1">
+                                  <GGCurrencyIcon kind="coins" size={13} />
+                                  <span className="font-num text-[14px] text-[var(--gg-yellow)] tabular-nums">{c.coins}</span>
+                                </span>
+                              )}
+                              {c.gems > 0 && (
+                                <span className="inline-flex items-center gap-1">
+                                  <GGCurrencyIcon kind="gems" size={13} />
+                                  <span className="font-num text-[14px] text-[var(--gg-cyan)] tabular-nums">{c.gems}</span>
+                                </span>
+                              )}
+                              {c.coins === 0 && c.gems === 0 && <span className="gg-meta">—</span>}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <span className={`${TAPE} ${c.isActive ? 'bg-[var(--gg-lime)] text-[#141118]' : 'bg-[var(--gg-track)] text-[var(--gg-muted)]'}`}>
+                              {c.isActive ? 'Aktywny' : 'Nieaktywny'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <span className="font-num text-[14px] text-[var(--gg-ink)] tabular-nums">{c._count.redemptions}</span>
+                            {c.type === 'one_time' && c.redemptions[0] && (
+                              <span className={`ml-1.5 ${META_LINE}`}>({c.redemptions[0].user.username})</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleDeactivateCode(c.id)}
+                              title="Dezaktywuj kod"
+                              className="cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:scale-110"
+                            >
+                              <GGIcon group="fun" name="cross" size={18} alt="Dezaktywuj kod" />
+                            </button>
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {codes
-                          .filter((c) => !codeSearch || c.code.includes(codeSearch.toUpperCase()))
-                          .map((c) => (
-                          <tr key={c.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
-                            <td className="px-4 py-3 font-mono font-bold text-slate-200 tracking-widest">{c.code}</td>
-                            <td className="px-4 py-3">
-                              <span className={`px-2 py-0.5 rounded-md font-semibold ${c.type === 'one_time' ? 'bg-amber-500/10 text-amber-400' : 'bg-indigo-500/10 text-indigo-400'}`}>
-                                {c.type === 'one_time' ? 'Jednorazowy' : 'Stały'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-slate-300">
-                              {c.coins > 0 && <span className="text-amber-400">🪙 {c.coins}</span>}
-                              {c.coins > 0 && c.gems > 0 && <span className="text-slate-600 mx-1">·</span>}
-                              {c.gems > 0 && <span className="text-cyan-400">💎 {c.gems}</span>}
-                              {c.coins === 0 && c.gems === 0 && <span className="text-slate-600">—</span>}
-                            </td>
-                            <td className="px-4 py-3">
-                              {c.isActive ? (
-                                <span className="flex items-center gap-1 text-emerald-400"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" /> Aktywny</span>
-                              ) : (
-                                <span className="flex items-center gap-1 text-slate-500"><span className="w-1.5 h-1.5 rounded-full bg-slate-600 inline-block" /> Nieaktywny</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-slate-400">
-                              {c._count.redemptions}
-                              {c.type === 'one_time' && c.redemptions[0] && (
-                                <span className="ml-1 text-slate-600">({c.redemptions[0].user.username})</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3">
-                              <Button size="sm" variant="destructive" onClick={() => handleDeactivateCode(c.id)} className="h-6 px-2 text-xs">
-                                <X className="h-3 w-3" />
-                              </Button>
-                            </td>
-                          </tr>
-                        ))}
-                        {codes.filter((c) => !codeSearch || c.code.includes(codeSearch.toUpperCase())).length === 0 && (
-                          <tr><td colSpan={6} className="text-center py-8 text-slate-500">Brak kodów</td></tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                      ))}
+                    </tbody>
+                  </table>
+                  {codes.filter((c) => !codeSearch || c.code.includes(codeSearch.toUpperCase())).length === 0 && (
+                    <GGEmptyState
+                      className="py-11"
+                      icon={<GGIcon group="object" name="key" size={42} className="opacity-60" />}
+                      title="brak kodów"
+                      hint="WYGENERUJ PIERWSZĄ PACZKĘ"
+                    />
+                  )}
+                </div>
+              )}
+            </div>
 
           </TabsContent>
         )}
 
         {!isModOnly && (
           <TabsContent value="email" className="mt-4 space-y-4">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
 
               {/* Compose form */}
-              <div className="lg:col-span-2">
-                <Card className="bg-slate-900 border-slate-800">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-sm flex items-center gap-2 text-slate-300">
-                      <Mail className="h-4 w-4 text-indigo-400" />
-                      Nowa wiadomość
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <form onSubmit={handleSendEmail} className="space-y-3">
-                      {/* To field with user search */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Do</label>
-                        <div className="relative">
-                          <Input
-                            type="email"
-                            required
-                            placeholder="adres@email.com"
-                            value={composeTo}
-                            onChange={(e) => setComposeTo(e.target.value)}
-                            className="bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500"
-                          />
-                        </div>
-                        {/* User quick-pick */}
-                        <div className="flex gap-2 items-center">
-                          <span className="text-xs text-slate-600 shrink-0">lub wybierz użytkownika:</span>
-                          <div className="relative flex-1">
-                            <Input
-                              placeholder="szukaj po nicku / emailu…"
-                              value={userSearch}
-                              onChange={(e) => setUserSearch(e.target.value)}
-                              className="bg-slate-800/60 border-slate-700/60 text-slate-300 placeholder:text-slate-600 text-xs h-7 px-2"
-                            />
-                            {filteredUsers.length > 0 && (
-                              <div className="absolute top-full left-0 right-0 z-10 mt-1 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg shadow-xl overflow-hidden">
-                                {filteredUsers.map((u) => (
-                                  <button
-                                    key={u.id}
-                                    type="button"
-                                    onClick={() => { setComposeTo(u.email); setUserSearch('') }}
-                                    className="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-700 transition-colors text-left"
-                                  >
-                                    <div className="w-6 h-6 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-xs font-bold text-indigo-300 shrink-0">
-                                      {(u.displayName || u.username)[0].toUpperCase()}
-                                    </div>
-                                    <div className="min-w-0">
-                                      <p className="text-xs font-medium text-slate-200 truncate">{u.displayName || u.username}</p>
-                                      <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
-                                    </div>
-                                  </button>
-                                ))}
-                              </div>
-                            )}
+              <div className="gg-surface -rotate-[0.3deg] overflow-hidden lg:col-span-2">
+                <div className="gg-panel-head">
+                  <span className="font-num text-[13px] tracking-[2px] text-white">WYŚLIJ WIADOMOŚĆ</span>
+                  <span className={TH}>LIMIT: 10 000 ZNAKÓW</span>
+                </div>
+                <form onSubmit={handleSendEmail} className="space-y-3.5 p-4 sm:p-5">
+                  {/* To field with user search */}
+                  <div className="flex flex-col gap-1.5">
+                    <label className="gg-meta" htmlFor="composeTo">ODBIORCA</label>
+                    <input
+                      id="composeTo"
+                      type="email"
+                      required
+                      placeholder="adres@email.com"
+                      value={composeTo}
+                      onChange={(e) => setComposeTo(e.target.value)}
+                      className={FIELD}
+                    />
+                    {/* User quick-pick */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="gg-meta shrink-0">LUB WYBIERZ GRACZA</span>
+                      <div className="relative min-w-[180px] flex-1">
+                        <input
+                          placeholder="SZUKAJ PO NICKU / E-MAILU…"
+                          value={userSearch}
+                          onChange={(e) => setUserSearch(e.target.value)}
+                          aria-label="Szukaj gracza po nicku lub e-mailu"
+                          className="w-full border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-[1px] text-[var(--gg-ink)] outline-none placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]"
+                        />
+                        {filteredUsers.length > 0 && (
+                          <div className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]">
+                            {filteredUsers.map((u) => (
+                              <button
+                                key={u.id}
+                                type="button"
+                                onClick={() => { setComposeTo(u.email); setUserSearch('') }}
+                                className="flex w-full cursor-pointer items-center gap-2 border-0 border-b-2 border-dashed border-[var(--gg-rule)] bg-transparent px-3 py-2 text-left transition-colors last:border-b-0 hover:bg-[var(--gg-paper)]"
+                              >
+                                <span className="flex h-6 w-6 flex-none items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] font-num text-[12px] text-[#141118]">
+                                  {(u.displayName || u.username)[0].toUpperCase()}
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="block truncate font-ui text-[12px] font-bold text-[var(--gg-ink)]">{u.displayName || u.username}</span>
+                                  <span className={`block truncate ${META_LINE}`}>{u.email}</span>
+                                </span>
+                              </button>
+                            ))}
                           </div>
-                        </div>
+                        )}
                       </div>
+                    </div>
+                  </div>
 
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Temat</label>
-                        <Input
-                          required
-                          placeholder="Temat wiadomości"
-                          value={composeSubject}
-                          onChange={(e) => setComposeSubject(e.target.value)}
-                          className="bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500"
-                        />
-                      </div>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="gg-meta">TEMAT</span>
+                    <input
+                      required
+                      placeholder="Temat wiadomości"
+                      value={composeSubject}
+                      onChange={(e) => setComposeSubject(e.target.value)}
+                      className={`${FIELD_BASE} font-ui text-sm font-bold`}
+                    />
+                  </label>
 
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Treść</label>
-                        <textarea
-                          required
-                          rows={10}
-                          placeholder="Wpisz treść wiadomości…"
-                          value={composeBody}
-                          onChange={(e) => setComposeBody(e.target.value)}
-                          maxLength={10000}
-                          className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 resize-y focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all min-h-[180px]"
-                        />
-                        <p className="text-right text-xs text-slate-600">{composeBody.length} / 10 000</p>
-                      </div>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="gg-meta">TREŚĆ</span>
+                    <textarea
+                      required
+                      rows={10}
+                      placeholder="Wpisz treść wiadomości…"
+                      value={composeBody}
+                      onChange={(e) => setComposeBody(e.target.value)}
+                      maxLength={10000}
+                      className={`${FIELD} min-h-[180px] resize-y leading-[1.6]`}
+                    />
+                    <span className="gg-meta text-right">
+                      <span className="font-num text-[13px] text-[var(--gg-ink)] tabular-nums">{composeBody.length}</span> / 10 000
+                    </span>
+                  </label>
 
-                      <div className="flex justify-end">
-                        <Button
-                          type="submit"
-                          disabled={sendingEmail}
-                          className="bg-indigo-600 hover:bg-indigo-500 text-white gap-2"
-                        >
-                          {sendingEmail
-                            ? <Loader2 className="h-4 w-4 animate-spin" />
-                            : <Mail className="h-4 w-4" />}
-                          Wyślij wiadomość
-                        </Button>
-                      </div>
-                    </form>
-                  </CardContent>
-                </Card>
+                  <div className="flex flex-wrap items-center justify-end gap-3">
+                    <span className="gg-meta mr-auto">NADAWCA: NOREPLY@GORKAGUESSER.PL</span>
+                    <button
+                      type="submit"
+                      disabled={sendingEmail}
+                      className={CTA_PINK}
+                      style={{ textShadow: '2px 2px 0 var(--gg-pink-deep)' }}
+                    >
+                      {sendingEmail
+                        ? <Loader2 className="h-4 w-4 animate-spin" />
+                        : <GGIcon group="fun" name="rocket" size={16} />}
+                      Wyślij
+                    </button>
+                  </div>
+                </form>
               </div>
 
               {/* Tips sidebar */}
               <div className="space-y-3">
-                <Card className="bg-slate-900 border-slate-800">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-xs text-slate-400 uppercase tracking-wider">Wskazówki</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3 text-xs text-slate-500 leading-relaxed">
-                    <p>Email zostanie wysłany w imieniu <span className="text-slate-300">noreply@gorkaguesser.pl</span> z brandingiem GórkaGuesser.</p>
-                    <p>Możesz wpisać dowolny adres e-mail lub wybrać zarejestrowanego użytkownika z listy po lewej.</p>
-                    <p>Nowe linie w treści są automatycznie zamieniane na <code className="text-slate-400">{'<br>'}</code> w emailu.</p>
-                    <p className="text-amber-500/80">Pamiętaj — emaile wysłane tą drogą nie są zapisywane w systemie. Zachowaj kopię jeśli potrzebujesz historii.</p>
-                  </CardContent>
-                </Card>
+                <div className="gg-surface rotate-[0.4deg] overflow-hidden">
+                  <div className="gg-panel-head">
+                    <span className="font-num text-[12px] tracking-[2px] text-white">WSKAZÓWKI</span>
+                  </div>
+                  <div className="space-y-2.5 p-4 font-ui text-[12px] leading-[1.55] text-[var(--gg-muted)]">
+                    <p>Email zostanie wysłany w imieniu <span className="font-bold text-[var(--gg-ink)]">noreply@gorkaguesser.pl</span> z brandingiem GórkaGuesser.</p>
+                    <p>Możesz wpisać dowolny adres e-mail lub wybrać zarejestrowanego użytkownika z listy obok.</p>
+                    <p>Nowe linie w treści są automatycznie zamieniane na <code className="border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-1 font-mono text-[11px] text-[var(--gg-ink)]">{'<br>'}</code> w emailu.</p>
+                    <p className="border-l-[3px] border-[var(--gg-yellow)] bg-[var(--gg-paper)] px-3 py-2">
+                      Pamiętaj — emaile wysłane tą drogą nie są zapisywane w systemie. Zachowaj kopię jeśli potrzebujesz historii.
+                    </p>
+                  </div>
+                </div>
 
-                <Card className="bg-slate-900 border-slate-800">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-xs text-slate-400 uppercase tracking-wider">Szybkie szablony</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
+                <div className="gg-surface -rotate-[0.4deg] overflow-hidden">
+                  <div className="gg-panel-head">
+                    <span className="font-num text-[12px] tracking-[2px] text-white">SZYBKIE SZABLONY</span>
+                  </div>
+                  <div className="p-3">
                     {[
                       { label: 'Odpowiedź na support', subject: 'Odpowiedź na Twoje zgłoszenie · GórkaGuesser', body: 'Cześć,\n\nDziękujemy za kontakt z zespołem GórkaGuesser.\n\n[Twoja odpowiedź]\n\nPozdrawiamy,\nZespół GórkaGuesser' },
                       { label: 'Ostrzeżenie', subject: 'Ostrzeżenie na koncie · GórkaGuesser', body: 'Cześć,\n\nTwoje konto otrzymało ostrzeżenie z następującego powodu:\n\n[Powód]\n\nProsimy o przestrzeganie regulaminu. Kolejne naruszenia mogą skutkować banem.\n\nZespół GórkaGuesser' },
@@ -1923,13 +2147,14 @@ export default function AdminPage() {
                         key={t.label}
                         type="button"
                         onClick={() => { setComposeSubject(t.subject); setComposeBody(t.body) }}
-                        className="w-full text-left text-xs text-indigo-400 hover:text-indigo-300 py-1.5 px-2.5 rounded-lg hover:bg-indigo-500/10 transition-colors border border-transparent hover:border-indigo-500/20"
+                        className="mb-2 flex w-full cursor-pointer items-center gap-2 border-2 border-dashed border-[var(--gg-sketch)] bg-transparent px-2.5 py-2 text-left font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors last:mb-0 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
                       >
+                        <GGIcon group="fun" name="arrow" size={13} />
                         {t.label}
                       </button>
                     ))}
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
               </div>
 
             </div>
@@ -1940,49 +2165,58 @@ export default function AdminPage() {
 
       {/* Grant currency modal — outside Tabs so it renders on any tab */}
       {grantTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="font-bold text-slate-100">Dodaj walutę</h2>
-                <p className="text-xs text-slate-500 mt-0.5">{grantTarget.username} · 🪙 {grantTarget.coins.toLocaleString()} · 💎 {grantTarget.gems}</p>
-              </div>
-              <button onClick={() => setGrantTarget(null)} className="text-slate-500 hover:text-slate-300 transition-colors">
-                <X className="h-4 w-4" />
+        <div className={MODAL_SCRIM}>
+          <div className={`${MODAL_BOX} w-full max-w-sm overflow-hidden`}>
+            <div className="gg-panel-head">
+              <span className="font-display text-lg tracking-[1px] text-white" style={{ textShadow: '2px 2px 0 var(--gg-yellow)' }}>Dodaj walutę</span>
+              <button
+                type="button"
+                onClick={() => setGrantTarget(null)}
+                aria-label="Zamknij"
+                className="cursor-pointer border-0 bg-transparent font-mono text-lg font-bold text-white transition-colors hover:text-[var(--gg-pink)]"
+              >
+                ×
               </button>
             </div>
-            <form onSubmit={handleGrant} className="space-y-3">
-              <div className="space-y-1.5">
-                <Label className="flex items-center gap-1.5">
-                  <span>🪙</span> Monety (może być ujemna)
-                </Label>
-                <Input
+            <form onSubmit={handleGrant} className="space-y-3.5 p-5">
+              <div className="flex flex-wrap items-center gap-2.5 border-b-2 border-dashed border-[var(--gg-rule)] pb-3">
+                <span className="font-ui text-[13px] font-bold text-[var(--gg-ink)]">{grantTarget.username}</span>
+                <span className="inline-flex items-center gap-1">
+                  <GGCurrencyIcon kind="coins" size={14} />
+                  <span className="font-num text-[15px] text-[var(--gg-yellow)] tabular-nums">{grantTarget.coins.toLocaleString()}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <GGCurrencyIcon kind="gems" size={14} />
+                  <span className="font-num text-[15px] text-[var(--gg-cyan)] tabular-nums">{grantTarget.gems}</span>
+                </span>
+              </div>
+              <label className="flex flex-col gap-1.5">
+                <span className="gg-meta">MONETY (MOŻE BYĆ UJEMNA)</span>
+                <input
                   type="number"
                   placeholder="0"
                   value={grantCoins}
                   onChange={(e) => setGrantCoins(e.target.value)}
-                  className="bg-slate-800 border-slate-700"
+                  className={FIELD}
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="flex items-center gap-1.5">
-                  <span>💎</span> Gemy (może być ujemna)
-                </Label>
-                <Input
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="gg-meta">GEMY (MOŻE BYĆ UJEMNA)</span>
+                <input
                   type="number"
                   placeholder="0"
                   value={grantGems}
                   onChange={(e) => setGrantGems(e.target.value)}
-                  className="bg-slate-800 border-slate-700"
+                  className={FIELD}
                 />
-              </div>
+              </label>
               <div className="flex gap-2 pt-1">
-                <Button type="button" variant="outline" onClick={() => setGrantTarget(null)} className="flex-1 border-slate-700 text-slate-400">
+                <button type="button" onClick={() => setGrantTarget(null)} className={`${SKETCH_BTN} flex-1 justify-center`}>
                   Anuluj
-                </Button>
-                <Button type="submit" disabled={granting} className="flex-1 bg-amber-600 hover:bg-amber-500 text-white">
-                  {granting ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Wallet className="h-4 w-4 mr-1.5" /> Zatwierdź</>}
-                </Button>
+                </button>
+                <button type="submit" disabled={granting} className={`${CTA_YELLOW} flex-1`}>
+                  {granting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Zatwierdź'}
+                </button>
               </div>
             </form>
           </div>
@@ -1991,48 +2225,58 @@ export default function AdminPage() {
 
       {/* Edit panorama modal */}
       {editPanorama && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex flex-col">
-          <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-800 bg-slate-900 shrink-0">
-            <button onClick={() => setEditPanorama(null)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors">
-              <X className="h-4 w-4" />
-            </button>
-            <h2 className="font-bold text-slate-200 flex-1">Edytuj: {editPanorama.name}</h2>
+        <div className="fixed inset-0 z-50 flex flex-col bg-[rgb(11_7_19_/_0.88)]">
+          <div className="flex shrink-0 items-center gap-3 border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-4 py-3">
             <button
+              type="button"
+              onClick={() => setEditPanorama(null)}
+              aria-label="Zamknij edycję"
+              className="cursor-pointer border-0 bg-transparent font-mono text-lg font-bold text-white transition-colors hover:text-[var(--gg-pink)]"
+            >
+              ×
+            </button>
+            <h2 className="flex-1 truncate font-display text-lg uppercase tracking-[1px] text-white" style={{ textShadow: '2px 2px 0 var(--gg-purple)' }}>
+              Edytuj: {editPanorama.name}
+            </h2>
+            <button
+              type="button"
               onClick={handleEditSave}
               disabled={editSaving}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold text-sm transition-colors"
+              className={CTA_LIME}
             >
-              {editSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              {editSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               Zapisz
             </button>
           </div>
-          <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
+          <div className="flex flex-1 flex-col overflow-hidden lg:flex-row">
             {/* Panorama preview */}
-            <div className="flex-1 relative min-h-48">
+            <div className="relative min-h-48 flex-1">
               <PanoramaViewer panoramaPath={editPanorama.panoramaPath} className="h-full w-full" />
             </div>
             {/* Edit controls */}
-            <div className="w-full lg:w-80 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col gap-4 p-4 overflow-y-auto shrink-0">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Nazwa lokacji</label>
+            <div className="flex w-full shrink-0 flex-col gap-4 overflow-y-auto border-t-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-4 lg:w-80 lg:border-t-0 lg:border-l-[3px]">
+              <label className="flex flex-col gap-1.5">
+                <span className="gg-meta">NAZWA LOKACJI</span>
                 <input
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   maxLength={100}
-                  className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/60"
+                  className={`${FIELD_BASE} font-ui text-sm font-bold`}
                 />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Lokalizacja na mapie</label>
+              </label>
+              <div className="flex flex-col gap-1.5">
+                <span className="gg-meta">LOKALIZACJA NA MAPIE</span>
                 <LocationPicker value={editPickerValue} onChange={(x, y, floor) => {
                   setEditPickerValue({ x, y, floor })
                   if (!editMultiFloor) setEditValidFloors([floor])
                 }} />
-                <p className="text-emerald-400 text-xs">Piętro {editPickerValue.floor} · x: {Math.round(editPickerValue.x)} · y: {Math.round(editPickerValue.y)}</p>
+                <span className={`${TAPE} self-start bg-[var(--gg-lime)] text-[#141118]`}>
+                  PIĘTRO {editPickerValue.floor} · x {Math.round(editPickerValue.x)} · y {Math.round(editPickerValue.y)}
+                </span>
               </div>
               {/* Multi-floor checkbox */}
-              <div className="space-y-2">
-                <label className="flex items-center gap-2.5 cursor-pointer">
+              <div className="space-y-2.5">
+                <label className="flex cursor-pointer items-center gap-2.5">
                   <input
                     type="checkbox"
                     checked={editMultiFloor}
@@ -2042,21 +2286,22 @@ export default function AdminPage() {
                         setEditValidFloors([editPickerValue.floor])
                       }
                     }}
-                    className="accent-indigo-500 w-4 h-4"
+                    className="h-4 w-4 accent-[var(--gg-lime)]"
                   />
-                  <span className="text-sm text-slate-300">Obowiązuje na wielu piętrach</span>
+                  <span className="font-ui text-[13px] font-bold text-[var(--gg-muted)]">Obowiązuje na wielu piętrach</span>
                 </label>
                 {editMultiFloor && (
-                  <div className="pl-6 space-y-1.5">
-                    <p className="text-xs text-slate-500">Wybierz piętra, na których pin jest poprawną odpowiedzią:</p>
-                    <div className="flex gap-2 flex-wrap">
+                  <div className="space-y-2 border-l-[3px] border-dashed border-[var(--gg-sketch)] pl-3">
+                    <span className="gg-meta">PIĘTRA, NA KTÓRYCH PIN JEST POPRAWNY</span>
+                    <div className="flex flex-wrap gap-2">
                       {[1, 2, 3, 4, 5].map((floor) => (
                         <button
                           key={floor}
                           type="button"
+                          aria-pressed={editValidFloors.includes(floor)}
                           onClick={() => toggleEditFloor(floor)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                            editValidFloors.includes(floor) ? 'bg-indigo-600 text-white' : 'bg-slate-700 text-slate-400 hover:text-slate-200'
+                          className={`${MICRO_BTN} px-3 py-1.5 ${
+                            editValidFloors.includes(floor) ? 'bg-[var(--gg-yellow)] text-[#141118]' : 'bg-[var(--gg-track)] text-[var(--gg-muted)]'
                           }`}
                         >
                           P{floor}
@@ -2064,7 +2309,7 @@ export default function AdminPage() {
                       ))}
                     </div>
                     {editValidFloors.length > 0 && (
-                      <p className="text-xs text-indigo-400">Aktywne piętra: {editValidFloors.map((f) => `P${f}`).join(', ')}</p>
+                      <span className="gg-meta">AKTYWNE: {editValidFloors.map((f) => `P${f}`).join(', ')}</span>
                     )}
                   </div>
                 )}

@@ -2,6 +2,7 @@
 
 import { useRef, useState, useCallback } from 'react'
 import { FLOORS, type Floor } from '@/lib/constants'
+import { ggIcon } from '@/lib/ggAssets'
 
 interface PickerValue {
   x: number
@@ -71,16 +72,16 @@ export default function LocationPicker({ value, onChange }: Props) {
   }, [pan, zoom])
 
   return (
-    <div className="flex flex-col bg-slate-900 rounded-lg overflow-hidden border-2 border-[var(--gg-edge)]">
+    <div className="flex flex-col overflow-hidden rounded-[3px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[3px_3px_0_var(--gg-shadow)]">
       {/* Floor tabs */}
-      <div className="flex border-b border-slate-700">
+      <div className="flex border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)]">
         {FLOORS.map((floor) => (
           <button
             key={floor}
             type="button"
             onClick={() => onChange(value.x, value.y, floor)}
-            className={`flex-1 py-2 text-sm font-medium transition-colors
-              ${value.floor === floor ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'}`}
+            className={`flex-1 border-r-2 border-[var(--gg-edge)] py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] transition-colors last:border-r-0
+              ${value.floor === floor ? 'bg-[var(--gg-yellow)] text-[#141118]' : 'text-[#9587AE] hover:text-[var(--gg-pink)]'}`}
           >
             P{floor}
           </button>
@@ -90,7 +91,7 @@ export default function LocationPicker({ value, onChange }: Props) {
       {/* Map canvas */}
       <div
         ref={containerRef}
-        className="relative overflow-hidden cursor-crosshair select-none"
+        className="gg-graph relative overflow-hidden cursor-crosshair select-none"
         style={{ height: '280px' }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
@@ -124,13 +125,26 @@ export default function LocationPicker({ value, onChange }: Props) {
             transform: 'translate(-50%, -100%)',
           }}
         >
-          <div className="text-2xl drop-shadow-lg">📍</div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={ggIcon('nature', 'map-pin')}
+            alt=""
+            aria-hidden
+            draggable={false}
+            width={32}
+            height={32}
+            style={{ filter: 'drop-shadow(2px 3px 0 rgba(0,0,0,.45))' }}
+          />
         </div>
       </div>
 
       {/* Coordinate readout */}
-      <div className="px-3 py-2 border-t border-slate-700 text-xs text-slate-400 font-mono">
-        x: {Math.round(value.x)}, y: {Math.round(value.y)} — Piętro {value.floor}
+      <div className="flex items-center gap-2 border-t-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-3 py-2">
+        <span className="gg-meta">POZYCJA</span>
+        <span className="font-num text-[13px] text-white tabular-nums">
+          x {Math.round(value.x)} · y {Math.round(value.y)}
+        </span>
+        <span className="gg-meta ml-auto">PIĘTRO {value.floor}</span>
       </div>
     </div>
   )

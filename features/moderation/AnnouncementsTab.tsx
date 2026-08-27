@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { toast } from 'sonner'
-import { Megaphone, Loader2, Send } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
+import { GGIcon, GGEmptyState } from '@/components/gg'
 
 interface Announcement {
   id: number
@@ -12,6 +13,17 @@ interface Announcement {
   createdAt: string
   author: { username: string }
 }
+
+/** Mono micro-caption that must keep its own casing (nicks, timestamps). */
+const META_LINE = 'font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-meta)]'
+
+/** The loud pink primary — the design's WYŚLIJ button. */
+const SUBMIT_BTN =
+  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-5 py-2.5 font-display text-[15px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60'
+
+/** Dashed sketch input — every field in the design is drawn, not moulded. */
+const SKETCH_INPUT =
+  'w-full border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-3.5 py-2.5 text-[var(--gg-ink)] outline-none placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]'
 
 export default function AnnouncementsTab() {
   const { data: session } = useSession()
@@ -55,38 +67,50 @@ export default function AnnouncementsTab() {
     <div className="mt-4 space-y-6">
       {/* Post form — admin only */}
       {session?.user.isAdmin && (
-        <form onSubmit={handlePost} className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-3">
-          <div className="flex items-center gap-2 mb-1">
-            <Megaphone className="h-4 w-4 text-indigo-400" />
-            <h3 className="font-semibold text-slate-200 text-sm">Nowe ogłoszenie</h3>
+        <form onSubmit={handlePost} className="gg-surface -rotate-[0.3deg] overflow-hidden">
+          <div className="gg-panel-head">
+            <span className="flex items-center gap-2 font-num text-[13px] tracking-[2px] text-white">
+              <GGIcon group="ui" name="bubble-alert" size={16} /> NOWE OGŁOSZENIE
+            </span>
           </div>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Tytuł ogłoszenia..."
-            maxLength={100}
-            required
-            className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-          />
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder="Treść ogłoszenia..."
-            maxLength={1000}
-            rows={3}
-            required
-            className="w-full bg-slate-800 border-2 border-[var(--gg-edge)] rounded-lg px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 resize-none"
-          />
-          <div className="flex items-center justify-between">
-            <span className="text-slate-600 text-xs">{body.length}/1000</span>
-            <button
-              type="submit"
-              disabled={posting || !title.trim() || !body.trim()}
-              className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
-            >
-              {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              Opublikuj
-            </button>
+          <div className="flex flex-col gap-3.5 p-4">
+            <label className="flex flex-col gap-1.5">
+              <span className="gg-meta">TYTUŁ</span>
+              <input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Tytuł ogłoszenia…"
+                maxLength={100}
+                required
+                className={`${SKETCH_INPUT} font-ui text-sm font-bold`}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="gg-meta">TREŚĆ</span>
+              <textarea
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder="Treść ogłoszenia…"
+                maxLength={1000}
+                rows={3}
+                required
+                className={`${SKETCH_INPUT} resize-none font-ui text-sm leading-relaxed`}
+              />
+            </label>
+            <div className="flex items-center justify-between gap-3">
+              <span className="gg-meta">
+                <span className="font-num text-[13px] text-[var(--gg-ink)] tabular-nums">{body.length}</span> / 1000
+              </span>
+              <button
+                type="submit"
+                disabled={posting || !title.trim() || !body.trim()}
+                className={SUBMIT_BTN}
+                style={{ textShadow: '2px 2px 0 var(--gg-pink-deep)' }}
+              >
+                {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : <GGIcon group="fun" name="rocket" size={16} />}
+                Opublikuj
+              </button>
+            </div>
           </div>
         </form>
       )}
@@ -94,28 +118,32 @@ export default function AnnouncementsTab() {
       {/* List */}
       {loading ? (
         <div className="flex justify-center py-8">
-          <Loader2 className="h-7 w-7 animate-spin text-indigo-400" />
+          <Loader2 className="h-7 w-7 animate-spin text-[var(--gg-pink)]" />
         </div>
       ) : announcements.length === 0 ? (
-        <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-12 text-center">
-          <p className="text-3xl mb-3">📣</p>
-          <p className="text-slate-300 font-semibold">Brak ogłoszeń</p>
+        <div className="gg-sketch">
+          <GGEmptyState
+            className="py-12"
+            icon={<GGIcon group="ui" name="bubble-dots" size={46} className="opacity-70" />}
+            title="cisza w eterze"
+            hint="BRAK OGŁOSZEŃ"
+          />
         </div>
       ) : (
         <div className="space-y-3">
-          {announcements.map((a) => (
-            <div key={a.id} className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-4 space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <h4 className="font-semibold text-slate-100">{a.title}</h4>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-full font-semibold">ADMIN</span>
-                  <span className="text-xs text-slate-500">
+          {announcements.map((a, i) => (
+            <div key={a.id} className={`gg-surface space-y-2 p-4 ${i % 2 ? 'rotate-[0.3deg]' : '-rotate-[0.3deg]'}`}>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h4 className="font-display text-lg uppercase tracking-[1px] text-[var(--gg-ink)]">{a.title}</h4>
+                <div className="flex flex-none items-center gap-2">
+                  <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2 py-0.5 font-mono text-[9px] font-bold tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">ADMIN</span>
+                  <span className="gg-meta">
                     {new Date(a.createdAt).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' })}
                   </span>
                 </div>
               </div>
-              <p className="text-slate-400 text-sm leading-relaxed">{a.body}</p>
-              <p className="text-slate-600 text-xs">{a.author.username}</p>
+              <p className="font-ui text-[13px] leading-[1.55] text-[var(--gg-muted)]">{a.body}</p>
+              <p className={META_LINE}>{a.author.username}</p>
             </div>
           ))}
         </div>

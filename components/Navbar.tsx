@@ -33,7 +33,13 @@ interface NavbarProps {
   isAuthenticated: boolean
 }
 
-/** Currency pill — coin / gem counters that deep-link to the earn page. */
+/**
+ * Currency pill — coin / gem counters that deep-link to the earn page.
+ *
+ * The bar behind these is `--gg-deep`, which is ink-dark in *both* colour
+ * schemes, so the chip keeps the design's literal dark fill instead of
+ * `--gg-card` (cream in the light scheme, which would blow a hole in the bar).
+ */
 function CurrencyPill({
   icon,
   value,
@@ -49,16 +55,13 @@ function CurrencyPill({
     <Link
       href="/earn"
       title="Zdobywaj więcej"
-      className="hidden items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-2.5 py-1 shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 sm:flex"
+      className="hidden items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[#241B33] px-2.5 py-1 no-underline shadow-[2px_2px_0_rgb(0_0_0_/_0.5)] transition-transform duration-150 hover:-translate-y-0.5 sm:flex"
     >
       {icon && (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img src={icon} alt="" aria-hidden draggable={false} style={{ width: size }} />
       )}
       <GGNum className={cn('text-sm', tone)}>{value.toLocaleString('pl-PL')}</GGNum>
-      <span className="text-xs font-bold leading-none opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-        +
-      </span>
     </Link>
   )
 }
@@ -77,7 +80,8 @@ export default function Navbar({
   isAuthenticated,
 }: NavbarProps) {
   const pathname = usePathname()
-  const logo = ggArt('logoMark')
+  const logo = ggArt('logo')
+  const logoMark = ggIcon('logo', 'gorka-guesser-logo')
 
   return (
     <nav className="sticky top-0 z-50 border-b-4 border-[var(--gg-edge)] bg-[var(--gg-deep)]">
@@ -85,16 +89,23 @@ export default function Navbar({
 
         {/* Logo + season tag */}
         <Link href="/home" className="flex shrink-0 items-center gap-2.5 no-underline">
-          {logo && (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={logo}
-              alt="GórkaGuesser"
-              draggable={false}
-              className="h-8 w-auto -rotate-2"
-              style={{ filter: 'drop-shadow(3px 3px 0 rgb(0 0 0 / 0.45))' }}
-            />
-          )}
+          {/* Wordmark on wide bars, the die-cut mark once the bar gets tight. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={logo}
+            alt="GórkaGuesser"
+            draggable={false}
+            className="hidden h-9 w-auto -rotate-2 sm:block"
+            style={{ filter: 'drop-shadow(3px 3px 0 rgb(0 0 0 / 0.45))' }}
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={logoMark}
+            alt="GórkaGuesser"
+            draggable={false}
+            className="h-8 w-auto -rotate-3 sm:hidden"
+            style={{ filter: 'drop-shadow(2px 2px 0 rgb(0 0 0 / 0.4))' }}
+          />
           <GGChip tone="yellow" className="hidden rotate-2 px-2 py-0.5 text-[9px] sm:inline-flex">
             LATO 2026
           </GGChip>
@@ -143,7 +154,13 @@ export default function Navbar({
               <SearchBar variant="navbar" />
               <ThemeToggle />
 
-              <Link href="/profile" className="no-underline">
+              {/* Hover tilt only — the frame itself is a purchased cosmetic and
+                  must keep the exact look the player paid for. */}
+              <Link
+                href="/profile"
+                title="Twój profil"
+                className="block no-underline transition-transform duration-150 hover:-rotate-[8deg] hover:scale-110"
+              >
                 <UserAvatar avatarUrl={avatarUrl} username={username} size={32} frameEffect={frameEffect} />
               </Link>
 

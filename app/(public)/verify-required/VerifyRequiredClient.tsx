@@ -2,9 +2,25 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { toast } from 'sonner'
-import { Mail, Loader2, X, CheckCircle2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
+import { ggIcon } from '@/lib/ggAssets'
+
+/* eslint-disable @next/next/no-img-element -- design art, fixed size, /public. */
 
 const CODE_LENGTH = 6
+
+/** Die-cut code box: dashed while empty, hard pink edge once a digit lands. */
+const digitClass = (filled: boolean) =>
+  `h-[52px] w-11 border-[3px] bg-[var(--gg-paper)] text-center font-num text-[20px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] outline-none transition-[border-color,box-shadow] duration-150 focus:border-solid focus:border-[var(--gg-pink)] focus:shadow-[2px_2px_0_var(--gg-shadow),0_0_0_3px_rgb(255_61_154_/_0.25)] ${
+    filled ? 'border-solid border-[var(--gg-pink)]' : 'border-dashed border-[var(--gg-sketch)]'
+  }`
+
+const PRIMARY =
+  'gg-submit px-4 py-3 font-display text-[14px] disabled:opacity-50'
+const SECONDARY =
+  'w-full cursor-pointer border-[3px] border-dashed border-[var(--gg-sketch)] bg-transparent px-4 py-3 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)] disabled:cursor-not-allowed disabled:opacity-50'
+const BACK_LINK =
+  'cursor-pointer border-0 bg-transparent font-mono text-[10px] font-bold uppercase tracking-[1.5px] text-[var(--gg-meta)] transition-colors hover:text-[var(--gg-pink)]'
 
 type Step = 'idle' | 'sending' | 'code_entry' | 'verifying' | 'changing_email' | 'confirming_email'
 
@@ -143,19 +159,23 @@ export default function VerifyRequiredClient({ email }: { email: string }) {
   if (step === 'idle' || step === 'sending') {
     return (
       <div className="flex flex-col gap-3">
-        <button
-          onClick={handleSendCode}
-          disabled={step === 'sending'}
-          className="w-full flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white font-semibold py-3 rounded-xl text-sm transition-colors"
-        >
-          {step === 'sending' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+        <button onClick={handleSendCode} disabled={step === 'sending'} className={PRIMARY}>
+          {step === 'sending' ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <img
+              src={ggIcon('ui', 'bubble-dots')}
+              alt=""
+              aria-hidden
+              draggable={false}
+              width={18}
+              height={18}
+              className="w-[18px] select-none"
+            />
+          )}
           Wyślij kod weryfikacyjny
         </button>
-        <button
-          onClick={() => setStep('changing_email')}
-          disabled={step === 'sending'}
-          className="w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 border-2 border-[var(--gg-edge)] text-slate-300 font-semibold py-3 rounded-xl text-sm transition-colors"
-        >
+        <button onClick={() => setStep('changing_email')} disabled={step === 'sending'} className={SECONDARY}>
           Zmień adres e-mail
         </button>
       </div>
@@ -165,7 +185,9 @@ export default function VerifyRequiredClient({ email }: { email: string }) {
   if (step === 'code_entry' || (step === 'verifying' && digits.join('') !== '')) {
     return (
       <form onSubmit={handleVerifyCode} className="flex flex-col items-center gap-4">
-        <p className="text-sm text-slate-400">Wpisz kod wysłany na <span className="text-slate-300 font-medium">{email}</span></p>
+        <p className="m-0 font-ui text-[13px] text-[var(--gg-muted)]">
+          Wpisz kod wysłany na <span className="font-bold text-[var(--gg-ink)]">{email}</span>
+        </p>
         <div
           className="flex gap-2"
           onPaste={handlePaste(setDigits, inputRefs)}
@@ -180,9 +202,7 @@ export default function VerifyRequiredClient({ email }: { email: string }) {
               value={d}
               onChange={(e) => handleDigitChange(inputRefs, setDigits)(i, e.target.value)}
               onKeyDown={(e) => handleDigitKeyDown(inputRefs, digits)(i, e)}
-              className={`w-11 h-13 text-center text-lg font-bold rounded-xl border bg-slate-800/80 text-slate-100 outline-none transition-all
-                ${d ? 'border-violet-500 ring-1 ring-violet-500/30' : 'border-slate-700'}
-                focus:border-violet-500 focus:ring-1 focus:ring-violet-500/30`}
+              className={digitClass(Boolean(d))}
             />
           ))}
         </div>
@@ -190,16 +210,24 @@ export default function VerifyRequiredClient({ email }: { email: string }) {
           <button
             type="submit"
             disabled={step === 'verifying' || digits.join('').length < CODE_LENGTH}
-            className="w-full flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-semibold py-3 rounded-xl text-sm transition-colors"
+            className={PRIMARY}
           >
-            {step === 'verifying' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+            {step === 'verifying' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <img
+                src={ggIcon('fun', 'checkmark')}
+                alt=""
+                aria-hidden
+                draggable={false}
+                width={18}
+                height={18}
+                className="w-[18px] select-none"
+              />
+            )}
             Zweryfikuj konto
           </button>
-          <button
-            type="button"
-            onClick={() => setStep('idle')}
-            className="text-xs text-slate-500 hover:text-slate-400 transition-colors"
-          >
+          <button type="button" onClick={() => setStep('idle')} className={BACK_LINK}>
             Wróć
           </button>
         </div>
@@ -210,27 +238,21 @@ export default function VerifyRequiredClient({ email }: { email: string }) {
   if (step === 'changing_email') {
     return (
       <form onSubmit={handleSendEmailChange} className="flex flex-col gap-3">
-        <p className="text-sm text-slate-400 text-center">Podaj nowy adres e-mail</p>
+        <p className="m-0 text-center font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">
+          Podaj nowy adres e-mail
+        </p>
         <input
           type="email"
           value={newEmail}
           onChange={(e) => setNewEmail(e.target.value)}
           placeholder="nowy@email.com"
-          className="w-full bg-slate-800 border border-slate-600 focus:border-violet-500 text-slate-100 text-sm px-4 py-3 rounded-xl outline-none focus:ring-1 focus:ring-violet-500/30 placeholder:text-slate-500"
+          className="gg-field px-3.5 py-3 font-mono text-[13px]"
           autoFocus
         />
-        <button
-          type="submit"
-          disabled={!newEmail.trim()}
-          className="w-full flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-semibold py-3 rounded-xl text-sm transition-colors"
-        >
+        <button type="submit" disabled={!newEmail.trim()} className={PRIMARY}>
           Wyślij kod potwierdzający
         </button>
-        <button
-          type="button"
-          onClick={() => setStep('idle')}
-          className="text-xs text-slate-500 hover:text-slate-400 transition-colors"
-        >
+        <button type="button" onClick={() => setStep('idle')} className={BACK_LINK}>
           Wróć
         </button>
       </form>
@@ -240,7 +262,9 @@ export default function VerifyRequiredClient({ email }: { email: string }) {
   if (step === 'confirming_email') {
     return (
       <form onSubmit={handleConfirmEmailChange} className="flex flex-col items-center gap-4">
-        <p className="text-sm text-slate-400">Wpisz kod wysłany na <span className="text-slate-300 font-medium">{newEmail}</span></p>
+        <p className="m-0 font-ui text-[13px] text-[var(--gg-muted)]">
+          Wpisz kod wysłany na <span className="font-bold text-[var(--gg-ink)]">{newEmail}</span>
+        </p>
         <div
           className="flex gap-2"
           onPaste={handlePaste(setChangeDigits, changeInputRefs)}
@@ -255,9 +279,7 @@ export default function VerifyRequiredClient({ email }: { email: string }) {
               value={d}
               onChange={(e) => handleDigitChange(changeInputRefs, setChangeDigits)(i, e.target.value)}
               onKeyDown={(e) => handleDigitKeyDown(changeInputRefs, changeDigits)(i, e)}
-              className={`w-11 h-13 text-center text-lg font-bold rounded-xl border bg-slate-800/80 text-slate-100 outline-none transition-all
-                ${d ? 'border-violet-500 ring-1 ring-violet-500/30' : 'border-slate-700'}
-                focus:border-violet-500 focus:ring-1 focus:ring-violet-500/30`}
+              className={digitClass(Boolean(d))}
             />
           ))}
         </div>
@@ -265,15 +287,11 @@ export default function VerifyRequiredClient({ email }: { email: string }) {
           <button
             type="submit"
             disabled={changeDigits.join('').length < CODE_LENGTH}
-            className="w-full flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-semibold py-3 rounded-xl text-sm transition-colors"
+            className={PRIMARY}
           >
             Potwierdź zmianę e-maila
           </button>
-          <button
-            type="button"
-            onClick={() => setStep('changing_email')}
-            className="text-xs text-slate-500 hover:text-slate-400 transition-colors"
-          >
+          <button type="button" onClick={() => setStep('changing_email')} className={BACK_LINK}>
             Wróć
           </button>
         </div>

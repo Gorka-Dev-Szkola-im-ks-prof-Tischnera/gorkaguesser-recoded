@@ -33,6 +33,9 @@
   --gg-tealtxt: #0fa394;
   --gg-numshadow: #ffd02e;
   --gg-inkart: none;
+  /* Graph paper with the design's own scanned sheet on top of the card colour. */
+  --gg-graph: url("/gg/assets/graph-bg.jpg") center / cover, #fdfbf6;
+  --gg-cursor: url("/gg/assets/cursor-24.png") 2 1, auto;
 
   /* Accents — identical in both schemes; the design shouts the same either way */
   --gg-pink: #ff3d9a;
@@ -69,6 +72,10 @@
   --gg-tealtxt: #3bdcc6;
   --gg-numshadow: #7b2ff2;
   --gg-inkart: invert(1);
+  --gg-graph:
+    linear-gradient(rgb(21 13 34 / 0.8), rgb(21 13 34 / 0.8)),
+    url("/gg/assets/graph-bg.jpg") center / cover, #241b33;
+  --gg-cursor: url("/gg/assets/cursor-lite-32.png") 2 1, auto;
 }
 
 /* ── Tailwind scale remap ─────────────────────────────────────────────────
@@ -237,6 +244,24 @@
       linear-gradient(var(--gg-grid) 1px, transparent 1px),
       linear-gradient(90deg, var(--gg-grid) 1px, transparent 1px);
     background-size: 26px 26px;
+    /* The design ships its own 8-bit pointer, light and dark. */
+    cursor: var(--gg-cursor);
+  }
+  /* Keep the OS affordance wherever the pointer carries meaning. */
+  a,
+  button,
+  summary,
+  [role='button'],
+  label[for],
+  select {
+    cursor: pointer;
+  }
+  input,
+  textarea {
+    cursor: text;
+  }
+  :disabled {
+    cursor: not-allowed;
   }
   a {
     color: var(--gg-link);
@@ -306,6 +331,49 @@
   from { transform: translateY(10px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
+/* Slow horizontal drift for panorama strips used as decorative backdrops. */
+@keyframes ggpan {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+/* Countdown heartbeat — the round timer and the shop rotation chip. */
+@keyframes ggtick {
+  0%, 100% { transform: rotate(-2deg) scale(1); }
+  50% { transform: rotate(-2deg) scale(1.06); }
+}
+/* "Claim me" halo on an unlocked battle-pass tier. */
+@keyframes ggglow {
+  0%, 100% {
+    box-shadow:
+      0 0 0 3px var(--gg-halo),
+      5px 6px 0 var(--gg-shadow),
+      0 0 18px rgb(255 208 46 / 0.5);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px var(--gg-halo),
+      5px 6px 0 var(--gg-shadow),
+      0 0 34px rgb(255 208 46 / 0.9);
+  }
+}
+/* Expanding sonar ring — matchmaking queue. */
+@keyframes ggring {
+  0% { transform: scale(1); opacity: 0.8; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+@keyframes ggbounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+@keyframes ggwobble {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+/* Hard-edged blink for the verification code caret. */
+@keyframes ggcaret {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -355,7 +423,14 @@
 @utility gg-tilt-l2 { transform: rotate(-2deg); }
 @utility gg-tilt-r2 { transform: rotate(1.5deg); }
 
+/* The scanned graph sheet behind sketch panels, map frames and ad slots. */
 @utility gg-graph {
+  background: var(--gg-graph);
+}
+
+/* Ruled paper drawn from the grid token — for surfaces that must stay light
+   weight (long lists, table bodies) where a 200 KB scan would be overkill. */
+@utility gg-graph-lite {
   background:
     linear-gradient(var(--gg-grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--gg-grid) 1px, transparent 1px),
@@ -464,6 +539,108 @@
 /* Icon art is drawn for the dark wall; invert it when the wall goes light. */
 @utility gg-inkart {
   filter: var(--gg-inkart);
+}
+
+/* ── Panel chrome ─────────────────────────────────────────────────────────
+   Every modal, sidebar and list panel in the design is a `gg-surface` with a
+   dark title bar bolted to the top. These two pair up.
+   ─────────────────────────────────────────────────────────────────────────── */
+@utility gg-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  padding: 0.75rem 1.125rem;
+  background: var(--gg-deep);
+  border-bottom: 3px solid var(--gg-edge);
+  color: #fff;
+}
+
+/* Dashed hand-drawn container — filter panels, drop zones, disclosure boxes. */
+@utility gg-sketch {
+  border: 3px dashed var(--gg-sketch);
+  border-radius: 3px;
+  background: var(--gg-card);
+}
+
+/* Dashed tape rule that runs off to the right of a section heading. */
+@utility gg-rule {
+  height: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--gg-sketch) 0 16px,
+    transparent 16px 26px
+  );
+}
+
+/* Torn strip of masking tape, pinned to a corner. */
+@utility gg-tape {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border: 2px solid var(--gg-edge);
+  padding: 3px 10px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+  transform: rotate(-2deg);
+}
+
+/* Inset track behind every progress bar, quest meter and cooldown ring. */
+@utility gg-track {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--gg-track);
+  box-shadow: inset 2px 3px 5px rgb(0 0 0 / 0.35);
+}
+
+/* Diagonal candy fill for quest/season progress. Pairs with `gg-track`. */
+@utility gg-track-fill {
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  border-radius: 7px;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--gg-pink) 0 12px,
+    var(--gg-orange) 12px 24px
+  );
+  box-shadow: inset 0 2px 3px rgb(255 255 255 / 0.4);
+}
+
+/* Halftone dot wash laid over every photographic surface. */
+@utility gg-dots {
+  background-image: radial-gradient(rgb(255 255 255 / 0.12) 1px, transparent 1.4px);
+  background-size: 16px 16px;
+}
+
+/* A tier card that is ready to claim, pulsing gold. */
+@utility gg-claimable {
+  animation: ggglow 1.6s ease-in-out infinite;
+}
+
+/* Horizontal rail — the battle-pass track and mobile tab strips. */
+@utility gg-rail {
+  display: flex;
+  gap: 0.875rem;
+  overflow-x: auto;
+  padding: 1.25rem 0.25rem 1.625rem;
+  scrollbar-width: thin;
+}
+
+/* Rubber stamp: rotated, hard-bordered, slightly transparent ink. */
+@utility gg-stamp {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  border: 3px solid currentColor;
+  border-radius: 4px;
+  padding: 0.375rem 1rem;
+  opacity: 0.92;
+  transform: rotate(-9deg);
 }
 
 /* ── Złoty Motyw — animated golden rain ── */

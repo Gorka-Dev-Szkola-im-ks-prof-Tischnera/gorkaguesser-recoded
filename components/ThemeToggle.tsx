@@ -2,14 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import { useTheme } from 'next-themes'
-import { Moon, Sun } from 'lucide-react'
+import { ggIcon } from '@/lib/ggAssets'
 import { cn } from '@/lib/utils'
 
 /**
- * Light/dark switch, styled as a rotated sticker button.
+ * Light/dark switch, styled as one of the navbar's die-cut icon buttons.
  *
  * Renders a same-sized placeholder until mounted — `resolvedTheme` is unknown
  * on the server, and swapping the icon after hydration would shift the navbar.
+ *
+ * The navbar bar itself is `--gg-deep`, which is ink-dark in *both* colour
+ * schemes, so this button keeps the design's literal dark chip colour rather
+ * than `--gg-card` (which flips to cream in the light scheme and would vanish
+ * the artwork).
  */
 export default function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme()
@@ -26,17 +31,24 @@ export default function ThemeToggle({ className }: { className?: string }) {
       title={isDark ? 'Tryb jasny' : 'Tryb ciemny'}
       aria-label={isDark ? 'Włącz tryb jasny' : 'Włącz tryb ciemny'}
       className={cn(
-        'flex h-9 w-9 flex-none items-center justify-center',
-        'border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-[var(--gg-ink)]',
-        'shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150',
-        'hover:-translate-y-0.5 hover:rotate-[-6deg] active:translate-y-0.5',
+        'flex h-[34px] w-[34px] flex-none cursor-pointer items-center justify-center',
+        'border-2 border-[var(--gg-edge)] bg-[#241B33]',
+        'shadow-[2px_2px_0_rgb(0_0_0_/_0.5)] transition-transform duration-150',
+        'hover:rotate-6 active:translate-y-0.5',
         className,
       )}
     >
       {mounted ? (
-        isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={ggIcon('nature', isDark ? 'sun' : 'moon')}
+          alt=""
+          aria-hidden
+          draggable={false}
+          className="w-[19px]"
+        />
       ) : (
-        <span className="h-4 w-4" />
+        <span className="h-[19px] w-[19px]" />
       )}
     </button>
   )

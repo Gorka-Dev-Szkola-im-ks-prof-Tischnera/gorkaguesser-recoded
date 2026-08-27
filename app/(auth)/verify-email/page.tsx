@@ -5,8 +5,10 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { Loader2, Mail, RefreshCw, CheckCircle2 } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Loader2 } from 'lucide-react'
+import { GGButton, GGSkeleton, GGSticker } from '@/components/gg'
+import { cn } from '@/lib/utils'
+import { AuthCard, AuthHeading, AuthSubmit, AuthText } from '../_components/AuthKit'
 
 const CODE_LENGTH = 6
 
@@ -116,113 +118,99 @@ function VerifyEmailInner() {
 
   if (verified) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4">
-        <motion.div
-          initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          className="flex flex-col items-center gap-4 text-center"
-        >
-          <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center">
-            <CheckCircle2 className="h-8 w-8 text-emerald-400" />
-          </div>
-          <h2 className="font-display text-xl uppercase tracking-[1px] text-slate-100">E-mail zweryfikowany!</h2>
-          <p className="text-slate-400 text-sm">Przekierowanie do logowania…</p>
-        </motion.div>
-      </div>
+      <AuthCard label="Gotowe" tone="lime" tilt="-rotate-[0.4deg]" bodyClassName="items-center text-center">
+        <GGSticker art="blobCelebrate" rotate={-6} float={3.6} className="w-24" />
+        <AuthHeading tone="lime">E-mail zweryfikowany!</AuthHeading>
+        <AuthText>Przekierowanie do logowania…</AuthText>
+      </AuthCard>
     )
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4">
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-        className="w-full max-w-md"
-      >
-        {/* Card */}
-        <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl overflow-hidden shadow-2xl">
-          {/* Accent bar */}
-          <div className="h-1 bg-indigo-600" />
+    <AuthCard
+      label="Ostatni krok"
+      tone="yellow"
+      tilt="-rotate-[0.4deg]"
+      bodyClassName="items-center text-center"
+    >
+      <GGSticker art="blobThinking" rotate={-6} float={3.6} className="w-[100px]" />
+      <AuthHeading tone="yellow">Sprawdź skrzynkę</AuthHeading>
+      <AuthText>
+        Wysłaliśmy 6-cyfrowy kod na{' '}
+        <strong className="font-bold text-[var(--gg-ink)]">{email || 'Twój adres e-mail'}</strong>.
+        Wpisz go poniżej.
+      </AuthText>
 
-          <div className="px-8 py-8">
-            {/* Icon + heading */}
-            <div className="flex flex-col items-center text-center mb-8">
-              <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center mb-4">
-                <Mail className="h-7 w-7 text-indigo-400" />
-              </div>
-              <h1 className="font-display text-2xl uppercase tracking-[1px] text-slate-100 mb-2">Zweryfikuj e-mail</h1>
-              <p className="text-slate-400 text-sm leading-relaxed">
-                Wysłaliśmy 6-cyfrowy kod na<br />
-                <span className="text-slate-300 font-medium">{email || 'Twój adres e-mail'}</span>
-              </p>
-            </div>
-
-            {/* OTP inputs */}
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="flex gap-2.5 justify-center" onPaste={handlePaste}>
-                {digits.map((d, i) => (
-                  <input
-                    key={i}
-                    ref={(el) => { inputRefs.current[i] = el }}
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={1}
-                    value={d}
-                    onChange={(e) => handleChange(i, e.target.value)}
-                    onKeyDown={(e) => handleKeyDown(i, e)}
-                    className={`w-12 h-14 text-center text-xl font-bold rounded-xl border bg-slate-800 text-slate-100 transition-all outline-none
-                      ${d ? 'border-indigo-500 ring-1 ring-indigo-500/30' : 'border-slate-700'}
-                      focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30`}
-                  />
-                ))}
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading || digits.join('').length < CODE_LENGTH}
-                className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-xl text-sm transition-all"
-              >
-                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                Zweryfikuj konto
-              </button>
-            </form>
-
-            {/* Resend */}
-            <div className="mt-5 flex flex-col items-center gap-2">
-              <p className="text-xs text-slate-500">Nie dostałeś kodu?</p>
-              <button
-                onClick={handleResend}
-                disabled={resending || resendCooldown > 0}
-                className="flex items-center gap-1.5 text-xs text-indigo-400 hover:text-indigo-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                {resending
-                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  : <RefreshCw className="h-3.5 w-3.5" />}
-                {resendCooldown > 0 ? `Wyślij ponownie (${resendCooldown}s)` : 'Wyślij ponownie'}
-              </button>
-            </div>
-
-            {/* Back to login */}
-            <div className="mt-6 pt-5 border-t border-slate-800 text-center">
-              <Link href="/login" className="text-xs text-slate-500 hover:text-slate-400 transition-colors">
-                Wróć do logowania
-              </Link>
-            </div>
-          </div>
+      <form onSubmit={handleSubmit} className="flex w-full flex-col items-center gap-4">
+        <div className="flex justify-center gap-2" onPaste={handlePaste}>
+          {digits.map((d, i) => (
+            <input
+              key={i}
+              ref={(el) => { inputRefs.current[i] = el }}
+              type="text"
+              inputMode="numeric"
+              maxLength={1}
+              value={d}
+              aria-label={`Cyfra ${i + 1} z ${CODE_LENGTH}`}
+              onChange={(e) => handleChange(i, e.target.value)}
+              onKeyDown={(e) => handleKeyDown(i, e)}
+              className={cn(
+                'h-14 w-10 border-[3px] bg-[var(--gg-paper)] text-center align-middle sm:w-11',
+                'font-num text-[26px] leading-none text-[var(--gg-ink)]',
+                'shadow-[3px_3px_0_var(--gg-shadow)] caret-[var(--gg-pink)] outline-none',
+                'transition-[border-color,color] duration-100',
+                d
+                  ? 'border-solid border-[var(--gg-edge)]'
+                  : 'border-dashed border-[var(--gg-sketch)]',
+                'focus:border-solid focus:border-[var(--gg-pink)] focus:text-[var(--gg-pink)]',
+              )}
+            />
+          ))}
         </div>
-      </motion.div>
-    </div>
+
+        <AuthSubmit
+          type="submit"
+          tone="yellow"
+          disabled={loading || digits.join('').length < CODE_LENGTH}
+        >
+          {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+          Potwierdzam
+        </AuthSubmit>
+      </form>
+
+      <div className="flex flex-col items-center gap-2">
+        <GGButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={handleResend}
+          disabled={resending || resendCooldown > 0}
+          className="font-mono text-[11px] tracking-[1px]"
+        >
+          {resending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+          {resendCooldown > 0 ? `Wyślij kod ponownie (${resendCooldown}s)` : 'Wyślij kod ponownie'}
+        </GGButton>
+        <Link
+          href="/login"
+          className="font-mono text-[10px] tracking-[1px] text-[var(--gg-meta)] underline decoration-wavy hover:text-[var(--gg-pink)]"
+        >
+          Wróć do logowania
+        </Link>
+      </div>
+    </AuthCard>
   )
 }
 
 export default function VerifyEmailPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-slate-950">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <AuthCard label="Chwileczkę" tone="yellow" tilt="-rotate-[0.4deg]" bodyClassName="items-center">
+          <GGSkeleton height={26} width="60%" />
+          <GGSkeleton height={56} />
+        </AuthCard>
+      }
+    >
       <VerifyEmailInner />
     </Suspense>
   )

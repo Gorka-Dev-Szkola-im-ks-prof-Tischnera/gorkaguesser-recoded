@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { UserPlus, Clock, UserCheck, UserX, Check, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { GGButton, GGIcon } from '@/components/gg'
+import { ggIcon } from '@/lib/ggAssets'
 
 type FriendStatus = 'none' | 'pending_sent' | 'pending_received' | 'friends'
 
@@ -75,23 +76,19 @@ export default function FriendButton({ targetUserId, initialStatus }: Props) {
 
   if (status === 'none') {
     return (
-      <button
-        onClick={sendRequest}
-        disabled={loading}
-        className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-all"
-      >
-        <UserPlus className="h-4 w-4" />
+      <GGButton onClick={sendRequest} disabled={loading} size="sm" className="text-sm">
+        <GGIcon group="emoji" name="fist-bump" size={18} />
         Dodaj znajomego
-      </button>
+      </GGButton>
     )
   }
 
   if (status === 'pending_sent') {
     return (
-      <button disabled className="flex items-center gap-2 bg-slate-800 text-slate-400 text-sm font-medium px-4 py-2 rounded-xl opacity-70 cursor-not-allowed">
-        <Clock className="h-4 w-4" />
+      <span className="inline-flex items-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+        <GGIcon group="fun" name="hourglass" size={16} />
         Oczekuje…
-      </button>
+      </span>
     )
   }
 
@@ -99,19 +96,23 @@ export default function FriendButton({ targetUserId, initialStatus }: Props) {
     return (
       <div className="flex items-center gap-2">
         <button
+          type="button"
           onClick={() => respond('accept')}
           disabled={loading}
-          className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-sm font-semibold px-3 py-2 rounded-xl transition-all"
+          className="inline-flex cursor-pointer items-center gap-2 -rotate-1 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-4 py-2 font-display text-sm uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),4px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Check className="h-4 w-4" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ggIcon('fun', 'checkmark')} alt="" aria-hidden draggable={false} className="w-[18px]" />
           Akceptuj
         </button>
         <button
+          type="button"
           onClick={() => respond('reject')}
           disabled={loading}
-          className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium px-3 py-2 rounded-xl transition-all"
+          className="inline-flex cursor-pointer items-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] bg-transparent px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors duration-150 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <X className="h-4 w-4" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ggIcon('fun', 'cross')} alt="" aria-hidden draggable={false} className="w-4" />
           Odrzuć
         </button>
       </div>
@@ -121,19 +122,21 @@ export default function FriendButton({ targetUserId, initialStatus }: Props) {
   // friends
   if (confirmRemove) {
     return (
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-slate-400">Na pewno?</span>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="font-hand text-[19px] text-[var(--gg-muted)]">na pewno?</span>
         <button
+          type="button"
           onClick={removeFriend}
           disabled={loading}
-          className="flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-all"
+          className="inline-flex cursor-pointer items-center gap-1.5 -rotate-1 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-1.5 font-display text-[13px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+          style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
         >
-          <UserX className="h-3.5 w-3.5" />
           Usuń
         </button>
         <button
+          type="button"
           onClick={() => setConfirmRemove(false)}
-          className="text-xs text-slate-500 hover:text-slate-300 px-2 py-1.5 transition-colors"
+          className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
         >
           Anuluj
         </button>
@@ -143,10 +146,12 @@ export default function FriendButton({ targetUserId, initialStatus }: Props) {
 
   return (
     <button
+      type="button"
       onClick={() => setConfirmRemove(true)}
-      className="flex items-center gap-2 bg-slate-800 hover:bg-rose-950 hover:text-rose-400 border-2 border-[var(--gg-edge)] hover:border-rose-800 text-slate-300 text-sm font-medium px-4 py-2 rounded-xl transition-all"
+      className="inline-flex cursor-pointer items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-4 py-2 font-ui text-sm font-bold uppercase tracking-[0.5px] text-[var(--gg-ink)] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-[3px]"
     >
-      <UserCheck className="h-4 w-4 text-emerald-400" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={ggIcon('fun', 'checkmark')} alt="" aria-hidden draggable={false} className="w-[18px]" />
       Znajomy
     </button>
   )

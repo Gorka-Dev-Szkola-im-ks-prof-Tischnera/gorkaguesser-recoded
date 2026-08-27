@@ -11,26 +11,15 @@ import {
   GGAdFrame,
   GGButton,
   GGChip,
+  GGDotWash,
   GGHeading,
+  GGScrim,
   GGStat,
   GGSticker,
   GGSurface,
+  GGXPBar,
   GGXPRing,
 } from '@/components/gg'
-
-/** Halftone dot wash laid over every photographic surface in the design. */
-function DotWash() {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute inset-0 opacity-50 mix-blend-overlay"
-      style={{
-        backgroundImage: 'radial-gradient(rgb(255 255 255 / 0.14) 1px, transparent 1.4px)',
-        backgroundSize: '18px 18px',
-      }}
-    />
-  )
-}
 
 /** SOLO / VERSUS cover card. */
 function ModeCard({
@@ -64,12 +53,8 @@ function ModeCard({
           style={{ backgroundImage: `url('${bg}')` }}
         />
       )}
-      <span
-        aria-hidden
-        className="absolute inset-0"
-        style={{ background: 'linear-gradient(180deg, rgb(11 7 19 / 0.2) 0%, rgb(11 7 19 / 0.85) 100%)' }}
-      />
-      <DotWash />
+      <GGScrim />
+      <GGDotWash opacity={0.45} />
       {sticker}
       <div className="relative flex flex-col items-start gap-2 p-6">
         <span
@@ -136,12 +121,8 @@ export default async function HomePage() {
             style={{ backgroundImage: `url('${banner}')` }}
           />
         )}
-        <span
-          aria-hidden
-          className="absolute inset-0"
-          style={{ background: 'linear-gradient(180deg, rgb(11 7 19 / 0.4) 0%, rgb(11 7 19 / 0.88) 100%)' }}
-        />
-        <DotWash />
+        <GGScrim from="rgb(11 7 19 / 0.4)" to="rgb(11 7 19 / 0.88)" />
+        <GGDotWash />
 
         <GGSticker art="butterfly" rotate={-10} float={4.2} className="absolute left-[2.5%] top-[12%] w-[clamp(4rem,8vw,7.25rem)]" />
         <GGSticker art="blobLaughing" rotate={-6} float={4.4} delay={0.3} className="absolute right-[13%] top-[10%] w-[clamp(5rem,10vw,9.4rem)]" />
@@ -188,6 +169,20 @@ export default async function HomePage() {
               </GGButton>
             </div>
 
+            {/* Below `md` the XP dial is dropped for the design's mobile
+                barber-pole meter, so progress never disappears entirely. */}
+            {user && xp && (
+              <div className="flex w-full max-w-sm flex-col gap-1.5 md:hidden">
+                <div className="flex justify-between font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#CDB9F2]">
+                  <span>LVL {user.level}</span>
+                  <span>
+                    {nf(xp.current)} / {nf(xp.needed)} XP
+                  </span>
+                </div>
+                <GGXPBar percent={xp.pct} />
+              </div>
+            )}
+
             {user && rank !== null && <HomeHero username={user.username} rank={rank} />}
 
             {!user && (
@@ -218,7 +213,9 @@ export default async function HomePage() {
 
         {/* ── STAT TILES ─────────────────────────────────────────────────── */}
         {user ? (
-          <div className="flex flex-wrap gap-3.5">
+          /* The design rails these tiles sideways on a phone and lets them
+             wrap once there is room. */
+          <div className="-mx-4 flex gap-3.5 overflow-x-auto px-4 py-1.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:py-0">
             {[
               { key: 'level', icon: ggIcon('nature', 'star'), value: user.level, label: 'Poziom', tone: 'text-[#B18FE0]', tilt: 'l' as const },
               { key: 'coins', icon: ggArt('coin'), value: nf(user.coins), label: 'Monety +', tone: 'text-[var(--gg-yellow)]', tilt: 'r' as const, href: '/earn' },

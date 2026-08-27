@@ -1,14 +1,18 @@
 'use client'
 
-import { useEffect, useState, useRef, useCallback, Fragment } from 'react'
+import { useEffect, useState, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import Image from 'next/image'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Loader2, Check, Lock, Star, X, Calendar, ChevronRight, Zap, Trophy, Infinity } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import DailyRewardCard from '@/features/daily-rewards/DailyRewardCard'
 import { UserAvatar } from '@/components/UserAvatar'
 import { getProfileTheme } from '@/lib/profileThemes'
+import {
+  GGButton, GGCurrencyIcon, GGGrain, GGHeading, GGIcon, GGMeta, GGNum, GGQuestBar,
+  GGSurface, GGVideoTexture, ggTabClass,
+} from '@/components/gg'
+import { ggArt, ggIcon } from '@/lib/ggAssets'
 
 // ── Quest types ────────────────────────────────────────────────────
 interface QuestData {
@@ -35,16 +39,17 @@ interface QuestsResponse {
   weeklyResetsAt: string
 }
 
+/** Difficulty reads as a strip of tape stuck to the quest card. */
 const DIFFICULTY_CONFIG = {
-  easy:   { label: 'Łatwe',   border: 'border-l-emerald-500', badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' },
-  medium: { label: 'Średnie', border: 'border-l-amber-500',   badge: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
-  hard:   { label: 'Trudne',  border: 'border-l-rose-500',    badge: 'bg-rose-500/15 text-rose-400 border-rose-500/30' },
+  easy:   { label: 'Łatwe',   tape: 'bg-[var(--gg-lime)] text-[#141118]' },
+  medium: { label: 'Średnie', tape: 'bg-[var(--gg-yellow)] text-[#141118]' },
+  hard:   { label: 'Trudne',  tape: 'bg-[var(--gg-pink)] text-white' },
 }
 
 const QUEST_TYPE_CONFIG = {
-  daily:     { label: 'Dzienne',     icon: Zap },
-  weekly:    { label: 'Tygodniowe',  icon: Trophy },
-  permanent: { label: 'Stałe',       icon: Infinity },
+  daily:     { label: 'Dzienne',    icon: ['ui', 'lightning-bolt'] as const },
+  weekly:    { label: 'Tygodniowe', icon: ['fun', 'trophy'] as const },
+  permanent: { label: 'Stałe',      icon: ['nature', 'star'] as const },
 }
 
 function useQuestCountdown(targetIso: string) {
@@ -71,95 +76,77 @@ function QuestCard({ quest, onClaim, claiming }: { quest: QuestData; onClaim: (i
   const isClaiming = claiming === quest.id
 
   return (
-    <div className={`relative bg-slate-900 border-2 border-[var(--gg-edge)] border-l-4 ${diff.border} rounded-2xl p-4 flex flex-col gap-3 transition-all duration-200 ${
-      quest.claimed ? 'opacity-50' : quest.completed ? 'ring-1 ring-emerald-500/40 shadow-emerald-500/10 shadow-lg' : ''
-    }`}>
-      {/* Top row */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${diff.badge}`}>{diff.label}</span>
-        </div>
-        {/* Rewards */}
-        <div className="flex items-center gap-1.5 flex-shrink-0">
-          {quest.rewardXp > 0 && (
-            <span className="flex items-center gap-0.5 text-[10px] font-bold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 px-1.5 py-0.5 rounded-md tabular-nums">
-              +{quest.rewardXp} XP
-            </span>
-          )}
-          {quest.rewardCoins > 0 && (
-            <span className="flex items-center gap-0.5 text-[10px] font-bold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 rounded-md tabular-nums">
-              <Image src="/icons/Coins_money.png" alt="" width={10} height={10} className="object-contain" />
-              {quest.rewardCoins}
-            </span>
-          )}
-          {quest.rewardGems > 0 && (
-            <span className="flex items-center gap-0.5 text-[10px] font-bold text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-1.5 py-0.5 rounded-md tabular-nums">
-              <Image src="/icons/Diamond_Gems.png" alt="" width={10} height={10} className="object-contain" />
-              {quest.rewardGems}
-            </span>
-          )}
-        </div>
+    <GGSurface
+      tilt={quest.id % 2 ? 'r' : 'l'}
+      className={`flex flex-col p-4 ${quest.claimed ? 'opacity-60' : ''}`}
+    >
+      {/* Difficulty tape + task */}
+      <div className="flex items-start gap-2.5">
+        <span className={`gg-tape flex-none ${diff.tape}`}>{diff.label}</span>
+        <span className="flex-1 font-ui text-sm font-bold leading-snug text-[var(--gg-ink)]">{quest.title}</span>
+      </div>
+      <p className="mt-1.5 font-ui text-xs text-[var(--gg-meta)]">{quest.description}</p>
+
+      {/* Candy-striped meter */}
+      <div className="mt-3 flex items-center gap-2.5">
+        <GGQuestBar percent={pct} done={quest.completed} className="flex-1" />
+        <GGNum className="flex-none text-sm text-[var(--gg-muted)]">
+          {quest.progress.toLocaleString()}/{quest.requirementValue.toLocaleString()}
+        </GGNum>
       </div>
 
-      {/* Title + description */}
-      <div>
-        <p className="font-semibold text-slate-100 text-sm leading-tight">{quest.title}</p>
-        <p className="text-slate-500 text-xs mt-0.5">{quest.description}</p>
-      </div>
-
-      {/* Progress bar */}
-      <div className="space-y-1">
-        <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-          <div
-            className={`h-full rounded-full transition-all duration-500 ${
-              quest.completed ? 'bg-emerald-500' : 'bg-gradient-to-r from-indigo-500 to-violet-500'
-            }`}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] text-slate-600 tabular-nums">
-            {quest.progress.toLocaleString()} / {quest.requirementValue.toLocaleString()}
+      {/* Rewards + action */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {quest.rewardXp > 0 && (
+          <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[#B18FE0] px-2 py-[3px] font-mono text-[11px] font-bold text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+            <GGIcon group="ui" name="lightning-bolt" size={13} />+{quest.rewardXp} XP
           </span>
-          <span className="text-[10px] text-slate-600 tabular-nums">{pct}%</span>
-        </div>
-      </div>
+        )}
+        {quest.rewardCoins > 0 && (
+          <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-[3px] font-mono text-[11px] font-bold text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+            <GGCurrencyIcon kind="coins" size={13} />+{quest.rewardCoins}
+          </span>
+        )}
+        {quest.rewardGems > 0 && (
+          <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-2 py-[3px] font-mono text-[11px] font-bold text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+            <GGCurrencyIcon kind="gems" size={13} />+{quest.rewardGems}
+          </span>
+        )}
 
-      {/* Action */}
-      <div className="mt-auto">
+        <span className="flex-1" />
+
         {quest.claimed ? (
-          <div className="flex items-center justify-center gap-1.5 py-2 text-xs text-slate-600 font-medium">
-            <Check className="h-3.5 w-3.5" /> Odebrano
-          </div>
+          <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-[3px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118] -rotate-2">
+            ✓ Odebrano
+          </span>
         ) : quest.completed ? (
           <button
             onClick={() => onClaim(quest.id)}
             disabled={isClaiming}
-            className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-bold transition-colors"
+            className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-3.5 py-[7px] font-display text-[13px] uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isClaiming ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-            Odbierz nagrodę
+            {isClaiming ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            Odbierz
           </button>
         ) : (
-          <div className="flex items-center justify-center gap-1.5 py-2 text-xs text-slate-600">
-            <div className="h-1 flex-1 bg-slate-800 rounded-full overflow-hidden">
-              <div className="h-full bg-indigo-500/40 rounded-full" style={{ width: `${pct}%` }} />
-            </div>
-          </div>
+          <span className="inline-flex items-center border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-[7px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+            W trakcie · {pct}%
+          </span>
         )}
       </div>
-    </div>
+    </GGSurface>
   )
 }
 
 function QuestResetCountdown({ resetsAt, label }: { resetsAt: string; label: string }) {
   const countdown = useQuestCountdown(resetsAt)
   return (
-    <div className="flex items-center gap-2 text-xs text-slate-500">
-      <Zap className="h-3 w-3 text-slate-600" />
-      <span>{label} resetuje się za</span>
-      <span className="font-mono font-bold text-slate-400">{countdown}</span>
-    </div>
+    <span
+      className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-[5px] font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]"
+      title={`${label} resetuje się za ${countdown}`}
+    >
+      <GGIcon group="fun" name="hourglass" size={14} /> Reset za {countdown}
+    </span>
   )
 }
 
@@ -203,57 +190,56 @@ function getTierState(reward: BattlePassReward | undefined): TierState {
   return 'locked'
 }
 
-function nodeSize(tier: number) {
-  if (tier === MAX_TIER) return 'w-[116px] h-[116px]'
-  if (tier % 10 === 0) return 'w-[104px] h-[104px]'
-  if (tier % 5 === 0) return 'w-[92px] h-[92px]'
-  return 'w-[80px] h-[80px]'
-}
-
-function nodeBorder(tier: number, state: TierState) {
-  if (state === 'claimed') return 'border-2 border-emerald-500/40 bg-slate-900/80'
-  if (state === 'claimable') {
-    if (tier === MAX_TIER) return 'border-2 border-amber-400 bg-slate-900 shadow-[0_0_18px_rgba(251,191,36,0.35)]'
-    if (tier % 10 === 0) return 'border-2 border-indigo-400 bg-slate-900 shadow-[0_0_12px_rgba(129,140,248,0.25)]'
-    if (tier % 5 === 0) return 'border-2 border-indigo-400/70 bg-slate-900'
-    return 'border-2 border-indigo-400/50 bg-slate-900'
-  }
-  if (state === 'locked') {
-    if (tier % 10 === 0) return 'border-2 border-slate-700 bg-slate-900/60'
-    if (tier % 5 === 0) return 'border-2 border-[var(--gg-edge)] bg-slate-900/50'
-    return 'border-2 border-[var(--gg-edge)] bg-slate-900/30'
-  }
-  return 'border-2 border-[var(--gg-edge)] bg-slate-900/10'
+/** The design's four tier-card recipes: claimed, claimable, max and locked. */
+function tierCardClass(tier: number, state: TierState) {
+  const base = 'relative flex w-[150px] min-h-[190px] flex-none flex-col items-center justify-center gap-[9px] rounded-[4px] p-[14px_10px] px-2.5 py-3.5 text-center'
+  if (state === 'claimed')
+    return `${base} border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] text-[var(--gg-muted)] opacity-75 shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]`
+  if (state === 'claimable')
+    return `${base} gg-claimable border-[3px] border-[var(--gg-yellow)] bg-[var(--gg-card)] text-[var(--gg-ink)]`
+  if (tier === MAX_TIER)
+    return `${base} border-[3px] border-[var(--gg-yellow)] bg-[var(--gg-deep)] text-white shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]`
+  return `${base} border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] text-[var(--gg-muted)] opacity-80`
 }
 
 function RewardIcon({ reward, tier, dim }: { reward: BattlePassReward; tier: number; dim: boolean }) {
-  const imgCls = `object-contain ${tier === MAX_TIER ? 'w-12 h-12' : tier % 10 === 0 ? 'w-10 h-10' : 'w-8 h-8'} ${dim ? 'opacity-20' : ''}`
-  if (reward.rewardType === 'coins') return <Image src="/icons/Coins_money.png" alt="" width={36} height={36} className={imgCls} />
-  if (reward.rewardType === 'gems') return <Image src="/icons/Diamond_Gems.png" alt="" width={36} height={36} className={imgCls} />
+  const px = tier === MAX_TIER ? 52 : 44
+  if (reward.rewardType === 'coins' || reward.rewardType === 'gems') {
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={ggArt(reward.rewardType === 'coins' ? 'coin' : 'gem')}
+        alt=""
+        aria-hidden
+        draggable={false}
+        width={px}
+        height={px}
+        className={`select-none object-contain ${dim ? 'opacity-45' : ''}`}
+        style={{ filter: 'drop-shadow(2px 3px 0 var(--gg-shadow))' }}
+      />
+    )
+  }
 
   // Cosmetic frame → render the actual avatar ring preview.
   if (reward.frameEffect) {
-    const px = tier === MAX_TIER ? 52 : tier % 10 === 0 ? 44 : 36
     return (
-      <div className={dim ? 'opacity-30' : ''}>
+      <div className={dim ? 'opacity-45' : ''}>
         <UserAvatar username="GG" size={px} frameEffect={reward.frameEffect} />
       </div>
     )
   }
   // Cosmetic background → render a swatch of the theme.
   if (reward.itemCategory === 'profile_theme' && reward.themeName) {
-    const px = tier === MAX_TIER ? 48 : tier % 10 === 0 ? 40 : 32
     const theme = getProfileTheme(reward.themeName)
     return (
       <div
-        className={`rounded-lg border border-white/15 ${dim ? 'opacity-30' : ''}`}
+        className={`border-2 border-[var(--gg-edge)] shadow-[2px_3px_0_var(--gg-shadow)] ${dim ? 'opacity-45' : ''}`}
         style={{ width: px, height: px, ...theme.backgroundStyle }}
       />
     )
   }
 
-  const iconSize = tier === MAX_TIER ? 'text-4xl' : tier % 10 === 0 ? 'text-3xl' : 'text-2xl'
-  return <span className={`${iconSize} ${dim ? 'opacity-20' : ''}`}>{reward.icon}</span>
+  return <span className={`text-[40px] leading-none ${dim ? 'opacity-45' : ''}`}>{reward.icon}</span>
 }
 
 function TierNode({
@@ -266,94 +252,73 @@ function TierNode({
   onClaim: (r: BattlePassReward) => void
   onPreview: (tier: number, reward: BattlePassReward | undefined) => void
   isScrollTarget: boolean
-  nodeRef?: React.RefObject<HTMLDivElement>
+  nodeRef?: React.RefObject<HTMLDivElement | null>
 }) {
   const state = getTierState(reward)
-  const isPulse = state === 'claimable'
+  const isMax = tier === MAX_TIER
   const isCurrentLevel = tier === userLevel
-
-  const tierNumColor =
-    state === 'claimed' ? 'text-emerald-500/60' :
-    state === 'claimable' ? (tier === MAX_TIER ? 'text-amber-400' : 'text-indigo-300') :
-    tier % 10 === 0 ? 'text-slate-500' : 'text-slate-700'
+  const tierHighlighted = state === 'claimable' || isMax
 
   const valueLabel =
-    !reward ? '' :
-    reward.rewardType === 'coins' ? `+${reward.rewardValue}` :
-    reward.rewardType === 'gems' ? `+${reward.rewardValue}` :
-    reward.name.length > 9 ? reward.name.slice(0, 9) + '…' : reward.name
-
-  const valueLabelColor =
-    state === 'claimed' ? 'text-slate-700' :
-    !reward ? 'text-transparent' :
-    reward.rewardType === 'coins' ? 'text-amber-400' :
-    reward.rewardType === 'gems' ? 'text-cyan-400' :
-    'text-slate-300'
+    !reward ? 'Wkrótce' :
+    reward.rewardType === 'coins' ? `+${reward.rewardValue} monet` :
+    reward.rewardType === 'gems' ? `+${reward.rewardValue} gemów` :
+    reward.name
 
   return (
-    <div ref={nodeRef} className="flex flex-col items-center gap-1 flex-shrink-0">
-      {/* Tier number */}
-      <span className={`text-[10px] font-bold tabular-nums leading-none ${tierNumColor}`}>{tier}</span>
-
-      {/* Special label above milestones */}
-      <div className="h-3 flex items-center justify-center">
-        {tier === MAX_TIER && <span className="text-[8px] font-black text-amber-400 tracking-wide">★ MAX</span>}
-        {tier % 10 === 0 && tier !== MAX_TIER && (
-          <span className="text-[8px] font-bold text-indigo-400/60">✦</span>
-        )}
-      </div>
-
-      {/* Node box */}
-      <button
-        onClick={() => onPreview(tier, reward)}
-        className={`relative ${nodeSize(tier)} rounded-xl flex items-center justify-center transition-all duration-200 cursor-pointer
-          ${nodeBorder(tier, state)}
-          ${isPulse ? 'animate-pulse' : ''}
-          ${isCurrentLevel && state !== 'claimed' ? 'ring-2 ring-offset-1 ring-offset-slate-950 ring-indigo-500/40' : ''}
-          hover:scale-105 active:scale-95`}
+    <div
+      ref={nodeRef}
+      className={`${tierCardClass(tier, state)} ${tier % 2 ? 'rotate-[0.8deg]' : '-rotate-[0.8deg]'} ${
+        isCurrentLevel && state !== 'claimed' ? 'outline-2 outline-offset-[5px] outline-dashed outline-[var(--gg-pink)]' : ''
+      }`}
+    >
+      {/* Tier plate */}
+      <span
+        className={`border-2 border-[var(--gg-edge)] px-2 py-0.5 font-num text-[11px] tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] ${
+          tierHighlighted ? 'bg-[var(--gg-purple)] text-white' : 'bg-[var(--gg-card)] text-[var(--gg-muted)]'
+        }`}
       >
-        {state === 'claimed' && (
-          <>
-            {reward && <RewardIcon reward={reward} tier={tier} dim />}
-            <div className="absolute inset-0 rounded-xl bg-emerald-500/10 flex items-center justify-center">
-              <Check className="h-4 w-4 text-emerald-400 drop-shadow" />
-            </div>
-          </>
-        )}
-        {state === 'locked' && reward && (
-          <>
-            <RewardIcon reward={reward} tier={tier} dim />
-            <Lock className="absolute bottom-1 right-1 h-2.5 w-2.5 text-slate-700" />
-          </>
-        )}
-        {state === 'claimable' && reward && (
-          <RewardIcon reward={reward} tier={tier} dim={false} />
-        )}
-        {state === 'empty' && (
-          <span className="text-slate-800 text-xs font-bold">?</span>
-        )}
-      </button>
-
-      {/* Value label */}
-      <span className={`text-[9px] font-semibold leading-none ${valueLabelColor}`}>
-        {valueLabel || '\u00A0'}
+        {isMax ? '★ MAX' : `Poziom ${tier}`}
       </span>
 
-      {/* Claim button */}
-      <div className="h-6 flex items-center justify-center">
-        {state === 'claimable' && reward && (
-          <button
-            onClick={(e) => { e.stopPropagation(); onClaim(reward) }}
-            disabled={claiming === reward.id}
-            className={`flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-lg transition-all disabled:opacity-50 whitespace-nowrap ${
-              tier === MAX_TIER ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' :
-              'bg-indigo-600 hover:bg-indigo-500 text-white'
-            }`}
-          >
-            {claiming === reward.id ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : 'Odbierz'}
-          </button>
-        )}
-      </div>
+      {/* Art + name — the whole block opens the tier preview */}
+      <button
+        onClick={() => onPreview(tier, reward)}
+        className="flex cursor-pointer flex-col items-center gap-2 border-0 bg-transparent p-0 text-inherit transition-transform duration-150 hover:-translate-y-0.5"
+      >
+        <span className="flex h-12 items-center justify-center">
+          {reward
+            ? <RewardIcon reward={reward} tier={tier} dim={state === 'locked'} />
+            : <GGIcon group="object" name="lock" size={34} className="opacity-45" />}
+        </span>
+        <span className="font-ui text-xs font-bold leading-[1.25] text-inherit">
+          {isMax ? `${valueLabel} · Finał sezonu` : valueLabel}
+        </span>
+      </button>
+
+      {/* State chip / claim control */}
+      {state === 'claimable' && reward ? (
+        <button
+          onClick={(e) => { e.stopPropagation(); onClaim(reward) }}
+          disabled={claiming === reward.id}
+          className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-3 py-[5px] font-display text-xs uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {claiming === reward.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+          Odbierz
+        </button>
+      ) : state === 'claimed' ? (
+        <span className="-rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-[7px] py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] text-[#141118]">
+          ✓ Odebrano
+        </span>
+      ) : isMax ? (
+        <span className="border-2 border-dashed border-[var(--gg-yellow)] px-[7px] py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] text-[var(--gg-yellow)]">
+          ★ Finał
+        </span>
+      ) : (
+        <span className="border-2 border-dashed border-[var(--gg-sketch)] px-[7px] py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+          Osiągnij poziom {tier}
+        </span>
+      )}
     </div>
   )
 }
@@ -370,20 +335,12 @@ function PreviewModal({
 }) {
   const state = getTierState(reward)
 
-  const rarityConfig: Record<string, { label: string; color: string }> = {
-    common:    { label: 'Zwykły',    color: 'text-slate-400 bg-slate-800' },
-    uncommon:  { label: 'Niezwykły', color: 'text-emerald-400 bg-emerald-900/40' },
-    rare:      { label: 'Rzadki',    color: 'text-blue-400 bg-blue-900/40' },
-    epic:      { label: 'Epicki',    color: 'text-violet-400 bg-violet-900/40' },
-    legendary: { label: 'Legendarny',color: 'text-amber-400 bg-amber-900/40' },
-  }
-
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgb(11_7_19_/_0.78)]"
       onClick={onClose}
     >
       <motion.div
@@ -392,76 +349,70 @@ function PreviewModal({
         exit={{ scale: 0.9, opacity: 0, y: 8 }}
         transition={{ type: 'spring', damping: 22, stiffness: 300 }}
         onClick={(e) => e.stopPropagation()}
-        className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden"
+        className="w-full max-w-sm -rotate-[0.5deg] overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_rgb(0_0_0_/_0.55)]"
       >
-        {/* Header bar */}
-        <div className={`px-5 py-3 flex items-center justify-between ${
-          tier === MAX_TIER ? 'bg-amber-500/10 border-b border-amber-500/20' :
-          tier % 10 === 0 ? 'bg-indigo-500/10 border-b border-indigo-500/20' :
-          'bg-slate-800/60 border-b border-slate-700/60'
-        }`}>
-          <div className="flex items-center gap-2">
-            <span className={`text-xs font-black tracking-wider ${
-              tier === MAX_TIER ? 'text-amber-400' : 'text-indigo-300'
-            }`}>POZIOM {tier}</span>
-            {tier === MAX_TIER && <span className="text-[10px] font-black text-amber-400 bg-amber-500/20 px-1.5 py-0.5 rounded">★ MAX — FINAŁ SEZONU</span>}
-          </div>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-300 transition-colors">
-            <X className="h-4 w-4" />
+        {/* Title bar */}
+        <div className="gg-panel-head">
+          <span className="flex flex-wrap items-center gap-2">
+            <span
+              className="font-display text-lg uppercase tracking-[1px] text-white"
+              style={{ textShadow: `2px 2px 0 ${tier === MAX_TIER ? 'var(--gg-yellow)' : 'var(--gg-purple)'}` }}
+            >
+              Poziom {tier}
+            </span>
+            {tier === MAX_TIER && (
+              <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118] -rotate-2">
+                ★ Max — finał sezonu
+              </span>
+            )}
+          </span>
+          <button
+            onClick={onClose}
+            aria-label="Zamknij"
+            className="cursor-pointer border-0 bg-transparent font-mono text-lg font-bold text-white transition-colors hover:text-[var(--gg-pink)]"
+          >
+            ×
           </button>
         </div>
 
         <div className="p-5 space-y-4">
           {!reward ? (
-            <div className="text-center py-6 space-y-2">
-              <span className="text-4xl">🔒</span>
-              <p className="text-slate-400 text-sm">Nagroda dla tego poziomu zostanie ogłoszona wkrótce.</p>
+            <div className="flex flex-col items-center gap-2 py-6 text-center">
+              <GGIcon group="object" name="lock" size={44} className="opacity-70" />
+              <span className="font-hand text-[22px] text-[var(--gg-muted)]">nagroda w drodze</span>
+              <GGMeta>Nagroda dla tego poziomu zostanie ogłoszona wkrótce</GGMeta>
             </div>
           ) : (
             <>
-              {/* Reward icon + name */}
+              {/* Reward art + name */}
               <div className="flex items-center gap-4">
-                <div className={`w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 ${
-                  state === 'claimed' ? 'bg-emerald-500/10 border border-emerald-500/30' :
-                  state === 'claimable' ? 'bg-indigo-500/10 border border-indigo-500/30' :
-                  'bg-slate-800 border-2 border-[var(--gg-edge)]'
-                }`}>
-                  {reward.rewardType === 'coins' ? (
-                    <Image src="/icons/Coins_money.png" alt="" width={40} height={40} className="w-10 h-10 object-contain" />
-                  ) : reward.rewardType === 'gems' ? (
-                    <Image src="/icons/Diamond_Gems.png" alt="" width={40} height={40} className="w-10 h-10 object-contain" />
-                  ) : reward.frameEffect ? (
-                    <UserAvatar username="GG" size={52} frameEffect={reward.frameEffect} />
-                  ) : reward.itemCategory === 'profile_theme' && reward.themeName ? (
-                    <div className="w-12 h-12 rounded-xl border border-white/15" style={getProfileTheme(reward.themeName).backgroundStyle} />
-                  ) : (
-                    <span className="text-4xl">{reward.icon}</span>
-                  )}
+                <div className="gg-graph flex h-[76px] w-[76px] flex-none items-center justify-center border-[3px] border-[var(--gg-edge)] shadow-[3px_4px_0_var(--gg-shadow)]">
+                  <RewardIcon reward={reward} tier={tier} dim={false} />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-slate-100 font-bold text-base leading-tight">{reward.name}</p>
-                  <p className="text-slate-400 text-xs mt-0.5 line-clamp-2">{reward.description}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="font-ui text-base font-bold leading-tight text-[var(--gg-ink)]">{reward.name}</p>
+                  <p className="mt-1 line-clamp-2 font-ui text-xs text-[var(--gg-meta)]">{reward.description}</p>
                 </div>
               </div>
 
               {/* Reward value */}
-              <div className="bg-slate-800/60 rounded-xl px-4 py-3 flex items-center gap-3">
+              <div className="flex items-center gap-3 border-2 border-dashed border-[var(--gg-sketch)] px-4 py-3">
                 {reward.rewardType === 'coins' && (
                   <>
-                    <Image src="/icons/Coins_money.png" alt="" width={24} height={24} className="w-6 h-6 object-contain" />
-                    <span className="text-amber-400 font-extrabold text-xl">+{reward.rewardValue}</span>
-                    <span className="text-slate-400 text-sm">monet</span>
+                    <GGCurrencyIcon kind="coins" size={24} />
+                    <GGNum className="text-2xl text-[var(--gg-yellow)]">+{reward.rewardValue}</GGNum>
+                    <GGMeta className="inline">monet</GGMeta>
                   </>
                 )}
                 {reward.rewardType === 'gems' && (
                   <>
-                    <Image src="/icons/Diamond_Gems.png" alt="" width={24} height={24} className="w-6 h-6 object-contain" />
-                    <span className="text-cyan-400 font-extrabold text-xl">+{reward.rewardValue}</span>
-                    <span className="text-slate-400 text-sm">gemów</span>
+                    <GGCurrencyIcon kind="gems" size={24} />
+                    <GGNum className="text-2xl text-[var(--gg-cyan)]">+{reward.rewardValue}</GGNum>
+                    <GGMeta className="inline">gemów</GGMeta>
                   </>
                 )}
                 {reward.rewardType === 'item' && (
-                  <span className="text-slate-300 text-sm">
+                  <span className="font-ui text-sm text-[var(--gg-muted)]">
                     {reward.frameEffect ? 'Ramka awatara — trafia do ekwipunku' :
                      reward.itemCategory === 'profile_theme' ? 'Motyw profilu — trafia do ekwipunku' :
                      'Przedmiot trafia do twojego ekwipunku'}
@@ -471,26 +422,26 @@ function PreviewModal({
 
               {/* Status */}
               {state === 'claimed' && (
-                <div className="flex items-center gap-2 text-emerald-400 text-sm font-semibold">
-                  <Check className="h-4 w-4" /> Odebrano
-                </div>
+                <span className="inline-flex -rotate-2 items-center gap-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118]">
+                  ✓ Odebrano
+                </span>
               )}
               {state === 'locked' && (
-                <div className="flex items-center gap-2 text-slate-500 text-sm">
-                  <Lock className="h-4 w-4" /> Osiągnij poziom {reward.requiredLevel}
-                </div>
+                <span className="inline-flex items-center gap-2 border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                  <GGIcon group="object" name="lock" size={14} /> Osiągnij poziom {reward.requiredLevel}
+                </span>
               )}
               {state === 'claimable' && (
-                <button
+                <GGButton
                   onClick={() => { onClaim(reward); onClose() }}
                   disabled={claiming === reward.id}
-                  className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition-all disabled:opacity-50 ${
-                    tier === MAX_TIER ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' :
-                    'bg-indigo-600 hover:bg-indigo-500 text-white'
-                  }`}
+                  size="sm"
+                  className={`w-full rotate-0 ${tier === MAX_TIER ? 'bg-[var(--gg-yellow)] text-[#141118]' : ''}`}
+                  style={tier === MAX_TIER ? { textShadow: 'none' } : undefined}
                 >
-                  {claiming === reward.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <>🎁 Odbierz nagrodę</>}
-                </button>
+                  {claiming === reward.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <GGIcon group="fun" name="gift" size={18} />}
+                  Odbierz nagrodę
+                </GGButton>
               )}
             </>
           )}
@@ -625,200 +576,208 @@ export default function BattlePassPage() {
     <div className="flex flex-col">
 
       {/* ── Season banner ─────────────────────────────────────── */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 border-b border-indigo-500/20">
-        {/* Decorative blobs */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute -top-16 -left-16 w-64 h-64 bg-indigo-600/10 rounded-full blur-3xl" />
-          <div className="absolute -bottom-8 right-1/3 w-48 h-48 bg-violet-600/10 rounded-full blur-3xl" />
-          <div className="absolute top-0 right-0 w-32 h-32 bg-rose-600/5 rounded-full blur-2xl" />
-          {/* Grid pattern */}
-          <div className="absolute inset-0 opacity-[0.03]" style={{
-            backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)',
-            backgroundSize: '40px 40px',
-          }} />
-        </div>
+      <div className="mx-auto w-full max-w-[1240px] px-4 pt-8">
+        <div className="relative -rotate-[0.3deg] overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[#140B20] shadow-[0_0_0_3px_var(--gg-halo),8px_9px_0_var(--gg-shadow)]">
+          <GGGrain colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" softness={0.85} intensity={0.55} grain={0.6} className="absolute inset-0" />
+          <GGVideoTexture name="chrome" opacity={0.3} blend="screen" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={ggArt('blobMoney')}
+            alt=""
+            aria-hidden
+            draggable={false}
+            className="pointer-events-none absolute right-[4%] top-[10%] hidden w-[140px] select-none sm:block"
+            style={{ ['--r' as string]: '12deg', transform: 'rotate(12deg)', filter: 'drop-shadow(5px 7px 0 rgb(0 0 0 / 0.35))', animation: 'ggfloat 3.8s ease-in-out infinite' }}
+          />
 
-        <div className="relative max-w-7xl mx-auto px-4 py-6 flex flex-col md:flex-row items-start md:items-center gap-5">
+          <div className="relative flex flex-col items-start gap-6 p-7 md:flex-row md:items-center">
 
-          {/* Left: season info */}
-          <div className="flex-1 space-y-3">
-            <div className="flex items-center gap-2">
-              <Star className="h-5 w-5 text-indigo-400 fill-indigo-400 shrink-0" />
-              <span className="text-indigo-300 text-xs font-black tracking-[0.2em] uppercase">Battle Pass</span>
-            </div>
-            <div>
-              <h1 className="font-display text-3xl uppercase tracking-[1px] text-white tracking-tight leading-none">
-                Sezon: <span className="text-amber-400">Lato 2026</span>
+            {/* Left: season info */}
+            <div className="min-w-0 flex-1">
+              <span className="inline-block -rotate-2 border-2 border-[#141118] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
+                Sezon: Lato 2026 · {MAX_TIER} poziomów
+              </span>
+              <h1 className="mt-3 font-display text-[clamp(1.75rem,3.6vw,2.625rem)] uppercase leading-none tracking-[1px] text-white" style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}>
+                Karnet
               </h1>
-              <p className="text-slate-400 text-sm mt-1 font-medium">GórkaGuesser — Oficjalna Premiera</p>
-            </div>
-            <div className="flex items-center gap-2 text-slate-500 text-xs">
-              <Calendar className="h-3.5 w-3.5 shrink-0" />
-              <span>{SEASON_START} <ChevronRight className="inline h-3 w-3" /> {SEASON_END}</span>
-              <span className="text-slate-700">·</span>
-              <span>50 poziomów</span>
-            </div>
+              <p className="mt-2 font-ui text-sm text-[#F1E7FF]">Zdobywaj XP i nagrody za aktywność</p>
+              <p className="mt-1 font-mono text-[10px] font-bold uppercase tracking-[2px] text-[#9587AE]">
+                {SEASON_START} → {SEASON_END} · GórkaGuesser — oficjalna premiera
+              </p>
 
-            {/* Progress */}
-            <div className="space-y-1.5 max-w-md">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-300 font-semibold">
-                  Poziom <span className="text-indigo-300 font-black">{userLevel}</span>
-                  <span className="text-slate-600"> / {MAX_TIER}</span>
-                </span>
-                {claimableCount > 0 ? (
-                  <span className="text-emerald-400 font-semibold">
-                    {claimableCount} {claimableCount === 1 ? 'nagroda' : 'nagrody'} do odebrania ✦
-                  </span>
-                ) : totalRewards > 0 ? (
-                  <span className="text-slate-600">{claimedCount}/{totalRewards} odebrano</span>
-                ) : null}
-              </div>
-              <div className="h-2.5 bg-black/40 rounded-full overflow-hidden border border-white/5">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-purple-500 transition-all duration-700 relative"
-                  style={{ width: `${progressPct}%` }}
-                >
-                  <div className="absolute inset-0 bg-white/10 rounded-full" />
+              {/* Progress */}
+              <div className="mt-4 flex max-w-[420px] flex-col gap-1.5">
+                <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#CDB9F2]">
+                  <span>Poziom {userLevel} / {MAX_TIER}</span>
+                  {totalRewards > 0 && <span>{claimedCount}/{totalRewards} odebrano</span>}
+                </div>
+                <div className="relative h-5 overflow-hidden rounded-xl bg-black/45 shadow-[inset_2px_3px_5px_rgb(0_0_0_/_0.5)]">
+                  <div
+                    className="absolute inset-y-[3px] left-[3px] rounded-[9px] shadow-[inset_0_2px_3px_rgb(255_255_255_/_0.4)] transition-[width] duration-700"
+                    style={{
+                      width: `calc(${Math.max(progressPct, 2)}% - 6px)`,
+                      background: 'repeating-linear-gradient(45deg,#7B2FF2 0 12px,#FF3D9A 12px 24px)',
+                    }}
+                  />
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Right: compact daily reward */}
-          <div className="w-full md:w-72 shrink-0">
-            <DailyRewardCard compact />
+            {/* Right: what is waiting to be claimed */}
+            <div className="flex w-full flex-none flex-col items-start gap-2.5 md:w-auto md:items-center">
+              {claimableCount > 0 ? (
+                <>
+                  <span className="-rotate-3 font-hand text-2xl text-[var(--gg-yellow)]" style={{ textShadow: '2px 2px 0 rgb(0 0 0 / 0.4)' }}>
+                    {claimableCount} {claimableCount === 1 ? 'nagroda' : 'nagrody'} do odebrania ✦
+                  </span>
+                  <button
+                    onClick={() => scrollTargetRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })}
+                    className="inline-flex cursor-pointer items-center gap-2 -rotate-1 rounded-[4px] border-[3px] border-[#141118] bg-[var(--gg-yellow)] px-[22px] py-2.5 font-display text-[15px] uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_3px_#F3ECDE,4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5"
+                  >
+                    Przejdź do nagród
+                  </button>
+                </>
+              ) : (
+                <span className="-rotate-3 font-hand text-2xl text-[#CDB9F2]">graj dalej po kolejny poziom</span>
+              )}
+            </div>
           </div>
         </div>
       </div>
 
       {/* ── Track ─────────────────────────────────────────────── */}
+      <div className="mx-auto w-full max-w-[1240px] px-4">
+        <div className="mb-3.5 mt-8 flex items-center gap-3">
+          <GGHeading level={2} className="m-0 text-2xl">Tor nagród</GGHeading>
+          <GGMeta className="inline">Scrolluj w bok →</GGMeta>
+          <span className="gg-rule min-w-10 flex-1" />
+        </div>
+      </div>
       {loading ? (
-        <div className="flex-1 flex items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
+        <div className="flex-1 flex items-center justify-center py-16">
+          <Loader2 className="h-8 w-8 animate-spin text-[var(--gg-pink)]" />
         </div>
       ) : (
-        <div className="relative py-4">
-          {/* Fade edges */}
-          <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-10 bg-gradient-to-r from-slate-950 to-transparent z-10" />
-          <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-slate-950 to-transparent z-10" />
-
+        <div className="relative">
           <style>{`.bp-track::-webkit-scrollbar { display: none; }`}</style>
 
           <div
             ref={trackRef}
-            className="bp-track overflow-x-auto px-10 pb-3 cursor-grab active:cursor-grabbing"
+            className="bp-track cursor-grab overflow-x-auto px-4 pb-2 active:cursor-grabbing"
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', touchAction: 'pan-x' } as React.CSSProperties}
           >
-            {/* Inner row: nodes + inline connector segments */}
-            <div className="flex items-center w-max py-10">
-                {TIERS.map((tier, idx) => {
-                  const reward = rewardMap[tier]
-                  const isTarget = tier === scrollTargetTier
-                  const isPast = tier < userLevel
-                  const isCurrent = tier === userLevel
+            <div className="flex w-max items-stretch gap-3.5 py-5">
+              {TIERS.map((tier) => {
+                const reward = rewardMap[tier]
+                const isTarget = tier === scrollTargetTier
 
-                  return (
-                    <Fragment key={tier}>
-                      <div ref={isTarget ? scrollTargetRef : undefined}>
-                        <TierNode
-                          tier={tier}
-                          reward={reward}
-                          userLevel={userLevel}
-                          claiming={claiming}
-                          onClaim={handleClaim}
-                          onPreview={(t, r) => setPreview({ tier: t, reward: r })}
-                          isScrollTarget={isTarget}
-                        />
-                      </div>
-
-                      {idx < MAX_TIER - 1 && (
-                        <div
-                          className={`h-0.5 flex-shrink-0 rounded-full ${
-                            tier % 10 === 0 ? 'w-6' : tier % 5 === 0 ? 'w-5' : 'w-4'
-                          } ${
-                            isPast || isCurrent
-                              ? 'bg-gradient-to-r from-indigo-500 to-violet-500'
-                              : 'bg-slate-800'
-                          }`}
-                        />
-                      )}
-                    </Fragment>
-                  )
-                })}
+                return (
+                  <TierNode
+                    key={tier}
+                    tier={tier}
+                    reward={reward}
+                    userLevel={userLevel}
+                    claiming={claiming}
+                    onClaim={handleClaim}
+                    onPreview={(t, r) => setPreview({ tier: t, reward: r })}
+                    isScrollTarget={isTarget}
+                    nodeRef={isTarget ? scrollTargetRef : undefined}
+                  />
+                )
+              })}
             </div>
           </div>
         </div>
       )}
 
       {/* ── Quests section ─────────────────────────────────────── */}
-      <div className="border-t border-slate-800/60 bg-slate-950">
-        <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
-          {/* Header + tabs */}
-          <div className="flex items-start justify-between flex-wrap gap-4">
-            <div>
-              <h2 className="font-display text-xl uppercase tracking-[1px] text-white">Zadania</h2>
-              <p className="text-slate-500 text-sm mt-0.5">Zdobywaj XP i nagrody za aktywność</p>
-            </div>
-            <div className="flex gap-1 bg-slate-900 rounded-xl p-1 border-2 border-[var(--gg-edge)]">
-              {(['daily', 'weekly', 'permanent'] as const).map((type) => {
-                const cfg = QUEST_TYPE_CONFIG[type]
-                const Icon = cfg.icon
-                return (
-                  <button
-                    key={type}
-                    onClick={() => setActiveQuestTab(type)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                      activeQuestTab === type
-                        ? 'bg-slate-800 text-white'
-                        : 'text-slate-500 hover:text-slate-300'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {cfg.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Reset countdown */}
+      <div className="mx-auto w-full max-w-[1240px] px-4 py-8 space-y-5">
+        {/* Header + tabs */}
+        <div className="flex flex-wrap items-center gap-3">
+          <GGHeading level={2} className="m-0 text-2xl">Zadania</GGHeading>
+          {(['daily', 'weekly', 'permanent'] as const).map((type) => {
+            const cfg = QUEST_TYPE_CONFIG[type]
+            const [group, name] = cfg.icon
+            return (
+              <button
+                key={type}
+                onClick={() => setActiveQuestTab(type)}
+                className={ggTabClass(activeQuestTab === type, 'yellow', 'sm')}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={ggIcon(group, name)} alt="" aria-hidden draggable={false} width={13} height={13} className="inline-block select-none object-contain" />
+                {cfg.label}
+              </button>
+            )
+          })}
+          <span className="flex-1" />
           {questsData && activeQuestTab === 'daily' && (
             <QuestResetCountdown resetsAt={questsData.dailyResetsAt} label="Dzienne zadania" />
           )}
           {questsData && activeQuestTab === 'weekly' && (
             <QuestResetCountdown resetsAt={questsData.weeklyResetsAt} label="Tygodniowe zadania" />
           )}
+        </div>
+        <p className="font-ui text-sm text-[var(--gg-muted)]">Zdobywaj XP i nagrody za aktywność</p>
 
-          {/* Cards grid */}
-          {!questsData ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-indigo-400" />
+        {/* Cards grid */}
+        {!questsData ? (
+          <div className="flex justify-center py-12">
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--gg-pink)]" />
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {questsData.quests
+              .filter((q) => q.type === activeQuestTab)
+              .sort((a, b) => {
+                // completed+unclaimed first, then in-progress, then claimed
+                const w = (q: QuestData) => q.claimed ? 2 : q.completed ? 0 : 1
+                return w(a) - w(b)
+              })
+              .map((quest) => (
+                <QuestCard
+                  key={quest.id}
+                  quest={quest}
+                  onClaim={handleClaimQuest}
+                  claiming={claimingQuest}
+                />
+              ))}
+            {questsData.quests.filter((q) => q.type === activeQuestTab).length === 0 && (
+              <div className="col-span-full flex flex-col items-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-card)] p-10 text-center">
+                <GGIcon group="emoji" name="ghost" size={48} className="opacity-70" />
+                <span className="font-hand text-[22px] text-[var(--gg-muted)]">pusto tu</span>
+                <GGMeta>Brak zadań w tej kategorii</GGMeta>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── Daily chest ─────────────────────────────────────── */}
+        <div
+          className="relative -rotate-[0.4deg] overflow-hidden border-[3px] border-[var(--gg-edge)] p-5 shadow-[0_0_0_3px_var(--gg-halo),6px_7px_0_var(--gg-shadow)]"
+          style={{ background: `url('${ggArt('bannerUrban')}') center / cover` }}
+        >
+          <span aria-hidden className="absolute inset-0 bg-[rgb(11_7_19_/_0.62)]" />
+          <div className="relative flex flex-wrap items-center gap-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={ggIcon('ui', 'bubble-treasure')}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="w-16 flex-none select-none"
+              style={{ ['--r' as string]: '-4deg', transform: 'rotate(-4deg)', animation: 'ggfloat 3.6s ease-in-out infinite' }}
+            />
+            <div className="min-w-[180px] flex-1">
+              <div className="font-display text-lg uppercase tracking-[1px] text-white" style={{ textShadow: '2px 2px 0 var(--gg-purple)' }}>
+                Dzienna skrzynka
+              </div>
+              <div className="mt-0.5 font-ui text-xs text-[#E7DBFA]">Wróć każdego dnia po monety i serię</div>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {questsData.quests
-                .filter((q) => q.type === activeQuestTab)
-                .sort((a, b) => {
-                  // completed+unclaimed first, then in-progress, then claimed
-                  const w = (q: QuestData) => q.claimed ? 2 : q.completed ? 0 : 1
-                  return w(a) - w(b)
-                })
-                .map((quest) => (
-                  <QuestCard
-                    key={quest.id}
-                    quest={quest}
-                    onClaim={handleClaimQuest}
-                    claiming={claimingQuest}
-                  />
-                ))}
-              {questsData.quests.filter((q) => q.type === activeQuestTab).length === 0 && (
-                <div className="col-span-full text-center py-12 text-slate-600 text-sm">
-                  Brak zadań w tej kategorii
-                </div>
-              )}
+            <div className="w-full min-w-[260px] flex-1 md:w-auto">
+              <DailyRewardCard compact />
             </div>
-          )}
+          </div>
         </div>
       </div>
 

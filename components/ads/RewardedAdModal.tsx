@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { X } from 'lucide-react'
+import { ggArt, ggIcon } from '@/lib/ggAssets'
+import { GGMeta, GGNum } from '@/components/gg'
 
 interface RewardedAdModalProps {
   adSlotId: string
@@ -62,30 +63,39 @@ export default function RewardedAdModal({ adSlotId, rewardLabel, onReward, onClo
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-[250] flex items-center justify-center bg-[rgb(11_7_19_/_0.78)] p-5">
       <motion.div
         initial={{ opacity: 0, scale: 0.92 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.92 }}
         transition={{ duration: 0.18 }}
-        className="w-full max-w-sm rounded-2xl bg-slate-900 border-2 border-[var(--gg-edge)] shadow-2xl overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Reklama — ${rewardLabel}`}
+        className="w-full max-w-sm -rotate-[0.5deg] overflow-hidden rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_rgb(0_0_0_/_0.55)]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Reklama</p>
-            <p className="text-lg font-black text-amber-400 leading-tight">{rewardLabel}</p>
-          </div>
+        <div className="gg-panel-head">
+          <span className="flex items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ggArt('cd')} alt="" aria-hidden draggable={false} className="w-7 flex-none -rotate-6 select-none" />
+            <span>
+              <span className="block font-mono text-[9px] font-bold uppercase tracking-[2px] text-[#9587AE]">Reklama</span>
+              <GGNum className="block text-lg text-[var(--gg-yellow)]">{rewardLabel}</GGNum>
+            </span>
+          </span>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-800 transition-colors"
+            aria-label="Zamknij"
+            className="cursor-pointer border-0 bg-transparent font-mono text-lg font-bold text-white transition-colors hover:text-[var(--gg-pink)]"
           >
-            <X className="h-4 w-4" />
+            ×
           </button>
         </div>
 
-        {/* Ad unit placeholder */}
-        <div className="px-5 py-4 flex items-center justify-center">
+        {/* Ad unit — reserved slot so the dialog never jumps */}
+        <div className="gg-graph flex items-center justify-center border-b-[3px] border-dashed border-[var(--gg-rule)] p-4">
           <ins
             ref={insRef as React.RefObject<HTMLModElement>}
             className="adsbygoogle"
@@ -97,30 +107,39 @@ export default function RewardedAdModal({ adSlotId, rewardLabel, onReward, onClo
         </div>
 
         {/* Action */}
-        <div className="px-5 pb-5">
+        <div className="flex flex-col items-center gap-2.5 p-4">
           {rewarded ? (
-            <div className="w-full py-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-sm font-bold text-center">
-              ✓ Nagroda odebrana!
+            <div className="flex w-full items-center justify-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] py-3 font-display text-sm uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ggIcon('fun', 'checkmark')} alt="" aria-hidden draggable={false} className="w-5" />
+              Nagroda odebrana!
             </div>
           ) : (
             <button
+              type="button"
               onClick={handleWatch}
               disabled={!adReady || watching}
-              className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2"
+              className="gg-submit py-3 text-base"
             >
               {watching ? (
                 <>
-                  <span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                  <span
+                    aria-hidden
+                    className="h-4 w-4 flex-none border-[3px] border-white/30 border-t-white"
+                    style={{ animation: 'ggspin 0.9s linear infinite' }}
+                  />
                   Ładowanie reklamy…
                 </>
               ) : (
-                <>▶ Oglądaj reklamę</>
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={ggIcon('ui', 'play')} alt="" aria-hidden draggable={false} className="w-5" />
+                  Oglądaj reklamę
+                </>
               )}
             </button>
           )}
-          <p className="text-center text-xs text-slate-600 mt-2">
-            Obejrzyj całą reklamę, aby odebrać nagrodę
-          </p>
+          <GGMeta className="text-center">Obejrzyj całą reklamę, aby odebrać nagrodę</GGMeta>
         </div>
       </motion.div>
     </div>

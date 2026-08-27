@@ -2,34 +2,64 @@
 
 import { useState, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
-import { Mail, MessageCircle, CheckCircle, Send, MapPin, Clock, ChevronRight } from 'lucide-react'
 import Footer from '@/components/Footer'
+import { ggArt, ggIcon } from '@/lib/ggAssets'
+import {
+  GGEmptyState,
+  GGHeading,
+  GGLabel,
+  GGMeta,
+  GGPanel,
+  GGSticker,
+} from '@/components/gg'
 
 const CONTACT_CARDS = [
   {
-    icon: MessageCircle,
+    icon: ggIcon('emoji', 'alien'),
     label: 'Discord',
     value: 'discord.gg/8ZwGyV73E8',
     href: 'https://discord.gg/8ZwGyV73E8',
-    iconBg: 'bg-indigo-500/20',
-    iconColor: 'text-indigo-400',
+    tilt: 'rotate-[0.5deg]',
   },
   {
-    icon: Mail,
-    label: 'Email',
+    icon: ggIcon('object', 'book'),
+    label: 'E-mail',
     value: 'kontakt@gorkaguesser.pl',
     href: 'mailto:kontakt@gorkaguesser.pl',
-    iconBg: 'bg-violet-500/20',
-    iconColor: 'text-violet-400',
+    tilt: '-rotate-[0.5deg]',
   },
 ]
 
+/** Subject chips. The `value` is the exact string the API has always received. */
+const SUBJECTS = [
+  { label: 'Błąd w grze', value: 'Zgłoszenie błędu' },
+  { label: 'Pomysł', value: 'Sugestia / pomysł' },
+  { label: 'Konto', value: 'Problem z kontem' },
+  { label: 'Pytanie o grę', value: 'Pytanie o grę' },
+  { label: 'Współpraca', value: 'Współpraca' },
+  { label: 'Inne', value: 'Inne' },
+]
+
 const STATUS_STYLES: Record<string, string> = {
-  open: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
-  closed: 'bg-slate-700 text-slate-400 border-slate-600',
-  solved: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30',
+  open: 'bg-[var(--gg-yellow)] text-[#141118]',
+  closed: 'bg-[var(--gg-track)] text-[var(--gg-ink)]',
+  solved: 'bg-[var(--gg-lime)] text-[#141118]',
 }
 const STATUS_LABELS: Record<string, string> = { open: 'Otwarte', closed: 'Zamknięte', solved: 'Rozwiązane' }
+
+/** The hard-bordered status tape used on every ticket row. */
+function StatusTape({ status, className = '' }: { status: string; className?: string }) {
+  return (
+    <span
+      className={`inline-block flex-none -rotate-2 border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] shadow-[1px_1px_0_var(--gg-shadow)] ${STATUS_STYLES[status] ?? STATUS_STYLES.closed} ${className}`}
+    >
+      {STATUS_LABELS[status] ?? status}
+    </span>
+  )
+}
+
+const FIELD_CLASS =
+  'w-full border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-[13px] py-[11px] text-[var(--gg-ink)] outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)] focus:shadow-[0_0_0_3px_rgb(255_61_154_/_0.25)]'
 
 function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime()
@@ -62,6 +92,23 @@ interface Thread extends ThreadSummary {
   messages: Message[]
 }
 
+/** Four bouncing die-cut squares — the design's loading tell. */
+function LoadingBlocks() {
+  return (
+    <div className="flex items-center justify-center gap-2.5 py-12">
+      {['var(--gg-pink)', 'var(--gg-yellow)', 'var(--gg-lime)', 'var(--gg-cyan)'].map((colour, i) => (
+        <span
+          key={colour}
+          aria-hidden
+          className="h-3 w-3 border-2 border-[var(--gg-edge)]"
+          style={{ background: colour, animation: `ggbounce 1s ease-in-out ${i * 0.15}s infinite` }}
+        />
+      ))}
+      <span className="sr-only">Ładowanie…</span>
+    </div>
+  )
+}
+
 function ThreadView({ threadId, onBack }: { threadId: number; onBack: () => void }) {
   const [thread, setThread] = useState<Thread | null>(null)
   const [reply, setReply] = useState('')
@@ -89,28 +136,37 @@ function ThreadView({ threadId, onBack }: { threadId: number; onBack: () => void
     setSending(false)
   }
 
-  if (!thread) return <div className="flex justify-center py-12"><div className="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" /></div>
+  if (!thread) return <LoadingBlocks />
 
   return (
-    <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6">
-      <div className="flex items-start justify-between gap-3 mb-4 pb-4 border-b border-slate-800">
-        <div>
-          <button onClick={onBack} className="text-xs text-slate-500 hover:text-white mb-2 transition-colors">← Powrót</button>
-          <h3 className="font-semibold text-white">{thread.subject}</h3>
-        </div>
-        <span className={`text-xs px-2 py-0.5 rounded-full border flex-shrink-0 ${STATUS_STYLES[thread.status]}`}>
-          {STATUS_LABELS[thread.status]}
-        </span>
-      </div>
+    <GGPanel
+      title={<h1 className="m-0 inline">{thread.subject}</h1>}
+      tilt="l"
+      action={<StatusTape status={thread.status} />}
+      bodyClassName="p-5"
+    >
+      <button
+        type="button"
+        onClick={onBack}
+        className="mb-4 inline-flex cursor-pointer items-center gap-2 border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-1.5 font-ui text-[12px] font-bold uppercase tracking-[0.5px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ggIcon('ui', 'arrow-left')} alt="" aria-hidden draggable={false} className="w-3.5" />
+        Powrót
+      </button>
 
-      <div className="space-y-3 mb-4 max-h-80 overflow-y-auto">
+      <div className="mb-4 max-h-80 space-y-3 overflow-y-auto">
         {thread.messages.map(msg => (
-          <div key={msg.id} className={`flex gap-2 ${msg.isAdmin ? 'flex-row-reverse' : ''}`}>
-            <div className={`max-w-[80%] px-3.5 py-2.5 rounded-2xl text-sm ${
-              msg.isAdmin ? 'bg-indigo-600 text-white rounded-tr-sm' : 'bg-slate-800 text-slate-200 rounded-tl-sm'
-            }`}>
-              <p>{msg.body}</p>
-              <p className="text-xs mt-1 opacity-60">
+          <div key={msg.id} className={`flex ${msg.isAdmin ? 'justify-end' : ''}`}>
+            <div
+              className={`max-w-[80%] border-[3px] border-[var(--gg-edge)] px-3.5 py-2.5 text-sm shadow-[3px_3px_0_var(--gg-shadow)] ${
+                msg.isAdmin
+                  ? 'rotate-[0.4deg] bg-[var(--gg-purple)] text-white'
+                  : '-rotate-[0.4deg] bg-[var(--gg-paper)] text-[var(--gg-ink)]'
+              }`}
+            >
+              <p className="m-0 font-ui leading-relaxed">{msg.body}</p>
+              <p className={`m-0 mt-1.5 font-mono text-[9px] font-bold uppercase tracking-[1px] ${msg.isAdmin ? 'text-white/70' : 'text-[var(--gg-meta)]'}`}>
                 {msg.isAdmin ? (msg.author?.username ?? 'Moderator') : (msg.author?.username ?? msg.guestName ?? 'Ty')}
                 {' · '}{timeAgo(msg.createdAt)}
               </p>
@@ -120,24 +176,33 @@ function ThreadView({ threadId, onBack }: { threadId: number; onBack: () => void
       </div>
 
       {thread.status !== 'closed' ? (
-        <div className="flex gap-2 pt-3 border-t border-slate-800">
+        <div className="flex gap-2.5 border-t-2 border-dashed border-[var(--gg-rule)] pt-4">
           <textarea
             value={reply}
             onChange={e => setReply(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply() } }}
-            placeholder="Napisz odpowiedź..."
+            placeholder="Napisz odpowiedź…"
+            aria-label="Odpowiedź"
             rows={2}
-            className="flex-1 px-3 py-2 bg-slate-800 border-2 border-[var(--gg-edge)] rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500 resize-none"
+            className={`${FIELD_CLASS} flex-1 resize-none font-ui text-sm`}
           />
-          <button onClick={sendReply} disabled={sending || !reply.trim()}
-            className="px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:bg-slate-700 disabled:text-slate-500 text-white self-end transition-colors">
-            <Send className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={sendReply}
+            disabled={sending || !reply.trim()}
+            aria-label="Wyślij odpowiedź"
+            className="-rotate-1 flex-none cursor-pointer self-end rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-4 py-3 font-display text-sm uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+            style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
+          >
+            Wyślij →
           </button>
         </div>
       ) : (
-        <p className="text-center text-xs text-slate-600 pt-3 border-t border-slate-800">Wątek zamknięty.</p>
+        <GGMeta className="border-t-2 border-dashed border-[var(--gg-rule)] pt-4 text-center">
+          Wątek zamknięty
+        </GGMeta>
       )}
-    </div>
+    </GGPanel>
   )
 }
 
@@ -193,13 +258,17 @@ export default function ContactPage() {
     if (errors[e.target.name as keyof typeof errors]) setErrors(er => ({ ...er, [e.target.name]: undefined }))
   }
 
+  /** Same state write as `handleChange` would do for `name="subject"`. */
+  function pickSubject(value: string) {
+    setForm(f => ({ ...f, subject: value }))
+    if (errors.subject) setErrors(er => ({ ...er, subject: undefined }))
+  }
+
   if (activeThreadId) {
     return (
       <>
-        <div className="min-h-screen bg-slate-950">
-          <div className="max-w-2xl mx-auto px-4 py-12">
-            <ThreadView threadId={activeThreadId} onBack={() => setActiveThreadId(null)} />
-          </div>
+        <div className="mx-auto max-w-[720px] px-4 py-12 pb-24 sm:px-[clamp(1rem,4vw,2.5rem)]">
+          <ThreadView threadId={activeThreadId} onBack={() => setActiveThreadId(null)} />
         </div>
         <Footer />
       </>
@@ -208,152 +277,196 @@ export default function ContactPage() {
 
   return (
     <>
-      <div className="min-h-screen bg-slate-950">
-        {/* Hero */}
-        <div className="relative overflow-hidden bg-gradient-to-b from-slate-900 to-slate-950 border-b border-slate-800">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-violet-900/20 via-transparent to-transparent pointer-events-none" />
-          <div className="max-w-4xl mx-auto px-4 py-16 relative">
-            <div className="flex items-center gap-2 text-violet-400 text-sm font-medium mb-4">
-              <MapPin className="w-4 h-4" />
-              <span>GórkaGuesser</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-bold text-white mb-3">Kontakt</h1>
-            <p className="text-slate-400 text-lg max-w-xl">
-              Masz pytania, sugestie lub zgłoszenia błędów? Napisz do nas, odpiszemy w ciągu 24–48 godzin.
-            </p>
-          </div>
+      <div className="mx-auto max-w-[1050px] px-4 py-9 pb-24 sm:px-[clamp(1rem,4vw,2.5rem)]">
+
+        {/* ── HEADER ───────────────────────────────────────────────────── */}
+        <div className="mb-2 flex flex-wrap items-end gap-4">
+          <GGHeading level={1} className="m-0" style={{ textShadow: '3px 3px 0 var(--gg-cyan)' }}>
+            Kontakt
+          </GGHeading>
+          <GGSticker art="blobThinking" rotate={5} float={4.4} className="w-[64px]" />
         </div>
+        <p className="m-0 mb-7 max-w-[640px] font-ui text-[15px] text-[var(--gg-muted)]">
+          Coś nie działa? Masz pomysł? Pisz śmiało — odpiszemy w ciągu 24–48 godzin.
+        </p>
 
-        <div className="max-w-4xl mx-auto px-4 py-12 space-y-10">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Left — contact info */}
-            <div className="flex flex-col gap-4">
-              <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1">Znajdź nas</h2>
-              {CONTACT_CARDS.map(({ icon: Icon, label, value, href, iconBg, iconColor }) => (
-                <a key={label} href={href}
-                  className="flex items-start gap-3 p-4 rounded-xl border-2 border-[var(--gg-edge)] bg-slate-900 transition-colors group">
-                  <div className={`w-9 h-9 rounded-lg ${iconBg} flex items-center justify-center flex-shrink-0 mt-0.5`}>
-                    <Icon className={`w-4 h-4 ${iconColor}`} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-slate-500 mb-0.5">{label}</p>
-                    <p className="text-sm text-slate-300 group-hover:text-white transition-colors truncate">{value}</p>
-                  </div>
-                </a>
-              ))}
-              <div className="p-4 rounded-xl bg-violet-900/20 border border-violet-800/40">
-                <p className="text-xs text-violet-300 leading-relaxed">
-                  <span className="font-semibold">Czas odpowiedzi:</span><br />
-                  Zazwyczaj 24–48 godzin. W weekendy może być dłużej.
-                </p>
+        <div className="grid items-start gap-[26px] lg:grid-cols-[minmax(0,1fr)_320px]">
+
+          {/* ── FORM ───────────────────────────────────────────────────── */}
+          <GGPanel title={<h2 className="m-0 inline">Napisz do nas</h2>} tilt="l" bodyClassName="p-[18px]">
+            {sent ? (
+              <div className="flex flex-col items-center gap-4 py-10 text-center">
+                <GGSticker art="blobCelebrate" rotate={-5} float={3.8} className="w-[92px]" />
+                <div>
+                  <GGHeading level={3} className="m-0" style={{ textShadow: '3px 3px 0 var(--gg-lime)' }}>
+                    Wiadomość wysłana!
+                  </GGHeading>
+                  <p className="m-0 mt-2 max-w-sm font-ui text-sm text-[var(--gg-muted)]">
+                    {session ? 'Możesz śledzić swoją rozmowę poniżej.' : 'Odpiszemy na Twój adres e-mail w ciągu 24–48 godzin.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setSent(false); setForm({ name: '', email: '', subject: '', message: '' }) }}
+                  className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-2 font-ui text-[13px] font-bold uppercase tracking-[0.5px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+                >
+                  Wyślij kolejną wiadomość
+                </button>
               </div>
-            </div>
-
-            {/* Right — form */}
-            <div className="lg:col-span-2">
-              <div className="bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-6 sm:p-8">
-                {sent ? (
-                  <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-                    <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center">
-                      <CheckCircle className="w-8 h-8 text-emerald-400" />
-                    </div>
-                    <div>
-                      <h3 className="font-display text-xl uppercase tracking-[1px] text-white mb-2">Wiadomość wysłana!</h3>
-                      <p className="text-slate-400 text-sm max-w-sm">
-                        {session ? 'Możesz śledzić swoją rozmowę poniżej.' : 'Odpiszemy na Twój adres email w ciągu 24–48 godzin.'}
-                      </p>
-                    </div>
-                    <button onClick={() => { setSent(false); setForm({ name: '', email: '', subject: '', message: '' }) }}
-                      className="mt-2 text-sm text-violet-400 hover:text-violet-300 transition-colors">
-                      Wyślij kolejną wiadomość
-                    </button>
+            ) : status === 'loading' ? (
+              <LoadingBlocks />
+            ) : (
+              <form onSubmit={handleSubmit} className="flex flex-col gap-3.5" noValidate>
+                {!session && (
+                  <div className="grid gap-3.5 sm:grid-cols-2">
+                    <label className="flex flex-col gap-1.5">
+                      <GGLabel>Imię / nick *</GGLabel>
+                      <input
+                        type="text" name="name" value={form.name} onChange={handleChange}
+                        placeholder="Twoje imię lub nick"
+                        className={`${FIELD_CLASS} font-ui text-sm font-bold ${errors.name ? 'border-solid border-[var(--gg-pink)]' : ''}`}
+                      />
+                      {errors.name && <span className="font-ui text-xs font-bold text-[var(--gg-pink)]">{errors.name}</span>}
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                      <GGLabel>E-mail *</GGLabel>
+                      <input
+                        type="email" name="email" value={form.email} onChange={handleChange}
+                        placeholder="twoj@email.pl"
+                        className={`${FIELD_CLASS} font-mono text-xs ${errors.email ? 'border-solid border-[var(--gg-pink)]' : ''}`}
+                      />
+                      {errors.email && <span className="font-ui text-xs font-bold text-[var(--gg-pink)]">{errors.email}</span>}
+                    </label>
                   </div>
-                ) : (
-                  <>
-                    <h2 className="text-lg font-semibold text-white mb-6">Wyślij wiadomość</h2>
-                    {status === 'loading' ? (
-                      <div className="flex justify-center py-12">
-                        <div className="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />
-                      </div>
-                    ) : (
-                    <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
-                      {!session && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                          <div>
-                            <label className="block text-xs font-medium text-slate-400 mb-1.5">Imię / Nick <span className="text-rose-500">*</span></label>
-                            <input type="text" name="name" value={form.name} onChange={handleChange} placeholder="Twoje imię lub nick"
-                              className={`w-full px-3.5 py-2.5 bg-slate-800 border rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500 transition ${errors.name ? 'border-rose-500' : 'border-slate-700'}`} />
-                            {errors.name && <p className="mt-1 text-xs text-rose-400">{errors.name}</p>}
-                          </div>
-                          <div>
-                            <label className="block text-xs font-medium text-slate-400 mb-1.5">Email <span className="text-rose-500">*</span></label>
-                            <input type="email" name="email" value={form.email} onChange={handleChange} placeholder="twoj@email.pl"
-                              className={`w-full px-3.5 py-2.5 bg-slate-800 border rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500 transition ${errors.email ? 'border-rose-500' : 'border-slate-700'}`} />
-                            {errors.email && <p className="mt-1 text-xs text-rose-400">{errors.email}</p>}
-                          </div>
-                        </div>
-                      )}
-                      <div>
-                        <label className="block text-xs font-medium text-slate-400 mb-1.5">Temat <span className="text-rose-500">*</span></label>
-                        <select name="subject" value={form.subject} onChange={handleChange}
-                          className={`w-full px-3.5 py-2.5 bg-slate-800 border rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-violet-500 transition ${errors.subject ? 'border-rose-500' : 'border-slate-700'}`}>
-                          <option value="" disabled>Wybierz temat...</option>
-                          <option value="Zgłoszenie błędu">Zgłoszenie błędu</option>
-                          <option value="Sugestia / pomysł">Sugestia / pomysł</option>
-                          <option value="Problem z kontem">Problem z kontem</option>
-                          <option value="Pytanie o grę">Pytanie o grę</option>
-                          <option value="Współpraca">Współpraca</option>
-                          <option value="Inne">Inne</option>
-                        </select>
-                        {errors.subject && <p className="mt-1 text-xs text-rose-400">{errors.subject}</p>}
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-400 mb-1.5">Wiadomość <span className="text-rose-500">*</span></label>
-                        <textarea name="message" value={form.message} onChange={handleChange} rows={5}
-                          placeholder="Opisz swój problem lub pytanie..."
-                          className={`w-full px-3.5 py-2.5 bg-slate-800 border rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500 transition resize-none ${errors.message ? 'border-rose-500' : 'border-slate-700'}`} />
-                        {errors.message && <p className="mt-1 text-xs text-rose-400">{errors.message}</p>}
-                      </div>
-                      <button type="submit" disabled={loading}
-                        className="flex items-center justify-center gap-2 px-6 py-3 bg-violet-600 hover:bg-violet-500 disabled:bg-slate-700 disabled:text-slate-500 text-white font-semibold rounded-lg transition-colors text-sm">
-                        {loading ? (
-                          <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />Wysyłanie...</>
-                        ) : (
-                          <><Send className="w-4 h-4" />Wyślij wiadomość</>
-                        )}
-                      </button>
-                    </form>
-                    )}
-                  </>
                 )}
-              </div>
-            </div>
-          </div>
 
-          {/* Past threads — only for logged-in users */}
-          {session && threads.length > 0 && (
-            <div>
-              <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-widest mb-4">Twoje zgłoszenia</h2>
-              <div className="space-y-2">
-                {threads.map(t => (
-                  <button key={t.id} onClick={() => setActiveThreadId(t.id)}
-                    className="w-full text-left p-4 rounded-xl bg-slate-900 border-2 border-[var(--gg-edge)] transition-all flex items-center gap-3">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-0.5">
-                        <span className={`text-xs px-1.5 py-0.5 rounded border ${STATUS_STYLES[t.status]}`}>{STATUS_LABELS[t.status]}</span>
-                        <span className="text-sm font-medium text-slate-200 truncate">{t.subject}</span>
-                      </div>
-                      <p className="text-xs text-slate-500 truncate">{t.messages[0]?.body ?? ''}</p>
-                    </div>
-                    <div className="flex items-center gap-1 text-xs text-slate-600 flex-shrink-0">
-                      <Clock className="w-3 h-3" />{timeAgo(t.updatedAt)}
-                      <ChevronRight className="w-3.5 h-3.5 ml-1" />
-                    </div>
-                  </button>
-                ))}
-              </div>
+                {/* Subject chips */}
+                <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+                  <legend className="p-0">
+                    <GGLabel>Temat *</GGLabel>
+                  </legend>
+                  <div className="flex flex-wrap gap-2">
+                    {SUBJECTS.map(({ label, value }) => {
+                      const active = form.subject === value
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => pickSubject(value)}
+                          className={
+                            active
+                              ? '-rotate-1 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.5px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]'
+                              : 'cursor-pointer border-2 border-dashed border-[var(--gg-sketch)] bg-transparent px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.5px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]'
+                          }
+                        >
+                          {label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {errors.subject && <span className="font-ui text-xs font-bold text-[var(--gg-pink)]">{errors.subject}</span>}
+                </fieldset>
+
+                <label className="flex flex-col gap-1.5">
+                  <GGLabel>Wiadomość *</GGLabel>
+                  <textarea
+                    name="message" value={form.message} onChange={handleChange} rows={5}
+                    placeholder="Opisz sprawę…"
+                    className={`${FIELD_CLASS} resize-y font-ui text-sm ${errors.message ? 'border-solid border-[var(--gg-pink)]' : ''}`}
+                  />
+                  {errors.message && <span className="font-ui text-xs font-bold text-[var(--gg-pink)]">{errors.message}</span>}
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="-rotate-1 mt-1 flex cursor-pointer items-center gap-2 self-end rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-6 py-3 font-display text-base uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
+                  style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
+                >
+                  {loading ? (
+                    <>
+                      <span
+                        aria-hidden
+                        className="h-4 w-4 flex-none border-[3px] border-white/30 border-t-white"
+                        style={{ animation: 'ggspin 0.9s linear infinite' }}
+                      />
+                      Wysyłanie…
+                    </>
+                  ) : 'Wyślij →'}
+                </button>
+              </form>
+            )}
+          </GGPanel>
+
+          {/* ── SIDEBAR ────────────────────────────────────────────────── */}
+          <aside className="flex flex-col gap-[18px]">
+            <h2 className="sr-only">Znajdź nas</h2>
+            {CONTACT_CARDS.map(({ icon, label, value, href, tilt }) => (
+              <a
+                key={label}
+                href={href}
+                className={`gg-lift flex items-center gap-3 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-3.5 no-underline shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)] ${tilt}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={icon} alt="" aria-hidden draggable={false} className="w-[34px] flex-none select-none" />
+                <span className="min-w-0">
+                  <span className="block font-ui text-[13px] font-bold text-[var(--gg-ink)]">{label}</span>
+                  <span className="block truncate font-mono text-[10px] text-[var(--gg-meta)]">{value}</span>
+                </span>
+              </a>
+            ))}
+
+            <div className="flex rotate-[0.4deg] items-center gap-3 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] p-3.5 shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ggIcon('fun', 'hourglass')} alt="" aria-hidden draggable={false} className="w-[30px] flex-none select-none" />
+              <span className="font-ui text-[13px] font-bold leading-snug text-[#141118]">
+                Odpisujemy zwykle w 24–48 h. W weekendy może być dłużej.
+              </span>
             </div>
-          )}
+
+            {session && (
+              <GGPanel title={<h2 className="m-0 inline">Twoje zgłoszenia</h2>} tilt="l">
+                {threads.length > 0 ? (
+                  threads.map((t, i) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setActiveThreadId(t.id)}
+                      className={`flex w-full cursor-pointer items-start gap-2.5 border-0 bg-transparent px-3.5 py-3 text-left transition-colors hover:bg-[var(--gg-paper)] ${i < threads.length - 1 ? 'border-b-2 border-dashed border-[var(--gg-rule)]' : ''}`}
+                    >
+                      <StatusTape status={t.status} className="mt-0.5" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-ui text-xs font-bold text-[var(--gg-ink)]">{t.subject}</span>
+                        <span className="block truncate font-ui text-[11px] text-[var(--gg-muted)]">{t.messages[0]?.body ?? ''}</span>
+                        <GGMeta className="mt-1">{timeAgo(t.updatedAt)}</GGMeta>
+                      </span>
+                    </button>
+                  ))
+                ) : (
+                  <GGEmptyState
+                    icon={
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img src={ggIcon('ui', 'bubble-dots')} alt="" aria-hidden draggable={false} className="w-[38px] opacity-60" />
+                    }
+                    title="cisza w eterze"
+                    hint="Brak zgłoszeń"
+                    className="py-6"
+                  />
+                )}
+              </GGPanel>
+            )}
+
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={ggArt('flipphone')}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="pointer-events-none mx-auto hidden w-[110px] select-none lg:block"
+              style={{ ['--r' as string]: '-8deg', animation: 'ggfloat 4.6s ease-in-out infinite', filter: 'drop-shadow(5px 7px 0 var(--gg-shadow))' }}
+            />
+          </aside>
         </div>
       </div>
       <Footer />

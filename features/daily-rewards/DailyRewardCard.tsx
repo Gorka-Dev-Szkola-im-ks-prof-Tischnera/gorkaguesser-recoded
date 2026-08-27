@@ -2,10 +2,10 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import Image from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Flame, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { GGSurface, GGButton, GGNum, GGMeta, GGIcon, GGCurrencyIcon } from '@/components/gg'
 
 interface DailyData {
   available: boolean
@@ -40,7 +40,7 @@ function Countdown({ target }: { target: string }) {
     return () => clearInterval(id)
   }, [target])
 
-  return <span className="font-mono">{text}</span>
+  return <span className="font-mono font-bold">{text}</span>
 }
 
 export default function DailyRewardCard({ compact = false }: { compact?: boolean }) {
@@ -85,51 +85,63 @@ export default function DailyRewardCard({ compact = false }: { compact?: boolean
     }
   }
 
-  if (!data) return (
-    <div className={`bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl flex items-center justify-center ${compact ? 'h-14 px-4' : 'p-5 h-32'}`}>
-      <Loader2 className="h-5 w-5 animate-spin text-indigo-400" />
+  if (!data) return compact ? (
+    <div className="flex h-14 items-center justify-center border-[3px] border-[var(--gg-edge)] bg-black/35 px-4">
+      <Loader2 className="h-5 w-5 animate-spin text-[var(--gg-yellow)]" />
     </div>
+  ) : (
+    <GGSurface tilt="l" className="flex h-32 items-center justify-center p-5">
+      <Loader2 className="h-5 w-5 animate-spin text-[var(--gg-pink)]" />
+    </GGSurface>
   )
 
   const streakDisplay = data.available ? data.streak + 1 : data.streak
   const bonusDisplay = Math.min(50, Math.min(streakDisplay, 10) * 5)
 
-  // Compact horizontal strip (for battle pass banner)
+  // Compact horizontal strip (for battle pass banner) — sits on the grain hero,
+  // so it stays dark-on-dark whichever colour scheme is active.
   if (compact) {
     return (
-      <div className="relative bg-black/30 border border-white/10 rounded-xl px-4 py-3 flex items-center gap-3 backdrop-blur-sm">
+      <div className="relative flex items-center gap-3 border-[3px] border-[var(--gg-edge)] bg-black/40 px-4 py-3 shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)]">
         <AnimatePresence>
           {floats.map((f) => (
             <motion.div key={f.id} initial={{ opacity: 1, y: 0, x: '-50%' }} animate={{ opacity: 0, y: -40 }} transition={{ duration: 1, ease: 'easeOut' }}
-              className="absolute left-1/2 bottom-8 flex items-center gap-1 font-bold text-sm pointer-events-none z-50">
-              <span className={f.type === 'coins' ? 'text-amber-400' : 'text-cyan-400'}>+{f.amount}</span>
-              <Image src={f.type === 'coins' ? '/icons/Coins_money.png' : '/icons/Diamond_Gems.png'} alt="" width={14} height={14} className="w-3.5 h-3.5 object-contain" />
+              className="absolute left-1/2 bottom-8 flex items-center gap-1 pointer-events-none z-50">
+              <GGNum className={f.type === 'coins' ? 'text-lg text-[var(--gg-yellow)]' : 'text-lg text-[var(--gg-cyan)]'}>+{f.amount}</GGNum>
+              <GGCurrencyIcon kind={f.type} size={14} />
             </motion.div>
           ))}
         </AnimatePresence>
-        <div className={`flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold ${data.streak > 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-500'}`}>
-          <Flame className="h-3.5 w-3.5" />
+        <span className={`flex shrink-0 items-center gap-1.5 border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)] ${data.streak > 0 ? 'bg-[var(--gg-yellow)] text-[#141118]' : 'bg-[var(--gg-deep)] text-[#9587ae]'}`}>
+          <GGIcon group="nature" name="fire" size={13} />
           {streakDisplay}
-        </div>
-        <div className="text-slate-400 text-xs shrink-0">Codzienna</div>
-        {bonusDisplay > 0 && <span className="text-emerald-400 text-xs font-semibold shrink-0">+{bonusDisplay}%</span>}
-        <div className="flex-1" />
+        </span>
+        <span className="shrink-0 font-mono text-[10px] font-bold uppercase tracking-[2px] text-[#CDB9F2]">Codzienna</span>
+        {bonusDisplay > 0 && (
+          <span className="shrink-0 font-mono text-[10px] font-bold tracking-[1px] text-[var(--gg-lime)]">+{bonusDisplay}%</span>
+        )}
+        <span className="flex-1" />
         {data.available ? (
           <button onClick={claim} disabled={claiming}
-            className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-all shrink-0">
-            {claiming ? <Loader2 className="h-3 w-3 animate-spin" /> : <>🎁 <span>{data.totalCoins}</span><Image src="/icons/Coins_money.png" alt="" width={12} height={12} className="w-3 h-3 object-contain" /></>}
+            className="flex shrink-0 cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3 py-1.5 font-display text-[13px] uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
+            {claiming ? <Loader2 className="h-3 w-3 animate-spin" /> : (
+              <>
+                <GGCurrencyIcon kind="coins" size={13} />
+                <GGNum className="text-sm">{data.totalCoins}</GGNum>
+              </>
+            )}
           </button>
         ) : (
-          <div className="text-slate-500 text-xs font-mono shrink-0">
+          <span className="shrink-0 border-2 border-dashed border-[#5E4F7C] px-2.5 py-1 font-mono text-[10px] font-bold text-[#CDB9F2]">
             <Countdown target={data.nextAvailableAt!} />
-          </div>
+          </span>
         )}
       </div>
     )
   }
 
   return (
-    <div className="relative bg-slate-900 border-2 border-[var(--gg-edge)] rounded-2xl p-5 space-y-4">
+    <GGSurface tilt="l" className="relative p-5 space-y-4">
 
       {/* Floating reward animations */}
       <AnimatePresence>
@@ -139,69 +151,62 @@ export default function DailyRewardCard({ compact = false }: { compact?: boolean
             initial={{ opacity: 1, y: 0, x: '-50%' }}
             animate={{ opacity: 0, y: -72 }}
             transition={{ duration: 1.1, ease: 'easeOut' }}
-            className="absolute left-1/2 bottom-14 flex items-center gap-1.5 font-bold text-lg pointer-events-none z-50"
+            className="absolute left-1/2 bottom-14 flex items-center gap-1.5 pointer-events-none z-50"
           >
-            <span className={f.type === 'coins' ? 'text-amber-400' : 'text-cyan-400'}>
+            <GGNum className={f.type === 'coins' ? 'text-2xl text-[var(--gg-yellow)]' : 'text-2xl text-[var(--gg-cyan)]'}>
               +{f.amount}
-            </span>
-            <Image
-              src={f.type === 'coins' ? '/icons/Coins_money.png' : '/icons/Diamond_Gems.png'}
-              alt=""
-              width={20}
-              height={20}
-              className="w-5 h-5 object-contain"
-            />
+            </GGNum>
+            <GGCurrencyIcon kind={f.type} size={20} />
           </motion.div>
         ))}
       </AnimatePresence>
 
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-xl">🔥</span>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <GGIcon group="nature" name="fire" size={30} />
           <div>
-            <h3 className="font-bold text-slate-100">Codzienna nagroda</h3>
-            <p className="text-slate-500 text-xs">Wróć każdego dnia!</p>
+            <h3 className="font-display text-lg uppercase tracking-[1px] text-[var(--gg-ink)]">Codzienna nagroda</h3>
+            <GGMeta className="mt-0.5">Wróć każdego dnia!</GGMeta>
           </div>
         </div>
         <div className="text-right">
-          <div className={`flex items-center gap-1 text-sm font-bold px-2.5 py-1 rounded-full ${data.streak > 0 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-slate-800 text-slate-500'}`}>
-            <Flame className="h-3.5 w-3.5" />
+          <span className={`gg-tape ${data.streak > 0 ? 'bg-[var(--gg-yellow)] text-[#141118]' : 'bg-[var(--gg-track)] text-[var(--gg-meta)]'}`}>
             Seria: {data.streak} {data.streak === 1 ? 'dzień' : 'dni'}
-          </div>
+          </span>
           {bonusDisplay > 0 && (
-            <p className="text-xs text-emerald-400 mt-0.5 text-right font-semibold">+{bonusDisplay}% bonus</p>
+            <p className="mt-1.5 font-mono text-[10px] font-bold tracking-[1px] text-[var(--gg-lime)]">+{bonusDisplay}% bonus</p>
           )}
         </div>
       </div>
 
       {/* Reward amount */}
-      <div className="flex items-center gap-2 bg-slate-800/60 rounded-xl px-4 py-3">
-        <Image src="/icons/Coins_money.png" alt="coins" width={28} height={28} className="w-7 h-7 object-contain" />
-        <div className="flex items-baseline gap-1.5">
+      <div className="gg-graph flex items-center gap-3 border-[3px] border-[var(--gg-edge)] px-4 py-3">
+        <GGCurrencyIcon kind="coins" size={28} />
+        <div className="flex items-baseline gap-2">
           {data.bonusPct > 0 ? (
             <>
-              <span className="text-slate-500 text-sm line-through">{data.baseCoins}</span>
-              <span className="text-slate-400 text-sm">+{data.bonusPct}%</span>
-              <span className="text-2xl font-extrabold text-amber-400">{data.totalCoins}</span>
+              <span className="font-mono text-xs font-bold text-[var(--gg-meta)] line-through">{data.baseCoins}</span>
+              <span className="font-mono text-xs font-bold text-[var(--gg-lime)]">+{data.bonusPct}%</span>
+              <GGNum className="text-3xl text-[var(--gg-yellow)]" style={{ textShadow: '2px 2px 0 var(--gg-shadow)' }}>{data.totalCoins}</GGNum>
             </>
           ) : (
-            <span className="text-2xl font-extrabold text-amber-400">{data.totalCoins}</span>
+            <GGNum className="text-3xl text-[var(--gg-yellow)]" style={{ textShadow: '2px 2px 0 var(--gg-shadow)' }}>{data.totalCoins}</GGNum>
           )}
-          <span className="text-slate-400 text-sm">monet</span>
+          <GGMeta className="inline">monet</GGMeta>
         </div>
 
         {/* Gem milestone bonus preview */}
         {data.gemsOnClaim > 0 && (
-          <div className="ml-auto flex items-center gap-1 bg-cyan-500/10 border border-cyan-500/20 rounded-lg px-2 py-1">
-            <span className="text-xs font-bold text-cyan-300">+{data.gemsOnClaim}</span>
-            <Image src="/icons/Diamond_Gems.png" alt="gems" width={14} height={14} className="w-3.5 h-3.5 object-contain" />
-          </div>
+          <span className="ml-auto flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-2 py-1 shadow-[2px_2px_0_var(--gg-shadow)]">
+            <GGNum className="text-sm text-[#141118]">+{data.gemsOnClaim}</GGNum>
+            <GGCurrencyIcon kind="gems" size={14} />
+          </span>
         )}
       </div>
 
-      {/* Streak bar — 10 segments */}
-      <div className="space-y-1.5">
+      {/* Streak bar — 10 hard-cut segments */}
+      <div className="space-y-2">
         <div className="flex gap-1">
           {Array.from({ length: 10 }, (_, i) => {
             const filled = i < Math.min(data.streak, 10)
@@ -210,44 +215,48 @@ export default function DailyRewardCard({ compact = false }: { compact?: boolean
             return (
               <div key={i} className="relative flex-1">
                 <div
-                  className={`h-2 rounded-full transition-all duration-300 ${
-                    filled
-                      ? 'bg-amber-500'
+                  className="h-2.5 border-2 border-[var(--gg-edge)] transition-colors duration-300"
+                  style={{
+                    background: filled
+                      ? 'var(--gg-yellow)'
                       : isCurrent
-                      ? 'bg-amber-500/40 animate-pulse'
-                      : 'bg-slate-800'
-                  }`}
+                      ? 'repeating-linear-gradient(45deg,var(--gg-pink) 0 6px,var(--gg-orange) 6px 12px)'
+                      : 'var(--gg-track)',
+                    animation: isCurrent && !filled ? 'ggpulse 1.6s ease-in-out infinite' : undefined,
+                  }}
                 />
                 {isMilestone && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                    <Image src="/icons/Diamond_Gems.png" alt="" width={10} height={10} className="w-2.5 h-2.5 object-contain opacity-50" />
+                    <GGCurrencyIcon kind="gems" size={10} className="opacity-60" />
                   </div>
                 )}
               </div>
             )
           })}
         </div>
-        <div className="flex justify-between text-xs text-slate-600">
-          <span>Dzień 1</span>
-          <span>+50% (dzień 10)</span>
+        <div className="flex justify-between">
+          <GGMeta>Dzień 1</GGMeta>
+          <GGMeta>+50% (dzień 10)</GGMeta>
         </div>
       </div>
 
       {/* Action */}
       {data.available ? (
-        <button
+        <GGButton
           onClick={claim}
           disabled={claiming}
-          className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20"
+          size="sm"
+          className="w-full rotate-0 bg-[var(--gg-lime)] text-[#141118]"
+          style={{ textShadow: 'none' }}
         >
-          {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <span>🎁</span>}
+          {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <GGIcon group="fun" name="gift" size={18} />}
           Odbierz {data.totalCoins} monet{data.gemsOnClaim > 0 ? ` + ${data.gemsOnClaim} gemów` : ''}
-        </button>
+        </GGButton>
       ) : (
-        <div className="w-full h-11 rounded-xl bg-slate-800 border-2 border-[var(--gg-edge)] text-slate-500 font-medium flex items-center justify-center gap-2 text-sm">
+        <div className="flex h-11 items-center justify-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
           Następna za: <Countdown target={data.nextAvailableAt!} />
         </div>
       )}
-    </div>
+    </GGSurface>
   )
 }
