@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import { useSession } from 'next-auth/react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
 import LocationPicker from '@/features/moderation/LocationPicker'
@@ -764,6 +765,30 @@ export default function AdminPage() {
           <span className="font-num text-[13px] tabular-nums">{stats?.activeToday ?? 0}</span> AKTYWNYCH DZIŚ
         </span>
       </div>
+
+      {/* Sub-panels that live on their own routes.
+          Both are content editors rather than dashboards, and neither belongs
+          inside this file: it is already 2,300 lines across eight tabs, and a
+          ninth would make every future diff here unreviewable. They sit under
+          the same /admin prefix, so the same guard in proxy.ts covers them. */}
+      {!isModOnly && (
+        <div className="flex flex-wrap gap-2.5">
+          <Link
+            href="/admin/lern-map"
+            className="inline-flex items-center gap-2 -rotate-[0.5deg] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-3.5 py-2 font-display text-[13px] uppercase tracking-[1px] text-[#141118] no-underline shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5"
+          >
+            <GGIcon group="fun" name="target" size={16} />
+            Plan szkoły — edytor
+          </Link>
+          <Link
+            href="/admin/puzzle"
+            className="inline-flex items-center gap-2 rotate-[0.5deg] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3.5 py-2 font-display text-[13px] uppercase tracking-[1px] text-[#141118] no-underline shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5"
+          >
+            <GGIcon group="fun" name="dice" size={16} />
+            Puzzle dnia
+          </Link>
+        </div>
+      )}
 
       <Tabs defaultValue="panoramas">
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-none border-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] p-1.5 shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_var(--gg-shadow)] group-data-horizontal/tabs:h-auto">

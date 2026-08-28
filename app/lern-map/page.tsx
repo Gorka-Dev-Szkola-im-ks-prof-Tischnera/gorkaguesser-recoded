@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
+import { useSession } from 'next-auth/react'
 import { ggArt } from '@/lib/ggAssets'
 import { GGGrain, GGMeta, GGSticker } from '@/components/gg'
 import AreaMap from '@/features/explore/AreaMap'
@@ -36,6 +37,12 @@ export default function LernMapPage() {
   const [floor, setFloor] = useState<Floor>(1)
   const [selected, setSelected] = useState<MapAreaDTO | null>(null)
   const [tourStep, setTourStep] = useState<number | null>(null)
+
+  /* The page is public, so most visitors have no session at all. An admin
+     looking at the empty state should not have to remember where the editor
+     lives — this is the only place it is obvious that the map needs writing. */
+  const { data: session } = useSession()
+  const isAdmin = Boolean(session?.user?.isAdmin)
 
   useEffect(() => {
     let cancelled = false
@@ -113,7 +120,17 @@ export default function LernMapPage() {
             <img src={ggArt('exploreSchool')} alt="" aria-hidden draggable={false} className="mx-auto w-[120px]" />
             <p className="m-0 mt-3 font-hand text-[24px] text-[var(--gg-muted)]">mapa się jeszcze tworzy</p>
             <GGMeta className="mt-1 block">Wkrótce opiszemy tu każdą salę</GGMeta>
-            <Link href="/" className="mt-4 inline-block font-mono text-[11px] text-[var(--gg-link)] no-underline">
+
+            {isAdmin && (
+              <Link
+                href="/admin/lern-map"
+                className="mt-4 inline-flex items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3.5 py-2 font-display text-[13px] uppercase tracking-[1px] text-[#141118] no-underline shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5"
+              >
+                Opisz sale w panelu admina →
+              </Link>
+            )}
+
+            <Link href="/" className="mt-4 block font-mono text-[11px] text-[var(--gg-link)] no-underline">
               ← strona główna
             </Link>
           </div>
@@ -148,14 +165,25 @@ export default function LernMapPage() {
                 ))}
               </div>
 
-              <button
-                type="button"
-                onClick={startTour}
-                className="cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-2 font-display text-[14px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5"
-                style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
-              >
-                ▸ Zacznij wycieczkę ({tour.length})
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {isAdmin && (
+                  <Link
+                    href="/admin/lern-map"
+                    className="border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] no-underline hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+                  >
+                    Edytuj mapę
+                  </Link>
+                )}
+
+                <button
+                  type="button"
+                  onClick={startTour}
+                  className="cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-2 font-display text-[14px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5"
+                  style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
+                >
+                  ▸ Zacznij wycieczkę ({tour.length})
+                </button>
+              </div>
             </div>
 
             <AreaMap

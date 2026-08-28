@@ -11,6 +11,7 @@ import { utcDayKey } from './dayUtils'
 import { ROUNDS_PER_GAME } from './constants'
 import { calcXpBoost, calcCoinsBoost, calcGemsBoostFromRestriction, calcGemsBoostFromTime, MODIFIERS, type ModifierKey } from './gameSettings'
 import { getBot, closestBot, type BotDefinition } from './bots/roster'
+import { ggBotAvatar } from './ggAssets'
 import { computeBotGuess, botThinkDelay, pickTaunt, tauntBucketForScore } from './bots/botGuess'
 import { applyElo, botPayout, type MatchResult } from './bots/elo'
 import { planGrant } from './grants'
@@ -578,6 +579,14 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
 
       const targetEntry = Array.from(room.players.entries()).find(([, p]) => p.username === targetUsername)
       if (!targetEntry) return
+
+      /* A bot cannot be kicked. It is in the roster like any other player, so
+         the host's client can put its username on this event — and removing it
+         mid-match would leave `settleBotMatch` scoring the human against an
+         absent opponent, i.e. a free win and free rating. Leaving a bot match is
+         what `leave_room` is for, and that settles as a forfeit. */
+      if (targetEntry[1].bot) return
+
       const [targetSocketId] = targetEntry
       const targetSocket = io!.sockets.sockets.get(targetSocketId)
 
@@ -621,10 +630,25 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       const room = rooms.get(code)
       if (!room || room.status !== 'lobby' || room.hostSocketId !== socket.id) return
 
+      /* A bot match is a rated 1v1 and has to stay one. Two of these settings
+         would break that, so the host may not change them there:
+
+         gamemode   `best_score` eliminates the lower scorer every round, so at
+                    1v1 the match ends after round one — and would settle a
+                    rating on a single guess. Bot matches ship `standard` only.
+         maxPlayers raising it opens seats beside the bot. `finishGame` settles
+                    the rating from the first non-bot seat, which need not be the
+                    rated player, and the bot branch zeroes every player's
+                    rewards — so a passer-by would play for nothing.
+
+         Rounds, time, restriction, modifiers and guess stress are all fine: the
+         bot reads them the same way a human does. */
+      const isBotMatch = room.botMatch !== undefined
+
       const settingsData = data as typeof data & { restriction?: unknown; guessStress?: unknown; guessStressPercent?: unknown }
-      if (data.gamemode) room.settings.gamemode = sanitizeGamemode(data.gamemode)
+      if (data.gamemode && !isBotMatch) room.settings.gamemode = sanitizeGamemode(data.gamemode)
       if (settingsData.restriction) room.settings.restriction = sanitizeRestriction(settingsData.restriction)
-      if (data.maxPlayers) room.settings.maxPlayers = Math.min(Math.max(2, data.maxPlayers), 16)
+      if (data.maxPlayers && !isBotMatch) room.settings.maxPlayers = Math.min(Math.max(2, data.maxPlayers), 16)
       if (data.timePerRound !== undefined) room.settings.timePerRound = Math.max(0, data.timePerRound)
       if (data.modifiers) room.settings.modifiers = sanitizeModifiers(data.modifiers)
       if (settingsData.guessStress !== undefined) room.settings.guessStress = settingsData.guessStress === true
@@ -642,8 +666,11 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         } catch {}
       }
 
-      // Reset ready states when host changes settings
-      room.players.forEach((p) => { p.ready = false })
+      /* Reset ready states when the host changes settings — but never a bot's.
+         A bot has no socket, so it cannot re-emit `set_ready`; unreadying one
+         means `players.every(p => p.ready)` can never be true again and the
+         lobby is frozen for good. Same reason it is constructed `ready: true`. */
+      room.players.forEach((p) => { if (!p.bot) p.ready = false })
       const hadCountdown = !!room.countdownTimer
       if (room.countdownTimer) { clearTimeout(room.countdownTimer); room.countdownTimer = undefined; room.countdownEndsAt = undefined }
 
@@ -851,7 +878,11 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
           // `ready: true` is load-bearing: a bot has no socket to emit
           // `set_ready`, so without it the all-ready start path can never fire
           // and the lobby waits for a readiness that will never arrive.
-          [botSeatId, { socketId: botSeatId, username: botUsername, displayName: bot.name, avatarUrl: null, frameEffect: null, title: bot.premise, ready: true, score: 0, hp: 2000, eliminated: false, seatToken: generateSeatToken(), disconnectedAt: null, bot }],
+          /* `avatarUrl` is the bot's real portrait, not null. With null,
+             UserAvatar falls back to the first letter of the username — and the
+             username is namespaced `#bot:weglarz`, so every bot rendered as a
+             grey "#" in the roster, the live ranking and on the podium. */
+          [botSeatId, { socketId: botSeatId, username: botUsername, displayName: bot.name, avatarUrl: ggBotAvatar(bot.avatar), frameEffect: null, title: bot.premise, ready: true, score: 0, hp: 2000, eliminated: false, seatToken: generateSeatToken(), disconnectedAt: null, bot }],
         ]),
         status: 'lobby',
         currentRound: 0,
@@ -1486,9 +1517,13 @@ async function finishGame(room: RoomData, code: string) {
   io!.to(code).emit('game_finished', final)
   await awards
 
-  // Reset room to lobby for play-again — players can start another game without re-joining
+  /* Reset room to lobby for play-again — players can start another game without
+     re-joining. A bot stays ready for the same reason it never gets unreadied
+     anywhere else: it has no socket to ready itself with. Bot matches return
+     early above and never reach this, but keeping the rule in one shape means a
+     later change to that branch cannot quietly freeze a lobby. */
   room.players.forEach((p) => {
-    p.ready = false
+    p.ready = Boolean(p.bot)
     p.score = 0
     p.hp = 2000
     p.eliminated = false

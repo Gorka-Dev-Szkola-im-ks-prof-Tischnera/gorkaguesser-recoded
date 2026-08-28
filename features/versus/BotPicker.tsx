@@ -35,6 +35,15 @@ interface Props {
 const CARD =
   'relative rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),8px_10px_0_rgb(0_0_0_/_0.45)]'
 
+/** Ring colour per ELO tier — how the variants of one face are told apart. */
+const TIER_RING = [
+  '#9587AE',
+  'var(--gg-lime)',
+  'var(--gg-cyan)',
+  'var(--gg-orange)',
+  'var(--gg-pink)',
+]
+
 /** Rounded so it reads as a claim rather than a false precision. */
 function winChanceLabel(playerElo: number, bot: BotDefinition): string {
   const pct = Math.round(expectedScore(playerElo, bot.elo) * 100)
@@ -100,16 +109,18 @@ export default function BotPicker({
                   active ? 'bg-[var(--gg-paper)]' : 'bg-transparent'
                 }`}
               >
+                {/* No filter on the portrait. A hue-rotate did distinguish the
+                    tier variants, but it also recoloured a real person's face —
+                    the ring below carries the tier instead, and the ELO is
+                    printed on the right. */}
                 <img
                   src={ggBotAvatar(bot.avatar)}
                   alt=""
                   aria-hidden
                   draggable={false}
-                  className="h-11 w-11 flex-none rounded-full border-2 border-[var(--gg-edge)] object-cover"
+                  className="h-11 w-11 flex-none rounded-full object-cover"
                   style={{
-                    // Variants reuse one of four portraits, so a tint is what
-                    // tells `bekier` and `bekier na macu` apart at a glance.
-                    filter: `hue-rotate(${(eloChevron(bot.elo) - 1) * 22}deg)`,
+                    border: `3px solid ${TIER_RING[eloChevron(bot.elo) - 1]}`,
                   }}
                 />
                 <span className="min-w-0 flex-1">

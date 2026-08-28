@@ -43,15 +43,19 @@ function resolveBoost(item: BoostItemConfig): BoostSpec | null {
     }
   }
 
+  /* Durations here mirror prisma/shopSeed.ts. They are only reached by a row
+     whose boost* columns are unset — i.e. one seeded before those columns
+     existed and never migrated. Keeping them in step matters anyway: if this
+     path ever fires, it must not resurrect the old 24-hour boost. */
   const name = item.name.toLowerCase()
-  if (name.includes('xp boost x2') || name.includes('xp boost ×2')) {
-    return { field: 'xp', multiplier: 2.0, durationMs: 24 * 60 * 60 * 1000 }
-  }
   if (name.includes('darmowy xp boost')) {
-    return { field: 'xp', multiplier: 1.5, durationMs: 2 * 60 * 60 * 1000 }
+    return { field: 'xp', multiplier: 1.5, durationMs: 5 * 60 * 1000 }
+  }
+  if (name.includes('xp boost x2') || name.includes('xp boost ×2')) {
+    return { field: 'xp', multiplier: 2.0, durationMs: 20 * 60 * 1000 }
   }
   if (name.includes('coins boost') || name.includes('coin boost')) {
-    return { field: 'coins', multiplier: 1.5, durationMs: 12 * 60 * 60 * 1000 }
+    return { field: 'coins', multiplier: 1.5, durationMs: 20 * 60 * 1000 }
   }
   return null
 }

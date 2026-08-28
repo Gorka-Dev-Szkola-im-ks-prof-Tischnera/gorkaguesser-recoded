@@ -16,6 +16,7 @@ const items = [
     name: 'Odblokowanie banera',
     description: 'Odblokuj możliwość ustawienia własnego banera profilowego.',
     icon: '🖼️',
+    imageUrl: '/gg/assets/frame-picture.png',
     category: 'unlock',
     itemType: 'unlock',
     price: 2000,
@@ -29,6 +30,7 @@ const items = [
     name: 'Animowany avatar',
     description: 'Ustaw animowany GIF jako zdjęcie profilowe.',
     icon: '✨',
+    imageUrl: '/gg/assets/sparkle-star.png',
     category: 'unlock',
     itemType: 'unlock',
     price: 150,
@@ -42,6 +44,7 @@ const items = [
     name: 'Animowany baner',
     description: 'Ustaw animowany GIF jako baner profilowy.',
     icon: '🎬',
+    imageUrl: '/gg/assets/confetti.png',
     category: 'unlock',
     itemType: 'unlock',
     price: 200,
@@ -678,9 +681,15 @@ const items = [
 
   // ── Consumables ───────────────────────────────────────────────────────────
   {
-    name: 'XP Boost x2 (24h)',
-    description: 'Podwaja zdobywane doświadczenie przez 24 godziny.',
+    /* The duration is NOT in the name any more.
+       It used to be ("XP Boost x2 (24h)"), and that meant every change to the
+       length of a boost was also a rename — which broke the level-reward rows
+       that look these up by name, and the activation route that used to resolve
+       the multiplier by matching the name. The description carries it instead. */
+    name: 'XP Boost x2',
+    description: 'Podwaja zdobywane doświadczenie przez 20 minut.',
     icon: '🚀',
+    imageUrl: '/gg/assets/boost-potion.png',
     category: 'boost',
     itemType: 'consumable',
     price: 50,
@@ -693,12 +702,13 @@ const items = [
     // the name match is only a fallback for rows seeded before they existed.
     boostKind: 'xp',
     boostMultiplier: 2.0,
-    boostDurationMs: 24 * 60 * 60 * 1000,
+    boostDurationMs: 20 * 60 * 1000,
   },
   {
-    name: 'Coins Boost x1.5 (12h)',
-    description: 'Zwiększa zdobywane monety o 50% przez 12 godzin.',
+    name: 'Coins Boost x1.5',
+    description: 'Zwiększa zdobywane monety o 50% przez 20 minut.',
     icon: '💰',
+    imageUrl: '/gg/assets/boost-potion-coins.png',
     category: 'boost',
     itemType: 'consumable',
     price: 30,
@@ -709,12 +719,13 @@ const items = [
     isActive: true,
     boostKind: 'coins',
     boostMultiplier: 1.5,
-    boostDurationMs: 12 * 60 * 60 * 1000,
+    boostDurationMs: 20 * 60 * 1000,
   },
   {
     name: 'Darmowy XP Boost',
-    description: 'Codzienny darmowy boost do doświadczenia.',
+    description: 'Codzienny darmowy boost do doświadczenia. Działa 5 minut.',
     icon: '🎁',
+    imageUrl: '/gg/assets/boost-orb.png',
     category: 'boost',
     itemType: 'consumable',
     price: 0,
@@ -725,7 +736,7 @@ const items = [
     isActive: true,
     boostKind: 'xp',
     boostMultiplier: 1.5,
-    boostDurationMs: 2 * 60 * 60 * 1000,
+    boostDurationMs: 5 * 60 * 1000,
   },
   // ── Skrzynki ──────────────────────────────────────────────────────────────
   // `chestTierKey` is what makes a shop item BE a chest: /api/chests/open reads
@@ -736,6 +747,7 @@ const items = [
     name: 'Drewniana skrzynka',
     description: 'Rozwal ją i zgarnij monety, XP, a czasem gemy.',
     icon: '📦',
+    imageUrl: '/gg/assets/chest-wood-closed.png',
     category: 'consumable',
     itemType: 'consumable',
     price: 250,
@@ -750,6 +762,7 @@ const items = [
     name: 'Srebrna skrzynka',
     description: 'Więcej łupu i realna szansa na gemy.',
     icon: '🎁',
+    imageUrl: '/gg/assets/chest-silver-closed.png',
     category: 'consumable',
     itemType: 'consumable',
     price: 900,
@@ -764,6 +777,7 @@ const items = [
     name: 'Złota skrzynka',
     description: 'Gwarantowane gemy i szansa na prawdziwy skarb.',
     icon: '💰',
+    imageUrl: '/gg/assets/chest-gold-closed.png',
     category: 'consumable',
     itemType: 'consumable',
     price: 60,

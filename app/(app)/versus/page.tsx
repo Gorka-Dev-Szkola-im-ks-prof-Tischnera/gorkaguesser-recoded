@@ -16,7 +16,7 @@ import RewardMultiplierButton from '@/components/ads/RewardMultiplierButton'
 import { ggArt, ggBotAvatar, ggIcon, ggSvg } from '@/lib/ggAssets'
 import { GGGrain, GGModal, GGSticker, GGVideoTexture } from '@/components/gg'
 import { getVersusSocket, leaveVersusRoom } from '@/features/versus/versusSocket'
-import type { PlayerFinalResult, ServerToClientEvents } from '@/lib/versusTypes'
+import type { PlayerFinalResult, ServerToClientEvents, VersusPlayer } from '@/lib/versusTypes'
 import BotPicker from '@/features/versus/BotPicker'
 import { getBot } from '@/lib/bots/roster'
 
@@ -77,18 +77,15 @@ const PINK_TEXT_SHADOW = { textShadow: '1px 1px 0 var(--gg-pink-deep)' } as cons
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
-interface Player {
-  socketId: string
-  username: string
-  displayName: string
-  avatarUrl?: string | null
-  frameEffect?: string | null
-  title?: string | null
-  ready: boolean
-  score: number
-  hp: number
-  eliminated: boolean
-}
+/**
+ * A player in the room IS the server's broadcast shape.
+ *
+ * This was a hand-copied interface, and it had already drifted: it was missing
+ * `disconnected`, `isBot` and `botKey`, so the page could not tell a bot from a
+ * person and offered to kick one. Aliasing the shared contract is what stops
+ * that happening a third time — `PodiumEntry` below has the same story.
+ */
+type Player = VersusPlayer
 
 interface RoomSettings {
   gamemode: 'standard' | 'health_loss' | 'best_score'
@@ -2570,8 +2567,8 @@ export default function VersusPage() {
                         openMenuFor={openMenuFor}
                         setOpenMenuFor={setOpenMenuFor}
                         index={0}
-                        onKick={players[0] && isHost && players[0].username !== username ? () => handleKickPlayer(players[0].username) : undefined}
-                        onGlobalMute={players[0] && isHost && players[0].username !== username ? () => handleMutePlayer(players[0].username) : undefined}
+                        onKick={players[0] && isHost && !players[0].isBot && players[0].username !== username ? () => handleKickPlayer(players[0].username) : undefined}
+                        onGlobalMute={players[0] && isHost && !players[0].isBot && players[0].username !== username ? () => handleMutePlayer(players[0].username) : undefined}
                         onLocalMute={players[0] && players[0].username !== username ? () => handleLocalMutePlayer(players[0].username) : undefined}
                         onBan={players[0] && (isAdmin || isModerator) && players[0].username !== username ? () => setBanModalTarget(players[0].username) : undefined}
                         emptyLabel="czekamy na gracza"
@@ -2590,8 +2587,8 @@ export default function VersusPage() {
                         openMenuFor={openMenuFor}
                         setOpenMenuFor={setOpenMenuFor}
                         index={1}
-                        onKick={players[1] && isHost && players[1].username !== username ? () => handleKickPlayer(players[1].username) : undefined}
-                        onGlobalMute={players[1] && isHost && players[1].username !== username ? () => handleMutePlayer(players[1].username) : undefined}
+                        onKick={players[1] && isHost && !players[1].isBot && players[1].username !== username ? () => handleKickPlayer(players[1].username) : undefined}
+                        onGlobalMute={players[1] && isHost && !players[1].isBot && players[1].username !== username ? () => handleMutePlayer(players[1].username) : undefined}
                         onLocalMute={players[1] && players[1].username !== username ? () => handleLocalMutePlayer(players[1].username) : undefined}
                         onBan={players[1] && (isAdmin || isModerator) && players[1].username !== username ? () => setBanModalTarget(players[1].username) : undefined}
                         emptyLabel="czekamy na rywala"
@@ -2616,8 +2613,8 @@ export default function VersusPage() {
                         showHp={showHp}
                         openMenuFor={openMenuFor}
                         setOpenMenuFor={setOpenMenuFor}
-                        onKick={isHost && p.username !== username ? () => handleKickPlayer(p.username) : undefined}
-                        onGlobalMute={isHost && p.username !== username ? () => handleMutePlayer(p.username) : undefined}
+                        onKick={isHost && !p.isBot && p.username !== username ? () => handleKickPlayer(p.username) : undefined}
+                        onGlobalMute={isHost && !p.isBot && p.username !== username ? () => handleMutePlayer(p.username) : undefined}
                         onLocalMute={p.username !== username ? () => handleLocalMutePlayer(p.username) : undefined}
                         onBan={(isAdmin || isModerator) && p.username !== username ? () => setBanModalTarget(p.username) : undefined}
                       />
@@ -3024,10 +3021,16 @@ export default function VersusPage() {
         </button>
       </div>
 
-      {/* RIGHT PANEL: Live leaderboard (desktop) */}
+      {/* RIGHT PANEL: Live leaderboard (desktop).
+          Height-capped, because it shares the right-hand column with the map
+          button below it — at ten players an uncapped list would grow straight
+          into it. */}
       {sortedPlayers.length > 1 && (
-        <div className="absolute z-10 hidden sm:block" style={{ top: '76px', right: '12px', width: '230px' }}>
-          <div className={`overflow-hidden ${CARD}`}>
+        <div
+          className="absolute z-10 hidden sm:flex sm:flex-col"
+          style={{ top: '76px', right: '12px', width: '230px', maxHeight: 'calc(100dvh - 220px)' }}
+        >
+          <div className={`flex min-h-0 flex-col overflow-hidden ${CARD}`}>
             <div className="gg-panel-head py-2">
               <span className="flex items-center gap-2">
                 <span aria-hidden className="h-2 w-2 border border-[#141118] bg-[var(--gg-pink)]" style={{ animation: 'ggpulse 2s ease-in-out infinite' }} />
@@ -3035,6 +3038,7 @@ export default function VersusPage() {
               </span>
               <img src={ggIcon('fun', 'trophy')} alt="" aria-hidden draggable={false} className="w-6" />
             </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
             {sortedPlayers.map((p, i) => (
               <div
                 key={p.socketId}
@@ -3071,19 +3075,25 @@ export default function VersusPage() {
                 </span>
               </div>
             ))}
+            </div>
           </div>
         </div>
       )}
 
-      {/* BOTTOM LEFT: Map button */}
+      {/* BOTTOM RIGHT: Map button.
+          It used to sit bottom-LEFT while the panel it opens is bottom-RIGHT, so
+          the map appeared to jump across the screen on the first click — and it
+          disagreed with the solo and guest games, which have always had it on
+          the right. Same corner, same geometry as those two now, so the panel
+          grows out of the thumbnail instead of teleporting. */}
       {!showMap && (
         <button
           onClick={openMap}
           aria-label="Otwórz mapę"
-          className="gg-graph absolute bottom-24 left-4 z-10 flex h-[104px] w-[104px] cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] p-0 shadow-[0_0_0_3px_var(--gg-halo),5px_7px_0_rgb(0_0_0_/_0.5)] transition-transform duration-150 hover:-rotate-2 hover:scale-105"
+          className="gg-graph absolute bottom-5 right-4 z-10 flex h-[78px] w-[78px] cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] p-0 shadow-[0_0_0_3px_var(--gg-halo),5px_7px_0_rgb(0_0_0_/_0.5)] transition-transform duration-150 hover:-rotate-2 hover:scale-105 sm:bottom-[18px] sm:right-[18px] sm:h-[104px] sm:w-[104px]"
         >
           <img src={MAP_THUMBNAIL_SRC} alt="" aria-hidden draggable={false} className="absolute inset-0 h-full w-full object-cover opacity-25" />
-          <img src={ggArt('crosshair')} alt="" aria-hidden draggable={false} className="relative w-[60px]" />
+          <img src={ggArt('crosshair')} alt="" aria-hidden draggable={false} className="relative w-9 sm:w-[60px]" />
           <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 -rotate-2 whitespace-nowrap border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118]">
             Mapa
           </span>

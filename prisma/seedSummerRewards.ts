@@ -40,12 +40,15 @@ const BACKGROUNDS = [
 
 // Booster rewards (reference existing shop boost items by name).
 const BOOSTERS = [
-  { level: 6,  boosterName: 'Coins Boost x1.5 (12h)', rewardName: 'Coins Boost — Poziom 6',  desc: 'Boost monet x1.5 za osiągnięcie poziomu 6.' },
-  { level: 16, boosterName: 'XP Boost x2 (24h)',      rewardName: 'XP Boost — Poziom 16',     desc: 'Boost XP x2 za osiągnięcie poziomu 16.' },
-  { level: 26, boosterName: 'Coins Boost x1.5 (12h)', rewardName: 'Coins Boost — Poziom 26',  desc: 'Boost monet x1.5 za osiągnięcie poziomu 26.' },
-  { level: 36, boosterName: 'XP Boost x2 (24h)',      rewardName: 'XP Boost — Poziom 36',     desc: 'Boost XP x2 za osiągnięcie poziomu 36.' },
-  { level: 43, boosterName: 'Coins Boost x1.5 (12h)', rewardName: 'Coins Boost — Poziom 43',  desc: 'Boost monet x1.5 za osiągnięcie poziomu 43.' },
-  { level: 48, boosterName: 'XP Boost x2 (24h)',      rewardName: 'XP Boost — Poziom 48',     desc: 'Boost XP x2 za osiągnięcie poziomu 48.' },
+  // These match ShopItem.name exactly. The duration was dropped from those
+  // names precisely so changing how long a boost lasts is no longer a rename
+  // that silently orphans every one of these rows.
+  { level: 6,  boosterName: 'Coins Boost x1.5', rewardName: 'Coins Boost — Poziom 6',  desc: 'Boost monet x1.5 za osiągnięcie poziomu 6.' },
+  { level: 16, boosterName: 'XP Boost x2',      rewardName: 'XP Boost — Poziom 16',     desc: 'Boost XP x2 za osiągnięcie poziomu 16.' },
+  { level: 26, boosterName: 'Coins Boost x1.5', rewardName: 'Coins Boost — Poziom 26',  desc: 'Boost monet x1.5 za osiągnięcie poziomu 26.' },
+  { level: 36, boosterName: 'XP Boost x2',      rewardName: 'XP Boost — Poziom 36',     desc: 'Boost XP x2 za osiągnięcie poziomu 36.' },
+  { level: 43, boosterName: 'Coins Boost x1.5', rewardName: 'Coins Boost — Poziom 43',  desc: 'Boost monet x1.5 za osiągnięcie poziomu 43.' },
+  { level: 48, boosterName: 'XP Boost x2',      rewardName: 'XP Boost — Poziom 48',     desc: 'Boost XP x2 za osiągnięcie poziomu 48.' },
 ]
 
 type Reward =

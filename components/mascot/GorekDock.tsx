@@ -39,8 +39,15 @@ import {
  *    synced, plus localStorage.
  */
 
-/** Bottom-right, clearing the mobile nav — matched to VersusDock's geometry. */
-const ANCHOR = 'pointer-events-auto fixed bottom-20 right-3 lg:bottom-4 lg:right-4'
+/**
+ * Placement comes from the dock stack in `AppDocks`, not from here.
+ *
+ * This used to be `fixed bottom-20 right-3`, the same corner VersusDock pins
+ * itself to — so whenever both were on screen Gorek covered the versus dock's
+ * "Wyjdź" button and swallowed the click. `pointer-events-auto` is still
+ * needed, because the layer above is inert.
+ */
+const ANCHOR = 'pointer-events-auto flex flex-col items-end'
 
 const PREF_LABEL: Record<MascotPreference, string> = {
   on: 'Gorek gada',

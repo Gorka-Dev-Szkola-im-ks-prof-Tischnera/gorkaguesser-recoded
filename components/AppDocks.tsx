@@ -60,10 +60,18 @@ export default function AppDocks() {
       <div id={GG_DOCK_LAYER_ID} className="pointer-events-none fixed inset-0 z-40">
         {/* First: it is a full-viewport rim, so everything else must paint over it. */}
         <BoostEdgeGlow />
-        <VersusDock />
-        {/* After VersusDock: they share the bottom-right anchor, and Gorek hides
-            himself on /versus so the two never actually collide. */}
-        <GorekDock />
+
+        {/* The bottom-right stack.
+            Each dock used to pin ITSELF to `fixed bottom-20 right-3`, so with
+            both on screen Gorek sat directly on top of the versus dock and made
+            its "Wyjdź" button unclickable. They are laid out here instead, so
+            they can never overlap whatever height either one grows to.
+            Gorek is first, i.e. higher up: the versus dock is the actionable
+            one and belongs closest to the thumb. */}
+        <div className="absolute bottom-20 right-3 flex max-h-[calc(100dvh-9rem)] flex-col items-end justify-end gap-2 lg:bottom-4 lg:right-4">
+          <GorekDock />
+          <VersusDock />
+        </div>
       </div>
 
       {/* Ceremony: the chest reveal. Its own scrim uses

@@ -85,13 +85,13 @@ export const TIPS: readonly Tip[] = [
     id: 'xp-boost',
     category: 'boost',
     icon: { group: 'ui', name: 'lightning-bolt' },
-    text: 'Siadasz na dłużej? Odpal XP Boost z ekwipunku na profilu — trzyma 24 h, szkoda go na jedną rundę.',
+    text: 'XP Boost trzyma 20 minut. Odpalaj go z ekwipunku dopiero wtedy, gdy naprawdę siadasz do grania.',
   },
   {
     id: 'coins-boost',
     category: 'boost',
     icon: { group: 'object', name: 'wallet' },
-    text: 'Coins Boost działa 12 h. Włącz go wtedy, kiedy zbierasz na coś drogiego ze sklepu.',
+    text: 'Coins Boost działa 20 minut. Włącz go przed serią gier, nie na zapas.',
   },
   {
     id: 'modifiers',

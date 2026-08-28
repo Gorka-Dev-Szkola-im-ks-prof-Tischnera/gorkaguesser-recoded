@@ -56,7 +56,9 @@ export default function VersusDock() {
   const capacity = room?.settings?.maxPlayers ?? players.length
 
   return (
-    <div className="pointer-events-auto fixed bottom-20 right-3 w-[min(320px,calc(100vw-1.5rem))] lg:bottom-4 lg:right-4">
+    /* Positioned by the dock stack in AppDocks, not by itself — see the note
+       there. `pointer-events-auto` is still required: the layer above is inert. */
+    <div className="pointer-events-auto w-[min(320px,calc(100vw-1.5rem))]">
       <div className="relative -rotate-[0.6deg] rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),6px_7px_0_var(--gg-shadow)]">
         <span className="absolute -top-3 left-3 z-[1] inline-flex -rotate-2 items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
           <img src={ggArt('vs')} alt="" aria-hidden draggable={false} width={13} style={{ width: 13, height: 'auto' }} />
