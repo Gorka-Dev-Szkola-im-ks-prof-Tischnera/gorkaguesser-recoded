@@ -6,6 +6,9 @@ import { coinsFromScore, xpFromCoins } from '@/lib/scoreUtils'
 import { handleLevelUp } from '@/lib/levelUtils'
 import { calcXpBoost, calcCoinsBoost, calcGemsBoostFromRestriction, calcGemsBoostFromTime, type ModifierKey } from '@/lib/gameSettings'
 import { buildQuestProgressUpdates } from '@/lib/questProgress'
+import { ensureQuestWindows } from '@/lib/questWindows'
+import { STREAK_SELECT, planStreakTouch } from '@/lib/streak'
+import { utcDayKey } from '@/lib/dayUtils'
 
 const schema = z.object({
   sessionId: z.number().int().positive(),
@@ -60,16 +63,19 @@ export async function POST(request: Request) {
         referredById: true, referralQualified: true, referralSelfRewarded: true,
         xpBoostActiveUntil: true, xpBoostMultiplier: true,
         coinsBoostActiveUntil: true, coinsBoostMultiplier: true,
+        ...STREAK_SELECT,
       },
     })
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })
     if (user.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
 
     const now = new Date()
-    const xpBoostFactor = (user.xpBoostActiveUntil && user.xpBoostActiveUntil > now)
-      ? user.xpBoostMultiplier : 1.0
-    const coinsBoostFactor = (user.coinsBoostActiveUntil && user.coinsBoostActiveUntil > now)
-      ? user.coinsBoostMultiplier : 1.0
+    // An expired boost is never cleared from the row — `activate` only ever
+    // writes a new expiry — so liveness is a clock check, not a null check.
+    const xpBoostActive = user.xpBoostActiveUntil !== null && user.xpBoostActiveUntil > now
+    const coinsBoostActive = user.coinsBoostActiveUntil !== null && user.coinsBoostActiveUntil > now
+    const xpBoostFactor = xpBoostActive ? user.xpBoostMultiplier : 1.0
+    const coinsBoostFactor = coinsBoostActive ? user.coinsBoostMultiplier : 1.0
 
     const finalXpEarned = Math.round(xpEarned * xpBoostFactor)
     const finalCoinsEarned = Math.round(coinsEarned * coinsBoostFactor)
@@ -78,6 +84,15 @@ export async function POST(request: Request) {
 
     const completedAt = now
     const playedMs = completedAt.getTime() - gameSession.createdAt.getTime()
+
+    // Materialize the player's quest windows first. `buildQuestProgressUpdates`
+    // only ever updates rows that already exist, so without this a player who
+    // has never opened the season-pass page earns no quest progress at all —
+    // the windows were previously created only by `GET /api/quests`.
+    await ensureQuestWindows(userId, now)
+
+    // Playing counts as activity for the daily streak.
+    const streakPlan = planStreakTouch(userId, user, 'game', now)
 
     // Build quest progress updates before the transaction
     const questUpdates = await buildQuestProgressUpdates(userId, {
@@ -120,9 +135,18 @@ export async function POST(request: Request) {
           level: newLevel,
           gamesPlayed: { increment: 1 },
           wins: totalScore > 0 ? { increment: 1 } : undefined,
+          // Folded into the existing update rather than issued as a second
+          // write to the same row.
+          dailyStreak: streakPlan.streak,
+          streakLastDay: utcDayKey(now),
+          streakBest: Math.max(user.streakBest, streakPlan.streak),
           totalPlaytimeMs: { increment: BigInt(playedMs) },
           ...(justQualified ? { referralQualified: true, referralSelfRewarded: true } : {}),
         },
+      }),
+      prisma.streakDay.createMany({
+        data: [{ userId, day: utcDayKey(now), source: 'game' }],
+        skipDuplicates: true,
       }),
       ...questUpdates,
     ])
@@ -134,6 +158,30 @@ export async function POST(request: Request) {
       xpEarned: finalXpEarned,
       newLevel,
       levelsGained,
+      // What the consumable boost was worth on this run. Purely descriptive —
+      // the granted amounts above are unchanged. `base` is the reward after the
+      // in-game modifier multipliers but BEFORE the bought boost, so
+      // `base + bonus === <currency>Earned` exactly, rounding included.
+      boost: {
+        xp: {
+          active: xpBoostActive,
+          multiplier: xpBoostFactor,
+          base: xpEarned,
+          bonus: finalXpEarned - xpEarned,
+          expiresAt: xpBoostActive && user.xpBoostActiveUntil
+            ? user.xpBoostActiveUntil.toISOString()
+            : null,
+        },
+        coins: {
+          active: coinsBoostActive,
+          multiplier: coinsBoostFactor,
+          base: coinsEarned,
+          bonus: finalCoinsEarned - coinsEarned,
+          expiresAt: coinsBoostActive && user.coinsBoostActiveUntil
+            ? user.coinsBoostActiveUntil.toISOString()
+            : null,
+        },
+      },
       rounds: gameSession.rounds.map((r) => ({
         roundNumber: r.roundNumber,
         score: r.score,

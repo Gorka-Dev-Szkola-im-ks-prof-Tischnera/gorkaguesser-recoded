@@ -8,7 +8,6 @@ import PatchNotesModal from '@/components/PatchNotesModal'
 import AdBanner from '@/components/ads/AdBanner'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 import {
-  GGAdFrame,
   GGButton,
   GGChip,
   GGDotWash,
@@ -228,7 +227,7 @@ export default async function HomePage() {
                   icon={
                     icon ? (
                       /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src={icon} alt="" aria-hidden draggable={false} className="w-8 flex-none" />
+                      <img src={icon} alt="" aria-hidden draggable={false} className="w-11 flex-none" />
                     ) : null
                   }
                   value={value}
@@ -258,7 +257,7 @@ export default async function HomePage() {
         ) : (
           <GGSurface as={Link} tilt="l" interactive href="/login" className="flex w-fit items-center gap-3.5 px-5 py-3.5 no-underline">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ggIcon('emoji', 'pointing-hand')} alt="" aria-hidden draggable={false} className="w-10 flex-none -rotate-12" />
+            <img src={ggIcon('emoji', 'pointing-hand')} alt="" aria-hidden draggable={false} className="w-16 flex-none -rotate-12" />
             <span>
               <span className="block font-ui text-[15px] font-bold text-[var(--gg-ink)]">
                 Zaloguj się, by śledzić postępy
@@ -266,7 +265,7 @@ export default async function HomePage() {
               <span className="gg-meta mt-0.5 block">Zdobywaj XP, monety i rankingi</span>
             </span>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ggIcon('ui', 'arrow-right')} alt="" aria-hidden draggable={false} className="w-8 flex-none" />
+            <img src={ggIcon('ui', 'arrow-right')} alt="" aria-hidden draggable={false} className="w-11 flex-none" />
           </GGSurface>
         )}
 
@@ -316,7 +315,7 @@ export default async function HomePage() {
               className={`inline-flex items-center gap-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-3.5 py-2.5 font-ui text-[13px] font-bold uppercase tracking-[0.5px] text-[var(--gg-ink)] no-underline shadow-[3px_3px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-[3px] ${tilt}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={icon} alt="" aria-hidden draggable={false} className="w-[18px]" />
+              <img src={icon} alt="" aria-hidden draggable={false} className="w-6" />
               {label}
             </Link>
           ))}
@@ -326,16 +325,26 @@ export default async function HomePage() {
               className="inline-flex items-center gap-2 border-2 border-dashed border-[var(--gg-sketch)] px-3.5 py-2.5 font-ui text-[13px] font-bold uppercase tracking-[0.5px] text-[var(--gg-muted)] no-underline transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={ggIcon('ui', 'gear')} alt="" aria-hidden draggable={false} className="w-[18px]" />
+              <img src={ggIcon('ui', 'gear')} alt="" aria-hidden draggable={false} className="w-6" />
               Panel admina
             </Link>
           )}
         </div>
 
-        {/* ── AD ─────────────────────────────────────────────────────────── */}
-        <GGAdFrame size="970×90" className="-rotate-[0.3deg]">
-          <AdBanner slot="HOME_LEADERBOARD_SLOT" format="horizontal" className="w-full" />
-        </GGAdFrame>
+        {/* ── AD ─────────────────────────────────────────────────────────────
+            AdSense policy: the unit is only allowed here because a signed-in
+            home page carries real content around it (stat tiles, mode cover
+            cards, quick links). Signed out, `user` is null, this page is a
+            promo shell and no ad may be served — hence `hasContent`. It also
+            renders no frame, no label and no reserved box when it does not
+            fill; see components/ads/AdBanner.tsx before changing this. */}
+        <AdBanner
+          slot="HOME_LEADERBOARD_SLOT"
+          format="horizontal"
+          surface="home-dashboard"
+          hasContent={Boolean(user)}
+          className="w-full"
+        />
       </main>
 
       <Footer />

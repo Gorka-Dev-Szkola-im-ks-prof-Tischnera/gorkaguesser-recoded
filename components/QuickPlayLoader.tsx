@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { UserAvatar } from '@/components/UserAvatar'
 import { useSession } from 'next-auth/react'
 import { GGChip, GGDotWash, GGNum, GGSticker } from '@/components/gg'
+import TipRotator from '@/features/tips/TipRotator'
 
 interface Props {
   onCancel: () => void
@@ -169,6 +170,9 @@ export default function QuickPlayLoader({ onCancel, onReady }: Props) {
         >
           Anuluj
         </button>
+
+        {/* Matchmaking dead time — a tip, kept under the cancel action. */}
+        <TipRotator category="versus" className="mt-1 text-left" />
       </div>
     </div>
   )

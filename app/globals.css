@@ -369,6 +369,13 @@
   0%, 100% { transform: rotate(-4deg); }
   50% { transform: rotate(4deg); }
 }
+/* Page enter. The transform is only live for the animation's 0.22s; see the
+   `gg-page-in` utility for why the fill mode matters so much here. */
+@keyframes ggpagein {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
 /* Hard-edged blink for the verification code caret. */
 @keyframes ggcaret {
   0%, 49% { opacity: 1; }
@@ -534,6 +541,20 @@
 .gg-submit:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* Route transition — the app should feel like one surface, not a slide deck.
+   Enter-only and CSS-only: React 19.2.4 has no ViewTransition, and patching the
+   router to know the outgoing page is a maintenance trap on a custom server. */
+@utility gg-page-in {
+  /* `backwards`, NOT `both`. With `both` the element keeps the `to` keyframe
+     after finishing, and `transform: none` there computes to an identity
+     matrix — which is still "a transform", so the element stays a containing
+     block for every descendant `position: fixed` box and quietly re-anchors
+     GGModal, the versus map drawer and the admin panorama viewer. `backwards`
+     applies the `from` state before the animation and then hands the element
+     back to its own styles, where there is no transform at all. */
+  animation: ggpagein 0.22s ease-out backwards;
 }
 
 /* Icon art is drawn for the dark wall; invert it when the wall goes light. */

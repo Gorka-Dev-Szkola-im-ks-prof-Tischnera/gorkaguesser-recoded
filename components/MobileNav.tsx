@@ -38,7 +38,8 @@ export default function MobileNav({ dailyAvailable, isAuthenticated }: MobileNav
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 flex border-t-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] lg:hidden">
       {tabs.map(({ href, label, icon }) => {
-        const active = pathname === href
+        // startsWith, not equality: /versus/ABC12 is still the Versus tab.
+        const active = href === '/' ? pathname === '/' : (pathname?.startsWith(href) ?? false)
         const showBadge = href === '/level-rewards' && dailyAvailable
         return (
           <Link
@@ -62,7 +63,7 @@ export default function MobileNav({ dailyAvailable, isAuthenticated }: MobileNav
               aria-hidden
               draggable={false}
               className={cn(
-                'w-6 transition-transform duration-150',
+                'w-7 transition-transform duration-150',
                 icon.endsWith('.svg') && 'invert',
                 active ? 'scale-110 opacity-100' : 'opacity-60',
               )}

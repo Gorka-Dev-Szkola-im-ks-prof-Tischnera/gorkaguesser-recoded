@@ -2,18 +2,28 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import Navbar from '@/components/Navbar'
 import MobileNav from '@/components/MobileNav'
+import AppDocks from '@/components/AppDocks'
 import SessionProvider from '@/components/SessionProvider'
+import AppStateProvider from '@/features/app-state/AppStateProvider'
 import VerificationBanner from '@/components/VerificationBanner'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
 
-  let user = { coins: 0, gems: 0, level: 1, avatarUrl: null as string | null, username: '', isAdmin: false, isModerator: false, unreadCount: 0, lastDailyClaimedAt: null as Date | null, equippedFrameId: null as number | null, emailVerified: true, createdAt: new Date() }
+  let user = {
+    coins: 0, gems: 0, level: 1, avatarUrl: null as string | null, username: '', isAdmin: false, isModerator: false, unreadCount: 0, lastDailyClaimedAt: null as Date | null, equippedFrameId: null as number | null, emailVerified: true, createdAt: new Date(),
+    // Seed data for AppStateProvider — no extra query, just a wider select.
+    dailyStreak: 0, xpBoostActiveUntil: null as Date | null, xpBoostMultiplier: 1, coinsBoostActiveUntil: null as Date | null, coinsBoostMultiplier: 1,
+  }
 
   if (session?.user?.id) {
     const dbUser = await prisma.user.findUnique({
       where: { id: parseInt(session.user.id) },
-      select: { coins: true, gems: true, level: true, avatarUrl: true, username: true, isAdmin: true, isModerator: true, lastDailyClaimedAt: true, equippedFrameId: true, emailVerified: true, createdAt: true, _count: { select: { notifications: { where: { read: false } } } } },
+      select: {
+        coins: true, gems: true, level: true, avatarUrl: true, username: true, isAdmin: true, isModerator: true, lastDailyClaimedAt: true, equippedFrameId: true, emailVerified: true, createdAt: true,
+        dailyStreak: true, xpBoostActiveUntil: true, xpBoostMultiplier: true, coinsBoostActiveUntil: true, coinsBoostMultiplier: true,
+        _count: { select: { notifications: { where: { read: false } } } },
+      },
     })
     if (dbUser) user = { ...dbUser, unreadCount: (dbUser._count as { notifications: number }).notifications }
   }
@@ -32,26 +42,43 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const todayUtcMidnight = new Date(Date.UTC(nowUtc.getUTCFullYear(), nowUtc.getUTCMonth(), nowUtc.getUTCDate()))
   const dailyAvailable = !user.lastDailyClaimedAt || user.lastDailyClaimedAt < todayUtcMidnight
 
+  const isAuthenticated = !!session?.user?.id
+
   return (
     <SessionProvider>
-      <Navbar
+      {/* Renders no DOM of its own — see the containing-block note in AppDocks. */}
+      <AppStateProvider
         coins={user.coins}
         gems={user.gems}
         level={user.level}
-        avatarUrl={user.avatarUrl}
-        username={user.username}
-        isAdmin={user.isAdmin}
-        isModerator={user.isModerator}
-        unreadCount={user.unreadCount}
-        dailyAvailable={dailyAvailable}
-        frameEffect={frameEffect}
-        isAuthenticated={!!session?.user?.id}
-      />
-      {graceDaysLeft !== null && (
-        <VerificationBanner daysLeft={graceDaysLeft} email={session?.user?.email ?? ''} />
-      )}
-      <main className="flex-1 pb-16 lg:pb-0">{children}</main>
-      <MobileNav dailyAvailable={dailyAvailable} isAuthenticated={!!session?.user?.id} />
+        streak={user.dailyStreak}
+        xpBoostEndsAt={user.xpBoostActiveUntil?.getTime() ?? null}
+        xpBoostMultiplier={user.xpBoostMultiplier}
+        coinsBoostEndsAt={user.coinsBoostActiveUntil?.getTime() ?? null}
+        coinsBoostMultiplier={user.coinsBoostMultiplier}
+        isAuthenticated={isAuthenticated}
+        serverNow={nowUtc.getTime()}
+      >
+        <Navbar
+          coins={user.coins}
+          gems={user.gems}
+          level={user.level}
+          avatarUrl={user.avatarUrl}
+          username={user.username}
+          isAdmin={user.isAdmin}
+          isModerator={user.isModerator}
+          unreadCount={user.unreadCount}
+          dailyAvailable={dailyAvailable}
+          frameEffect={frameEffect}
+          isAuthenticated={isAuthenticated}
+        />
+        {graceDaysLeft !== null && (
+          <VerificationBanner daysLeft={graceDaysLeft} email={session?.user?.email ?? ''} />
+        )}
+        <main className="flex-1 pb-16 lg:pb-0">{children}</main>
+        <MobileNav dailyAvailable={dailyAvailable} isAuthenticated={isAuthenticated} />
+        <AppDocks />
+      </AppStateProvider>
     </SessionProvider>
   )
 }

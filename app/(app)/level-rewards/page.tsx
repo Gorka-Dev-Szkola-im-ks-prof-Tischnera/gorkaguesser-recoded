@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Loader2 } from 'lucide-react'
-import DailyRewardCard from '@/features/daily-rewards/DailyRewardCard'
+import DailyChestCard from '@/features/chests/DailyChestCard'
 import { UserAvatar } from '@/components/UserAvatar'
 import { getProfileTheme } from '@/lib/profileThemes'
 import {
@@ -202,8 +202,9 @@ function tierCardClass(tier: number, state: TierState) {
   return `${base} border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] text-[var(--gg-muted)] opacity-80`
 }
 
-function RewardIcon({ reward, tier, dim }: { reward: BattlePassReward; tier: number; dim: boolean }) {
-  const px = tier === MAX_TIER ? 52 : 44
+function RewardIcon({ reward, tier, dim, size }: { reward: BattlePassReward; tier: number; dim: boolean; size?: number }) {
+  // The reward art is the subject of the tier card — it has to read at a glance.
+  const px = size ?? (tier === MAX_TIER ? 68 : 56)
   if (reward.rewardType === 'coins' || reward.rewardType === 'gems') {
     return (
       /* eslint-disable-next-line @next/next/no-img-element */
@@ -239,7 +240,7 @@ function RewardIcon({ reward, tier, dim }: { reward: BattlePassReward; tier: num
     )
   }
 
-  return <span className={`text-[40px] leading-none ${dim ? 'opacity-45' : ''}`}>{reward.icon}</span>
+  return <span className={`leading-none ${dim ? 'opacity-45' : ''}`} style={{ fontSize: Math.round(px * 0.92) }}>{reward.icon}</span>
 }
 
 function TierNode({
@@ -286,10 +287,10 @@ function TierNode({
         onClick={() => onPreview(tier, reward)}
         className="flex cursor-pointer flex-col items-center gap-2 border-0 bg-transparent p-0 text-inherit transition-transform duration-150 hover:-translate-y-0.5"
       >
-        <span className="flex h-12 items-center justify-center">
+        <span className="flex h-[72px] items-center justify-center">
           {reward
             ? <RewardIcon reward={reward} tier={tier} dim={state === 'locked'} />
-            : <GGIcon group="object" name="lock" size={34} className="opacity-45" />}
+            : <GGIcon group="object" name="lock" size={46} className="opacity-45" />}
         </span>
         <span className="font-ui text-xs font-bold leading-[1.25] text-inherit">
           {isMax ? `${valueLabel} · Finał sezonu` : valueLabel}
@@ -386,8 +387,8 @@ function PreviewModal({
             <>
               {/* Reward art + name */}
               <div className="flex items-center gap-4">
-                <div className="gg-graph flex h-[76px] w-[76px] flex-none items-center justify-center border-[3px] border-[var(--gg-edge)] shadow-[3px_4px_0_var(--gg-shadow)]">
-                  <RewardIcon reward={reward} tier={tier} dim={false} />
+                <div className="gg-graph flex h-[112px] w-[112px] flex-none items-center justify-center border-[3px] border-[var(--gg-edge)] shadow-[3px_4px_0_var(--gg-shadow)]">
+                  <RewardIcon reward={reward} tier={tier} dim={false} size={84} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-ui text-base font-bold leading-tight text-[var(--gg-ink)]">{reward.name}</p>
@@ -772,10 +773,13 @@ export default function BattlePassPage() {
               <div className="font-display text-lg uppercase tracking-[1px] text-white" style={{ textShadow: '2px 2px 0 var(--gg-purple)' }}>
                 Dzienna skrzynka
               </div>
-              <div className="mt-0.5 font-ui text-xs text-[#E7DBFA]">Wróć każdego dnia po monety i serię</div>
+              <div className="mt-0.5 font-ui text-xs text-[#E7DBFA]">Wróć każdego dnia po skrzynkę i serię</div>
             </div>
-            <div className="w-full min-w-[260px] flex-1 md:w-auto">
-              <DailyRewardCard compact />
+            {/* The chest IS the daily reward now — it replaced the flat coin
+                payout rather than sitting beside it, so there is one daily
+                ritual instead of two competing for the same slot. */}
+            <div className="w-full min-w-[280px] flex-1 md:w-auto">
+              <DailyChestCard />
             </div>
           </div>
         </div>

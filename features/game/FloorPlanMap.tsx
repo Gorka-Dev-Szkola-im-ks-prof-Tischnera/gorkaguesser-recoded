@@ -3,7 +3,16 @@
 import { useRef, useState, useCallback, useEffect } from 'react'
 import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
 import { ggArt } from '@/lib/ggAssets'
-import { FLOOR_MAP_IMAGES, BUILDING_LABELS, floorLabel, type Floor, type Building } from '@/lib/constants'
+import {
+  FLOOR_MAP_IMAGES,
+  BUILDING_LABELS,
+  BUILDINGS,
+  DISABLED_BUILDINGS,
+  MAP_PIXELS_PER_METER,
+  floorLabel,
+  type Floor,
+  type Building,
+} from '@/lib/constants'
 import type { RoundResult } from './useGameStore'
 
 interface Props {
@@ -82,12 +91,10 @@ function PinLabel({ tone, children }: { tone: 'you' | 'target'; children: React.
   )
 }
 
-// 25 original-image pixels = 1 real-world metre
-const PIXELS_PER_METER = 25
 const NICE_DISTS_M = [0.25, 0.5, 1, 2, 5, 10]
 
 function ScaleBar({ zoom }: { zoom: number }) {
-  const ppm = PIXELS_PER_METER * zoom
+  const ppm = MAP_PIXELS_PER_METER * zoom
   // Pick the largest nice distance whose bar fits within 120px
   let niceDist = NICE_DISTS_M[0]
   for (const d of NICE_DISTS_M) {
@@ -105,9 +112,6 @@ function ScaleBar({ zoom }: { zoom: number }) {
     </div>
   )
 }
-
-// ── Temporarily disabled buildings (remove from this array when ready) ──────
-const DISABLED_BUILDINGS: Building[] = ['WF-2']
 
 // ── Tab chrome ────────────────────────────────────────────────────────────────
 
@@ -362,7 +366,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
 
       {/* Floor / building tabs — scrollable so nothing overflows on a phone */}
       <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-2.5">
-        {(['WF-1', 'WF-2'] as Building[]).map((b) => {
+        {BUILDINGS.map((b) => {
           if (DISABLED_BUILDINGS.includes(b)) return null
           return (
             <button key={b} onClick={() => { setSelectedBuilding(b); setSelectedFloor(1) }}

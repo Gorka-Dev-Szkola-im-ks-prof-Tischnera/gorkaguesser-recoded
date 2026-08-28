@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useRouter, notFound } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -84,6 +85,7 @@ export default function PublicProfilePage() {
   const [profile, setProfile] = useState<PublicProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [notFoundState, setNotFoundState] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [giftTarget, setGiftTarget] = useState<PublicProfile['wishlist'][0] | null>(null)
   const [removingBanner, setRemovingBanner] = useState(false)
   const [removingAvatar, setRemovingAvatar] = useState(false)
@@ -99,11 +101,18 @@ export default function PublicProfilePage() {
       router.replace('/profile')
       return
     }
+    // A logged-out visitor can land here, so a non-JSON body (an auth redirect)
+    // or a network hiccup must land on a real state, never an endless spinner.
+    setLoadFailed(false)
     fetch(`/api/users/${username}`)
       .then(async (r) => {
         if (r.status === 404) { setNotFoundState(true); return }
-        setProfile(await r.json())
+        if (!r.ok) { setLoadFailed(true); return }
+        const j = await r.json()
+        if (j && typeof j.id === 'number') setProfile(j as PublicProfile)
+        else setLoadFailed(true)
       })
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false))
   }, [username, session, status, router])
 
@@ -154,11 +163,30 @@ export default function PublicProfilePage() {
     )
   }
 
+  if (loadFailed && !profile) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 pb-24 pt-9">
+        <GGSurface variant="sketch" className="flex flex-col items-center gap-3 px-5 py-16 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ggIcon('fun', 'hourglass')} alt="" aria-hidden draggable={false} className="w-16 opacity-70" />
+          <span className="font-hand text-[26px] text-[var(--gg-muted)]">nie udało się wczytać profilu</span>
+          <GGMeta>SPRAWDŹ POŁĄCZENIE I ODŚWIEŻ STRONĘ</GGMeta>
+          {!session && (
+            <GGButton as={Link} href={`/login?callbackUrl=%2Fprofile%2F${encodeURIComponent(String(username))}`} size="sm" className="mt-1 text-sm">
+              Zaloguj się
+            </GGButton>
+          )}
+        </GGSurface>
+      </div>
+    )
+  }
+
   if (notFoundState || !profile) {
     // Trigger Next.js 404
     return notFound()
   }
 
+  const isGuest = !session
   const isModAdmin = session?.user?.isAdmin || session?.user?.isModerator
   const theme = getProfileTheme(profile.equippedTheme?.name)
   const themed = !!profile.equippedTheme
@@ -205,7 +233,7 @@ export default function PublicProfilePage() {
               className="pointer-events-none absolute inset-0"
               style={{ background: 'linear-gradient(180deg, rgb(11 7 19 / 0.1) 0%, rgb(11 7 19 / 0.6) 100%)' }}
             />
-            <GGSticker art="sparkleWhite" float={3.4} className="absolute right-[8%] top-[16%] w-8 opacity-80" />
+            <GGSticker art="sparkleWhite" float={3.4} className="absolute right-[8%] top-[16%] w-12 opacity-80" />
           </div>
 
           {/* Avatar hanging off the bottom-left corner */}
@@ -264,9 +292,21 @@ export default function PublicProfilePage() {
 
         {/* ── ACTIONS ─────────────────────────────────────────────────── */}
         <div className="mb-7 flex flex-wrap items-center gap-3">
-          <FriendButton targetUserId={profile.id} initialStatus={profile.friendStatus} />
+          {isGuest ? (
+            <GGButton
+              as={Link}
+              href={`/login?callbackUrl=%2Fprofile%2F${encodeURIComponent(profile.username)}`}
+              size="sm"
+              className="text-sm"
+            >
+              <GGIcon group="emoji" name="fist-bump" size={18} />
+              Zaloguj się, aby dodać znajomego
+            </GGButton>
+          ) : (
+            <FriendButton targetUserId={profile.id} initialStatus={profile.friendStatus} />
+          )}
 
-          {profile.friendStatus === 'friends' && profile.wishlist.length > 0 && (
+          {!isGuest && profile.friendStatus === 'friends' && profile.wishlist.length > 0 && (
             <span className="inline-flex items-center gap-2 font-hand text-[18px] text-[var(--gg-muted)]">
               <GGIcon group="fun" name="gift" size={18} />
               przewiń do listy życzeń, żeby coś podarować
@@ -320,7 +360,7 @@ export default function PublicProfilePage() {
               className={`flex flex-col items-center gap-1 px-3 py-3.5 text-center shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)] ${tilt}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={icon} alt="" aria-hidden draggable={false} className="w-[26px]" />
+              <img src={icon} alt="" aria-hidden draggable={false} className="w-9" />
               <GGNum className={`mt-0.5 text-xl ${tone}`}>{value}</GGNum>
               <GGMeta>{label}</GGMeta>
             </GGSurface>
@@ -366,11 +406,11 @@ export default function PublicProfilePage() {
                   className={`inline-flex items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-3.5 py-2 shadow-[0_0_0_2px_var(--gg-halo),4px_4px_0_var(--gg-shadow)] ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-1'}`}
                   style={cardStyle}
                 >
-                  <span className="flex h-7 w-7 flex-none items-center justify-center overflow-hidden border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] text-base">
+                  <span className="flex h-10 w-10 flex-none items-center justify-center overflow-hidden border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] text-[22px] leading-none">
                     {item.imageUrl ? (
-                      <Image src={item.imageUrl} alt="" width={28} height={28} className="object-contain" unoptimized />
+                      <Image src={item.imageUrl} alt="" width={40} height={40} className="object-contain" unoptimized />
                     ) : (
-                      item.icon
+                      <span aria-hidden>{item.icon}</span>
                     )}
                   </span>
                   <span className="font-ui text-[13px] font-bold text-[var(--gg-ink)]">{item.name}</span>
@@ -399,7 +439,7 @@ export default function PublicProfilePage() {
           {profile.wishlist.length === 0 ? (
             <div className="flex flex-col items-center gap-2.5 px-4 py-8" style={cardStyle}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={ggArt('emptyBag')} alt="" aria-hidden draggable={false} className="w-[70px]" />
+              <img src={ggArt('emptyBag')} alt="" aria-hidden draggable={false} className="w-[104px]" />
               <GGMeta>PUSTA LISTA</GGMeta>
             </div>
           ) : (
@@ -410,15 +450,17 @@ export default function PublicProfilePage() {
                   className={`flex flex-col items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-3.5 text-center shadow-[3px_4px_0_var(--gg-shadow)] ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-[0.8deg]'}`}
                   style={innerStyle}
                 >
-                  <span className="flex h-11 w-11 flex-none items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-2xl shadow-[2px_2px_0_var(--gg-shadow)]">
-                    {item.icon}
+                  <span className="gg-graph flex h-[72px] w-[72px] flex-none items-center justify-center border-[3px] border-[var(--gg-edge)] text-[38px] leading-none shadow-[3px_4px_0_var(--gg-shadow)]">
+                    <span aria-hidden>{item.icon}</span>
                   </span>
                   <p className="m-0 line-clamp-2 font-ui text-xs font-bold leading-tight text-[var(--gg-ink)]">{item.name}</p>
                   <span className={`flex items-center gap-1 ${item.currency === 'coins' ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`}>
                     <GGCurrencyIcon kind={item.currency === 'coins' ? 'coins' : 'gems'} size={13} />
                     <GGNum className="text-[13px]">{item.price.toLocaleString('pl-PL')}</GGNum>
                   </span>
-                  {item.ownedByViewer ? (
+                  {isGuest ? (
+                    <GGMeta>ZALOGUJ SIĘ, ABY PODAROWAĆ</GGMeta>
+                  ) : item.ownedByViewer ? (
                     <GGMeta>JUŻ POSIADASZ</GGMeta>
                   ) : profile.friendStatus === 'friends' ? (
                     <button

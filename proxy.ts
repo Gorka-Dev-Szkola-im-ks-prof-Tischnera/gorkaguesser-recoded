@@ -4,6 +4,22 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
 const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/game/guest', '/api/game/guest-panoramas', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email']
+
+// Browsable-by-guests routes, matched EXACTLY (never by prefix). These sit above
+// protected children — '/api/shop' as a prefix would also unlock /api/shop/buy —
+// so they must not join PUBLIC_PATHS, which matches with startsWith().
+const PUBLIC_EXACT = ['/shop', '/leaderboard', '/search', '/api/shop', '/api/leaderboard', '/api/seasons', '/api/search']
+
+// Public read-only *sub*-trees. The trailing slash matters: '/profile/' opens
+// '/profile/someone' (another player's public card) while leaving '/profile'
+// — your own editable account page — behind auth. Both routes below are
+// GET-only and expose the same fields the public leaderboard already shows.
+const PUBLIC_PREFIX = ['/profile/', '/api/users/']
+
+// Mutating endpoints that stay behind auth no matter what the lists above say.
+// Checked before any public match, so a future prefix slip cannot open them.
+const ALWAYS_PROTECTED = ['/api/shop/buy', '/api/shop/equip', '/api/shop/unequip', '/api/shop/daily-free']
+
 const ADMIN_PATHS = ['/admin', '/api/admin']
 // Paths accessible even after grace period expires (soft-lock bypass)
 const VERIFY_BYPASS = ['/verify-required', '/api/auth', '/api/profile/email', '/api/auth/send-verify']
@@ -14,8 +30,19 @@ export async function proxy(request: NextRequest) {
   // Root landing page is always public
   if (pathname === '/') return NextResponse.next()
 
+  // Normalise a trailing slash so '/api/shop/' cannot dodge the exact match
+  const path = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname
+
+  // Purchase / equip / claim endpoints are never public
+  const alwaysProtected = ALWAYS_PROTECTED.some((p) => path === p || path.startsWith(`${p}/`))
+
   // Allow public paths
-  if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
+  if (
+    !alwaysProtected &&
+    (PUBLIC_EXACT.includes(path) ||
+      PUBLIC_PREFIX.some((p) => path.startsWith(p)) ||
+      PUBLIC_PATHS.some((p) => path.startsWith(p)))
+  ) {
     return NextResponse.next()
   }
 

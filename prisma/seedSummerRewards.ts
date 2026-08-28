@@ -1,3 +1,11 @@
+/**
+ * Season "Lato 2026" battle-pass seed.
+ * SAFE TO RE-RUN: this script is idempotent and non-destructive. It never
+ * touches ClaimedReward, and it matches existing LevelReward rows by
+ * requiredLevel so their ids — and therefore every player's claim history —
+ * survive a re-seed (the admin /api/admin/seed endpoint runs this live).
+ */
+
 import { PrismaClient } from '../lib/generated/prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 
@@ -73,6 +81,19 @@ async function upsertCosmetic(data: {
   })
 }
 
+// Retires a reward that is no longer part of the track. Rows somebody has
+// already claimed are deactivated instead of deleted, so the claim history (and
+// the ClaimedReward foreign key pointing at them) stays intact.
+async function retireReward(id: number): Promise<'deleted' | 'deactivated'> {
+  const claims = await prisma.claimedReward.count({ where: { rewardId: id } })
+  if (claims > 0) {
+    await prisma.levelReward.update({ where: { id }, data: { isActive: false } })
+    return 'deactivated'
+  }
+  await prisma.levelReward.delete({ where: { id } })
+  return 'deleted'
+}
+
 async function main() {
   console.log('🌱 Seeding Season "Lato 2026" battle pass (1–50)...')
 
@@ -112,20 +133,54 @@ async function main() {
     }
   }
 
-  // Replace the whole season track so meanings stay consistent.
-  await prisma.claimedReward.deleteMany({})
-  await prisma.levelReward.deleteMany({})
+  // Write the track back in place. requiredLevel carries no unique constraint,
+  // so we look rows up by level ourselves and update-or-create instead of
+  // wiping the table — recreating rows would orphan every ClaimedReward.
+  const existing = await prisma.levelReward.findMany({ orderBy: { id: 'asc' } })
+  const byLevel = new Map<number, typeof existing>()
+  for (const row of existing) {
+    const bucket = byLevel.get(row.requiredLevel)
+    if (bucket) bucket.push(row)
+    else byLevel.set(row.requiredLevel, [row])
+  }
+
+  let created = 0
+  let updated = 0
+  let retired = 0
 
   for (let level = 1; level <= 50; level++) {
     const r = rewardsByLevel.get(level)!
-    await prisma.levelReward.create({
-      data: r.kind === 'item'
-        ? { name: r.name, description: r.description, icon: r.icon, requiredLevel: r.level, rewardType: 'item', rewardValue: 0, rewardItemId: r.itemId }
-        : { name: r.name, description: r.description, icon: r.icon, requiredLevel: r.level, rewardType: r.kind, rewardValue: r.value },
-    })
+    const data = r.kind === 'item'
+      ? { name: r.name, description: r.description, icon: r.icon, requiredLevel: r.level, rewardType: 'item', rewardValue: 0, rewardItemId: r.itemId, isActive: true }
+      : { name: r.name, description: r.description, icon: r.icon, requiredLevel: r.level, rewardType: r.kind, rewardValue: r.value, rewardItemId: null, isActive: true }
+
+    // Oldest row for the level wins — it is the one existing claims point at.
+    const [keep, ...duplicates] = byLevel.get(level) ?? []
+    if (keep) {
+      await prisma.levelReward.update({ where: { id: keep.id }, data })
+      updated++
+    } else {
+      await prisma.levelReward.create({ data })
+      created++
+    }
+    // A previous run could have left more than one row on this level.
+    for (const dup of duplicates) {
+      await retireReward(dup.id)
+      retired++
+    }
+  }
+
+  // Levels that dropped out of the seed list (e.g. a track that used to be longer).
+  for (const [level, rows] of byLevel) {
+    if (level >= 1 && level <= 50) continue
+    for (const row of rows) {
+      await retireReward(row.id)
+      retired++
+    }
   }
 
   console.log(`✅ Seeded ${rewardsByLevel.size} level rewards (1–50): ${FRAMES.length} frames, ${BACKGROUNDS.length} backgrounds, ${BOOSTERS.length} boosters, rest coins/gems.`)
+  console.log(`   ${created} created, ${updated} updated, ${retired} retired — claim history untouched.`)
 }
 
 main()

@@ -168,7 +168,7 @@ export function GGAvatarFrame({
   )
 }
 
-/** Rank medal, tier 1–6. */
+/** Rank medal, tier 1–6. `size` is optical width; height follows the art. */
 export function GGRankMedal({
   tier,
   size = 44,
@@ -187,14 +187,16 @@ export function GGRankMedal({
       aria-hidden={alt === '' ? true : undefined}
       draggable={false}
       width={size}
-      height={size}
-      className={cn('flex-none select-none object-contain', className)}
-      style={{ filter: 'drop-shadow(2px 3px 0 var(--gg-shadow))' }}
+      className={cn('flex-none select-none', className)}
+      style={{ width: size, height: 'auto', filter: 'drop-shadow(2px 3px 0 var(--gg-shadow))' }}
     />
   )
 }
 
-/** Achievement badge art, greyed out until earned. */
+/**
+ * Achievement badge art, greyed out until earned. `size` is optical width;
+ * height follows the art.
+ */
 export function GGBadgeArt({
   name,
   earned = true,
@@ -215,14 +217,21 @@ export function GGBadgeArt({
       aria-hidden={alt === '' ? true : undefined}
       draggable={false}
       width={size}
-      height={size}
-      className={cn('flex-none select-none object-contain', !earned && 'opacity-35 grayscale', className)}
-      style={{ filter: earned ? 'drop-shadow(2px 3px 0 var(--gg-shadow))' : undefined }}
+      className={cn('flex-none select-none', !earned && 'opacity-35 grayscale', className)}
+      style={{
+        width: size,
+        height: 'auto',
+        filter: earned ? 'drop-shadow(2px 3px 0 var(--gg-shadow))' : undefined,
+      }}
     />
   )
 }
 
-/** One of the 105 flat icons, sized and drop-shadowed like the design does. */
+/**
+ * One of the 105 flat icons. `size` is the optical WIDTH — the art is not
+ * square, so forcing a square box makes a tall glyph and a wide glyph carry
+ * wildly different amounts of ink. Height follows the aspect ratio.
+ */
 export function GGIcon({
   group,
   name,
@@ -246,13 +255,16 @@ export function GGIcon({
       aria-hidden={alt === '' ? true : undefined}
       draggable={false}
       width={size}
-      height={size}
-      className={cn('inline-block flex-none select-none object-contain', ink && 'gg-inkart', className)}
+      className={cn('inline-block flex-none select-none', ink && 'gg-inkart', className)}
+      style={{ width: size, height: 'auto' }}
     />
   )
 }
 
-/** Coin / gem / XP glyph — the three currencies, always at the same weight. */
+/**
+ * Coin / gem / XP glyph — the three currencies, matched on optical width so
+ * they sit at the same weight beside each other.
+ */
 export function GGCurrencyIcon({
   kind,
   size = 16,
@@ -262,8 +274,7 @@ export function GGCurrencyIcon({
   size?: number
   className?: string
 }) {
-  const src =
-    kind === 'coins' ? ggArt('coin') : kind === 'gems' ? ggArt('gem') : ggIcon('ui', 'lightning-bolt')
+  const src = kind === 'coins' ? ggArt('coin') : kind === 'gems' ? ggArt('gem') : ggArt('xpOrb')
   const label = kind === 'coins' ? 'monety' : kind === 'gems' ? 'gemy' : 'XP'
   return (
     <img
@@ -271,8 +282,8 @@ export function GGCurrencyIcon({
       alt={label}
       draggable={false}
       width={size}
-      height={size}
-      className={cn('inline-block flex-none select-none object-contain', className)}
+      className={cn('inline-block flex-none select-none', className)}
+      style={{ width: size, height: 'auto' }}
     />
   )
 }

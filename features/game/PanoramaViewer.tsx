@@ -1,8 +1,54 @@
 'use client'
 
-import { useEffect, useRef, useMemo, useState } from 'react'
+import { useEffect, useRef, useMemo, useState, useCallback, useImperativeHandle, type Ref } from 'react'
 import { ggArt } from '@/lib/ggAssets'
 import type { ModifierKey } from '@/lib/gameSettings'
+
+/** The slice of the photo-sphere-viewer instance this component drives. */
+export interface PanoramaInstance {
+  destroy: () => void
+  zoom: (v: number) => void
+  getZoomLevel: () => number
+  autoSize: () => void
+  rotate: (position: { yaw: number; pitch: number }) => void
+  animate: (options: { yaw?: number; pitch?: number; zoom?: number; speed: number | string }) => unknown
+  addEventListener: (
+    type: 'ready' | 'error',
+    handler: () => void,
+    options?: { once?: boolean },
+  ) => void
+}
+
+/**
+ * The constructor options we pass. photo-sphere-viewer's own `ViewerConfig` is
+ * stricter than the runtime accepts (it rejects `loadingImg: undefined`), so
+ * this narrow shape is what the component actually relies on — it keeps the
+ * call site type-checked without an `any` cast.
+ */
+interface PanoramaConfig {
+  container: HTMLElement
+  panorama: string
+  defaultYaw: number
+  defaultPitch: number
+  minFov: number
+  maxFov: number
+  navbar: boolean
+  loadingImg: undefined
+  touchmoveTwoFingers: boolean
+  mousemove: boolean
+  mousewheel: boolean
+  keyboard: boolean
+}
+
+type PanoramaCtor = new (config: PanoramaConfig) => PanoramaInstance
+
+/** Imperative handle — `ref.current.resetView()` flies back to the round's start. */
+export interface PanoramaViewerHandle {
+  /** Wraca kamerą do pozycji startowej rundy. */
+  resetView: () => void
+  /** Surowa instancja podglądu, jeśli jest już gotowa. */
+  getViewer: () => PanoramaInstance | null
+}
 
 interface Props {
   panoramaPath: string
@@ -11,11 +57,31 @@ interface Props {
   gamemode?: 'standard' | 'no_move' | 'no_zoom' | 'no_move_no_zoom'
   initialYaw?: number
   onError?: () => void
+  /** Fires once the sphere is painted and sized, with the live viewer instance. */
+  onReady?: (viewer: PanoramaInstance) => void
+  /** React 19 ref-as-prop — gives the parent `resetView()`. */
+  ref?: Ref<PanoramaViewerHandle>
 }
 
-export default function PanoramaViewer({ panoramaPath, className = '', modifiers = [], gamemode = 'standard', initialYaw, onError }: Props) {
+export default function PanoramaViewer({
+  panoramaPath,
+  className = '',
+  modifiers = [],
+  gamemode = 'standard',
+  initialYaw,
+  onError,
+  onReady,
+  ref,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const viewerRef = useRef<{ destroy: () => void; zoom: (v: number) => void } | null>(null)
+  const mountRef = useRef<HTMLDivElement>(null)
+  const viewerRef = useRef<PanoramaInstance | null>(null)
+  /** Where the camera started this round — what "reset view" returns to. */
+  const startPosRef = useRef<{ yaw: number; pitch: number; zoom: number | null } | null>(null)
+  /** The randomised yaw, remembered per panorama so a re-init keeps the same start. */
+  const randomYawRef = useRef<{ path: string; yaw: number } | null>(null)
+  const onReadyRef = useRef(onReady)
+  useEffect(() => { onReadyRef.current = onReady }, [onReady])
   const [hasError, setHasError] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [retryCount, setRetryCount] = useState(0)
@@ -24,21 +90,30 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
   const noZoom = gamemode === 'no_zoom' || gamemode === 'no_move_no_zoom'
 
   useEffect(() => {
-    if (!containerRef.current) return
+    if (!mountRef.current) return
     let destroyed = false
     setHasError(false)
     setIsLoading(true)
 
+    // Remember the start yaw: the randomised one is captured once per panorama so
+    // "wróć do pozycji startowej" can fly back to it later.
+    if (!randomYawRef.current || randomYawRef.current.path !== panoramaPath) {
+      randomYawRef.current = { path: panoramaPath, yaw: Math.random() * Math.PI * 2 }
+    }
+    const startYaw = initialYaw ?? randomYawRef.current.yaw
+    startPosRef.current = { yaw: startYaw, pitch: 0, zoom: null }
+
     async function initViewer() {
       const { Viewer } = await import('@photo-sphere-viewer/core')
       await import('@photo-sphere-viewer/core/index.css')
-      if (destroyed || !containerRef.current) return
+      if (destroyed || !mountRef.current) return
 
       try {
-        const viewer = new Viewer({
-          container: containerRef.current,
+        const Ctor = Viewer as unknown as PanoramaCtor
+        const viewer = new Ctor({
+          container: mountRef.current,
           panorama: panoramaPath,
-          defaultYaw: initialYaw ?? (Math.random() * Math.PI * 2),
+          defaultYaw: startYaw,
           defaultPitch: 0,
           minFov: noZoom ? 70 : 30,
           maxFov: noZoom ? 70 : 90,
@@ -48,13 +123,27 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
           mousemove: !noMove,
           mousewheel: !noZoom,
           keyboard: !noMove,
-        } as any)
+        })
 
-        ;(viewer as any).addEventListener('ready', () => {
-          if (!destroyed) setIsLoading(false)
+        viewer.addEventListener('ready', () => {
+          if (destroyed) return
+          setIsLoading(false)
+          // The WebGL canvas is built from the container size at construction time.
+          // Inside a flex parent that box is often still collapsing, so re-measure
+          // once the browser has laid the round out — otherwise the sphere is
+          // letterboxed with black bars.
+          try {
+            viewer.autoSize()
+            requestAnimationFrame(() => { if (!destroyed) viewer.autoSize() })
+          } catch { /* viewer torn down mid-frame */ }
+          try {
+            const start = startPosRef.current
+            if (start && start.zoom === null) start.zoom = viewer.getZoomLevel()
+          } catch { /* zoom unavailable — reset falls back to rotate() */ }
+          onReadyRef.current?.(viewer)
         }, { once: true })
 
-        ;(viewer as any).addEventListener('error', () => {
+        viewer.addEventListener('error', () => {
           if (!destroyed) {
             setHasError(true)
             setIsLoading(false)
@@ -62,7 +151,7 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
           }
         }, { once: true })
 
-        viewerRef.current = viewer as any
+        viewerRef.current = viewer
       } catch {
         if (!destroyed) {
           setHasError(true)
@@ -82,6 +171,36 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
       viewerRef.current = null
     }
   }, [panoramaPath, noMove, noZoom, initialYaw, retryCount])
+
+  // Keep the canvas glued to the box we were given — the outer element can be
+  // resized by a flex sibling growing or the paper panel below reflowing.
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      try { viewerRef.current?.autoSize() } catch { /* not ready yet */ }
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const resetView = useCallback(() => {
+    const viewer = viewerRef.current
+    const start = startPosRef.current
+    if (!viewer || !start) return
+    try {
+      viewer.animate({
+        yaw: start.yaw,
+        pitch: start.pitch,
+        ...(start.zoom !== null ? { zoom: start.zoom } : {}),
+        speed: 700,
+      })
+    } catch {
+      try { viewer.rotate({ yaw: start.yaw, pitch: start.pitch }) } catch { /* gone */ }
+    }
+  }, [])
+
+  useImperativeHandle(ref, () => ({ resetView, getViewer: () => viewerRef.current }), [resetView])
 
   // Build CSS filter string for non-pixelation filters (grayscale/inverted)
   const cssFilterBasic = useMemo(() => {
@@ -114,7 +233,7 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
   const wrapperFilter = [pixelateUri, cssFilterBasic].filter(Boolean).join(' ') || undefined
 
   return (
-    <div className={`relative h-full w-full overflow-hidden bg-[#1B1524] ${className}`} style={{ minHeight: '300px' }}>
+    <div ref={containerRef} className={`relative h-full w-full overflow-hidden bg-[#1B1524] ${className}`}>
       {/* Dot wall — visible in the gaps while the sphere paints in */}
       <span aria-hidden className="gg-dots pointer-events-none absolute inset-0" />
 
@@ -127,7 +246,7 @@ export default function PanoramaViewer({ panoramaPath, className = '', modifiers
           clipPath: cssClip,
         }}
       >
-        <div ref={containerRef} className="w-full h-full" style={{ minHeight: '300px' }} />
+        <div ref={mountRef} className="h-full w-full" />
       </div>
 
       {/* Fog of War overlay — sits outside the filter wrapper so it isn't pixelated */}

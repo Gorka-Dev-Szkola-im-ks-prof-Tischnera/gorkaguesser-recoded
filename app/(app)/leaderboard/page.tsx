@@ -2,15 +2,18 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useSession } from 'next-auth/react'
 import { UserAvatar } from '@/components/UserAvatar'
 import TitleBadge from '@/components/TitleBadge'
 import { getProfileTheme } from '@/lib/profileThemes'
 import { getFontFamily } from '@/lib/shopFonts'
 import { ggIcon } from '@/lib/ggAssets'
 import {
+  GGButton,
   GGHeading,
   GGMeta,
   GGNum,
+  GGRankMedal,
   GGSkeleton,
   GGSticker,
   GGSurface,
@@ -94,6 +97,10 @@ const PODIUM = [
   },
 ]
 
+/* Podium medal art, by finishing place: gold takes the Master shield, silver
+   the Diamond, bronze the Platinum. */
+const MEDAL_TIER = [6, 5, 4]
+
 function formatDate(iso: string) {
   const d = new Date(iso)
   return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`
@@ -113,25 +120,43 @@ function usernameStyle(user: Entry): React.CSSProperties {
 }
 
 export default function LeaderboardPage() {
+  const { status } = useSession()
+  const isGuest = status === 'unauthenticated'
   const [data, setData] = useState<LeaderboardData | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const [sort, setSort] = useState<SortField>('level')
   const [page, setPage] = useState(1)
   const [seasons, setSeasons] = useState<SeasonMeta[]>([])
   const [selectedSeasonId, setSelectedSeasonId] = useState<'current' | number>('current')
 
-  // Load past seasons once
+  // Load past seasons once. A logged-out visitor may get an auth redirect here
+  // instead of JSON — never let that reject and take the page down with it.
   useEffect(() => {
-    fetch('/api/seasons').then((r) => r.json()).then(setSeasons)
+    let alive = true
+    fetch('/api/seasons')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((j) => { if (alive) setSeasons(Array.isArray(j) ? j : []) })
+      .catch(() => { if (alive) setSeasons([]) })
+    return () => { alive = false }
   }, [])
 
   // Load leaderboard data whenever sort/page/season changes
   useEffect(() => {
+    let alive = true
     setData(null)
+    setFailed(false)
     const seasonParam = selectedSeasonId === 'current' ? '' : `&season=${selectedSeasonId}`
     fetch(`/api/leaderboard?sort=${sort}&page=${page}${seasonParam}`)
-      .then((r) => r.json())
-      .then(setData)
-  }, [sort, page, selectedSeasonId])
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!alive) return
+        if (j && Array.isArray(j.users)) setData(j as LeaderboardData)
+        else setFailed(true)
+      })
+      .catch(() => { if (alive) setFailed(true) })
+    return () => { alive = false }
+  }, [sort, page, selectedSeasonId, reloadKey])
 
   const isHistorical = selectedSeasonId !== 'current'
   const sortConf = SORT_CONFIG.find((s) => s.key === sort)!
@@ -149,7 +174,9 @@ export default function LeaderboardPage() {
           <GGHeading level={1} className="m-0" style={{ textShadow: '3px 3px 0 var(--gg-yellow)' }}>
             Ranking
           </GGHeading>
-          <GGMeta className="mt-1.5">{data ? `${data.total} ${isHistorical ? 'wpisów' : 'graczy'}` : 'ŁADOWANIE…'}</GGMeta>
+          <GGMeta className="mt-1.5">
+            {data ? `${data.total} ${isHistorical ? 'wpisów' : 'graczy'}` : failed ? 'BRAK POŁĄCZENIA' : 'ŁADOWANIE…'}
+          </GGMeta>
         </div>
         <span className="flex-1" />
         <GGSticker art="star" rotate={12} float={3.6} className="hidden w-12 sm:block" />
@@ -206,12 +233,32 @@ export default function LeaderboardPage() {
       )}
 
       {/* ── SKELETON ───────────────────────────────────────────────────── */}
-      {!data && (
+      {!data && !failed && (
         <div className="flex flex-col gap-2.5">
           {Array.from({ length: 10 }).map((_, i) => (
             <GGSkeleton key={i} height={56} />
           ))}
         </div>
+      )}
+
+      {/* ── LOAD FAILED — never leave a guest staring at a spinner ──────── */}
+      {failed && (
+        <GGSurface variant="sketch" className="flex flex-col items-center gap-3 px-5 py-14 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ggIcon('fun', 'hourglass')} alt="" aria-hidden draggable={false} className="w-16 opacity-70" />
+          <span className="font-hand text-[26px] text-[var(--gg-muted)]">tablica się nie wczytała</span>
+          <GGMeta>SPRAWDŹ POŁĄCZENIE I SPRÓBUJ PONOWNIE</GGMeta>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-3">
+            <GGButton onClick={() => setReloadKey((k) => k + 1)} size="sm" className="text-sm">
+              Spróbuj ponownie
+            </GGButton>
+            {isGuest && (
+              <GGButton as={Link} href="/login?callbackUrl=%2Fleaderboard" variant="quiet" size="sm" className="text-sm">
+                Zaloguj się
+              </GGButton>
+            )}
+          </div>
+        </GGSurface>
       )}
 
       {data && (
@@ -233,15 +280,15 @@ export default function LeaderboardPage() {
                         alt=""
                         aria-hidden
                         draggable={false}
-                        className="w-9 sm:w-11"
+                        className="w-12 sm:w-16"
                         style={{ animation: 'ggfloat 3s ease-in-out infinite', filter: 'drop-shadow(3px 4px 0 var(--gg-shadow))' }}
                       />
                     )}
 
                     <div className="relative">
-                      <Avatar user={user} size={origIdx === 0 ? 60 : 50} />
+                      <Avatar user={user} size={origIdx === 0 ? 88 : 70} />
                       {origIdx === 0 && (
-                        <GGSticker art="butterfly" rotate={14} className="absolute -right-4 -top-3 w-9" />
+                        <GGSticker art="butterfly" rotate={14} className="absolute -right-5 -top-4 w-12" />
                       )}
                     </div>
 
@@ -266,19 +313,28 @@ export default function LeaderboardPage() {
 
                     <GGNum className={`text-[15px] sm:text-[17px] ${c.valueClass}`}>{sortConf.getValue(user)}</GGNum>
 
-                    {/* The plinth */}
-                    <div
-                      className={`relative flex w-full items-center justify-center overflow-hidden rounded-t-[14px] border-[3px] border-[var(--gg-edge)] ${c.height}`}
-                      style={{ background: c.bg, boxShadow: c.shadow }}
-                    >
-                      {theme && (
-                        <span
-                          aria-hidden
-                          className="pointer-events-none absolute inset-0 opacity-30"
-                          style={theme.backgroundStyle}
-                        />
-                      )}
-                      <GGNum className={`relative text-[#141118] ${c.numClass}`}>{user.rank}</GGNum>
+                    {/* The plinth, with its die-cut rank medal slapped on the corner */}
+                    <div className="relative w-full">
+                      <GGRankMedal
+                        tier={MEDAL_TIER[origIdx]}
+                        size={origIdx === 0 ? 64 : 48}
+                        className={`absolute left-0 top-1/2 z-10 h-auto -translate-x-1/3 -translate-y-1/2 ${
+                          origIdx === 0 ? '-rotate-[9deg] w-11 sm:w-16' : 'rotate-[7deg] w-9 sm:w-12'
+                        }`}
+                      />
+                      <div
+                        className={`relative flex w-full items-center justify-center overflow-hidden rounded-t-[14px] border-[3px] border-[var(--gg-edge)] ${c.height}`}
+                        style={{ background: c.bg, boxShadow: c.shadow }}
+                      >
+                        {theme && (
+                          <span
+                            aria-hidden
+                            className="pointer-events-none absolute inset-0 opacity-30"
+                            style={theme.backgroundStyle}
+                          />
+                        )}
+                        <GGNum className={`relative text-[#141118] ${c.numClass}`}>{user.rank}</GGNum>
+                      </div>
                     </div>
                   </div>
                 )
@@ -324,7 +380,7 @@ export default function LeaderboardPage() {
                       {user.rank}
                     </GGNum>
 
-                    <span className="relative flex-none"><Avatar user={user} size={34} /></span>
+                    <span className="relative flex-none"><Avatar user={user} size={46} /></span>
 
                     <span className="relative flex min-w-0 flex-1 flex-wrap items-center gap-2">
                       <Link
@@ -401,7 +457,7 @@ export default function LeaderboardPage() {
           {data.users.length === 0 && (
             <GGSurface variant="sketch" className="flex flex-col items-center gap-2.5 px-5 py-16">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={ggIcon('fun', 'trophy')} alt="" aria-hidden draggable={false} className="w-14 opacity-60" />
+              <img src={ggIcon('fun', 'trophy')} alt="" aria-hidden draggable={false} className="w-24 opacity-60" />
               <span className="font-hand text-[26px] text-[var(--gg-muted)]">tablica czeka</span>
               <GGMeta>NIKT JESZCZE NIE ZAGRAŁ W TYM SEZONIE</GGMeta>
             </GGSurface>
@@ -411,7 +467,7 @@ export default function LeaderboardPage() {
           {!isHistorical && data.callerRank && !data.users.find((u) => u.id === data.callerEntry?.id) && data.callerEntry && (
             <div className="sticky bottom-20 z-10 mt-5 flex -rotate-[0.3deg] items-center gap-3 border-[3px] border-[var(--gg-pink)] bg-[var(--gg-deep)] px-4 py-3 shadow-[0_0_0_3px_var(--gg-halo),6px_7px_0_rgb(0_0_0_/_0.5)] lg:bottom-5">
               <GGNum className="flex-none text-[15px] text-[var(--gg-pink)]">{data.callerRank}</GGNum>
-              <Avatar user={data.callerEntry} size={30} />
+              <Avatar user={data.callerEntry} size={40} />
               <span className="min-w-0 flex-1 truncate font-ui text-sm font-bold text-white">
                 {data.callerEntry.displayName || data.callerEntry.username}{' '}
                 <span className="font-mono text-[10px] font-bold tracking-[1px] text-[#9587AE]">(TY)</span>
@@ -420,6 +476,23 @@ export default function LeaderboardPage() {
                 {data.callerEntry.gamesPlayed} GIER
               </span>
               <GGNum className="flex-none text-[17px] text-[var(--gg-yellow)]">{sortConf.getValue(data.callerEntry)}</GGNum>
+            </div>
+          )}
+
+          {/* ── GUEST CTA — takes the slot where your own row would sit ───── */}
+          {isGuest && (
+            <div className="sticky bottom-20 z-10 mt-5 flex rotate-[0.3deg] flex-wrap items-center gap-3 border-[3px] border-[var(--gg-lime)] bg-[var(--gg-deep)] px-4 py-3 shadow-[0_0_0_3px_var(--gg-halo),6px_7px_0_rgb(0_0_0_/_0.5)] lg:bottom-5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ggIcon('fun', 'trophy')} alt="" aria-hidden draggable={false} className="w-9 flex-none" />
+              <span className="min-w-0 flex-1 font-ui text-sm font-bold text-white">
+                Przeglądasz ranking jako gość
+                <span className="mt-0.5 block font-mono text-[10px] font-bold tracking-[1px] text-[#9587AE]">
+                  ZAŁÓŻ KONTO, ŻEBY WBIĆ NA LISTĘ
+                </span>
+              </span>
+              <GGButton as={Link} href="/login?callbackUrl=%2Fleaderboard" size="sm" className="flex-none text-sm">
+                Zaloguj się
+              </GGButton>
             </div>
           )}
         </>

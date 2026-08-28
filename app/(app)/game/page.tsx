@@ -1,13 +1,14 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useGameStore } from '@/features/game/useGameStore'
-import PanoramaViewer from '@/features/game/PanoramaViewer'
+import PanoramaViewer, { type PanoramaViewerHandle } from '@/features/game/PanoramaViewer'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
 import GameSummary from '@/features/game/GameSummary'
 import SoloSettingsModal, { MODIFIER_ART } from '@/components/SoloSettingsModal'
 import { LeaveWarningModal, useLeaveWarning } from '@/features/game/LeaveWarningModal'
+import TipRotator from '@/features/tips/TipRotator'
 import { MAX_ROUND_SCORE } from '@/lib/constants'
 import type { Floor, Building } from '@/lib/constants'
 import type { GameSettings } from '@/lib/gameSettings'
@@ -56,6 +57,7 @@ export default function GamePage() {
   const [userCoins, setUserCoins] = useState(0)
   const [activeSettings, setActiveSettings] = useState<GameSettings | null>(null)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
+  const resultPanoRef = useRef<PanoramaViewerHandle>(null)
   const router = useRouter()
 
   const isPlaying = store.phase === 'playing' || store.phase === 'round-result'
@@ -154,20 +156,25 @@ export default function GamePage() {
   if (store.phase === 'loading' || store.phase === 'idle' || !store.currentPanorama) {
     return (
       <GameWall>
-        <div className="gg-surface flex -rotate-1 flex-col items-center gap-3 px-8 py-7">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={ggArt('blobThinking')}
-            alt=""
-            aria-hidden
-            draggable={false}
-            width={72}
-            height={72}
-            className="w-[72px] select-none object-contain"
-            style={{ filter: 'drop-shadow(3px 4px 0 rgb(0 0 0 / 0.3))' }}
-          />
-          <Loader2 className="h-6 w-6 animate-spin text-[var(--gg-pink)]" />
-          <p className="m-0 font-hand text-[22px] text-[var(--gg-muted)]">Ładowanie gry...</p>
+        <div className="flex flex-col items-center gap-6">
+          <div className="gg-surface flex -rotate-1 flex-col items-center gap-3 px-8 py-7">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={ggArt('blobThinking')}
+              alt=""
+              aria-hidden
+              draggable={false}
+              width={72}
+              height={72}
+              className="w-[72px] select-none object-contain"
+              style={{ filter: 'drop-shadow(3px 4px 0 rgb(0 0 0 / 0.3))' }}
+            />
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--gg-pink)]" />
+            <p className="m-0 font-hand text-[22px] text-[var(--gg-muted)]">Ładowanie gry...</p>
+          </div>
+
+          {/* Dead time while the panorama downloads — fill it with something useful. */}
+          <TipRotator />
         </div>
       </GameWall>
     )
@@ -199,7 +206,7 @@ export default function GamePage() {
     }
   }
 
-  // ── Round result — panorama band on top, paper split underneath ─────────────
+  // ── Round result — panorama fills the screen, paper panel sits at the bottom ──
 
   if (hasGuessed && currentResult) {
     const isLast = store.currentRound >= store.totalRounds
@@ -208,26 +215,51 @@ export default function GamePage() {
       <div className="fixed inset-0 z-[100] flex flex-col overflow-hidden bg-[#1B1524]">
         <LeaveWarningModal isOpen={showLeaveModal} onCancel={handleLeaveCancel} onLeave={handleLeaveConfirm} />
 
-        {/* Panorama band — still the very view the player was guessing */}
-        <div className="relative h-[300px] shrink-0 overflow-hidden sm:h-[36dvh] sm:min-h-[300px]">
+        {/* Panorama — takes every pixel the paper panel below doesn't need */}
+        <section aria-label="Panorama rundy" className="relative min-h-[190px] flex-1 overflow-hidden">
           <PanoramaViewer
+            ref={resultPanoRef}
             panoramaPath={store.currentPanorama.panoramaPath}
             className="h-full w-full"
             modifiers={showOriginal ? [] : mods}
             gamemode="standard"
           />
 
-          <span className="pointer-events-none absolute left-4 top-4 z-10 max-w-[70%] truncate border-2 border-[var(--gg-edge)] bg-[rgb(11_7_19_/_0.65)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[3px] text-white">
+          <span className="pointer-events-none absolute left-4 top-4 z-10 max-w-[60%] truncate border-2 border-[var(--gg-edge)] bg-[rgb(11_7_19_/_0.65)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[3px] text-white">
             Panorama · {currentResult.correctName}
           </span>
 
+          {/* Reset view — flies the camera back to where the round started */}
+          <button
+            type="button"
+            onClick={() => resultPanoRef.current?.resetView()}
+            aria-label="Wróć do pozycji startowej"
+            title="Wróć do pozycji startowej"
+            className="group absolute right-4 top-4 z-10 flex h-12 w-12 cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-y-0.5 hover:-rotate-3 active:translate-y-[2px] active:shadow-[0_0_0_3px_var(--gg-halo),1px_1px_0_rgb(0_0_0_/_0.45)]"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={ggIcon('nature', 'compass')}
+              alt=""
+              aria-hidden
+              draggable={false}
+              width={30}
+              height={30}
+              className="w-[30px] select-none object-contain transition-transform duration-300 group-hover:rotate-[-20deg]"
+            />
+          </button>
+
           {mods.length > 0 && (
-            <div className="absolute bottom-3 left-1/2 z-10 inline-flex -translate-x-1/2 border-2 border-[var(--gg-edge)] shadow-[3px_3px_0_rgb(0_0_0_/_0.4)]">
+            <div
+              role="group"
+              aria-label="Podgląd panoramy"
+              className="absolute bottom-4 left-1/2 z-10 inline-flex -translate-x-1/2 border-[3px] border-[var(--gg-edge)] shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)]"
+            >
               <button
                 type="button"
                 aria-pressed={showOriginal}
                 onClick={() => setShowOriginal(true)}
-                className={`cursor-pointer px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] transition-colors ${
+                className={`min-h-[42px] cursor-pointer px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] transition-colors ${
                   showOriginal ? 'bg-[var(--gg-yellow)] text-[#141118]' : 'bg-[var(--gg-card)] text-[var(--gg-muted)] hover:text-[var(--gg-yellow)]'
                 }`}
               >
@@ -237,7 +269,7 @@ export default function GamePage() {
                 type="button"
                 aria-pressed={!showOriginal}
                 onClick={() => setShowOriginal(false)}
-                className={`cursor-pointer border-l-2 border-[var(--gg-edge)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] transition-colors ${
+                className={`min-h-[42px] cursor-pointer border-l-[3px] border-[var(--gg-edge)] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] transition-colors ${
                   !showOriginal ? 'bg-[var(--gg-yellow)] text-[#141118]' : 'bg-[var(--gg-card)] text-[var(--gg-muted)] hover:text-[var(--gg-yellow)]'
                 }`}
               >
@@ -245,17 +277,17 @@ export default function GamePage() {
               </button>
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Paper panel — answer map beside the score card */}
+        {/* Paper panel — content-sized, pinned to the bottom edge */}
         <div
-          className="relative flex-1 overflow-y-auto border-t-4 border-[var(--gg-edge)] bg-[var(--gg-paper)]"
+          className="relative max-h-[62dvh] shrink-0 overflow-y-auto border-t-4 border-[var(--gg-edge)] bg-[var(--gg-paper)]"
           style={{ boxShadow: '0 -8px 0 rgb(0 0 0 / 0.3)', animation: 'ggslideup 0.28s ease-out' }}
         >
-          <div className="mx-auto grid max-w-[1100px] grid-cols-1 gap-6 p-4 pb-8 sm:p-6 md:grid-cols-2 md:items-stretch">
+          <div className="mx-auto grid max-w-[1100px] grid-cols-1 gap-5 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:gap-6 sm:p-6 md:grid-cols-2 md:items-stretch">
 
             {/* Answer map */}
-            <div className="h-[260px] -rotate-[0.5deg] shadow-[0_0_0_3px_var(--gg-halo),7px_8px_0_var(--gg-shadow)] md:h-auto md:min-h-[300px]">
+            <div className="h-[254px] -rotate-[0.5deg] shadow-[0_0_0_3px_var(--gg-halo),7px_8px_0_var(--gg-shadow)] sm:h-[272px] md:h-auto md:min-h-[264px]">
               <FloorPlanMap onGuess={() => {}} hasGuessed result={currentResult} className="h-full" />
             </div>
 
@@ -326,7 +358,7 @@ export default function GamePage() {
                 </span>
               </div>
 
-              <div className="relative mt-5 flex flex-wrap items-center gap-3.5">
+              <div className="relative mt-5">
                 <button
                   type="button"
                   onClick={handleNext}
@@ -335,9 +367,9 @@ export default function GamePage() {
                 >
                   {isLast ? 'Pokaż wyniki →' : 'Następna runda →'}
                 </button>
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                <p className="mb-0 mt-3.5 font-mono text-[10px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">
                   Runda {store.currentRound}/{store.totalRounds}
-                </span>
+                </p>
               </div>
             </div>
           </div>

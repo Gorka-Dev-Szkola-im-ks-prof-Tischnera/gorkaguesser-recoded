@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import { io, type Socket } from 'socket.io-client'
+import { type Socket } from 'socket.io-client'
 import { useSession } from 'next-auth/react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
@@ -12,10 +12,11 @@ import { Loader2 } from 'lucide-react'
 import Link from 'next/link'
 import { UserAvatar } from '@/components/UserAvatar'
 import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
-import AdBanner from '@/components/ads/AdBanner'
 import RewardMultiplierButton from '@/components/ads/RewardMultiplierButton'
 import { ggArt, ggIcon, ggSvg } from '@/lib/ggAssets'
 import { GGGrain, GGModal, GGSticker, GGVideoTexture } from '@/components/gg'
+import { getVersusSocket, leaveVersusRoom } from '@/features/versus/versusSocket'
+import type { ServerToClientEvents } from '@/lib/versusTypes'
 
 /* eslint-disable @next/next/no-img-element -- the design's flat icon art is
    served straight from /public at fixed sizes; the optimiser would add a
@@ -305,7 +306,7 @@ function RoundResultsMap({
               alt=""
               aria-hidden
               draggable={false}
-              className="w-[38px] max-w-none"
+              className="w-[48px] max-w-none"
               style={{ filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.4))' }}
             />
             <span
@@ -328,7 +329,7 @@ function RoundResultsMap({
                 alt=""
                 aria-hidden
                 draggable={false}
-                className="w-[26px] max-w-none"
+                className="w-[34px] max-w-none"
                 style={{ filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.4))' }}
               />
               <span
@@ -387,8 +388,8 @@ function VsDivider() {
         src={ggArt('vs')}
         alt="kontra"
         draggable={false}
-        className="w-[62px] max-w-none"
-        style={{ filter: 'drop-shadow(4px 5px 0 var(--gg-shadow))', animation: 'ggfloat 4s ease-in-out infinite' }}
+        className="w-[92px] max-w-none"
+        style={{ filter: 'drop-shadow(5px 6px 0 var(--gg-shadow))', animation: 'ggfloat 4s ease-in-out infinite' }}
       />
       <span aria-hidden className="w-[3px] flex-1 bg-[var(--gg-rule)]" />
     </div>
@@ -447,7 +448,7 @@ function ContextMenu({ isHost, isAdminOrMod, isMuted, onKick, onGlobalMute, onLo
           onClick={() => { onKick(); onClose() }}
           className="flex w-full cursor-pointer items-center gap-2.5 border-b-2 border-dashed border-[var(--gg-rule)] px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)] transition-colors hover:bg-[var(--gg-pink)] hover:text-white"
         >
-          <img src={ggIcon('emoji', 'fist-bump')} alt="" aria-hidden draggable={false} className="w-[16px]" />
+          <img src={ggIcon('emoji', 'fist-bump')} alt="" aria-hidden draggable={false} className="w-5" />
           Wyrzuć
         </button>
       )}
@@ -456,7 +457,7 @@ function ContextMenu({ isHost, isAdminOrMod, isMuted, onKick, onGlobalMute, onLo
           onClick={() => { onGlobalMute(); onClose() }}
           className="flex w-full cursor-pointer items-center gap-2.5 border-b-2 border-dashed border-[var(--gg-rule)] px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] transition-colors hover:bg-[var(--gg-yellow)] hover:text-[#141118]"
         >
-          <img src={ggIcon('ui', 'bubble-no-tools')} alt="" aria-hidden draggable={false} className="w-[16px]" />
+          <img src={ggIcon('ui', 'bubble-no-tools')} alt="" aria-hidden draggable={false} className="w-5" />
           Wycisz (globalnie)
         </button>
       )}
@@ -465,7 +466,7 @@ function ContextMenu({ isHost, isAdminOrMod, isMuted, onKick, onGlobalMute, onLo
           onClick={() => { onBan(); onClose() }}
           className="flex w-full cursor-pointer items-center gap-2.5 border-b-2 border-dashed border-[var(--gg-rule)] px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)] transition-colors hover:bg-[var(--gg-pink)] hover:text-white"
         >
-          <img src={ggIcon('ui', 'shield')} alt="" aria-hidden draggable={false} className="w-[16px]" />
+          <img src={ggIcon('ui', 'shield')} alt="" aria-hidden draggable={false} className="w-5" />
           Ban
         </button>
       )}
@@ -473,7 +474,7 @@ function ContextMenu({ isHost, isAdminOrMod, isMuted, onKick, onGlobalMute, onLo
         onClick={() => { onLocalMute(); onClose() }}
         className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:bg-[var(--gg-track)] hover:text-[var(--gg-ink)]"
       >
-        <img src={ggIcon('ui', 'bubble-no-tools')} alt="" aria-hidden draggable={false} className="w-[16px]" />
+        <img src={ggIcon('ui', 'bubble-no-tools')} alt="" aria-hidden draggable={false} className="w-5" />
         {isMuted ? 'Odcisz dla siebie' : 'Wycisz dla siebie'}
       </button>
     </div>
@@ -511,7 +512,7 @@ function PlayerLobbyCard({
   if (!player) {
     return (
       <div
-        className={`flex min-h-[176px] flex-col items-center justify-center gap-2 px-3 py-4 text-center opacity-70 ${SKETCH}`}
+        className={`flex min-h-[212px] flex-col items-center justify-center gap-2 px-3 py-5 text-center opacity-70 ${SKETCH}`}
       >
         <span className="font-hand text-[22px] leading-none text-[var(--gg-meta)]">{emptyLabel}</span>
         <span className="gg-meta">Czekamy na gracza</span>
@@ -527,7 +528,7 @@ function PlayerLobbyCard({
 
   return (
     <div
-      className={`relative flex min-h-[176px] flex-col items-center justify-center gap-2 rounded-[4px] border-[3px] bg-[var(--gg-card)] px-3 py-4 shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)] ${tilt}`}
+      className={`relative flex min-h-[212px] flex-col items-center justify-center gap-2.5 rounded-[4px] border-[3px] bg-[var(--gg-card)] px-3 py-5 shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)] ${tilt}`}
       style={{
         borderColor: isCurrentUser ? PINK : 'var(--gg-edge)',
         opacity: isElim ? 0.6 : 1,
@@ -540,7 +541,7 @@ function PlayerLobbyCard({
           alt="Host pokoju"
           title="Host pokoju"
           draggable={false}
-          className="absolute -top-5 right-[-12px] w-11 max-w-none rotate-[14deg]"
+          className="absolute -top-6 right-[-14px] w-14 max-w-none rotate-[14deg]"
           style={{ filter: 'drop-shadow(2px 3px 0 var(--gg-shadow))' }}
         />
       )}
@@ -572,7 +573,7 @@ function PlayerLobbyCard({
 
       {/* Avatar */}
       <div className="relative shrink-0" style={{ filter: 'drop-shadow(3px 4px 0 var(--gg-shadow))' }}>
-        <UserAvatar username={player.username} avatarUrl={player.avatarUrl} frameEffect={player.frameEffect} size={54} />
+        <UserAvatar username={player.username} avatarUrl={player.avatarUrl} frameEffect={player.frameEffect} size={78} />
         {isElim && (
           <span
             aria-hidden
@@ -614,7 +615,7 @@ function PlayerLobbyCard({
       )}
       {isMuted && (
         <span className="gg-meta flex items-center gap-1">
-          <img src={ggIcon('ui', 'bubble-no-tools')} alt="" aria-hidden draggable={false} className="w-3" />
+          <img src={ggIcon('ui', 'bubble-no-tools')} alt="" aria-hidden draggable={false} className="w-4" />
           Wyciszony
         </span>
       )}
@@ -711,7 +712,7 @@ function RoomCard({ room, onJoin, index = 0 }: { room: RoomInfo; onJoin: (code: 
         alt=""
         aria-hidden
         draggable={false}
-        className="w-11 max-w-none flex-none"
+        className="w-14 max-w-none flex-none"
         style={{ filter: 'drop-shadow(3px 4px 0 var(--gg-shadow))' }}
       />
 
@@ -728,7 +729,7 @@ function RoomCard({ room, onJoin, index = 0 }: { room: RoomInfo; onJoin: (code: 
           </span>
           {room.isPrivate && (
             <span className="inline-flex items-center gap-1.5 border-2 border-dashed border-[var(--gg-sketch)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
-              <img src={ggIcon('object', 'lock')} alt="" aria-hidden draggable={false} className="w-3" />
+              <img src={ggIcon('object', 'lock')} alt="" aria-hidden draggable={false} className="w-4" />
               Prywatny
             </span>
           )}
@@ -750,11 +751,11 @@ function RoomCard({ room, onJoin, index = 0 }: { room: RoomInfo; onJoin: (code: 
       <span className="flex flex-none -space-x-2">
         {room.players.slice(0, 5).map((p, i) => (
           <span key={i} className="shrink-0 rounded-full border-2 border-[var(--gg-edge)]">
-            <UserAvatar username={p.username} avatarUrl={p.avatarUrl} size={28} />
+            <UserAvatar username={p.username} avatarUrl={p.avatarUrl} size={34} />
           </span>
         ))}
         {room.currentPlayers > 5 && (
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] font-num text-[10px] text-[var(--gg-ink)]">
+          <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] font-num text-[11px] text-[var(--gg-ink)]">
             +{room.currentPlayers - 5}
           </span>
         )}
@@ -909,10 +910,10 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
                   <button
                     key={k}
                     onClick={() => setGamemode(k)}
-                    className={pickClass(active, 'flex flex-col items-center gap-1.5 px-2 py-3 text-center')}
+                    className={pickClass(active, 'flex flex-col items-center gap-2 px-2 py-3.5 text-center')}
                     style={active ? { background: meta.color, color: '#141118' } : undefined}
                   >
-                    <img src={meta.icon} alt="" aria-hidden draggable={false} className="w-6" />
+                    <img src={meta.icon} alt="" aria-hidden draggable={false} className="w-12" />
                     <span className="font-ui text-[13px] font-bold leading-tight">{meta.label}</span>
                   </button>
                 )
@@ -959,7 +960,7 @@ function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', ti
                     style={active ? { background: PURPLE, color: '#ffffff' } : undefined}
                   >
                     <span className="flex items-center gap-1.5">
-                      <ModIcon icon={conf.icon} size={15} />
+                      <ModIcon icon={conf.icon} size={19} />
                       <span className="font-ui text-[13px] font-bold">{conf.label}</span>
                     </span>
                     <span className="font-mono text-[10px] font-bold opacity-80">
@@ -1393,12 +1394,12 @@ function GamePodium({ results, onPlayAgain, onLeave, username, gameId }: {
                     alt=""
                     aria-hidden
                     draggable={false}
-                    className="w-[54px]"
+                    className="w-[78px]"
                     style={{ filter: 'drop-shadow(3px 4px 0 rgb(0 0 0 / 0.4))', animation: 'ggfloat 3s ease-in-out infinite' }}
                   />
                 )}
                 <span style={{ filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.4))' }}>
-                  <UserAvatar username={player.username} avatarUrl={player.avatarUrl} frameEffect={player.frameEffect} size={rank === 1 ? 60 : 48} />
+                  <UserAvatar username={player.username} avatarUrl={player.avatarUrl} frameEffect={player.frameEffect} size={rank === 1 ? 88 : 68} />
                 </span>
                 <span
                   className="max-w-full truncate px-1 text-center font-ui text-sm font-bold"
@@ -1437,7 +1438,7 @@ function GamePodium({ results, onPlayAgain, onLeave, username, gameId }: {
                 className={`flex items-center gap-3 px-4 py-2.5 ${CARD} ${i % 2 === 0 ? '-rotate-[0.3deg]' : 'rotate-[0.3deg]'}`}
               >
                 <span className="w-6 text-center font-num text-[15px] text-[var(--gg-meta)]">{i + 4}</span>
-                <UserAvatar username={p.username} avatarUrl={p.avatarUrl} frameEffect={p.frameEffect} size={30} />
+                <UserAvatar username={p.username} avatarUrl={p.avatarUrl} frameEffect={p.frameEffect} size={34} />
                 <span
                   className="flex-1 truncate font-ui text-sm font-bold"
                   style={{ color: p.username === username ? PINK : 'var(--gg-ink)' }}
@@ -1674,7 +1675,6 @@ export default function VersusPage() {
       }
     }, 500)
     return () => { if (timerRef.current) clearInterval(timerRef.current) }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, timePerRound])
 
   // Auto-join from URL param — wait for session to resolve so username is correct
@@ -1692,15 +1692,34 @@ export default function VersusPage() {
 
   // Socket setup
   useEffect(() => {
-    const socket = io({ path: '/api/socket' })
+    const socket = getVersusSocket()
     socketRef.current = socket
 
-    socket.on('room_updated', (r) => {
+    /* Handlers are bound by reference so the cleanup can remove exactly these
+       and leave the singleton's permanent ones (seat token, room state, kick)
+       in place — `socket.off(event)` with no handler would strip those too,
+       and the dock would go blind the moment you left this page. */
+    type Bound = [string, (...args: never[]) => void]
+    const bound: Bound[] = []
+    /* Generic over the server event map so each handler still gets its real
+       payload type from the shared contract in lib/versusTypes.ts. */
+    const on = <E extends keyof ServerToClientEvents>(event: E, fn: ServerToClientEvents[E]) => {
+      socket.on(event, fn as never)
+      bound.push([event as string, fn as unknown as Bound[1]])
+    }
+    /* `connect` and `disconnect` are socket.io's own, not ours. */
+    const onReserved = (event: 'connect' | 'disconnect', fn: (...args: never[]) => void) => {
+      socket.on(event as never, fn as never)
+      bound.push([event, fn])
+    }
+    socketRef.current = socket
+
+    on('room_updated', (r) => {
       setRoom(r)
       if (r.countdownEndsAt) setLobbyCountdownEndsAt(r.countdownEndsAt)
     })
 
-    socket.on('game_started', ({ panorama, roundNumber: rn, totalRounds: tr, gamemode: gm, restriction: restr, timePerRound: tpr, modifiers: mods, roundEndsAt: rea, initialYaw: yaw }) => {
+    on('game_started', ({ panorama, roundNumber: rn, totalRounds: tr, gamemode: gm, restriction: restr, timePerRound: tpr, modifiers: mods, roundEndsAt: rea, initialYaw: yaw }) => {
       roundEndsAtRef.current = rea ?? null
       setCurrentPanorama({ ...panorama, initialYaw: yaw })
       setRoundNumber(rn)
@@ -1716,12 +1735,12 @@ export default function VersusPage() {
       setLobbyCountdownEndsAt(null)
     })
 
-    socket.on('round_timer_updated', ({ endsAt }) => {
+    on('round_timer_updated', ({ endsAt }) => {
       roundEndsAtRef.current = endsAt
       setTimeLeft(Math.max(0, Math.round((endsAt - Date.now()) / 1000)))
     })
 
-    socket.on('round_results', ({ results, panorama }: { results: PlayerRoundResult[]; panorama: { floor: number; x: number; y: number } }) => {
+    on('round_results', ({ results, panorama }: { results: PlayerRoundResult[]; panorama: { floor: number; x: number; y: number } }) => {
       setRoundResults(results)
       setRoundPanorama(panorama)
       setPhase('round-results')
@@ -1738,43 +1757,43 @@ export default function VersusPage() {
       })
     })
 
-    socket.on('game_finished', (results) => {
+    on('game_finished', (results) => {
       setFinalResults(results)
       setPhase('finished')
     })
 
-    socket.on('chat_message', (msg) => setChat((c) => [...c.slice(-99), msg]))
+    on('chat_message', (msg) => setChat((c) => [...c.slice(-99), msg]))
 
-    socket.on('error', (msg) => setError(msg))
+    on('error', (msg) => setError(msg))
 
-    socket.on('kicked', () => {
+    on('kicked', () => {
       setPhase('browser')
       setRoom(null)
       setRoomCode('')
       setError('Zostałeś wyrzucony z pokoju')
     })
 
-    socket.on('player_muted', (u) => {
+    on('player_muted', (u) => {
       setChat((c) => [...c, { username: 'System', text: `${u} został wyciszony`, timestamp: Date.now(), isSystem: true }])
     })
 
-    socket.on('player_eliminated', (u) => {
+    on('player_eliminated', (u) => {
       setChat((c) => [...c, { username: 'System', text: `${u} został wyeliminowany!`, timestamp: Date.now(), isSystem: true }])
     })
 
-    socket.on('you_were_muted', () => setIsMutedByHost(true))
-    socket.on('settings_suggestion', (data) => setSettingsSuggestion(data))
-    socket.on('lobby_countdown', ({ endsAt }) => setLobbyCountdownEndsAt(endsAt))
-    socket.on('lobby_countdown_cancelled', () => setLobbyCountdownEndsAt(null))
+    on('you_were_muted', () => setIsMutedByHost(true))
+    on('settings_suggestion', (data) => setSettingsSuggestion(data))
+    on('lobby_countdown', ({ endsAt }) => setLobbyCountdownEndsAt(endsAt))
+    on('lobby_countdown_cancelled', () => setLobbyCountdownEndsAt(null))
 
-    socket.on('quickMatch:queueCount', (count) => setQuickMatchQueueCount(count))
-    socket.on('quickMatch:found', ({ roomCode: code }) => {
+    on('quickMatch:queueCount', (count) => setQuickMatchQueueCount(count))
+    on('quickMatch:found', ({ roomCode: code }) => {
       setRoomCode(code)
       setPhase('lobby')
       setLobbyCountdownEndsAt(null)
     })
 
-    socket.on('disconnect', (reason) => {
+    onReserved('disconnect', (reason: string) => {
       if (reason === 'io client disconnect') return
       setSocketDisconnected(true)
       disconnectTimerRef.current = setTimeout(() => {
@@ -1789,12 +1808,14 @@ export default function VersusPage() {
       }, 6000)
     })
 
-    socket.on('connect', () => {
+    onReserved('connect', () => {
       if (disconnectTimerRef.current) { clearTimeout(disconnectTimerRef.current); disconnectTimerRef.current = null }
       setSocketDisconnected(false)
     })
 
-    return () => { socket.disconnect() }
+    return () => {
+      for (const [event, fn] of bound) socket.off(event as never, fn as never)
+    }
   }, [])
 
   // Next-round countdown
@@ -1870,7 +1891,9 @@ export default function VersusPage() {
   }
 
   function leaveRoom() {
-    socketRef.current?.emit('leave_room')
+    // Goes through the module so the seat is released AND the dock stops
+    // claiming we are still in a room.
+    leaveVersusRoom()
     setPhase('browser')
     setRoom(null)
     setRoomCode('')
@@ -1967,7 +1990,7 @@ export default function VersusPage() {
               alt=""
               aria-hidden
               draggable={false}
-              className="absolute right-4 top-1/2 w-[84px] max-w-none -translate-y-1/2 -rotate-6"
+              className="absolute right-5 top-1/2 w-[112px] max-w-none -translate-y-1/2 -rotate-6"
               style={{ filter: 'drop-shadow(3px 4px 0 rgb(0 0 0 / 0.45))' }}
             />
             <Link
@@ -2350,14 +2373,6 @@ export default function VersusPage() {
                     <img src={ggArt('gem')} alt="" aria-hidden draggable={false} className="w-5 shrink-0" />
                   </div>
                 )}
-
-                {/* In-flow ad banner — above player grid */}
-                <div className="relative">
-                  <span className="gg-tape absolute -top-3 left-3 z-10 bg-[var(--gg-yellow)] text-[#141118]">Reklama</span>
-                  <div className={`${SKETCH} bg-[var(--gg-card)] p-2`}>
-                    <AdBanner slot="LOBBY_BANNER_SLOT" format="horizontal" className="w-full" />
-                  </div>
-                </div>
 
                 {/* Section header */}
                 <div className="flex items-center gap-3">
@@ -2847,7 +2862,7 @@ export default function VersusPage() {
                 <span aria-hidden className="h-2 w-2 border border-[#141118] bg-[var(--gg-pink)]" style={{ animation: 'ggpulse 2s ease-in-out infinite' }} />
                 <span className="font-num text-xs tracking-[2px] text-white">Ranking na żywo</span>
               </span>
-              <img src={ggIcon('fun', 'trophy')} alt="" aria-hidden draggable={false} className="w-[18px]" />
+              <img src={ggIcon('fun', 'trophy')} alt="" aria-hidden draggable={false} className="w-6" />
             </div>
             {sortedPlayers.map((p, i) => (
               <div
@@ -2860,7 +2875,7 @@ export default function VersusPage() {
                 }}
               >
                 <span className="w-4 flex-none text-center font-num text-[13px] text-[var(--gg-meta)]">{i + 1}</span>
-                <UserAvatar username={p.username} avatarUrl={p.avatarUrl} frameEffect={p.frameEffect} size={24} />
+                <UserAvatar username={p.username} avatarUrl={p.avatarUrl} frameEffect={p.frameEffect} size={28} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">
                     {p.displayName || p.username}
@@ -2897,27 +2912,38 @@ export default function VersusPage() {
           className="gg-graph absolute bottom-24 left-4 z-10 flex h-[104px] w-[104px] cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] p-0 shadow-[0_0_0_3px_var(--gg-halo),5px_7px_0_rgb(0_0_0_/_0.5)] transition-transform duration-150 hover:-rotate-2 hover:scale-105"
         >
           <img src={MAP_THUMBNAIL_SRC} alt="" aria-hidden draggable={false} className="absolute inset-0 h-full w-full object-cover opacity-25" />
-          <img src={ggArt('crosshair')} alt="" aria-hidden draggable={false} className="relative w-[46px]" />
+          <img src={ggArt('crosshair')} alt="" aria-hidden draggable={false} className="relative w-[60px]" />
           <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 -rotate-2 whitespace-nowrap border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118]">
             Mapa
           </span>
         </button>
       )}
 
-      {/* Map panel — slide-in animation */}
+      {/* Map panel — full-width bottom sheet on phones, right-hand side panel on sm+ */}
       {showMap && (
         <div
-          className="absolute bottom-0 right-0 z-20 w-full overflow-hidden border-[3px] border-[var(--gg-edge)] sm:bottom-4 sm:right-4 sm:w-[360px] sm:shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_rgb(0_0_0_/_0.5)]"
-          style={{ height: 'min(66dvh, 480px)', animation: 'ggslideup 0.2s ease-out' }}
+          className="absolute bottom-0 right-0 z-20 flex h-[min(72dvh,560px)] w-full flex-col overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] sm:bottom-4 sm:right-4 sm:h-[min(84dvh,760px)] sm:w-[42vw] sm:min-w-[360px] sm:max-w-[520px] sm:shadow-[0_0_0_3px_var(--gg-halo),7px_9px_0_rgb(0_0_0_/_0.55)]"
+          style={{ animation: 'ggslideup 0.2s ease-out' }}
         >
-          <FloorPlanMap onGuess={handleGuess} hasGuessed={hasGuessed} className="h-full" />
-          <button
-            aria-label="Zamknij mapę"
-            className="absolute right-3 top-3 z-30 flex h-11 w-11 cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] font-mono text-lg font-bold text-white shadow-[2px_3px_0_rgb(0_0_0_/_0.5)] transition-colors hover:text-[var(--gg-pink)]"
-            onClick={() => setShowMap(false)}
-          >
-            ×
-          </button>
+          <div className="gg-panel-head shrink-0 py-2">
+            <span className="flex min-w-0 items-center gap-2.5">
+              <img src={ggArt('crosshair')} alt="" aria-hidden draggable={false} className="w-7 flex-none" />
+              <span className="font-num text-[13px] tracking-[2px] text-white">Mapa</span>
+              {!hasGuessed && (
+                <span className="hidden truncate font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#9587AE] sm:inline">
+                  Wskaż miejsce i zatwierdź
+                </span>
+              )}
+            </span>
+            <button
+              aria-label="Zamknij mapę"
+              className="flex h-10 w-10 flex-none cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] font-mono text-lg font-bold leading-none text-[var(--gg-ink)] shadow-[2px_3px_0_rgb(0_0_0_/_0.5)] transition-colors hover:text-[var(--gg-pink)]"
+              onClick={() => setShowMap(false)}
+            >
+              ×
+            </button>
+          </div>
+          <FloorPlanMap onGuess={handleGuess} hasGuessed={hasGuessed} className="min-h-0 flex-1" />
         </div>
       )}
 

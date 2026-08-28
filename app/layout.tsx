@@ -78,20 +78,32 @@ export const viewport: Viewport = {
   themeColor: '#0F0A17',
 }
 
+const SITE_URL = 'https://gorkaguesser.pl'
+const OG_IMAGE = '/opengraph/gg-og.jpg'
+const TAGLINE =
+  'Rozpoznasz miejsca w swojej szkole? Zgadnij, gdzie w Górce zrobiono to zdjęcie — solo albo w pojedynku 1v1.'
+
 export const metadata: Metadata = {
-  title: 'GórkaGuesser',
-  description: 'Zgadnij gdzie w szkole zostało zrobione to zdjęcie!',
+  /* Lets every route express its OG/Twitter images as a plain absolute path. */
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: 'GórkaGuesser — zgadnij, gdzie w szkole zrobiono to zdjęcie',
+    template: '%s · GórkaGuesser',
+  },
+  description: TAGLINE,
+  applicationName: 'GórkaGuesser',
+  keywords: ['GórkaGuesser', 'Górka', 'geoguessr', 'szkoła', 'panorama 360', 'gra', 'ranking'],
   openGraph: {
     title: 'GórkaGuesser 📍',
-    description: 'Rozpoznasz miejsca w swojej szkole? Zgadnij gdzie zostało zrobione to zdjęcie!',
-    url: 'https://gorkaguesser.pl',
+    description: TAGLINE,
+    url: SITE_URL,
     siteName: 'GórkaGuesser',
     images: [
       {
-        url: 'https://gorkaguesser.pl/opengraph/gorkaguesser_banner_grapg.png',
-        width: 774,
-        height: 442,
-        alt: 'GórkaGuesser – gra w zgadywanie miejsc w szkole',
+        url: OG_IMAGE,
+        width: 1200,
+        height: 630,
+        alt: 'GórkaGuesser — gra w zgadywanie miejsc w szkole',
       },
     ],
     locale: 'pl_PL',
@@ -100,15 +112,12 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'GórkaGuesser 📍',
-    description: 'Rozpoznasz miejsca w swojej szkole? Zgadnij gdzie zostało zrobione to zdjęcie!',
-    images: ['https://gorkaguesser.pl/opengraph/gorkaguesser_banner_grapg.png'],
+    description: TAGLINE,
+    images: [OG_IMAGE],
   },
-  icons: {
-    icon: [
-      { url: '/logo/fav_icon.png', type: 'image/png' },
-    ],
-    apple: '/logo/fav_icon.png',
-  },
+  /* Icons come from app/icon.png, app/apple-icon.png and app/favicon.ico —
+     Next picks those up by convention, so declaring them here as well would
+     only emit duplicate <link> tags. */
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

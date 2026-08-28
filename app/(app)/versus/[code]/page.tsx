@@ -67,15 +67,15 @@ export default async function VersusInvitePage({ params }: { params: Promise<{ c
         {/* Banner */}
         <div className="relative overflow-hidden border-b-[3px] border-[var(--gg-edge)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={ggArt('bannerY2k')} alt="" aria-hidden draggable={false} className="block h-[92px] w-full object-cover" />
+          <img src={ggArt('bannerY2k')} alt="" aria-hidden draggable={false} className="block h-[124px] w-full object-cover" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={ggArt('vs')}
             alt=""
             aria-hidden
             draggable={false}
-            className="absolute right-4 top-1/2 w-[66px] -translate-y-1/2 -rotate-6"
-            style={{ filter: 'drop-shadow(3px 4px 0 rgb(0 0 0 / 0.45))' }}
+            className="absolute right-5 top-1/2 w-[104px] max-w-none -translate-y-1/2 -rotate-6"
+            style={{ filter: 'drop-shadow(4px 5px 0 rgb(0 0 0 / 0.45))' }}
           />
           <span className="gg-tape absolute left-3 top-3 bg-[var(--gg-yellow)] text-[#141118]">
             GórkaGuesser
@@ -103,7 +103,7 @@ export default async function VersusInvitePage({ params }: { params: Promise<{ c
                   <span className="gg-meta">Gracze</span>
                   <span className="inline-flex items-center gap-1.5 font-num text-[15px] text-[var(--gg-ink)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={ggIcon('emoji', 'smiley')} alt="" aria-hidden draggable={false} className="w-[18px]" />
+                    <img src={ggIcon('emoji', 'smiley')} alt="" aria-hidden draggable={false} className="w-[22px]" />
                     {room.currentPlayers}/{room.maxPlayers}
                   </span>
                 </div>
@@ -137,7 +137,7 @@ export default async function VersusInvitePage({ params }: { params: Promise<{ c
           ) : (
             <div className="flex flex-col items-center gap-2.5 border-[3px] border-dashed border-[var(--gg-sketch)] px-5 py-9 text-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={ggArt('blobGhost')} alt="" aria-hidden draggable={false} className="w-16 opacity-80" />
+              <img src={ggArt('blobGhost')} alt="" aria-hidden draggable={false} className="w-28 opacity-80" />
               <span className="font-hand text-[26px] text-[var(--gg-muted)]">pusto tu…</span>
               <span className="gg-meta">Pokój nie istnieje</span>
               <p className="m-0 font-ui text-[12px] text-[var(--gg-muted)]">

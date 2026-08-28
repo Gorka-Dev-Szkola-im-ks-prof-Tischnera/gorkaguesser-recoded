@@ -3,9 +3,8 @@ import Link from 'next/link'
 import { SearchBar } from '@/components/SearchBar'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
-import { redirect } from 'next/navigation'
-import { ggArt, ggAvatar, ggSvg } from '@/lib/ggAssets'
-import { GGHeading, GGMeta, GGNum, GGSurface } from '@/components/gg'
+import { ggArt, ggAvatar, ggIcon, ggSvg } from '@/lib/ggAssets'
+import { GGButton, GGHeading, GGMeta, GGNum, GGSurface } from '@/components/gg'
 
 interface Props {
   searchParams: Promise<{ q?: string }>
@@ -24,8 +23,10 @@ const FIELD_SKIN = [
 ].join(' ')
 
 export default async function SearchPage({ searchParams }: Props) {
+  // Open to logged-out visitors: the listing is public data, so a guest gets
+  // the same results plus a nudge to sign in. Nothing here needs the session.
   const session = await auth()
-  if (!session) redirect('/')
+  const isGuest = !session
 
   const { q = '' } = await searchParams
   const query = q.trim()
@@ -55,9 +56,30 @@ export default async function SearchPage({ searchParams }: Props) {
           className="flex h-[52px] w-[52px] flex-none rotate-[1.5deg] items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)]"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={ggSvg('magnifying-glass')} alt="" draggable={false} className="gg-inkart w-5" />
+          <img src={ggSvg('magnifying-glass')} alt="" draggable={false} className="gg-inkart w-7" />
         </span>
       </div>
+
+      {/* Guest banner — search works logged out, everything social does not. */}
+      {isGuest && (
+        <GGSurface
+          variant="deep"
+          tilt="r"
+          className="mb-6 flex flex-wrap items-center gap-3 px-4 py-3"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ggIcon('object', 'key')} alt="" aria-hidden draggable={false} className="w-9 flex-none" />
+          <span className="min-w-0 flex-1 font-ui text-sm font-bold text-white">
+            Przeglądasz jako gość
+            <span className="mt-0.5 block font-mono text-[10px] font-bold tracking-[1px] text-[#9587AE]">
+              ZALOGUJ SIĘ, ŻEBY DODAWAĆ ZNAJOMYCH I WYSYŁAĆ PREZENTY
+            </span>
+          </span>
+          <GGButton as={Link} href="/login?callbackUrl=%2Fsearch" size="sm" className="flex-none text-sm">
+            Zaloguj się
+          </GGButton>
+        </GGSurface>
+      )}
 
       {query.length >= 2 ? (
         <>
@@ -71,7 +93,7 @@ export default async function SearchPage({ searchParams }: Props) {
           {users.length === 0 ? (
             <GGSurface variant="sketch" className="flex flex-col items-center gap-2.5 px-5 py-14">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={ggArt('emptyNoResults')} alt="" aria-hidden draggable={false} className="w-[86px] opacity-80" />
+              <img src={ggArt('emptyNoResults')} alt="" aria-hidden draggable={false} className="w-[120px] opacity-80" />
               <span className="font-hand text-2xl text-[var(--gg-muted)]">nikogo tu nie ma</span>
               <GGMeta>SPRÓBUJ INNEJ NAZWY</GGMeta>
             </GGSurface>
@@ -84,9 +106,9 @@ export default async function SearchPage({ searchParams }: Props) {
                   href={`/profile/${u.username}`}
                   className={`flex items-center gap-3 px-4 py-3 no-underline shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-[3px] ${i % 2 ? 'rotate-[0.3deg]' : '-rotate-[0.3deg]'}`}
                 >
-                  <span className="relative h-11 w-11 flex-none overflow-hidden rounded-full border-[3px] border-[var(--gg-edge)] bg-[var(--gg-track)] shadow-[2px_3px_0_var(--gg-shadow)]">
+                  <span className="relative h-14 w-14 flex-none overflow-hidden rounded-full border-[3px] border-[var(--gg-edge)] bg-[var(--gg-track)] shadow-[2px_3px_0_var(--gg-shadow)]">
                     {u.avatarUrl ? (
-                      <Image src={u.avatarUrl} alt="" width={44} height={44} className="h-full w-full object-cover" unoptimized />
+                      <Image src={u.avatarUrl} alt="" width={56} height={56} className="h-full w-full object-cover" unoptimized />
                     ) : (
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img src={ggAvatar(u.id)} alt="" aria-hidden draggable={false} className="h-full w-full object-cover" />
@@ -117,7 +139,7 @@ export default async function SearchPage({ searchParams }: Props) {
       ) : (
         <GGSurface variant="sketch" className="flex flex-col items-center gap-2.5 px-5 py-16">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={ggSvg('magnifying-glass')} alt="" aria-hidden draggable={false} className="gg-inkart w-11 opacity-55" />
+          <img src={ggSvg('magnifying-glass')} alt="" aria-hidden draggable={false} className="gg-inkart w-20 opacity-55" />
           <span className="font-hand text-2xl text-[var(--gg-muted)]">kogo szukamy?</span>
           <GGMeta>WPISZ MIN. 2 ZNAKI, ABY WYSZUKAĆ</GGMeta>
         </GGSurface>

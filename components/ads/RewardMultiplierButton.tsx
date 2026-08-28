@@ -73,14 +73,14 @@ export default function RewardMultiplierButton({
       >
         <span className="flex min-w-0 items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={ggIcon('ui', 'play')} alt="" aria-hidden draggable={false} className="w-7 flex-none select-none" />
+          <img src={ggIcon('ui', 'play')} alt="" aria-hidden draggable={false} className="w-10 flex-none select-none" />
           <span className="min-w-0">
             <span className="block font-ui text-sm font-bold text-[var(--gg-ink)]">Pomnóż nagrody ×1.5</span>
             <span className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[9px] font-bold uppercase tracking-[1.5px] text-[var(--gg-meta)]">
               {bonusCoins > 0 && (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={ggArt('coin')} alt="" aria-hidden draggable={false} className="w-3.5 flex-none" />
+                  <img src={ggArt('coin')} alt="" aria-hidden draggable={false} className="w-5 flex-none" />
                   <GGNum className="text-[12px] text-[var(--gg-yellow)]">+{bonusCoins}</GGNum>
                 </>
               )}
@@ -88,7 +88,7 @@ export default function RewardMultiplierButton({
               {bonusGems > 0 && (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={ggArt('gem')} alt="" aria-hidden draggable={false} className="w-3.5 flex-none" />
+                  <img src={ggArt('gem')} alt="" aria-hidden draggable={false} className="w-[18px] flex-none" />
                   <GGNum className="text-[12px] text-[var(--gg-cyan)]">+{bonusGems}</GGNum>
                 </>
               )}

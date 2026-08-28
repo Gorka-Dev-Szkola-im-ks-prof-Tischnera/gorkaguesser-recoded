@@ -36,3 +36,22 @@ export const BUILDING_LABELS: Record<Building, string> = {
   'WF-1': 'Budynek 1',
   'WF-2': 'WF',
 }
+
+/**
+ * Every floor plan is a 2000 x 2000 px image. Guess coordinates, correct
+ * answers and scoring distances are all in this original-image pixel space —
+ * zoom/pan only ever affect what is drawn, never the numbers.
+ */
+export const MAP_SIZE_PX = 2000
+
+/** 25 original-image pixels = 1 real-world metre. */
+export const MAP_PIXELS_PER_METER = 25
+
+/** Every building, in map tab order. */
+export const BUILDINGS: Building[] = ['WF-1', 'WF-2']
+
+/** Temporarily disabled buildings (remove from this array when ready). */
+export const DISABLED_BUILDINGS: Building[] = ['WF-2']
+
+/** Buildings that are actually playable right now. */
+export const AVAILABLE_BUILDINGS: Building[] = BUILDINGS.filter(b => !DISABLED_BUILDINGS.includes(b))

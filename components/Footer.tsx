@@ -33,14 +33,14 @@ export default function Footer() {
     <footer className="relative mt-16 overflow-hidden bg-[var(--gg-deep)] pb-20">
       {/* Tape strip pasted across the top edge of the wall. */}
       <GGMarquee speed={22} className="border-t-4">
-        Górka Guesser ✶ Zrobione na Górce ✶ 88 panoram ✶ Zgadnij gdzie to ✶&nbsp;
+        Górka Guesser ✶ Zrobione na Górce ✶ Panoramy 360° ✶ Zgadnij gdzie to ✶&nbsp;
       </GGMarquee>
 
       <GGSticker
         art="cd"
         rotate={-14}
         float={5.2}
-        className="pointer-events-none absolute -right-6 top-24 hidden w-28 opacity-25 lg:block"
+        className="pointer-events-none absolute -right-8 top-20 hidden w-40 opacity-30 lg:block"
       />
 
       <div className="mx-auto grid max-w-[1180px] grid-cols-[repeat(auto-fit,minmax(220px,1fr))] items-start gap-8 px-5 pt-9 sm:px-[clamp(1.25rem,4vw,2.75rem)]">
@@ -53,12 +53,12 @@ export default function Footer() {
               src={logo}
               alt="GórkaGuesser"
               draggable={false}
-              className="w-[150px] -rotate-2"
+              className="w-[172px] -rotate-2"
               style={{ filter: 'drop-shadow(3px 4px 0 rgb(0 0 0 / 0.45))' }}
             />
           )}
           <p className="m-0 max-w-xs font-ui text-[13px] leading-relaxed text-[#B7A8C9]">
-            Zgadnij, gdzie w szkole zostało zrobione zdjęcie. 88 panoram i licznik rośnie.
+            Zgadnij, gdzie w szkole zostało zrobione zdjęcie. Panoramy 360° z całej Górki, a baza wciąż rośnie.
           </p>
         </div>
 
@@ -99,7 +99,7 @@ export default function Footer() {
           <a href="/discord" className="no-underline">
             <GGChip tone="lime" tilt className="px-3 py-1.5 text-[11px] tracking-[1px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={ggIcon('emoji', 'alien')} alt="" aria-hidden draggable={false} className="w-4" />
+              <img src={ggIcon('emoji', 'alien')} alt="" aria-hidden draggable={false} className="w-5" />
               Discord
             </GGChip>
           </a>

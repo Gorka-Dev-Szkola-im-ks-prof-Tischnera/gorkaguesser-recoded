@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useGuestGameStore } from '@/features/game/useGuestGameStore'
-import PanoramaViewer from '@/features/game/PanoramaViewer'
+import PanoramaViewer, { type PanoramaViewerHandle } from '@/features/game/PanoramaViewer'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
 import GameSummary from '@/features/game/GameSummary'
 import type { Floor } from '@/lib/constants'
@@ -46,6 +46,7 @@ export default function GuestGamePage() {
   const store = useGuestGameStore()
   const [showMap, setShowMap] = useState(false)
   const [hasOpenedMap, setHasOpenedMap] = useState(false)
+  const resultPanoRef = useRef<PanoramaViewerHandle>(null)
 
   useEffect(() => {
     if (store.phase === 'idle') store.startGame()
@@ -157,36 +158,60 @@ export default function GuestGamePage() {
   if (hasGuessed && currentResult) {
     return (
       <div className="fixed inset-0 z-[100] flex flex-col overflow-hidden bg-[#1B1524]">
-        <span aria-hidden className="gg-dots pointer-events-none absolute inset-0" />
 
-        {/* Top bar */}
-        <div className="relative flex shrink-0 items-center justify-between gap-3 border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
+        {/* Panorama — takes every pixel the paper panel below doesn't need */}
+        <section aria-label="Panorama rundy" className="relative min-h-[190px] flex-1 overflow-hidden">
+          <PanoramaViewer
+            ref={resultPanoRef}
+            panoramaPath={store.currentPanorama.panoramaPath}
+            className="h-full w-full"
+          />
+
+          <div className="pointer-events-none absolute left-4 top-4 z-10 flex max-w-[60%] flex-col items-start gap-2">
             <GuestTape />
-            <span className="font-num text-[14px] tracking-[2px] text-white">
-              Runda {store.currentRound}/{store.totalRounds}
-            </span>
-          </div>
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-[#9587AE]">Wynik rundy</span>
-        </div>
-
-        <div className="relative flex flex-1 flex-col overflow-hidden sm:flex-row">
-
-          {/* Answer map */}
-          <div className="relative min-h-[240px] flex-1 p-3">
-            <FloorPlanMap onGuess={() => {}} hasGuessed result={currentResult} className="h-full" />
-
             <span
-              className="pointer-events-none absolute right-6 top-6 z-30 max-w-[70%] truncate rotate-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-[3px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]"
+              className="max-w-full truncate border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]"
               style={{ animation: 'ggfadeinup 0.4s ease-out' }}
             >
               {currentResult.correctName} · piętro {currentResult.correctFloor}
             </span>
           </div>
 
-          {/* Score panel */}
-          <div className="relative flex shrink-0 flex-col border-t-4 border-[var(--gg-edge)] bg-[var(--gg-paper)] p-4 sm:w-80 sm:border-l-4 sm:border-t-0 xl:w-96">
-            <div className="relative flex-1 overflow-hidden rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-5 shadow-[0_0_0_3px_var(--gg-halo),7px_8px_0_var(--gg-shadow)] rotate-[0.5deg]">
+          {/* Reset view — flies the camera back to where the round started */}
+          <button
+            type="button"
+            onClick={() => resultPanoRef.current?.resetView()}
+            aria-label="Wróć do pozycji startowej"
+            title="Wróć do pozycji startowej"
+            className="group absolute right-4 top-4 z-10 flex h-12 w-12 cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-y-0.5 hover:-rotate-3 active:translate-y-[2px] active:shadow-[0_0_0_3px_var(--gg-halo),1px_1px_0_rgb(0_0_0_/_0.45)]"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={ggIcon('nature', 'compass')}
+              alt=""
+              aria-hidden
+              draggable={false}
+              width={30}
+              height={30}
+              className="w-[30px] select-none object-contain transition-transform duration-300 group-hover:rotate-[-20deg]"
+            />
+          </button>
+        </section>
+
+        {/* Paper panel — content-sized, pinned to the bottom edge */}
+        <div
+          className="relative max-h-[62dvh] shrink-0 overflow-y-auto border-t-4 border-[var(--gg-edge)] bg-[var(--gg-paper)]"
+          style={{ boxShadow: '0 -8px 0 rgb(0 0 0 / 0.3)', animation: 'ggslideup 0.28s ease-out' }}
+        >
+          <div className="mx-auto grid max-w-[1100px] grid-cols-1 gap-5 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:gap-6 sm:p-6 md:grid-cols-2 md:items-stretch">
+
+            {/* Answer map */}
+            <div className="h-[254px] -rotate-[0.5deg] shadow-[0_0_0_3px_var(--gg-halo),7px_8px_0_var(--gg-shadow)] sm:h-[272px] md:h-auto md:min-h-[264px]">
+              <FloorPlanMap onGuess={() => {}} hasGuessed result={currentResult} className="h-full" />
+            </div>
+
+            {/* Score card */}
+            <div className="relative overflow-hidden rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-5 shadow-[0_0_0_3px_var(--gg-halo),8px_9px_0_var(--gg-shadow)] rotate-[0.5deg]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={ggArt('splotchMagenta')}
@@ -252,6 +277,10 @@ export default function GuestGamePage() {
               >
                 {store.currentRound >= store.totalRounds ? 'Koniec gry →' : 'Następna runda →'}
               </button>
+
+              <p className="relative mb-0 mt-3.5 font-mono text-[10px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">
+                Runda {store.currentRound}/{store.totalRounds}
+              </p>
 
               <Link
                 href="/register"

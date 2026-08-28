@@ -1,13 +1,17 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
 
+/**
+ * Player lookup — open to guests.
+ *
+ * The fields returned here (username, display name, avatar, level) are the same
+ * ones the public leaderboard already publishes, and /search is a public route,
+ * so gating this behind a session only produced an empty results list for
+ * logged-out visitors. Banned accounts stay hidden either way.
+ */
 export async function GET(request: Request) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
   const { searchParams } = new URL(request.url)
   const q = (searchParams.get('q') ?? '').trim()
 

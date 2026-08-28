@@ -33,7 +33,21 @@ knowing if you ever re-sync from the design project:
 | `splotch-*.png`, `cut-splotch-*.png` (12) | Generated procedurally: fBm-displaced blobs plus a speckle halo, transparent background, in the six brand colours. Deterministic — same seed, same art. |
 | `knot.png` | Drawn as an SVG chrome trefoil in the Y2K chrome ramp. |
 | `bg-c.jpg`, `cut-flower-spray.png` | Derived from the design's own source uploads / `flower-spray.png`. |
-| `butterfly.png`, `cd.png` | The design ships these as opaque renders on a white backdrop. Background removed here with a border flood-fill, which preserves the specular highlights *inside* the subject that a luminance key would eat. |
+| `butterfly.png`, `cd.png`, `smiley-red.png`, `checker-heart.png`, `paper-teal.png`, `flower-spray.png` | The design ships these as opaque renders on a white backdrop, so they showed up as white boxes. Background removed here with a border flood-fill, which preserves the specular highlights and cream paper rims *inside* the subject that a luminance key would eat. |
+
+**Two traps if you ever redo that background removal.** Both silently produce a
+white box that still reports `hasAlpha: true`, so check the actual share of
+transparent pixels, not the flag:
+
+- Do **not** apply the mask with `composite({ blend: 'dest-in' })` and a
+  greyscale PNG. `dest-in` reads the mask's *alpha* channel, and a grey PNG is
+  fully opaque, so the cut does nothing at all.
+- Do **not** finish with `png({ palette: true })`. libimagequant drops the alpha
+  channel here and undoes the whole thing.
+
+Write the mask straight into the RGBA buffer and encode from raw. Feather it
+with a hand-rolled box blur — round-tripping a one-channel buffer through sharp
+loses the stride and shreds the image into stripes.
 
 Seven more assets were replaced rather than added: the repo previously held
 JPEG-derived opaque copies of `balloon`, `cursor`, `flipphone`, `lollipop`,

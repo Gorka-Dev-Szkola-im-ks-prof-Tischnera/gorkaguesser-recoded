@@ -37,6 +37,11 @@ model User {
   banReason      String?
   lastDailyClaimedAt  DateTime?
   dailyStreak    Int             @default(0)
+  // Ledger-backed streak. `dailyStreak` stays THE counter (shop gates and the
+  // daily reward card already read it); these three add the memory around it.
+  streakLastDay  String?         // "YYYY-MM-DD" UTC of the last counted day
+  streakBest     Int             @default(0)
+  streakFreezes  Int             @default(0) // capped in code
   lastWeeklyClaimedAt DateTime?
   createdAt      DateTime        @default(now())
   passwordResetToken   String?
@@ -88,6 +93,8 @@ model User {
   adRewards              AdReward[]
   createdCodes           RedeemCode[]     @relation("CreatedCodes")
   codeRedemptions        CodeRedemption[] @relation("CodeRedemptions")
+  streakDays             StreakDay[]
+  chestOpenings          ChestOpening[]
 
   @@index([displayName])
 }
@@ -194,6 +201,9 @@ model ShopItem {
   frameEffect      String?
   lastRotatedAt    DateTime?
   lastSaleAt       DateTime?
+  /// Set on a shop item that IS a chest; resolved against ChestTier.key.
+  chestTierKey     String?
+  chestDrops       ChestDropEntry[] @relation("ChestDropItem")
   createdAt        DateTime        @default(now())
   inventory        UserInventory[]
   wishlistedBy     WishlistItem[]
@@ -454,4 +464,77 @@ model CodeRedemption {
   redeemedAt DateTime   @default(now())
 
   @@unique([codeId, userId])
+}
+
+// ── Streak ledger ─────────────────────────────────────────────────────────────
+
+/// One row per user per UTC day of activity. Backs the streak calendar and lets
+/// a missed day be told apart from a day the player simply did not open the app.
+model StreakDay {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       String // "YYYY-MM-DD" UTC
+  source    String // game | versus | daily_reward | quest_claim | puzzle | freeze | admin
+  frozen    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, day])
+  @@index([userId, day])
+}
+
+// ── Chests ────────────────────────────────────────────────────────────────────
+
+model ChestTier {
+  id         Int              @id @default(autoincrement())
+  key        String           @unique // wood | silver | gold
+  name       String
+  rank       Int              @default(1)
+  /// Clicks needed to crack it open.
+  hitsToOpen Int              @default(3)
+  /// How many drops a single opening rolls.
+  rollCount  Int              @default(3)
+  isActive   Boolean          @default(true)
+  createdAt  DateTime         @default(now())
+  entries    ChestDropEntry[]
+  openings   ChestOpening[]
+}
+
+model ChestDropEntry {
+  id           Int       @id @default(autoincrement())
+  tierId       Int
+  tier         ChestTier @relation(fields: [tierId], references: [id], onDelete: Cascade)
+  kind         String // coins | gems | xp | item
+  rarity       String    @default("common")
+  weight       Int       @default(100)
+  minAmount    Int       @default(0)
+  maxAmount    Int       @default(0)
+  itemId       Int?
+  item         ShopItem? @relation("ChestDropItem", fields: [itemId], references: [id])
+  label        String?
+  isGuaranteed Boolean   @default(false)
+  isActive     Boolean   @default(true)
+
+  @@index([tierId, isActive])
+}
+
+/// One opening. The loot is rolled and stored server-side at `open` time and
+/// only credited at `collect`, so the client plays a ceremony it cannot rig.
+model ChestOpening {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tierId      Int
+  tier        ChestTier @relation(fields: [tierId], references: [id])
+  source      String // daily | shop | admin
+  dayKey      String? // set ONLY for source = "daily"
+  loot        String // JSON array of resolved drops
+  seed        String // drives the client's debris scatter
+  rolledAt    DateTime  @default(now())
+  collectedAt DateTime?
+
+  /// Postgres treats NULLs as distinct, so this caps the DAILY chest at one per
+  /// day while leaving shop-bought openings unlimited.
+  @@unique([userId, source, dayKey])
+  @@index([userId, collectedAt])
 }

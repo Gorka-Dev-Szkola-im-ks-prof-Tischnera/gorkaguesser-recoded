@@ -25,10 +25,20 @@ interface Props {
 export default function GiftModal({ item, receiverId, receiverUsername, receiverDisplayName, onClose, onGifted }: Props) {
   const receiverLabel = receiverDisplayName || receiverUsername
   const [balance, setBalance] = useState<{ coins: number; gems: number } | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [sending, setSending] = useState(false)
 
   useEffect(() => {
-    fetch('/api/profile').then((r) => r.json()).then((d) => setBalance({ coins: d.coins, gems: d.gems }))
+    let alive = true
+    fetch('/api/profile')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!alive) return
+        if (d && typeof d.coins === 'number') setBalance({ coins: d.coins, gems: d.gems })
+        else setLoadFailed(true)
+      })
+      .catch(() => { if (alive) setLoadFailed(true) })
+    return () => { alive = false }
   }, [])
 
   const canAfford = balance
@@ -83,8 +93,8 @@ export default function GiftModal({ item, receiverId, receiverUsername, receiver
       <div className="flex flex-col gap-4 p-5">
         {/* Item preview */}
         <div className="flex -rotate-[0.4deg] items-center gap-3.5 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] px-4 py-3 shadow-[3px_4px_0_var(--gg-shadow)]">
-          <span className="flex h-11 w-11 flex-none items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-2xl shadow-[2px_2px_0_var(--gg-shadow)]">
-            {item.icon}
+          <span className="gg-graph flex h-16 w-16 flex-none items-center justify-center border-[3px] border-[var(--gg-edge)] text-[34px] leading-none shadow-[2px_3px_0_var(--gg-shadow)]">
+            <span aria-hidden>{item.icon}</span>
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate font-ui text-sm font-bold text-[var(--gg-ink)]">{item.name}</p>
@@ -118,6 +128,12 @@ export default function GiftModal({ item, receiverId, receiverUsername, receiver
         {!canAfford && balance && (
           <p className="m-0 -rotate-1 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">
             Niewystarczające środki
+          </p>
+        )}
+
+        {loadFailed && (
+          <p className="m-0 -rotate-1 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]">
+            Nie udało się pobrać salda
           </p>
         )}
       </div>

@@ -8,10 +8,11 @@ import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
 import { signOut, useSession } from 'next-auth/react'
 import { getProfileTheme } from '@/lib/profileThemes'
-import { getFontFamily, FONT_FAMILIES } from '@/lib/shopFonts'
+import { getFontFamily } from '@/lib/shopFonts'
 import UploadConsentModal from '@/components/UploadConsentModal'
 import { UserAvatar } from '@/components/UserAvatar'
 import TitleBadge from '@/components/TitleBadge'
+import { ThemePreviewMini } from '@/components/ThemePreviewCard'
 import ReactCrop, { type Crop, centerCrop, makeAspectCrop } from 'react-image-crop'
 import 'react-image-crop/dist/ReactCrop.css'
 import { ggArt, ggIcon, ggSvg } from '@/lib/ggAssets'
@@ -31,7 +32,7 @@ import {
 } from '@/components/gg'
 
 interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null; frameEffect?: string | null }
-interface InventoryItem { itemId: number; quantity: number; isEquipped: boolean; item: { id: number; name: string; icon: string; imageUrl: string | null; category: string; itemType: string } }
+interface InventoryItem { itemId: number; quantity: number; isEquipped: boolean; item: { id: number; name: string; icon: string; imageUrl: string | null; category: string; itemType: string; frameEffect?: string | null; titleEffect?: string | null } }
 
 interface Profile {
   id: number
@@ -96,24 +97,78 @@ function isConsumable(inv: InventoryItem) {
   return inv.item.itemType === 'consumable' || inv.item.category === 'boost'
 }
 
-function ItemArt({ inv }: { inv: InventoryItem }) {
-  if (inv.item.category === 'font') {
+/* The art well from the shop card, reused so an owned cosmetic looks in the
+   backpack exactly like it looked on the shelf — a real preview, never the
+   raw emoji, which is now only the last-resort fallback. */
+const ART_WELL =
+  'gg-graph flex flex-none items-center justify-center border-[3px] border-[var(--gg-edge)] shadow-[3px_4px_0_var(--gg-shadow)]'
+
+function ItemArt({ inv, size = 84 }: { inv: InventoryItem; size?: number }) {
+  const it = inv.item
+  const box: React.CSSProperties = { width: size, height: size }
+
+  if (it.category === 'avatar_frame' && !it.imageUrl) {
     return (
-      <span
-        className="flex h-11 w-11 flex-none items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-lg font-bold text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]"
-        style={{ fontFamily: FONT_FAMILIES[inv.item.name] }}
-      >
-        Aa
+      <span className={ART_WELL} style={box}>
+        <UserAvatar username="A" size={Math.round(size * 0.6)} frameEffect={it.frameEffect} />
       </span>
     )
   }
+
+  if (it.category === 'title') {
+    return (
+      <span className={`${ART_WELL} w-full overflow-hidden px-2`} style={{ height: size }}>
+        <TitleBadge name={it.name} icon={it.icon} effect={it.titleEffect} size="md" />
+      </span>
+    )
+  }
+
+  if (it.category === 'font' && !it.imageUrl) {
+    return (
+      <span className={ART_WELL} style={box}>
+        <span
+          style={{
+            fontFamily: getFontFamily(it.name),
+            fontSize: Math.round(size * 0.45),
+            lineHeight: 1,
+            fontWeight: 700,
+            color: 'var(--gg-ink)',
+          }}
+        >
+          Aa
+        </span>
+      </span>
+    )
+  }
+
+  if (it.category === 'profile_theme' && !it.imageUrl) {
+    return (
+      <span className="flex flex-none shadow-[3px_4px_0_var(--gg-shadow)]" style={box}>
+        <ThemePreviewMini name={it.name} />
+      </span>
+    )
+  }
+
+  if (it.imageUrl) {
+    return (
+      <span className={ART_WELL} style={box}>
+        <Image
+          src={it.imageUrl}
+          alt=""
+          width={size - 16}
+          height={size - 16}
+          className="object-contain drop-shadow-[2px_3px_0_var(--gg-shadow)]"
+          unoptimized
+        />
+      </span>
+    )
+  }
+
   return (
-    <span className="flex h-11 w-11 flex-none items-center justify-center overflow-hidden border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-xl shadow-[2px_2px_0_var(--gg-shadow)]">
-      {inv.item.imageUrl ? (
-        <Image src={inv.item.imageUrl} alt="" width={40} height={40} className="object-contain" unoptimized />
-      ) : (
-        inv.item.icon
-      )}
+    <span className={ART_WELL} style={box}>
+      <span aria-hidden className="leading-none" style={{ fontSize: Math.round(size * 0.5) }}>
+        {it.icon}
+      </span>
     </span>
   )
 }
@@ -851,12 +906,12 @@ export default function ProfilePage() {
               {tabItems.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 px-4 py-9" style={cardStyle}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={ggIcon('object', 'backpack')} alt="" aria-hidden draggable={false} className="w-12 opacity-70" />
+                  <img src={ggIcon('object', 'backpack')} alt="" aria-hidden draggable={false} className="w-20 opacity-70" />
                   <span className="font-hand text-[22px] text-[var(--gg-muted)]">pusty plecak</span>
                   <GGMeta>KOSMETYKI KUPISZ W SKLEPIE</GGMeta>
                 </div>
               ) : (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3.5 p-4" style={cardStyle}>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3.5 p-4" style={cardStyle}>
                   {tabItems.map((inv, i) =>
                     equipTab === 'consumable' ? (
                       <BoostCard

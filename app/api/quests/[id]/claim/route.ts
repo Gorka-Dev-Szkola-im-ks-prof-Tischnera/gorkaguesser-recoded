@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { handleLevelUp } from '@/lib/levelUtils'
+import { planStreakTouch } from '@/lib/streak'
+import { utcDayKey } from '@/lib/dayUtils'
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth()
@@ -26,6 +28,10 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
   const { newLevel, newXP, levelsGained } = handleLevelUp(user.level, user.experience, quest.rewardXp)
 
+  // Claiming a quest counts as activity for the daily streak.
+  const now = new Date()
+  const streakPlan = planStreakTouch(userId, user, 'quest_claim', now)
+
   try {
     await prisma.$transaction([
       // claimedAt: null in where ensures atomicity — a concurrent request that already
@@ -41,7 +47,14 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
           experience: newXP,
           coins: { increment: quest.rewardCoins },
           gems: { increment: quest.rewardGems },
+          dailyStreak: streakPlan.streak,
+          streakLastDay: utcDayKey(now),
+          streakBest: Math.max(user.streakBest, streakPlan.streak),
         },
+      }),
+      prisma.streakDay.createMany({
+        data: [{ userId, day: utcDayKey(now), source: 'quest_claim' }],
+        skipDuplicates: true,
       }),
     ])
   } catch (err) {

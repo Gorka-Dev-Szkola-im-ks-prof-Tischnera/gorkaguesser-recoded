@@ -110,7 +110,7 @@ function TierCard({ type, tier, reward, state, cooldownEndsAt, onClaim }: TierCa
       tilt={tier === 2 ? 'r' : 'l'}
       className={`flex items-center gap-4 p-4 ${state === 'claimed' ? 'opacity-65' : ''} ${state === 'available' ? 'gg-claimable' : ''}`}
     >
-      <GGCooldownRing percent={ringPercent} colour={ringColour} size={76}>
+      <GGCooldownRing percent={ringPercent} colour={ringColour} size={94}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={iconSrc}
@@ -118,7 +118,7 @@ function TierCard({ type, tier, reward, state, cooldownEndsAt, onClaim }: TierCa
           aria-hidden
           draggable={false}
           className="select-none object-contain"
-          style={{ width: type === 'coins' ? 32 : 26 }}
+          style={{ width: type === 'coins' ? 48 : 40 }}
         />
       </GGCooldownRing>
 
@@ -165,7 +165,7 @@ function GuideRow({ icon, title, children }: { icon: string; title: string; chil
   return (
     <div className="flex gap-3.5">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={icon} alt="" aria-hidden draggable={false} className="mt-0.5 w-8 flex-none select-none object-contain" />
+      <img src={icon} alt="" aria-hidden draggable={false} className="mt-0.5 w-12 flex-none select-none object-contain" />
       <div className="min-w-0">
         <p className="m-0 font-ui text-[14px] font-bold text-[var(--gg-ink)]">{title}</p>
         <p className="m-0 mt-1 font-ui text-[13px] leading-relaxed text-[var(--gg-muted)]">{children}</p>
@@ -292,7 +292,7 @@ export default function EarnPageClient() {
           className="mb-6 inline-flex -rotate-1 cursor-pointer items-center gap-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-2 font-ui text-[13px] font-bold uppercase tracking-[0.5px] text-[var(--gg-ink)] shadow-[3px_3px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-[3px]"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={ggIcon('ui', 'arrow-left')} alt="" aria-hidden draggable={false} className="w-4" />
+          <img src={ggIcon('ui', 'arrow-left')} alt="" aria-hidden draggable={false} className="w-5" />
           Powrót
         </button>
 
@@ -300,7 +300,7 @@ export default function EarnPageClient() {
           <GGHeading level={1} className="m-0" style={{ textShadow: '3px 3px 0 var(--gg-yellow)' }}>
             Zarabiaj
           </GGHeading>
-          <GGSticker art="coinStack" rotate={6} float={4} className="w-[66px]" />
+          <GGSticker art="coinStack" rotate={6} float={4} className="w-[96px]" />
         </div>
         <p className="m-0 mb-7 max-w-[640px] font-ui text-[15px] text-[var(--gg-muted)]">
           Obejrzyj krótką reklamę, odbierz walutę. Wyższe progi płacą lepiej, a między reklamami
@@ -364,7 +364,7 @@ export default function EarnPageClient() {
               alt=""
               aria-hidden
               draggable={false}
-              className="w-[52px] flex-none select-none"
+              className="w-[68px] flex-none select-none"
               style={{ ['--r' as string]: '-6deg', animation: 'ggfloat 3.8s ease-in-out infinite' }}
             />
             <div className="min-w-[220px] flex-1">
@@ -396,7 +396,7 @@ export default function EarnPageClient() {
           {redeemResult && (
             <div className="relative mt-4 flex items-center gap-3 border-[3px] border-[var(--gg-lime)] bg-[var(--gg-paper)] p-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={ggIcon('fun', 'checkmark')} alt="" aria-hidden draggable={false} className="w-6 flex-none" />
+              <img src={ggIcon('fun', 'checkmark')} alt="" aria-hidden draggable={false} className="w-8 flex-none" />
               <div>
                 <p className="m-0 font-ui text-[14px] font-bold text-[var(--gg-ink)]">Kod zrealizowany!</p>
                 <GGMeta className="mt-0.5">
@@ -454,7 +454,7 @@ export default function EarnPageClient() {
 
           <div className="gg-sketch flex gap-3.5 p-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ggIcon('object', 'shopping-cart')} alt="" aria-hidden draggable={false} className="mt-0.5 w-7 flex-none" />
+            <img src={ggIcon('object', 'shopping-cart')} alt="" aria-hidden draggable={false} className="mt-0.5 w-10 flex-none" />
             <p className="m-0 font-ui text-[13px] leading-relaxed text-[var(--gg-muted)]">
               <span className="font-bold text-[var(--gg-ink)]">Na co wydać walutę?</span>{' '}
               W sklepie GórkaGuesser znajdziesz ramki avatara, motywy profilu, tytuły, czcionki

@@ -27,7 +27,7 @@ export async function GET() {
         xpBoostActiveUntil: true, xpBoostMultiplier: true,
         coinsBoostActiveUntil: true, coinsBoostMultiplier: true,
         inventory: {
-          include: { item: { select: { id: true, name: true, icon: true, imageUrl: true, category: true, itemType: true } } },
+          include: { item: { select: { id: true, name: true, icon: true, imageUrl: true, category: true, itemType: true, frameEffect: true, titleEffect: true } } },
           orderBy: { purchasedAt: 'desc' },
         },
       },

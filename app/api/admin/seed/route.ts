@@ -10,11 +10,12 @@ const TARGETS = {
   shop:    'prisma/shopSeed.ts',
   rewards: 'prisma/seedSummerRewards.ts',
   quests:  'prisma/seedQuests.ts',
+  chests:  'prisma/chestSeed.ts',
 } as const
 type Target = keyof typeof TARGETS
 
 const bodySchema = z.object({
-  target: z.enum(['all', 'shop', 'rewards', 'quests']).default('all'),
+  target: z.enum(['all', 'shop', 'rewards', 'quests', 'chests']).default('all'),
   confirm: z.literal(true),
 })
 

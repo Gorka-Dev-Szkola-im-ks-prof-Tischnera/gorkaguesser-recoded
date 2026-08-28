@@ -1,0 +1,314 @@
+{
+  "_comment": "Die-cut manifest for the 2026-08-28 art drop. `holes: true` clears white islands the border flood-fill cannot reach (a frame's centre, a medal's ribbon loops). It is OFF by default because a blank sign, an empty progress bar and a glass bottle all have a legitimately white face. Run: node scripts/diecut.mjs --manifest scripts/newart.manifest.json",
+  "srcDir": "C:/Users/Admin/AppData/Local/Temp/claude/D--GitHub-gorkaguesser-recoded/85043feb-61ca-44da-a5bc-2f300db0b23e/scratchpad/newart/raw",
+  "outDir": "public/gg/assets",
+  "defaults": {
+    "tol": 14,
+    "blur": 2,
+    "width": 512
+  },
+  "items": [
+    {
+      "src": "Closed_wooden_treasure_chest_icon_202608281116.jpeg",
+      "out": "chest-wood-closed.png"
+    },
+    {
+      "src": "Closed_wooden_treasure_chest_icon_202608281116_2.jpeg",
+      "out": "chest-wood-closed-alt.png"
+    },
+    {
+      "src": "Wooden_treasure_chest_icon_202608281116.jpeg",
+      "out": "chest-wood-idle.png"
+    },
+    {
+      "src": "Cracked_wooden_treasure_chest_202608281116.jpeg",
+      "out": "chest-wood-cracked.png"
+    },
+    {
+      "src": "Open_wooden_treasure_chest_icon_202608281116.jpeg",
+      "out": "chest-wood-open.png"
+    },
+    {
+      "src": "Closed_silver_treasure_chest_icon_202608281116.jpeg",
+      "out": "chest-silver-closed.png"
+    },
+    {
+      "src": "Closed_gold_treasure_chest_202608281116.jpeg",
+      "out": "chest-gold-closed.png"
+    },
+    {
+      "src": "Gold_treasure_chest_bursting_light_202608281116.jpeg",
+      "out": "chest-gold-burst.png"
+    },
+    {
+      "src": "Open_treasure_chest_icon_202608281116.jpeg",
+      "out": "chest-open.png"
+    },
+    {
+      "src": "Open_treasure_chest_with_light_202608281116.jpeg",
+      "out": "chest-open-light.png"
+    },
+    {
+      "src": "Gleaming_treasure_chest_with_gem_202608281116.jpeg",
+      "out": "chest-gem.png"
+    },
+    {
+      "src": "Chest_explosion_debris_vector_icon_202608281116.jpeg",
+      "out": "chest-debris.png"
+    },
+    {
+      "src": "Heavy_padlock_with_keyhole_202608281116.jpeg",
+      "out": "lock-closed.png",
+      "holes": true
+    },
+    {
+      "src": "Broken_padlock_icon_202608281116.jpeg",
+      "out": "lock-broken.png",
+      "holes": true
+    },
+    {
+      "src": "Ornate_gold_key_icon_202608281116.jpeg",
+      "out": "key-gold.png",
+      "holes": true
+    },
+    {
+      "src": "Roaring_flame_game_icon_202608281116.jpeg",
+      "out": "streak-flame-big.png"
+    },
+    {
+      "src": "Blue_and_white_flame_202608281116.jpeg",
+      "out": "streak-flame-blue.png"
+    },
+    {
+      "src": "Small_orange_flame_glowing_202608281116.jpeg",
+      "out": "streak-flame-small.png"
+    },
+    {
+      "src": "Grey_extinguished_flame_with_smoke_202608281116.jpeg",
+      "out": "streak-flame-out.png"
+    },
+    {
+      "src": "Flame_frozen_in_ice_202608281116.jpeg",
+      "out": "streak-freeze.png"
+    },
+    {
+      "src": "Calendar_icon_with_flame_and_202608281116.jpeg",
+      "out": "streak-calendar.png"
+    },
+    {
+      "src": "Jigsaw_puzzle_piece_icon_202608281116.jpeg",
+      "out": "puzzle-piece.png"
+    },
+    {
+      "src": "Scattered_jigsaw_puzzle_pieces_202608281116.jpeg",
+      "out": "puzzle-scattered.png"
+    },
+    {
+      "src": "Incomplete_jigsaw_grid_icon_202608281116.jpeg",
+      "out": "puzzle-grid.png",
+      "holes": true
+    },
+    {
+      "src": "Jigsaw_square_with_glowing_outline_202608281116.jpeg",
+      "out": "puzzle-tile-glow.png"
+    },
+    {
+      "src": "Map_pin_game_icon_202608281116.jpeg",
+      "out": "explore-pin.png"
+    },
+    {
+      "src": "Map_pin_with_question_mark_202608281116.jpeg",
+      "out": "explore-pin-unknown.png"
+    },
+    {
+      "src": "Map_pin_with_star_icon_202608281116.jpeg",
+      "out": "explore-pin-star.png"
+    },
+    {
+      "src": "Stylized_compass_rose_vector_icon_202608281116.jpeg",
+      "out": "explore-compass.png"
+    },
+    {
+      "src": "Classroom_door_vector_icon_202608281116.jpeg",
+      "out": "explore-door.png"
+    },
+    {
+      "src": "School_building_icon_202608281116.jpeg",
+      "out": "explore-school.png"
+    },
+    {
+      "src": "Stacked_building_game_icon_202608281116.jpeg",
+      "out": "explore-floors.png"
+    },
+    {
+      "src": "Tour_guide_flag_icon_202608281116.jpeg",
+      "out": "explore-flag.png"
+    },
+    {
+      "src": "Curved_dotted_path_arrow_202608281116.jpeg",
+      "out": "explore-path.png"
+    },
+    {
+      "src": "Blank_rounded_wall_sign_202608281116.jpeg",
+      "out": "explore-sign.png"
+    },
+    {
+      "src": "Gold_coin_with_letter_G_202608281116.jpeg",
+      "out": "coin-g.png"
+    },
+    {
+      "src": "Two_overlapping_gold_coins_202608281116.jpeg",
+      "out": "coin-pair.png"
+    },
+    {
+      "src": "Stack_of_gold_coins_202608281116.jpeg",
+      "out": "coin-stack-v2.png"
+    },
+    {
+      "src": "Gold_coins_flying_outward_202608281116.jpeg",
+      "out": "coin-burst.png"
+    },
+    {
+      "src": "Gold_coins_spilling_outward_202608281116.jpeg",
+      "out": "coin-spill.png"
+    },
+    {
+      "src": "Purple_gem_game_icon_202608281116.jpeg",
+      "out": "gem-v2.png"
+    },
+    {
+      "src": "Violet_diamond_tokens_icon_202608281116.jpeg",
+      "out": "gem-tokens.png"
+    },
+    {
+      "src": "Cracked_violet_diamond_token_202608281116.jpeg",
+      "out": "gem-cracked.png"
+    },
+    {
+      "src": "Glowing_violet_crystal_shard_202608281116.jpeg",
+      "out": "shard.png"
+    },
+    {
+      "src": "Violet_crystal_shards_grouped_to…_202608281116.jpeg",
+      "out": "shard-group.png"
+    },
+    {
+      "src": "Glowing_violet_potion_bottle_icon_202608281116.jpeg",
+      "out": "boost-potion.png"
+    },
+    {
+      "src": "Glowing_liquid_bottle_with_coins_202608281116.jpeg",
+      "out": "boost-potion-coins.png"
+    },
+    {
+      "src": "Empty_round_glass_bottle_icon_202608281116.jpeg",
+      "out": "boost-bottle-empty.png"
+    },
+    {
+      "src": "Floating_violet_energy_orb_202608281116.jpeg",
+      "out": "boost-orb.png"
+    },
+    {
+      "src": "Glowing_violet_energy_ring_icon_202608281116.jpeg",
+      "out": "boost-ring.png",
+      "holes": true
+    },
+    {
+      "src": "Badge_with_arrow_and_lightning_202608281116.jpeg",
+      "out": "boost-badge.png"
+    },
+    {
+      "src": "Gold_medal_with_number_one_202608281117.jpeg",
+      "out": "medal-gold.png",
+      "holes": true
+    },
+    {
+      "src": "Silver_medal_on_violet_ribbon_202608281116.jpeg",
+      "out": "medal-silver.png",
+      "holes": true
+    },
+    {
+      "src": "Bronze_medal_on_ribbon_202608281116.jpeg",
+      "out": "medal-bronze.png",
+      "holes": true
+    },
+    {
+      "src": "Empty_gold_avatar_frame_icon_202608281116.jpeg",
+      "out": "frame-gold.png",
+      "holes": true
+    },
+    {
+      "src": "Empty_circular_silver_avatar_frame_202608281116.jpeg",
+      "out": "frame-silver.png",
+      "holes": true
+    },
+    {
+      "src": "Empty_bronze_avatar_frame_202608281116.jpeg",
+      "out": "frame-bronze.png",
+      "holes": true
+    },
+    {
+      "src": "Empty_rounded_picture_frame_icon_202608281116.jpeg",
+      "out": "frame-picture.png",
+      "holes": true
+    },
+    {
+      "src": "Empty_social_share_card_frame_202608281116.jpeg",
+      "out": "share-card.png",
+      "holes": true
+    },
+    {
+      "src": "Winners_podium_game_icon_202608281116.jpeg",
+      "out": "podium.png"
+    },
+    {
+      "src": "Sparkle_star_game_icon_202608281116.jpeg",
+      "out": "sparkle-star.png"
+    },
+    {
+      "src": "Confetti_bursting_on_white_backg…_202608281116.jpeg",
+      "out": "confetti.png"
+    },
+    {
+      "src": "Rounded_shield_game_icon_202608281116.jpeg",
+      "out": "shield.png"
+    },
+    {
+      "src": "Progress_bar_icon_202608281116.jpeg",
+      "out": "bar-full.png"
+    },
+    {
+      "src": "Empty_progress_bar_icon_202608281116.jpeg",
+      "out": "bar-empty.png"
+    },
+    {
+      "src": "Stopwatch_icon_with_progress_ring_202608281116.jpeg",
+      "out": "stopwatch.png"
+    },
+    {
+      "src": "Hourglass_with_glowing_blue_sand_202608281116.jpeg",
+      "out": "hourglass.png"
+    },
+    {
+      "src": "Violet_event_ticket_with_star_202608281116.jpeg",
+      "out": "ticket.png"
+    },
+    {
+      "src": "Bekier.jpeg",
+      "out": "bot-bekier.png"
+    },
+    {
+      "src": "Mierzwa.jpeg",
+      "out": "bot-mierzwa.png"
+    },
+    {
+      "src": "wąchała.jpeg",
+      "out": "bot-wachala.png"
+    },
+    {
+      "src": "Węglarz.jpeg",
+      "out": "bot-weglarz.png"
+    }
+  ],
+  "srcDirBots": "C:/Users/Admin/Downloads/ss"
+}

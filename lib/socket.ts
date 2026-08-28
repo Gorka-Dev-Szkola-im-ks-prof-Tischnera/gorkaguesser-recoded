@@ -5,8 +5,20 @@ import { prisma } from './prisma'
 import { calculateRoundScore, coinsFromScore, xpFromCoins } from './scoreUtils'
 import { handleLevelUp } from './levelUtils'
 import { buildQuestProgressUpdates } from './questProgress'
+import { ensureQuestWindows } from './questWindows'
+import { STREAK_SELECT, planStreakTouch } from './streak'
+import { utcDayKey } from './dayUtils'
 import { ROUNDS_PER_GAME } from './constants'
 import { calcXpBoost, calcCoinsBoost, calcGemsBoostFromRestriction, calcGemsBoostFromTime, MODIFIERS, type ModifierKey } from './gameSettings'
+import type {
+  ClientToServerEvents,
+  PlayerFinalResult,
+  PlayerRoundResult,
+  RoomSettings,
+  RoomState,
+  RoomStatus,
+  ServerToClientEvents,
+} from './versusTypes'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -33,62 +45,14 @@ function sanitizeModifiers(raw: unknown): ModifierKey[] {
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-interface ServerToClientEvents {
-  room_updated: (room: RoomState) => void
-  game_started: (data: {
-    panorama: { id: number; panoramaPath: string }
-    roundNumber: number
-    totalRounds: number
-    gamemode: string
-    restriction: string
-    timePerRound: number
-    modifiers: ModifierKey[]
-    roundEndsAt: number
-    initialYaw: number
-  }) => void
-  round_timer_updated: (data: { endsAt: number }) => void
-  round_results: (data: { results: PlayerRoundResult[]; panorama: { floor: number; x: number; y: number } }) => void
-  game_finished: (results: PlayerFinalResult[]) => void
-  chat_message: (msg: { username: string; text: string; timestamp: number }) => void
-  error: (msg: string) => void
-  kicked: () => void
-  you_were_muted: () => void
-  player_muted: (username: string) => void
-  player_eliminated: (username: string) => void
-  lobby_countdown: (data: { endsAt: number }) => void
-  lobby_countdown_cancelled: () => void
-  settings_suggestion: (data: { fromUsername: string; settings: Partial<Pick<RoomSettings, 'gamemode' | 'rounds' | 'timePerRound' | 'modifiers'>> }) => void
-  'quickMatch:queueCount': (count: number) => void
-  'quickMatch:found': (data: { roomCode: string }) => void
-}
-
-interface ClientToServerEvents {
-  create_room: (
-    data: {
-      username: string
-      name?: string
-      maxPlayers?: number
-      isPrivate?: boolean
-      gamemode?: string
-      rounds?: number
-      timePerRound?: number
-      modifiers?: string[]
-    },
-    cb: (roomCode: string) => void
-  ) => void
-  join_room: (data: { roomCode: string; username: string }, cb: (ok: boolean, error?: string) => void) => void
-  set_ready: (ready: boolean) => void
-  submit_guess: (data: { guessedX: number; guessedY: number; guessedFloor: number }) => void
-  send_chat: (text: string) => void
-  leave_room: () => void
-  kick_player: (targetUsername: string) => void
-  mute_player: (targetUsername: string) => void
-  change_settings: (data: Partial<Omit<RoomSettings, 'modifiers'>> & { modifiers?: ModifierKey[] }) => void
-  suggest_settings: (data: { gamemode?: string; rounds?: number; timePerRound?: number; modifiers?: string[] }) => void
-  'quickMatch:join': (data: { username: string }) => void
-  'quickMatch:cancel': () => void
-}
-
+/**
+ * The wire contract now lives in `lib/versusTypes.ts` so the client imports the
+ * same definitions instead of maintaining a second, drifting copy.
+ *
+ * `PlayerState` deliberately stays here: it carries the in-flight guess, the
+ * seat token and the disconnect clock, none of which may ever reach a client.
+ * `getRoomState` is the only place that converts it to the public shape.
+ */
 interface SocketData {
   roomCode?: string
   chatTimestamps?: number[]
@@ -106,17 +70,15 @@ interface PlayerState {
   score: number
   hp: number
   eliminated: boolean
-}
-
-interface RoomSettings {
-  gamemode: 'standard' | 'health_loss' | 'best_score'
-  restriction: 'none' | 'no_zoom' | 'no_move' | 'no_move_no_zoom'
-  maxPlayers: number
-  rounds: number
-  timePerRound: number
-  modifiers: ModifierKey[]
-  guessStress: boolean
-  guessStressPercent: number
+  /**
+   * Bearer token for this seat. Lets a player reclaim their scoring slot after
+   * a refresh or a dropped connection. MUST be stripped in `getRoomState` —
+   * broadcasting it would hand every player everyone else's seat, and
+   * `finishGame` pays out by username.
+   */
+  seatToken: string
+  /** When the socket went away, or null while connected. */
+  disconnectedAt: number | null
 }
 
 interface RoomData {
@@ -124,7 +86,7 @@ interface RoomData {
   hostSocketId: string
   mutedUsernames: Set<string>
   players: Map<string, PlayerState>
-  status: 'lobby' | 'playing' | 'results'
+  status: RoomStatus
   currentRound: number
   panoramaIds: number[]
   settings: RoomSettings
@@ -135,45 +97,6 @@ interface RoomData {
   roundEndsAt?: number
 }
 
-interface RoomState {
-  code: string
-  hostUsername: string
-  players: Omit<PlayerState, 'guess'>[]
-  status: 'lobby' | 'playing' | 'results'
-  currentRound: number
-  totalRounds: number
-  settings: RoomSettings
-  countdownEndsAt?: number
-}
-
-interface PlayerRoundResult {
-  username: string
-  displayName: string
-  avatarUrl?: string | null
-  frameEffect?: string | null
-  title?: string | null
-  score: number
-  distance: number | null
-  wrongFloor: boolean
-  totalScore: number
-  hp: number
-  eliminated: boolean
-  guessX?: number
-  guessY?: number
-  guessFloor?: number
-}
-
-interface PlayerFinalResult {
-  username: string
-  displayName: string
-  avatarUrl?: string | null
-  frameEffect?: string | null
-  totalScore: number
-  coinsEarned: number
-  gemsEarned: number
-  xpEarned: number
-  rank: number
-}
 
 // ── Global State ───────────────────────────────────────────────────────────────
 
@@ -198,6 +121,21 @@ function connectedPlayerCount(room: RoomData): number {
   return n
 }
 
+/**
+ * Seats that still count as occupied: a live socket, or one inside its
+ * reconnect grace window. Used for the join capacity gate and the room's
+ * `currentPlayers` — a player refreshing their tab must not lose their slot to
+ * someone else, and must not make the room look emptier than it is.
+ */
+function occupiedSeatCount(room: RoomData): number {
+  if (!io) return room.players.size
+  let n = 0
+  for (const p of room.players.values()) {
+    if (io.sockets.sockets.has(p.socketId) || p.disconnectedAt !== null) n++
+  }
+  return n
+}
+
 // Fully tear a room down: clear every pending timer and drop the map entry so
 // the RoomData (players Map, mutedUsernames Set, panoramaIds array) is GC-able.
 function destroyRoom(code: string): void {
@@ -211,6 +149,17 @@ function destroyRoom(code: string): void {
 }
 
 // ── Utilities ──────────────────────────────────────────────────────────────────
+
+/**
+ * A seat token. Held by exactly one client, replayed on `rejoin_room` to
+ * reclaim a scoring slot after a refresh or a dropped connection.
+ *
+ * `randomBytes`, not Math.random: this is a bearer credential for a seat that
+ * `finishGame` pays real currency into.
+ */
+function generateSeatToken(): string {
+  return randomBytes(24).toString('hex')
+}
 
 function generateRoomCode(): string {
   let code: string
@@ -271,7 +220,14 @@ function getRoomState(room: RoomData): RoomState {
   return {
     code: room.code,
     hostUsername: hostPlayer?.username ?? '',
-    players: Array.from(room.players.values()).map(({ guess, ...p }) => p),
+    // `seatToken` MUST come out here. It is a bearer credential for a scoring
+    // seat, and this object goes to every player in the room — leaking it would
+    // let anyone reclaim anyone else's seat, and `finishGame` pays by username.
+    // `guess` comes out for the obvious reason: it is the answer.
+    players: Array.from(room.players.values()).map(({ guess, seatToken, disconnectedAt, ...p }) => ({
+      ...p,
+      disconnected: disconnectedAt !== null,
+    })),
     status: room.status,
     currentRound: room.currentRound,
     totalRounds: room.panoramaIds.length,
@@ -357,6 +313,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       }
 
       const hostCosmetics = await getUserCosmetics(hostUsername)
+      const hostSeatToken = generateSeatToken()
 
       rooms.set(code, {
         code,
@@ -364,7 +321,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         mutedUsernames: new Set(),
         players: new Map([[
           socket.id,
-          { socketId: socket.id, username: hostUsername, ...hostCosmetics, ready: false, score: 0, hp: 2000, eliminated: false },
+          { socketId: socket.id, username: hostUsername, ...hostCosmetics, ready: false, score: 0, hp: 2000, eliminated: false, seatToken: hostSeatToken, disconnectedAt: null },
         ]]),
         status: 'lobby',
         currentRound: 0,
@@ -392,6 +349,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       socket.data.roomCode = code
       socket.join(code)
       cb(code)
+      socket.emit('seat_token', { roomCode: code, seatToken: hostSeatToken })
       io!.to(code).emit('room_updated', getRoomState(rooms.get(code)!))
     })
 
@@ -408,13 +366,14 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       const room = rooms.get(data.roomCode)
       if (!room) return cb(false, 'Pokój nie istnieje')
       if (room.status !== 'lobby') return cb(false, 'Gra już trwa')
-      if (room.players.size >= room.settings.maxPlayers) return cb(false, 'Pokój pełny')
+      if (occupiedSeatCount(room) >= room.settings.maxPlayers) return cb(false, 'Pokój pełny')
 
       const joinUsername = sanitizeUsername(data.username)
       const joinDbUser = await prisma.user.findUnique({ where: { username: joinUsername }, select: { isBanned: true } })
       if (!joinDbUser || joinDbUser.isBanned) return cb(false, 'Konto zablokowane lub nieznane')
 
       const joinCosmetics = await getUserCosmetics(joinUsername)
+      const joinSeatToken = generateSeatToken()
       room.players.set(socket.id, {
         socketId: socket.id,
         username: joinUsername,
@@ -423,16 +382,20 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         score: 0,
         hp: 2000,
         eliminated: false,
+        seatToken: joinSeatToken,
+        disconnectedAt: null,
       })
 
       socket.data.roomCode = data.roomCode
       socket.join(data.roomCode)
 
       try {
-        await prisma.room.update({ where: { code: data.roomCode }, data: { currentPlayers: room.players.size } })
+        await prisma.room.update({ where: { code: data.roomCode }, data: { currentPlayers: connectedPlayerCount(room) } })
       } catch {}
 
       cb(true)
+      // To this socket only — never into the room broadcast.
+      socket.emit('seat_token', { roomCode: data.roomCode, seatToken: joinSeatToken })
       io!.to(data.roomCode).emit('room_updated', getRoomState(room))
     })
 
@@ -488,28 +451,10 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       const code = socket.data.roomCode
       if (!code) return
       const room = rooms.get(code)
-      if (!room || room.status !== 'playing') return
+      if (!room) return
       const player = room.players.get(socket.id)
-      if (!player || player.guess || player.eliminated) return
-
-      if (!isValidCoord(guessedX) || !isValidCoord(guessedY)) return
-      if (typeof guessedFloor !== 'number' || !Number.isInteger(guessedFloor) || guessedFloor < 1 || guessedFloor > 5) return
-
-      player.guess = { x: guessedX, y: guessedY, floor: guessedFloor, submittedAt: Date.now() }
-
-      const activePlayers = Array.from(room.players.values()).filter((p) => !p.eliminated)
-      if (activePlayers.every((p) => p.guess)) {
-        clearTimeout(room.guessTimeout)
-        await resolveRound(room, code)
-      } else if (room.settings.guessStress && room.roundEndsAt) {
-        const remaining = room.roundEndsAt - Date.now()
-        const reduced = Math.max(1000, remaining * (1 - room.settings.guessStressPercent / 100))
-        clearTimeout(room.guessTimeout)
-        const newEndsAt = Date.now() + reduced
-        room.roundEndsAt = newEndsAt
-        room.guessTimeout = setTimeout(() => resolveRound(room, code), reduced)
-        io!.to(code).emit('round_timer_updated', { endsAt: newEndsAt })
-      }
+      if (!player) return
+      await applyGuess(room, code, player, guessedX, guessedY, guessedFloor)
     })
 
     // ── Chat (with anti-spam) ─────────────────────────────────────────────────
@@ -556,10 +501,11 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       room.players.delete(targetSocketId)
 
       if (room.players.size === 0) {
-        rooms.delete(code)
-        prisma.room.deleteMany({ where: { code } }).catch(() => {})
+        // destroyRoom, not a hand-rolled delete: it also clears the room's
+        // self-rescheduling timers, which the raw teardown here leaked.
+        destroyRoom(code)
       } else {
-        prisma.room.update({ where: { code }, data: { currentPlayers: room.players.size } }).catch(() => {})
+        prisma.room.update({ where: { code }, data: { currentPlayers: occupiedSeatCount(room) } }).catch(() => {})
         io!.to(code).emit('room_updated', getRoomState(room))
       }
     })
@@ -667,14 +613,16 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
         const settings: RoomSettings = { gamemode: 'standard', restriction: 'none', maxPlayers: 2, rounds: 5, timePerRound: 60, modifiers: [], guessStress: false, guessStressPercent: 25 }
 
         const [c1, c2] = await Promise.all([getUserCosmetics(p1.username), getUserCosmetics(p2.username)])
+        const seat1 = generateSeatToken()
+        const seat2 = generateSeatToken()
 
         rooms.set(code, {
           code,
           hostSocketId: id1,
           mutedUsernames: new Set(),
           players: new Map([
-            [id1, { socketId: id1, username: p1.username, ...c1, ready: false, score: 0, hp: 2000, eliminated: false }],
-            [id2, { socketId: id2, username: p2.username, ...c2, ready: false, score: 0, hp: 2000, eliminated: false }],
+            [id1, { socketId: id1, username: p1.username, ...c1, ready: false, score: 0, hp: 2000, eliminated: false, seatToken: seat1, disconnectedAt: null }],
+            [id2, { socketId: id2, username: p2.username, ...c2, ready: false, score: 0, hp: 2000, eliminated: false, seatToken: seat2, disconnectedAt: null }],
           ]),
           status: 'lobby',
           currentRound: 0,
@@ -702,6 +650,8 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
           })
         } catch {}
 
+        s1?.emit('seat_token', { roomCode: code, seatToken: seat1 })
+        s2?.emit('seat_token', { roomCode: code, seatToken: seat2 })
         s1?.emit('quickMatch:found', { roomCode: code })
         s2?.emit('quickMatch:found', { roomCode: code })
         io!.to(code).emit('room_updated', getRoomState(rooms.get(code)!))
@@ -716,6 +666,7 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
 
     // ── Leave / Disconnect ────────────────────────────────────────────────────
 
+    // Deliberate exit — the seat goes immediately, no grace.
     socket.on('leave_room', () => {
       const code = socket.data.roomCode
       cleanupPlayer(socket.id, code ?? null)
@@ -723,11 +674,46 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       socket.data.roomCode = undefined
     })
 
+    // An involuntary drop — refresh, tab switch, wifi blip. The seat is held so
+    // the player can reclaim it with `rejoin_room` instead of losing a match.
     socket.on('disconnect', () => {
       if (quickMatchQueue.delete(socket.id)) {
         io!.to('quickMatchQueue').emit('quickMatch:queueCount', quickMatchQueue.size)
       }
-      cleanupPlayer(socket.id, socket.data.roomCode ?? null)
+      holdSeat(socket.id, socket.data.roomCode ?? null)
+    })
+
+    // ── Reclaim a held seat ───────────────────────────────────────────────────
+
+    socket.on('rejoin_room', async ({ roomCode, seatToken }, cb) => {
+      const room = rooms.get(String(roomCode ?? ''))
+      if (!room) return cb(false, 'Pokój już nie istnieje')
+
+      const entry = Array.from(room.players.entries()).find(
+        ([, p]) => p.seatToken === seatToken && typeof seatToken === 'string' && seatToken.length > 0,
+      )
+      if (!entry) return cb(false, 'Miejsce wygasło')
+
+      const [oldSocketId, player] = entry
+      if (oldSocketId === socket.id) return cb(true)
+
+      // Re-key the seat onto the new socket, preserving score, HP and any guess
+      // already submitted this round.
+      const graceTimer = seatGraceTimers.get(oldSocketId)
+      if (graceTimer) { clearTimeout(graceTimer); seatGraceTimers.delete(oldSocketId) }
+
+      room.players.delete(oldSocketId)
+      player.socketId = socket.id
+      player.disconnectedAt = null
+      room.players.set(socket.id, player)
+      if (room.hostSocketId === oldSocketId) room.hostSocketId = socket.id
+
+      socket.data.roomCode = room.code
+      socket.join(room.code)
+
+      cb(true)
+      socket.emit('seat_reclaimed', { roomCode: room.code })
+      io!.to(room.code).emit('room_updated', getRoomState(room))
     })
   })
 
@@ -735,6 +721,56 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
 }
 
 // ── Round Management ───────────────────────────────────────────────────────────
+
+/**
+ * Record one player's guess and advance the round if that was the last one.
+ *
+ * Extracted from the `submit_guess` handler because it was previously trapped
+ * in a closure over `socket.id`: anything without a socket — a player whose
+ * seat is being resolved after a drop, and later a bot — had no way to guess.
+ * Validation, the early-resolve trigger and the Guess Stress timer squeeze all
+ * live here so there is exactly one code path into a round result.
+ */
+async function applyGuess(
+  room: RoomData,
+  code: string,
+  player: PlayerState,
+  guessedX: unknown,
+  guessedY: unknown,
+  guessedFloor: unknown,
+): Promise<boolean> {
+  if (room.status !== 'playing') return false
+  if (player.guess || player.eliminated) return false
+
+  if (!isValidCoord(guessedX) || !isValidCoord(guessedY)) return false
+  if (
+    typeof guessedFloor !== 'number' ||
+    !Number.isInteger(guessedFloor) ||
+    guessedFloor < 1 ||
+    guessedFloor > 5
+  ) return false
+
+  player.guess = { x: guessedX, y: guessedY, floor: guessedFloor, submittedAt: Date.now() }
+
+  // A seat inside its reconnect grace still owes a guess, so it must not hold
+  // the round open — it simply times out with everyone else.
+  const activePlayers = Array.from(room.players.values()).filter(
+    (p) => !p.eliminated && p.disconnectedAt === null,
+  )
+  if (activePlayers.every((p) => p.guess)) {
+    clearTimeout(room.guessTimeout)
+    await resolveRound(room, code)
+  } else if (room.settings.guessStress && room.roundEndsAt) {
+    const remaining = room.roundEndsAt - Date.now()
+    const reduced = Math.max(1000, remaining * (1 - room.settings.guessStressPercent / 100))
+    clearTimeout(room.guessTimeout)
+    const newEndsAt = Date.now() + reduced
+    room.roundEndsAt = newEndsAt
+    room.guessTimeout = setTimeout(() => resolveRound(room, code), reduced)
+    io!.to(code).emit('round_timer_updated', { endsAt: newEndsAt })
+  }
+  return true
+}
 
 async function startRound(room: RoomData, code: string) {
   // Bail out if the room is gone or everyone has disconnected — this is what
@@ -901,8 +937,11 @@ async function resolveRound(room: RoomData, code: string) {
 }
 
 async function finishGame(room: RoomData, code: string) {
-  const playerCount = room.players.size
-  const xpMult = xpMultiplierForPlayers(playerCount) * (1 + calcXpBoost(room.settings.modifiers))
+  // Only players who are actually here earn the crowd bonus. Counting
+  // `room.players.size` paid the bonus for seats whose owner had dropped — and
+  // once bots exist it would pay a human for playing against fake opponents.
+  const humanCount = Math.max(1, connectedPlayerCount(room))
+  const xpMult = xpMultiplierForPlayers(humanCount) * (1 + calcXpBoost(room.settings.modifiers))
   const coinsMult = 1 + calcCoinsBoost(room.settings.modifiers)
   const sorted = Array.from(room.players.values()).sort((a, b) => b.score - a.score)
 
@@ -911,19 +950,20 @@ async function finishGame(room: RoomData, code: string) {
     const coinsEarned = Math.round(baseCoins * coinsMult)
     const xpEarned = Math.round(xpFromCoins(baseCoins) * xpMult)
     const gemsEarned = gemsFromScore(p.score, room.settings)
-    return { username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl ?? null, frameEffect: p.frameEffect ?? null, totalScore: p.score, coinsEarned, gemsEarned, xpEarned, rank: i + 1 }
+    return { username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl ?? null, frameEffect: p.frameEffect ?? null, totalScore: p.score, coinsEarned, gemsEarned, xpEarned, rank: i + 1, xpFromBoost: 0, coinsFromBoost: 0 }
   })
 
-  io!.to(code).emit('game_finished', final)
+  const byUsername = new Map(final.map((entry) => [entry.username, entry]))
 
   // Award economy to authenticated users — parallel to avoid N sequential DB round-trips
-  await Promise.allSettled(final.map(async (entry) => {
+  const awards = Promise.allSettled(final.map(async (entry) => {
     const user = await prisma.user.findUnique({
       where: { username: entry.username },
       select: {
         id: true, level: true, experience: true,
         xpBoostActiveUntil: true, xpBoostMultiplier: true,
         coinsBoostActiveUntil: true, coinsBoostMultiplier: true,
+        ...STREAK_SELECT,
       },
     })
     if (!user) return
@@ -937,7 +977,26 @@ async function finishGame(room: RoomData, code: string) {
     const finalXpEarned = Math.round(entry.xpEarned * xpBoostFactor)
     const finalCoinsEarned = Math.round(entry.coinsEarned * coinsBoostFactor)
 
+    // Report what the player is actually credited, and how much of it came
+    // from their boost item. The podium used to be emitted before this ran, so
+    // it showed the unboosted figure while the database wrote the boosted one.
+    const wire = byUsername.get(entry.username)
+    if (wire) {
+      wire.xpFromBoost = finalXpEarned - wire.xpEarned
+      wire.coinsFromBoost = finalCoinsEarned - wire.coinsEarned
+      wire.xpEarned = finalXpEarned
+      wire.coinsEarned = finalCoinsEarned
+    }
+
     const { newLevel, newXP } = handleLevelUp(user.level, user.experience, finalXpEarned)
+
+    // Same window materialization the solo route needs: quest progress only
+    // ever updates rows that already exist, so a player who has never opened
+    // the season-pass page would earn nothing from a versus match either.
+    await ensureQuestWindows(user.id, now)
+
+    // A versus match counts as activity for the daily streak.
+    const streakPlan = planStreakTouch(user.id, user, 'versus', now)
 
     const questUpdates = await buildQuestProgressUpdates(user.id, {
       sessionScore: entry.totalScore,
@@ -961,11 +1020,26 @@ async function finishGame(room: RoomData, code: string) {
           gamesPlayed: { increment: 1 },
           totalScore: { increment: entry.totalScore },
           ...(entry.rank === 1 ? { wins: { increment: 1 }, versusWins: { increment: 1 } } : {}),
+          dailyStreak: streakPlan.streak,
+          streakLastDay: utcDayKey(now),
+          streakBest: Math.max(user.streakBest, streakPlan.streak),
         },
+      }),
+      prisma.streakDay.createMany({
+        data: [{ userId: user.id, day: utcDayKey(now), source: 'versus' }],
+        skipDuplicates: true,
       }),
       ...questUpdates,
     ])
   }))
+
+  // Emit AFTER the awards so the podium shows the numbers that were actually
+  // credited. Bounded, because a slow or stuck database must never leave the
+  // players staring at nothing — on timeout the podium simply shows the
+  // unboosted base, which is what it always used to show.
+  await Promise.race([awards, new Promise((resolve) => setTimeout(resolve, 1500))])
+  io!.to(code).emit('game_finished', final)
+  await awards
 
   // Reset room to lobby for play-again — players can start another game without re-joining
   room.players.forEach((p) => {
@@ -991,10 +1065,80 @@ async function finishGame(room: RoomData, code: string) {
 
 // ── Player Cleanup ─────────────────────────────────────────────────────────────
 
+/** How long a dropped player keeps their seat before it is given up. */
+const SEAT_GRACE_MS = 45_000
+
+const seatGraceTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+/**
+ * Hold a seat open after an involuntary disconnect.
+ *
+ * The player keeps their score, HP and any guess already in for this round, and
+ * can reclaim the seat with `rejoin_room` until the grace expires. Without this
+ * a refresh mid-match cost you the game — `join_room` rejects with 'Gra już
+ * trwa' once the room leaves the lobby.
+ *
+ * The room is still torn down immediately if NOBODY is connected any more:
+ * holding seats for an empty room would keep its self-rescheduling timers
+ * alive.
+ */
+function holdSeat(socketId: string, code: string | null) {
+  if (!code) return
+  const room = rooms.get(code)
+  if (!room) return
+  const player = room.players.get(socketId)
+  if (!player) return
+
+  player.disconnectedAt = Date.now()
+
+  if (connectedPlayerCount(room) === 0) {
+    for (const p of room.players.values()) {
+      const t = seatGraceTimers.get(p.socketId)
+      if (t) { clearTimeout(t); seatGraceTimers.delete(p.socketId) }
+    }
+    destroyRoom(code)
+    return
+  }
+
+  // Hand the host role on straight away — a room whose host is mid-refresh
+  // should not have its lobby controls frozen.
+  if (room.hostSocketId === socketId) {
+    const live = Array.from(room.players.values()).find(
+      (p) => p.socketId !== socketId && p.disconnectedAt === null,
+    )
+    if (live) room.hostSocketId = live.socketId
+  }
+
+  const timer = setTimeout(() => {
+    seatGraceTimers.delete(socketId)
+    const stillThere = rooms.get(code)?.players.get(socketId)
+    if (stillThere && stillThere.disconnectedAt !== null) cleanupPlayer(socketId, code)
+  }, SEAT_GRACE_MS)
+  seatGraceTimers.set(socketId, timer)
+
+  prisma.room.update({ where: { code }, data: { currentPlayers: occupiedSeatCount(room) } }).catch(() => {})
+  io?.to(code).emit('room_updated', getRoomState(room))
+
+  // A round waiting only on players who are no longer connected must not sit
+  // there until the full timeout.
+  if (room.status === 'playing') {
+    const waiting = Array.from(room.players.values()).filter(
+      (p) => !p.eliminated && p.disconnectedAt === null && !p.guess,
+    )
+    if (waiting.length === 0) {
+      if (room.guessTimeout) { clearTimeout(room.guessTimeout); room.guessTimeout = undefined }
+      resolveRound(room, code)
+    }
+  }
+}
+
 function cleanupPlayer(socketId: string, code: string | null) {
   if (!code) return
   const room = rooms.get(code)
   if (!room) return
+
+  const pending = seatGraceTimers.get(socketId)
+  if (pending) { clearTimeout(pending); seatGraceTimers.delete(socketId) }
 
   room.players.delete(socketId)
 
@@ -1012,7 +1156,7 @@ function cleanupPlayer(socketId: string, code: string | null) {
         return
       }
     }
-    prisma.room.update({ where: { code }, data: { currentPlayers: room.players.size } }).catch(() => {})
+    prisma.room.update({ where: { code }, data: { currentPlayers: occupiedSeatCount(room) } }).catch(() => {})
     io?.to(code).emit('room_updated', getRoomState(room))
   }
 }

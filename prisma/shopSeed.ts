@@ -716,6 +716,53 @@ const items = [
     isDailyFree: true,
     isActive: true,
   },
+  // ── Skrzynki ──────────────────────────────────────────────────────────────
+  // `chestTierKey` is what makes a shop item BE a chest: /api/chests/open reads
+  // it to resolve the drop table. Coin prices sit above each tier's coin EV
+  // (wood 96, silver 301) so buying chests can never print money — the upside
+  // is in gems and XP. See lib/chestRoll.ts → expectedCoinValue.
+  {
+    name: 'Drewniana skrzynka',
+    description: 'Rozwal ją i zgarnij monety, XP, a czasem gemy.',
+    icon: '📦',
+    category: 'consumable',
+    itemType: 'consumable',
+    price: 250,
+    currency: 'coins',
+    rarity: 'common',
+    isPermanent: false,
+    isDailyFree: false,
+    isActive: true,
+    chestTierKey: 'wood',
+  },
+  {
+    name: 'Srebrna skrzynka',
+    description: 'Więcej łupu i realna szansa na gemy.',
+    icon: '🎁',
+    category: 'consumable',
+    itemType: 'consumable',
+    price: 900,
+    currency: 'coins',
+    rarity: 'rare',
+    isPermanent: false,
+    isDailyFree: false,
+    isActive: true,
+    chestTierKey: 'silver',
+  },
+  {
+    name: 'Złota skrzynka',
+    description: 'Gwarantowane gemy i szansa na prawdziwy skarb.',
+    icon: '💰',
+    category: 'consumable',
+    itemType: 'consumable',
+    price: 60,
+    currency: 'gems',
+    rarity: 'legendary',
+    isPermanent: false,
+    isDailyFree: false,
+    isActive: true,
+    chestTierKey: 'gold',
+  },
 ] as const
 
 async function main() {

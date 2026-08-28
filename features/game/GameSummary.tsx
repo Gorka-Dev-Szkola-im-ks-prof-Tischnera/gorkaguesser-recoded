@@ -8,6 +8,18 @@ import { ggIcon } from '@/lib/ggAssets'
 import { GGCurrencyIcon, GGGrain, GGSticker } from '@/components/gg'
 import type { RoundResult } from './useGameStore'
 import RewardMultiplierButton from '@/components/ads/RewardMultiplierButton'
+import BoostBadge from '@/components/BoostBadge'
+import XPCountUp from './XPCountUp'
+import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
+
+/** One currency's slice of the `boost` block on `POST /api/game/finish`. */
+export interface SummaryBoost {
+  active: boolean
+  multiplier: number
+  /** Reward before the bought boost. `base + bonus === <currency>Earned`. */
+  base: number
+  bonus: number
+}
 
 interface Props {
   totalScore: number
@@ -19,6 +31,12 @@ interface Props {
   rounds: RoundResult[]
   sessionId: number | null
   onPlayAgain: () => void
+  /**
+   * The `boost` block straight off the finish response. Optional: when it is
+   * missing the summary falls back to the live app state (see below), and when
+   * neither is there it simply shows no bonus line.
+   */
+  boost?: { xp?: SummaryBoost; coins?: SummaryBoost }
 }
 
 function scoreInk(score: number) {
@@ -35,7 +53,7 @@ function RewardTile({
   tilt,
   icon,
 }: {
-  value: string
+  value: React.ReactNode
   label: string
   ink: string
   tilt: string
@@ -56,12 +74,39 @@ function RewardTile({
   )
 }
 
-export default function GameSummary({ totalScore, totalRounds, coinsEarned, gemsEarned, xpEarned, levelsGained, rounds, sessionId, onPlayAgain }: Props) {
+export default function GameSummary({ totalScore, totalRounds, coinsEarned, gemsEarned, xpEarned, levelsGained, rounds, sessionId, onPlayAgain, boost }: Props) {
   const maxScore = totalRounds * MAX_ROUND_SCORE
   const pct = Math.round((totalScore / maxScore) * 100)
   const [multiplierUsedToday, setMultiplierUsedToday] = useState(3)
   const [bonusCoins, setBonusCoins] = useState(0)
   const [bonusGems, setBonusGems] = useState(0)
+
+  // Null on the public /guest-game route, which has no provider above it — and
+  // no boosts either, so the fallback below correctly resolves to nothing.
+  const app = useAppStateOptional()
+
+  /**
+   * How much of the XP on screen came from the bought boost.
+   *
+   * Exact when the caller passes the `boost` block from `/api/game/finish`.
+   * Otherwise it is reconstructed from the live multiplier the app state is
+   * already holding: `finalXp = round(baseXp × factor)`, so `base` inverts to
+   * within a unit. That fallback only misses if the boost happened to expire
+   * between the finish call and this render.
+   */
+  const xpBoost = (() => {
+    if (boost?.xp?.active && boost.xp.bonus > 0) {
+      return { bonus: boost.xp.bonus, multiplier: boost.xp.multiplier }
+    }
+    if (boost?.xp) return null // authoritative: no boost ran
+    const live = app?.xpBoost
+    if (!live?.active || live.multiplier <= 1) return null
+    const base = Math.round(xpEarned / live.multiplier)
+    const bonus = xpEarned - base
+    return bonus > 0 ? { bonus, multiplier: live.multiplier } : null
+  })()
+
+  const hasLiveBoost = Boolean(app?.xpBoost.active || app?.coinsBoost.active)
 
   useEffect(() => {
     fetch('/api/ads/status')
@@ -166,13 +211,29 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
             icon={<GGCurrencyIcon kind="gems" size={13} />}
           />
           <RewardTile
-            value={`+${xpEarned}`}
+            value={
+              <XPCountUp
+                total={xpEarned}
+                bonus={xpBoost?.bonus ?? 0}
+                multiplier={xpBoost?.multiplier}
+                numberClassName="text-[24px]"
+              />
+            }
             label="XP"
             ink="#B18FE0"
             tilt="-rotate-[0.7deg]"
             icon={<GGCurrencyIcon kind="xp" size={13} />}
           />
         </div>
+
+        {/* Boosts still running — the summary is where a player is most likely
+            to line up another round, so it is worth saying the clock is ticking.
+            Gated so the flex column gains no stray gap when nothing is live. */}
+        {hasLiveBoost && (
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <BoostBadge />
+          </div>
+        )}
 
         {(bonusCoins > 0 || bonusGems > 0) && (
           <span className="gg-tape bg-[var(--gg-lime)] text-[#141118]">Bonus ×1,5 doliczony</span>

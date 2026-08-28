@@ -78,7 +78,7 @@ export default function RewardedAdModal({ adSlotId, rewardLabel, onReward, onClo
         <div className="gg-panel-head">
           <span className="flex items-center gap-2.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ggArt('cd')} alt="" aria-hidden draggable={false} className="w-7 flex-none -rotate-6 select-none" />
+            <img src={ggArt('cd')} alt="" aria-hidden draggable={false} className="w-10 flex-none -rotate-6 select-none" />
             <span>
               <span className="block font-mono text-[9px] font-bold uppercase tracking-[2px] text-[#9587AE]">Reklama</span>
               <GGNum className="block text-lg text-[var(--gg-yellow)]">{rewardLabel}</GGNum>
@@ -111,7 +111,7 @@ export default function RewardedAdModal({ adSlotId, rewardLabel, onReward, onClo
           {rewarded ? (
             <div className="flex w-full items-center justify-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] py-3 font-display text-sm uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={ggIcon('fun', 'checkmark')} alt="" aria-hidden draggable={false} className="w-5" />
+              <img src={ggIcon('fun', 'checkmark')} alt="" aria-hidden draggable={false} className="w-7" />
               Nagroda odebrana!
             </div>
           ) : (
@@ -133,7 +133,7 @@ export default function RewardedAdModal({ adSlotId, rewardLabel, onReward, onClo
               ) : (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={ggIcon('ui', 'play')} alt="" aria-hidden draggable={false} className="w-5" />
+                  <img src={ggIcon('ui', 'play')} alt="" aria-hidden draggable={false} className="w-7" />
                   Oglądaj reklamę
                 </>
               )}

@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import NotificationBell from '@/features/notifications/NotificationBell'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 import { GGChip, GGNum } from '@/components/gg'
+import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
 
 const NAV_ITEMS = [
   { href: '/home', label: 'Główna' },
@@ -39,22 +40,28 @@ interface NavbarProps {
  * The bar behind these is `--gg-deep`, which is ink-dark in *both* colour
  * schemes, so the chip keeps the design's literal dark fill instead of
  * `--gg-card` (cream in the light scheme, which would blow a hole in the bar).
+ *
+ * `data-gg-fly-target` is the stable hook reward-flight animations aim at.
+ * Note the pill is `hidden sm:flex`, so below `sm` it measures 0×0.
  */
 function CurrencyPill({
   icon,
   value,
   tone,
-  size = 17,
+  flyTarget,
+  size = 22,
 }: {
   icon: string | null
   value: number
   tone: string
+  flyTarget: 'coins' | 'gems'
   size?: number
 }) {
   return (
     <Link
       href="/earn"
       title="Zdobywaj więcej"
+      data-gg-fly-target={flyTarget}
       className="hidden items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[#241B33] px-2.5 py-1 no-underline shadow-[2px_2px_0_rgb(0_0_0_/_0.5)] transition-transform duration-150 hover:-translate-y-0.5 sm:flex"
     >
       {icon && (
@@ -80,6 +87,12 @@ export default function Navbar({
   isAuthenticated,
 }: NavbarProps) {
   const pathname = usePathname()
+  // Live numbers when the (app) shell's provider is above us; the server props
+  // stay the fallback (and the SSR value) so nothing changes visually.
+  const app = useAppStateOptional()
+  const liveCoins = app ? app.coins : coins
+  const liveGems = app ? app.gems : gems
+  const liveLevel = app ? app.level : level
   const logo = ggArt('logo')
   const logoMark = ggIcon('logo', 'gorka-guesser-logo')
 
@@ -95,7 +108,7 @@ export default function Navbar({
             src={logo}
             alt="GórkaGuesser"
             draggable={false}
-            className="hidden h-9 w-auto -rotate-2 sm:block"
+            className="hidden h-10 w-auto -rotate-2 sm:block"
             style={{ filter: 'drop-shadow(3px 3px 0 rgb(0 0 0 / 0.45))' }}
           />
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -103,7 +116,7 @@ export default function Navbar({
             src={logoMark}
             alt="GórkaGuesser"
             draggable={false}
-            className="h-8 w-auto -rotate-3 sm:hidden"
+            className="h-9 w-auto -rotate-3 sm:hidden"
             style={{ filter: 'drop-shadow(2px 2px 0 rgb(0 0 0 / 0.4))' }}
           />
           <GGChip tone="yellow" className="hidden rotate-2 px-2 py-0.5 text-[9px] sm:inline-flex">
@@ -114,7 +127,8 @@ export default function Navbar({
         {/* Centre nav */}
         <div className="hidden flex-1 items-center justify-center gap-1.5 lg:flex">
           {NAV_ITEMS.map(({ href, label }) => {
-            const active = pathname === href
+            // startsWith, not equality: /versus/ABC12 is still the Versus tab.
+            const active = href === '/' ? pathname === '/' : (pathname?.startsWith(href) ?? false)
             const showBadge = href === '/level-rewards' && dailyAvailable
             return (
               <Link
@@ -143,11 +157,11 @@ export default function Navbar({
         <div className="flex shrink-0 items-center gap-2">
           {isAuthenticated ? (
             <>
-              <CurrencyPill icon={ggArt('coin')} value={coins} tone="text-[var(--gg-yellow)]" />
-              <CurrencyPill icon={ggArt('gem')} value={gems} tone="text-[var(--gg-cyan)]" size={15} />
+              <CurrencyPill icon={ggArt('coin')} value={liveCoins} tone="text-[var(--gg-yellow)]" flyTarget="coins" />
+              <CurrencyPill icon={ggArt('gem')} value={liveGems} tone="text-[var(--gg-cyan)]" flyTarget="gems" size={19} />
 
               <span className="hidden -rotate-2 items-center border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-2.5 py-1 shadow-[2px_2px_0_rgb(0_0_0_/_0.5)] sm:flex">
-                <GGNum className="text-[13px] text-white">LVL {level}</GGNum>
+                <GGNum className="text-[13px] text-white">LVL {liveLevel}</GGNum>
               </span>
 
               <NotificationBell initialUnreadCount={unreadCount} />
@@ -177,7 +191,7 @@ export default function Navbar({
                     alt=""
                     aria-hidden
                     draggable={false}
-                    className="w-6 opacity-85 transition-transform duration-150 hover:scale-110"
+                    className="w-7 opacity-85 transition-transform duration-150 hover:scale-110"
                   />
                 </Link>
               )}
@@ -189,7 +203,7 @@ export default function Navbar({
                 className="hidden cursor-pointer p-1 opacity-70 transition-opacity hover:opacity-100 lg:block"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/gg/icons/svg/log-out.svg" alt="" aria-hidden className="w-[17px] invert" />
+                <img src="/gg/icons/svg/log-out.svg" alt="" aria-hidden className="w-[22px] invert" />
               </button>
             </>
           ) : (

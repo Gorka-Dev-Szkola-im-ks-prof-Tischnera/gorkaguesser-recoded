@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { UserAvatar } from '@/components/UserAvatar'
 import { GGGrain, GGSticker } from '@/components/gg'
+import TipRotator from '@/features/tips/TipRotator'
 
 const STATUS_CYCLE = [
   'Szukam dostępnego pokoju…',
@@ -78,8 +79,8 @@ export default function QueuePage() {
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#140B20] px-4 py-10">
       <GGGrain className="absolute inset-0" colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" intensity={0.55} />
 
-      <GGSticker art="star" rotate={-12} float={3.6} className="pointer-events-none absolute left-[8%] top-[14%] w-[54px] sm:w-[70px]" />
-      <GGSticker art="knot" rotate={6} float={4.4} delay={0.5} className="pointer-events-none absolute bottom-[16%] right-[7%] w-[64px] sm:w-[90px]" />
+      <GGSticker art="star" rotate={-12} float={3.6} className="pointer-events-none absolute left-[8%] top-[14%] w-[72px] sm:w-[96px]" />
+      <GGSticker art="knot" rotate={6} float={4.4} delay={0.5} className="pointer-events-none absolute bottom-[16%] right-[7%] w-[84px] sm:w-[118px]" />
 
       {/* Cancel */}
       <button
@@ -92,7 +93,7 @@ export default function QueuePage() {
 
       <div className="relative z-10 flex w-full max-w-[420px] flex-col items-center gap-5 text-center">
         {/* Sonar + avatar */}
-        <div className="relative flex h-[150px] w-[150px] items-center justify-center">
+        <div className="relative flex h-[184px] w-[184px] items-center justify-center">
           {SONAR.map((colour, i) => (
             <span
               key={colour}
@@ -102,7 +103,7 @@ export default function QueuePage() {
             />
           ))}
           <div className="relative z-10" style={{ filter: 'drop-shadow(4px 5px 0 rgb(0 0 0 / 0.4))' }}>
-            <UserAvatar username={username} avatarUrl={avatarUrl} size={92} />
+            <UserAvatar username={username} avatarUrl={avatarUrl} size={116} />
           </div>
         </div>
 
@@ -167,6 +168,9 @@ export default function QueuePage() {
             Anuluj
           </button>
         </div>
+
+        {/* Below the actions, so it never competes with "Graj solo teraz". */}
+        <TipRotator category="versus" className="mt-2 text-left" />
       </div>
     </div>
   )

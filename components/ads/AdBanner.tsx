@@ -1,43 +1,154 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+/* ─────────────────────────────────────────────────────────────────────────────
+ * ADSENSE POLICY GUARD — read this before you change anything in this file.
+ *
+ * Google reviewed this site and flagged it twice:
+ *   • "Google-served ads on screens without publisher-content"
+ *   • "Low value content"
+ *
+ * Ads must NOT be served on a screen that has no content of its own, is still
+ * loading, shows an empty list, is under construction, or exists only for
+ * alerts, navigation or another behavioural purpose (menus, confirmations,
+ * splash/loading screens, interstitials).
+ *
+ * This component enforces that at the component level and FAILS CLOSED. A call
+ * site has to opt in explicitly:
+ *
+ *     <AdBanner
+ *       slot="HOME_LEADERBOARD_SLOT"
+ *       surface="home-dashboard"     // which publisher content it sits inside
+ *       hasContent={Boolean(user)}   // live: false while that content is absent
+ *     />
+ *
+ *   surface     — names the content surface. Leave it out and the component
+ *                 renders NOTHING. That is deliberate, not a bug.
+ *   hasContent  — must be a live expression, false whenever the surrounding
+ *                 content is not on screen yet: loading, empty result list,
+ *                 error state, skeletons.
+ *
+ * There is also no placeholder chrome: when the slot does not fill, nothing is
+ * rendered — no frame, no "REKLAMA" label, no reserved box. An empty labelled
+ * ad frame is itself a screen region without publisher content, so do not wrap
+ * this component in GGAdFrame. Height is reserved only once AdSense reports the
+ * unit as `filled`, which is also the only moment the layout may shift.
+ *
+ * Do not add defaults for `surface` / `hasContent`, and do not add ad units to
+ * new screens without checking them against the policy above.
+ * ───────────────────────────────────────────────────────────────────────────── */
 
-interface AdBannerProps {
+import { useEffect, useRef, useState } from 'react'
+
+/**
+ * The content surfaces cleared to carry an ad unit. Add a new entry only for a
+ * screen that carries real publisher content around the slot.
+ */
+export type AdContentSurface =
+  /** Signed-in /home: player stats, mode cover cards, quick links. */
+  | 'home-dashboard'
+  /** A live versus lobby: room settings plus the player roster. */
+  | 'lobby-roster'
+  /** A populated listing of publisher content (never the empty state). */
+  | 'content-listing'
+
+interface AdBannerBaseProps {
   slot: string
   format?: 'auto' | 'horizontal' | 'rectangle'
   className?: string
   responsive?: boolean
 }
 
+/** Either both halves of the contract, or neither — in which case: no ad. */
+type AdBannerSurfaceProps =
+  | { surface: AdContentSurface; hasContent: boolean }
+  | { surface?: never; hasContent?: never }
+
+export type AdBannerProps = AdBannerBaseProps & AdBannerSurfaceProps
+
 type AdsArray = unknown[] & { requestNonPersonalizedAds?: number }
 
-export default function AdBanner({ slot, format = 'auto', className = '', responsive = true }: AdBannerProps) {
-  const [mounted, setMounted] = useState(false)
+/** Height held open once — and only once — a real ad occupies the slot. */
+const FILLED_MIN_HEIGHT: Record<NonNullable<AdBannerProps['format']>, number> = {
+  auto: 90,
+  horizontal: 90,
+  rectangle: 250,
+}
+
+export default function AdBanner({
+  slot,
+  format = 'auto',
+  className = '',
+  responsive = true,
+  surface,
+  hasContent,
+}: AdBannerProps) {
+  const insRef = useRef<HTMLModElement | null>(null)
+  const pushedRef = useRef(false)
+  const [status, setStatus] = useState<'pending' | 'filled' | 'unfilled'>('pending')
+
+  /** The only way an ad unit is ever allowed on screen. */
+  const permitted = surface !== undefined && hasContent === true
 
   useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  useEffect(() => {
-    if (!mounted) return
+    if (!permitted || pushedRef.current) return
+    pushedRef.current = true
     try {
       const w = window as typeof window & { adsbygoogle?: AdsArray }
       w.adsbygoogle = w.adsbygoogle ?? []
       w.adsbygoogle.push({})
     } catch {
-      // AdSense not loaded (dev/ad blocker)
+      // AdSense not loaded (dev / ad blocker) — nothing renders, by design.
     }
-  }, [mounted])
+  }, [permitted])
 
-  if (!mounted) {
-    return <div className={`min-h-[90px] ${className}`} />
-  }
+  /* AdSense stamps `data-ad-status="filled" | "unfilled"` on the <ins> once it
+     has decided. Unfilled means no ad was served, so the slot leaves the layout
+     entirely instead of parking an empty box on the page. */
+  useEffect(() => {
+    if (!permitted) return
+    const el = insRef.current
+    if (!el) return
+
+    const read = () => {
+      const s = el.getAttribute('data-ad-status')
+      if (s === 'filled' || s === 'unfilled') setStatus(s)
+    }
+    read()
+
+    const observer = new MutationObserver(read)
+    observer.observe(el, { attributes: true, attributeFilter: ['data-ad-status'] })
+    return () => observer.disconnect()
+  }, [permitted])
+
+  /* Loud in development, silent in production: a call site that forgot the
+     contract gets an explanation instead of a mysteriously missing banner. */
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'production' || surface !== undefined) return
+    console.warn(
+      `[AdBanner] slot "${slot}" renders nothing: no content surface declared. ` +
+        'Pass surface="…" and hasContent={…} only if the screen around the slot ' +
+        'shows real publisher content (AdSense policy — see AdBanner.tsx).',
+    )
+  }, [slot, surface])
+
+  // No declared content surface, or the content is not on screen right now.
+  // Nothing is rendered on the server either: no frame, no reserved box, no
+  // label — so a crawler never sees an ad slot standing on an empty screen.
+  if (!permitted) return null
 
   return (
-    <div className={`min-h-[90px] ${className}`}>
+    <div
+      className={className}
+      data-ad-surface={surface}
+      style={{
+        display: status === 'unfilled' ? 'none' : 'block',
+        minHeight: status === 'filled' ? FILLED_MIN_HEIGHT[format] : 0,
+      }}
+    >
       <ins
+        ref={insRef}
         className="adsbygoogle"
-        style={{ display: 'block' }}
+        style={{ display: 'block', width: '100%' }}
         data-ad-client="ca-pub-1822577494437935"
         data-ad-slot={slot}
         data-ad-format={format}

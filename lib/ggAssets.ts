@@ -105,6 +105,102 @@ export const GG_ART = {
   emptyBag: A('/gg/assets/empty-bag.png'),
   emptyNoResults: A('/gg/assets/empty-nores.png'),
   empty404: A('/gg/assets/empty-404.png'),
+
+  // ── Reward chests ────────────────────────────────────────────────────────
+  chestWoodClosed: A('/gg/assets/chest-wood-closed.png'),
+  chestWoodClosedAlt: A('/gg/assets/chest-wood-closed-alt.png'),
+  chestWoodIdle: A('/gg/assets/chest-wood-idle.png'),
+  chestWoodCracked: A('/gg/assets/chest-wood-cracked.png'),
+  chestWoodOpen: A('/gg/assets/chest-wood-open.png'),
+  chestSilverClosed: A('/gg/assets/chest-silver-closed.png'),
+  chestGoldClosed: A('/gg/assets/chest-gold-closed.png'),
+  chestGoldBurst: A('/gg/assets/chest-gold-burst.png'),
+  chestOpen: A('/gg/assets/chest-open.png'),
+  chestOpenLight: A('/gg/assets/chest-open-light.png'),
+  chestGem: A('/gg/assets/chest-gem.png'),
+  chestDebris: A('/gg/assets/chest-debris.png'),
+
+  // ── Locks & keys ─────────────────────────────────────────────────────────
+  lockClosed: A('/gg/assets/lock-closed.png'),
+  lockBroken: A('/gg/assets/lock-broken.png'),
+  keyGold: A('/gg/assets/key-gold.png'),
+
+  // ── Daily streak ─────────────────────────────────────────────────────────
+  streakFlameSmall: A('/gg/assets/streak-flame-small.png'),
+  streakFlameBig: A('/gg/assets/streak-flame-big.png'),
+  streakFlameBlue: A('/gg/assets/streak-flame-blue.png'),
+  streakFlameOut: A('/gg/assets/streak-flame-out.png'),
+  streakFreeze: A('/gg/assets/streak-freeze.png'),
+  streakCalendar: A('/gg/assets/streak-calendar.png'),
+
+  // ── Puzzle pieces ────────────────────────────────────────────────────────
+  puzzlePiece: A('/gg/assets/puzzle-piece.png'),
+  puzzleScattered: A('/gg/assets/puzzle-scattered.png'),
+  puzzleGrid: A('/gg/assets/puzzle-grid.png'),
+  puzzleTileGlow: A('/gg/assets/puzzle-tile-glow.png'),
+
+  // ── Exploration (school, floors, wayfinding) ─────────────────────────────
+  explorePin: A('/gg/assets/explore-pin.png'),
+  explorePinUnknown: A('/gg/assets/explore-pin-unknown.png'),
+  explorePinStar: A('/gg/assets/explore-pin-star.png'),
+  exploreCompass: A('/gg/assets/explore-compass.png'),
+  exploreDoor: A('/gg/assets/explore-door.png'),
+  exploreSchool: A('/gg/assets/explore-school.png'),
+  exploreFloors: A('/gg/assets/explore-floors.png'),
+  exploreFlag: A('/gg/assets/explore-flag.png'),
+  explorePath: A('/gg/assets/explore-path.png'),
+  exploreSign: A('/gg/assets/explore-sign.png'),
+
+  // ── Currency drops, piles & shards ───────────────────────────────────────
+  coinG: A('/gg/assets/coin-g.png'),
+  coinPair: A('/gg/assets/coin-pair.png'),
+  coinStackV2: A('/gg/assets/coin-stack-v2.png'),
+  coinBurst: A('/gg/assets/coin-burst.png'),
+  coinSpill: A('/gg/assets/coin-spill.png'),
+  gemV2: A('/gg/assets/gem-v2.png'),
+  gemTokens: A('/gg/assets/gem-tokens.png'),
+  gemCracked: A('/gg/assets/gem-cracked.png'),
+  shard: A('/gg/assets/shard.png'),
+  shardGroup: A('/gg/assets/shard-group.png'),
+
+  // ── Boosts & multipliers ─────────────────────────────────────────────────
+  boostPotion: A('/gg/assets/boost-potion.png'),
+  boostPotionCoins: A('/gg/assets/boost-potion-coins.png'),
+  boostBottleEmpty: A('/gg/assets/boost-bottle-empty.png'),
+  boostOrb: A('/gg/assets/boost-orb.png'),
+  boostRing: A('/gg/assets/boost-ring.png'),
+  boostBadge: A('/gg/assets/boost-badge.png'),
+
+  // ── Podium medals ────────────────────────────────────────────────────────
+  medalGold: A('/gg/assets/medal-gold.png'),
+  medalSilver: A('/gg/assets/medal-silver.png'),
+  medalBronze: A('/gg/assets/medal-bronze.png'),
+
+  // ── Decorative frames & share art ────────────────────────────────────────
+  // NOT avatar-frame overlays — those stay in `GG_FRAMES` / `ggFrame()` below.
+  frameGold: A('/gg/assets/frame-gold.png'),
+  frameSilver: A('/gg/assets/frame-silver.png'),
+  frameBronze: A('/gg/assets/frame-bronze.png'),
+  framePicture: A('/gg/assets/frame-picture.png'),
+  shareCard: A('/gg/assets/share-card.png'),
+
+  // ── UI furniture ─────────────────────────────────────────────────────────
+  podium: A('/gg/assets/podium.png'),
+  sparkleStar: A('/gg/assets/sparkle-star.png'),
+  confetti: A('/gg/assets/confetti.png'),
+  shield: A('/gg/assets/shield.png'),
+  barFull: A('/gg/assets/bar-full.png'),
+  barEmpty: A('/gg/assets/bar-empty.png'),
+  stopwatch: A('/gg/assets/stopwatch.png'),
+  hourglass: A('/gg/assets/hourglass.png'),
+  ticket: A('/gg/assets/ticket.png'),
+
+  // ── Bot opponents ────────────────────────────────────────────────────────
+  // Also reachable by roster key through `ggBotAvatar()` below.
+  botBekier: A('/gg/assets/bot-bekier.png'),
+  botMierzwa: A('/gg/assets/bot-mierzwa.png'),
+  botWachala: A('/gg/assets/bot-wachala.png'),
+  botWeglarz: A('/gg/assets/bot-weglarz.png'),
 } as const satisfies Record<string, GGAsset>
 
 export type GGArtKey = keyof typeof GG_ART
@@ -154,6 +250,14 @@ export type GGBadge = (typeof GG_BADGES)[number]
 /** Achievement badge art. */
 export function ggBadge(name: GGBadge): string {
   return `/gg/assets/badge-${name}.png`
+}
+
+export const GG_BOTS = ['bekier', 'mierzwa', 'wachala', 'weglarz'] as const
+export type GGBot = (typeof GG_BOTS)[number]
+
+/** Portrait for one of the four bot opponents, addressed by roster key. */
+export function ggBotAvatar(key: GGBot): string {
+  return `/gg/assets/bot-${key}.png`
 }
 
 /** Stylised floor plan `floor-1` … `floor-5`. */

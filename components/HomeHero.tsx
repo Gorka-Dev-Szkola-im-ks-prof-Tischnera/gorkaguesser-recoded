@@ -84,7 +84,7 @@ export default function HomeHero({ username, rank }: Props) {
           />
         )}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={ggIcon('ui', 'play')} alt="" aria-hidden draggable={false} className="w-4" />
+        <img src={ggIcon('ui', 'play')} alt="" aria-hidden draggable={false} className="w-5" />
         Szybka gra
       </button>
 

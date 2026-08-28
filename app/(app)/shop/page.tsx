@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import Image from 'next/image'
+import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Loader2 } from 'lucide-react'
 import { ThemePreviewMini, ThemePreviewFull } from '@/components/ThemePreviewCard'
@@ -59,6 +60,52 @@ interface ShopItem {
 
 /** The repo's rarity keys map 1:1 onto the design system's rarity tape. */
 const RARITY_KEYS = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'limited'] as const
+
+/**
+ * Guests browse the whole catalogue — rotation, prices, rarity — but every
+ * action (buy / equip / wishlist) funnels into one die-cut CTA instead of
+ * firing a request that would only come back 401.
+ */
+const LOGIN_HREF = '/login?callbackUrl=/shop'
+
+function GuestBuyCTA({ label = 'Zaloguj się, aby kupić', className = '' }: { label?: string; className?: string }) {
+  return (
+    <GGButton as={Link} href={LOGIN_HREF} size="sm" className={`no-underline ${className}`}>
+      <GGIcon group="object" name="lock" size={16} />
+      {label}
+    </GGButton>
+  )
+}
+
+/** Card-sized twin of the CTA — sits in the price row of a grid tile. */
+function GuestTileCTA() {
+  return (
+    <Link
+      href={LOGIN_HREF}
+      onClick={(e) => e.stopPropagation()}
+      className="inline-flex items-center gap-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-[7px] font-display text-[13px] uppercase tracking-[1px] text-white no-underline shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5"
+      style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
+    >
+      Zaloguj się
+    </Link>
+  )
+}
+
+/** Wishlist heart for guests — a link to the login wall, never a 401. */
+function GuestHeart({ className }: { className: string }) {
+  return (
+    <Link
+      href={LOGIN_HREF}
+      onClick={(e) => e.stopPropagation()}
+      title="Zaloguj się, aby dodać do listy życzeń"
+      aria-label="Zaloguj się, aby dodać do listy życzeń"
+      className="cursor-pointer transition-transform duration-150 hover:-rotate-6 hover:scale-110"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={ggArt('pixelHeart')} alt="" aria-hidden draggable={false} className={className} />
+    </Link>
+  )
+}
 
 function rarityKey(rarity: string): GGRarity {
   return (rarity in GG_RARITY ? rarity : 'common') as GGRarity
@@ -160,7 +207,7 @@ function relativeTime(iso: string | null): string {
   return `${Math.floor(days / 30)} mies. temu`
 }
 
-function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, balance, ownedItemIds, userStats, startConfirm }: {
+function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, balance, ownedItemIds, userStats, startConfirm, guest }: {
   item: ShopItem
   onClose: () => void
   onBuy: (item: ShopItem) => void
@@ -171,8 +218,9 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
   ownedItemIds: Set<number>
   userStats: UserStats | null
   startConfirm: boolean
+  guest: boolean
 }) {
-  const [confirming, setConfirming] = useState(startConfirm)
+  const [confirming, setConfirming] = useState(startConfirm && !guest)
 
   useEffect(() => {
     document.body.style.overflow = 'hidden'
@@ -181,9 +229,11 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
 
   const price = effectivePrice(item)
   const canAfford = item.currency === 'coins' ? balance.coins >= price : balance.gems >= price
-  const dependencyMissing = item.requiresItemId !== null && !ownedItemIds.has(item.requiresItemId)
+  const dependencyMissing = !guest && item.requiresItemId !== null && !ownedItemIds.has(item.requiresItemId)
   const unavailable = !item.inRotation
-  const locked = item.isLocked && !item.owned
+  // Guests have no progression, so the API's isLocked is meaningless for them —
+  // requirements are shown as information instead of a lock.
+  const locked = !guest && item.isLocked && !item.owned
   const balanceAfter = (item.currency === 'coins' ? balance.coins : balance.gems) - price
   // Cosmetics that render their own live preview fill the well themselves —
   // no graph paper and no spray splotch underneath them.
@@ -230,7 +280,7 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
         </div>
 
         {/* Art well */}
-        <div className={`relative overflow-hidden border-b-[3px] border-[var(--gg-edge)] ${livePreview ? '' : 'gg-graph p-8 flex items-center justify-center min-h-[200px]'}`}>
+        <div className={`relative overflow-hidden border-b-[3px] border-[var(--gg-edge)] ${livePreview ? '' : 'gg-graph p-8 flex items-center justify-center min-h-[250px]'}`}>
           {!livePreview && (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img src={ggArt('splotchGold')} alt="" aria-hidden draggable={false} className="pointer-events-none absolute -inset-x-[20%] -inset-y-[30%] w-[140%] select-none opacity-40" />
@@ -254,26 +304,26 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
             </span>
           )}
           {item.category === 'avatar_frame' && !item.imageUrl ? (
-            <div className="gg-graph relative w-full min-h-[200px] flex flex-col items-center justify-center gap-4">
-              <UserAvatar username="A" size={80} frameEffect={item.frameEffect} />
+            <div className="gg-graph relative w-full min-h-[250px] flex flex-col items-center justify-center gap-4">
+              <UserAvatar username="A" size={116} frameEffect={item.frameEffect} />
               <GGMeta>Wygląd po założeniu</GGMeta>
             </div>
           ) : item.category === 'title' ? (
-            <div className="gg-graph relative w-full min-h-[200px] flex flex-col items-center justify-center gap-4">
+            <div className="gg-graph relative w-full min-h-[250px] flex flex-col items-center justify-center gap-4">
               <TitleBadge name={item.name} icon={item.icon} effect={item.titleEffect} size="md" />
               <GGMeta>Wygląd po założeniu</GGMeta>
             </div>
           ) : item.category === 'font' && !item.imageUrl ? (
-            <div className="gg-graph relative w-full min-h-[200px] flex flex-col items-center justify-center gap-3">
-              <span style={{ fontFamily: getFontFamily(item.name), fontSize: 72, lineHeight: 1, color: 'var(--gg-ink)' }}>Aa</span>
+            <div className="gg-graph relative w-full min-h-[250px] flex flex-col items-center justify-center gap-3">
+              <span style={{ fontFamily: getFontFamily(item.name), fontSize: 96, lineHeight: 1, color: 'var(--gg-ink)' }}>Aa</span>
               <span style={{ fontFamily: getFontFamily(item.name), fontSize: 18, color: 'var(--gg-muted)' }}>Gorka Guesser</span>
             </div>
           ) : item.category === 'profile_theme' && !item.imageUrl ? (
             <ThemePreviewFull name={item.name} />
           ) : item.imageUrl ? (
-            <Image src={item.imageUrl} alt={item.name} width={160} height={160} className="relative object-contain max-h-40 drop-shadow-[4px_5px_0_var(--gg-shadow)]" unoptimized />
+            <Image src={item.imageUrl} alt={item.name} width={220} height={220} className="relative max-h-[220px] w-auto object-contain drop-shadow-[5px_6px_0_var(--gg-shadow)]" unoptimized />
           ) : (
-            <span className="relative text-7xl">{item.icon}</span>
+            <span className="relative text-[104px] leading-none">{item.icon}</span>
           )}
         </div>
 
@@ -320,10 +370,12 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
                   {requirements.map((req) => (
                     <div key={req.label} className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <GGIcon group="fun" name={req.met ? 'checkmark' : 'cross'} size={16} />
-                        <span className={`font-ui text-sm ${req.met ? 'text-[var(--gg-ink)]' : 'text-[var(--gg-meta)]'}`}>{req.label}</span>
+                        {guest
+                          ? <GGIcon group="object" name="lock" size={16} />
+                          : <GGIcon group="fun" name={req.met ? 'checkmark' : 'cross'} size={16} />}
+                        <span className={`font-ui text-sm ${!guest && req.met ? 'text-[var(--gg-ink)]' : 'text-[var(--gg-meta)]'}`}>{req.label}</span>
                       </div>
-                      <GGMeta className="inline shrink-0">{req.current}</GGMeta>
+                      {!guest && <GGMeta className="inline shrink-0">{req.current}</GGMeta>}
                     </div>
                   ))}
                 </div>
@@ -355,6 +407,13 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
               <div className="pt-1">
                 {unavailable ? (
                   <button disabled className="w-full cursor-not-allowed border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-track)] py-3 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">Niedostępne</button>
+                ) : guest ? (
+                  <div className="space-y-2">
+                    <GuestBuyCTA className="w-full rotate-0" label={item.isDailyFree ? 'Zaloguj się, aby odebrać' : 'Zaloguj się, aby kupić'} />
+                    <p className="text-center font-ui text-xs text-[var(--gg-meta)]">
+                      Konto jest darmowe — monety zdobywasz, grając.
+                    </p>
+                  </div>
                 ) : locked ? (
                   <button disabled className="flex w-full cursor-not-allowed items-center justify-center gap-2 border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-track)] py-3 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
                     <GGIcon group="object" name="lock" size={15} /> Zablokowane
@@ -425,7 +484,10 @@ function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, bala
 
 export default function ShopPage() {
   const router = useRouter()
-  const { data: session } = useSession()
+  const { data: session, status } = useSession()
+  // `status` settles on 'authenticated' | 'unauthenticated'; guests get the full
+  // catalogue with every action swapped for a login CTA.
+  const guest = status === 'unauthenticated'
   const [shopData, setShopData] = useState<ShopData | null>(null)
   const [balance, setBalance] = useState<Balance>({ coins: 0, gems: 0 })
   const [loading, setLoading] = useState(true)
@@ -467,15 +529,19 @@ export default function ShopPage() {
   const resetAt = shopData?.resetAt ?? new Date(Date.now() + 86400000).toISOString()
   const countdown = useCountdown(resetAt)
 
-  const loadData = useCallback(() => {
+  // /api/shop is public; /api/profile and /api/wishlist stay behind auth, so a
+  // guest never requests them — one failing fetch would empty the whole grid.
+  const loadData = useCallback((authed: boolean) => {
     Promise.all([
-      fetch('/api/shop').then((r) => r.json()),
-      fetch('/api/profile').then((r) => r.json()),
-      fetch('/api/wishlist').then((r) => r.json()),
+      fetch('/api/shop').then((r) => r.json()).catch(() => null),
+      authed ? fetch('/api/profile').then((r) => r.json()).catch(() => null) : Promise.resolve(null),
+      authed ? fetch('/api/wishlist').then((r) => r.json()).catch(() => null) : Promise.resolve(null),
     ]).then(([sd, profileData, wishlistData]) => {
-      setShopData(sd)
-      if (sd?.userStats) setUserStats(sd.userStats)
-      setBalance({ coins: profileData.coins ?? 0, gems: profileData.gems ?? 0 })
+      if (sd && Array.isArray(sd.items)) {
+        setShopData(sd)
+        if (authed && sd.userStats) setUserStats(sd.userStats)
+      }
+      if (profileData) setBalance({ coins: profileData.coins ?? 0, gems: profileData.gems ?? 0 })
       if (Array.isArray(wishlistData)) {
         setWishlistIds(new Set(wishlistData.map((i: { id: number }) => i.id)))
       }
@@ -483,21 +549,28 @@ export default function ShopPage() {
     }).catch(() => setLoading(false))
   }, [])
 
-  useEffect(() => { loadData() }, [loadData])
+  useEffect(() => {
+    if (status === 'loading') return
+    loadData(status === 'authenticated')
+  }, [status, loadData])
 
   // Auto-refresh when the daily rotation resets
   useEffect(() => {
     if (!shopData?.resetAt) return
     const ms = new Date(shopData.resetAt).getTime() - Date.now()
     if (ms <= 0) return
-    const id = setTimeout(() => loadData(), ms + 1000)
+    const id = setTimeout(() => loadData(status === 'authenticated'), ms + 1000)
     return () => clearTimeout(id)
-  }, [shopData?.resetAt, loadData])
+  }, [shopData?.resetAt, loadData, status])
 
   const items = shopData?.items ?? []
 
   async function toggleWishlist(e: React.MouseEvent, item: ShopItem) {
     e.stopPropagation()
+    if (!session) {
+      router.push(LOGIN_HREF)
+      return
+    }
     const inWishlist = wishlistIds.has(item.id)
     if (inWishlist) {
       await fetch(`/api/wishlist/${item.id}`, { method: 'DELETE' })
@@ -515,7 +588,7 @@ export default function ShopPage() {
 
   async function handleBuy(item: ShopItem) {
     if (!session) {
-      router.push('/login?callbackUrl=/shop')
+      router.push(LOGIN_HREF)
       return
     }
     setBuying(item.id)
@@ -791,15 +864,33 @@ export default function ShopPage() {
             <GGIcon group="fun" name="hourglass" size={17} /> Rotacja za {countdown}
           </span>
         )}
-        <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-1.5 shadow-[2px_2px_0_var(--gg-shadow)]">
-          <GGCurrencyIcon kind="coins" size={17} />
-          <GGNum className="text-base text-[var(--gg-yellow)]">{balance.coins.toLocaleString()}</GGNum>
-        </span>
-        <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-1.5 shadow-[2px_2px_0_var(--gg-shadow)]">
-          <GGCurrencyIcon kind="gems" size={15} />
-          <GGNum className="text-base text-[var(--gg-cyan)]">{balance.gems}</GGNum>
-        </span>
+        {guest ? (
+          <GuestBuyCTA />
+        ) : (
+          <>
+            <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-1.5 shadow-[2px_2px_0_var(--gg-shadow)]">
+              <GGCurrencyIcon kind="coins" size={17} />
+              <GGNum className="text-base text-[var(--gg-yellow)]">{balance.coins.toLocaleString()}</GGNum>
+            </span>
+            <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-1.5 shadow-[2px_2px_0_var(--gg-shadow)]">
+              <GGCurrencyIcon kind="gems" size={15} />
+              <GGNum className="text-base text-[var(--gg-cyan)]">{balance.gems}</GGNum>
+            </span>
+          </>
+        )}
       </div>
+
+      {/* Guest strip — the catalogue is open, the till is not */}
+      {guest && (
+        <div className="flex flex-wrap items-center gap-3 border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-card)] px-4 py-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ggArt('pixelHeart')} alt="" aria-hidden draggable={false} className="w-9 shrink-0 select-none drop-shadow-[2px_3px_0_var(--gg-shadow)]" />
+          <p className="min-w-[220px] flex-1 font-ui text-sm text-[var(--gg-muted)]">
+            <span className="font-bold text-[var(--gg-ink)]">Przeglądasz sklep jako gość.</span>{' '}
+            Rotacja, ceny i rzadkości są prawdziwe — zakup, założenie kosmetyku i lista życzeń wymagają konta.
+          </p>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex justify-center py-20">
@@ -823,14 +914,17 @@ export default function ShopPage() {
                     <Image
                       src={featured.imageUrl}
                       alt={featured.name}
-                      width={120}
-                      height={120}
+                      width={180}
+                      height={180}
                       unoptimized
-                      className="object-contain drop-shadow-[6px_8px_0_rgb(0_0_0_/_0.4)]"
-                      style={{ animation: 'ggfloat 4s ease-in-out infinite' }}
+                      className="h-auto w-[132px] object-contain sm:w-[168px]"
+                      style={{
+                        animation: 'ggfloat 4s ease-in-out infinite',
+                        filter: 'drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(6px 8px 0 rgb(0 0 0 / 0.4))',
+                      }}
                     />
                   ) : (
-                    <span className="block text-7xl drop-shadow-[6px_8px_0_rgb(0_0_0_/_0.4)]" style={{ animation: 'ggfloat 4s ease-in-out infinite' }}>
+                    <span className="block text-[96px] leading-none drop-shadow-[6px_8px_0_rgb(0_0_0_/_0.4)] sm:text-[124px]" style={{ animation: 'ggfloat 4s ease-in-out infinite' }}>
                       {featured.icon}
                     </span>
                   )}
@@ -879,15 +973,22 @@ export default function ShopPage() {
                         </GGNum>
                       </span>
                     </span>
-                    <GGButton
-                      size="sm"
-                      disabled={featured.owned || buying === featured.id}
-                      onClick={(e) => { e.stopPropagation(); openModal(featured, !featured.owned) }}
-                    >
-                      {buying === featured.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                      {featured.owned ? 'Posiadasz' : 'Kup teraz'}
-                    </GGButton>
-                    {!featured.owned && (
+                    {guest ? (
+                      <span onClick={(e) => e.stopPropagation()}>
+                        <GuestBuyCTA />
+                      </span>
+                    ) : (
+                      <GGButton
+                        size="sm"
+                        disabled={featured.owned || buying === featured.id}
+                        onClick={(e) => { e.stopPropagation(); openModal(featured, !featured.owned) }}
+                      >
+                        {buying === featured.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                        {featured.owned ? 'Posiadasz' : 'Kup teraz'}
+                      </GGButton>
+                    )}
+                    {guest && <GuestHeart className="w-[34px] select-none drop-shadow-[2px_3px_0_rgb(0_0_0_/_0.4)] opacity-70" />}
+                    {!guest && !featured.owned && (
                       <button
                         onClick={(e) => toggleWishlist(e, featured)}
                         title={wishlistIds.has(featured.id) ? 'Usuń z listy życzeń' : 'Dodaj do listy życzeń'}
@@ -899,7 +1000,7 @@ export default function ShopPage() {
                           src={ggArt('pixelHeart')}
                           alt="Lista życzeń"
                           draggable={false}
-                          className={`w-8 select-none drop-shadow-[2px_3px_0_rgb(0_0_0_/_0.4)] ${wishlistIds.has(featured.id) ? '' : 'opacity-30'}`}
+                          className={`w-[34px] select-none drop-shadow-[2px_3px_0_rgb(0_0_0_/_0.4)] ${wishlistIds.has(featured.id) ? '' : 'opacity-30'}`}
                         />
                       </button>
                     )}
@@ -1029,7 +1130,7 @@ export default function ShopPage() {
                   const price = effectivePrice(item)
                   const canAfford = item.currency === 'coins' ? balance.coins >= price : balance.gems >= price
                   const unavailable = !item.inRotation
-                  const locked = item.isLocked && !item.owned
+                  const locked = !guest && item.isLocked && !item.owned
 
                   // Build requirement tooltip text
                   const lockReqs: string[] = []
@@ -1048,6 +1149,7 @@ export default function ShopPage() {
                     : locked ? { tone: 'muted', text: lockReqs.length ? `🔒 ${lockReqs[0]}` : '🔒 Zablokowane' }
                     : item.onSale && item.salePercent > 0 ? { tone: 'pink', text: `-${item.salePercent}% Wyprzedaż` }
                     : item.isLimitedEdition ? { tone: 'ink', text: 'Limitowane' }
+                    : guest && item.isLocked && lockReqs.length ? { tone: 'muted', text: `Wymaga: ${lockReqs[0]}` }
                     : null
 
                   return (
@@ -1061,7 +1163,12 @@ export default function ShopPage() {
                       {flag && <GGCornerFlag tone={flag.tone}>{flag.text}</GGCornerFlag>}
 
                       {/* Wishlist heart */}
-                      {!item.owned && !unavailable && (
+                      {guest && !unavailable && (
+                        <span className="absolute right-2 top-2 z-[2]">
+                          <GuestHeart className="w-[28px] select-none opacity-30 drop-shadow-[1px_2px_0_var(--gg-shadow)]" />
+                        </span>
+                      )}
+                      {!guest && !item.owned && !unavailable && (
                         <button
                           onClick={(e) => toggleWishlist(e, item)}
                           title={wishlistIds.has(item.id) ? 'Usuń z listy życzeń' : 'Dodaj do listy życzeń'}
@@ -1073,27 +1180,27 @@ export default function ShopPage() {
                             src={ggArt('pixelHeart')}
                             alt="Lista życzeń"
                             draggable={false}
-                            className={`w-[26px] select-none drop-shadow-[1px_2px_0_var(--gg-shadow)] ${wishlistIds.has(item.id) ? '' : 'opacity-30'}`}
+                            className={`w-[28px] select-none drop-shadow-[1px_2px_0_var(--gg-shadow)] ${wishlistIds.has(item.id) ? '' : 'opacity-30'}`}
                           />
                         </button>
                       )}
 
                       {/* Art well — graph paper */}
-                      <div className="gg-graph relative flex h-[110px] items-center justify-center overflow-hidden border-b-[3px] border-[var(--gg-edge)]">
+                      <div className="gg-graph relative flex h-[150px] items-center justify-center overflow-hidden border-b-[3px] border-[var(--gg-edge)]">
                         {item.category === 'avatar_frame' && !item.imageUrl ? (
-                          <UserAvatar username="A" size={62} frameEffect={item.frameEffect} />
+                          <UserAvatar username="A" size={96} frameEffect={item.frameEffect} />
                         ) : item.category === 'title' ? (
                           <div className="flex w-full items-center justify-center px-2">
                             <TitleBadge name={item.name} icon={item.icon} effect={item.titleEffect} size="sm" />
                           </div>
                         ) : item.category === 'font' && !item.imageUrl ? (
-                          <span style={{ fontFamily: getFontFamily(item.name), fontSize: 44, color: 'var(--gg-ink)', fontWeight: 700, lineHeight: 1 }}>Aa</span>
+                          <span style={{ fontFamily: getFontFamily(item.name), fontSize: 64, color: 'var(--gg-ink)', fontWeight: 700, lineHeight: 1 }}>Aa</span>
                         ) : item.category === 'profile_theme' && !item.imageUrl ? (
-                          <div className="h-[74px] w-[74px]"><ThemePreviewMini name={item.name} /></div>
+                          <div className="h-[112px] w-[112px]"><ThemePreviewMini name={item.name} /></div>
                         ) : item.imageUrl ? (
-                          <Image src={item.imageUrl} alt={item.name} width={74} height={74} className="object-contain drop-shadow-[3px_4px_0_var(--gg-shadow)]" unoptimized />
+                          <Image src={item.imageUrl} alt={item.name} width={128} height={128} className="h-auto max-h-[118px] w-[112px] object-contain drop-shadow-[3px_4px_0_var(--gg-shadow)]" unoptimized />
                         ) : (
-                          <span className="text-5xl drop-shadow-[3px_4px_0_var(--gg-shadow)]">{item.icon}</span>
+                          <span className="text-[76px] leading-none drop-shadow-[3px_4px_0_var(--gg-shadow)]">{item.icon}</span>
                         )}
                         {locked && !unavailable && (
                           <span className="absolute bottom-1.5 right-1.5">
@@ -1139,6 +1246,8 @@ export default function ShopPage() {
                             <button disabled className="cursor-not-allowed border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-track)] px-2.5 py-[7px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
                               Niedostępne
                             </button>
+                          ) : guest ? (
+                            <GuestTileCTA />
                           ) : locked ? (
                             <button disabled title={lockReqs.join(' · ')} className="flex cursor-not-allowed items-center gap-1 border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-track)] px-2.5 py-[7px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
                               {lockReqs[0] ?? 'Zablokowane'}
@@ -1203,6 +1312,7 @@ export default function ShopPage() {
             ownedItemIds={ownedItemIds}
             userStats={userStats}
             startConfirm={modalStartConfirm}
+            guest={guest}
           />
         )}
       </AnimatePresence>
