@@ -1,13 +1,40 @@
 import type { NextConfig } from 'next'
 
+/*
+ * Google ad serving needs an explicit allowance in BOTH script-src and
+ * frame-src. Without them the browser refuses the adsbygoogle.js tag that
+ * app/layout.tsx loads, every <ins class="adsbygoogle"> stays empty, and the
+ * only symptom is a CSP violation in the console — the page looks fine and no
+ * ad has ever rendered.
+ *
+ *   pagead2.googlesyndication.com   the loader tag itself
+ *   partner.googleadservices.com    the ad-request pipeline it pulls in
+ *   tpc.googlesyndication.com       creative frames (and some scripts)
+ *   adservice.google.com            consent / ad-serving handshake
+ *   googleads.g.doubleclick.net     the frame a served creative renders in
+ */
+const GOOGLE_ADS_SCRIPT = [
+  'https://pagead2.googlesyndication.com',
+  'https://partner.googleadservices.com',
+  'https://tpc.googlesyndication.com',
+  'https://adservice.google.com',
+  'https://www.googletagservices.com',
+].join(' ')
+
+const GOOGLE_ADS_FRAME = [
+  'https://googleads.g.doubleclick.net',
+  'https://tpc.googlesyndication.com',
+  'https://www.google.com',
+].join(' ')
+
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
+  `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com ${GOOGLE_ADS_SCRIPT}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self'",
   "connect-src 'self' wss: https:",
-  "frame-src https://challenges.cloudflare.com",
+  `frame-src https://challenges.cloudflare.com ${GOOGLE_ADS_FRAME}`,
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",

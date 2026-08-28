@@ -47,6 +47,8 @@
  */
 
 import VersusDock from '@/components/versus/VersusDock'
+import BoostEdgeGlow from '@/components/boost/BoostEdgeGlow'
+import GorekDock from '@/components/mascot/GorekDock'
 import { GG_DOCK_LAYER_ID, GG_FLIGHT_LAYER_ID } from '@/components/appDocksLayers'
 import ChestCeremony from '@/features/chests/ChestCeremony'
 
@@ -56,7 +58,12 @@ export default function AppDocks() {
       {/* Docks: bottom-anchored companions live here. The container is inert;
           each dock re-enables pointer events on its own box. */}
       <div id={GG_DOCK_LAYER_ID} className="pointer-events-none fixed inset-0 z-40">
+        {/* First: it is a full-viewport rim, so everything else must paint over it. */}
+        <BoostEdgeGlow />
         <VersusDock />
+        {/* After VersusDock: they share the bottom-right anchor, and Gorek hides
+            himself on /versus so the two never actually collide. */}
+        <GorekDock />
       </div>
 
       {/* Ceremony: the chest reveal. Its own scrim uses

@@ -16,8 +16,11 @@
     "db:seed:quests": "tsx prisma/seedQuests.ts",
     "db:seed:rewards": "tsx prisma/seedSummerRewards.ts",
     "db:seed:panoramas": "tsx prisma/panoramaSeed.ts",
-    "db:studio": "prisma studio",
-    "db:migrate": "prisma migrate dev"
+    "db:seed:chests": "tsx prisma/chestSeed.ts",
+    "puzzle:today": "tsx scripts/generatePuzzle.ts",
+    "puzzle:week": "tsx scripts/generatePuzzle.ts today --ahead 7",
+    "art:blobs": "node scripts/blob-sm.mjs",
+    "db:studio": "prisma studio"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

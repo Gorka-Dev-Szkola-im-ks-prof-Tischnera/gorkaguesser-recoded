@@ -1,0 +1,206 @@
+import { NextResponse } from 'next/server'
+import { z } from 'zod'
+import { auth } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
+import { utcDayKey } from '@/lib/dayUtils'
+import { calculateRoundScore } from '@/lib/scoreUtils'
+import { planGrant } from '@/lib/grants'
+import { planStreakTouch, STREAK_SELECT } from '@/lib/streak'
+import { ensureQuestWindows } from '@/lib/questWindows'
+import { MAP_SIZE_PX } from '@/lib/constants'
+import { PUZZLE_MAX_GUESSES, PUZZLE_SOLVE_THRESHOLD, puzzleReward } from '@/lib/puzzle'
+
+export const dynamic = 'force-dynamic'
+
+const schema = z.object({
+  x: z.number().min(0).max(MAP_SIZE_PX),
+  y: z.number().min(0).max(MAP_SIZE_PX),
+  floor: z.number().int().min(1).max(5),
+})
+
+interface StoredGuess {
+  x: number
+  y: number
+  floor: number
+  score: number
+}
+
+/**
+ * One guess at where the puzzle photo was taken.
+ *
+ * Scored server-side with the same `calculateRoundScore` the main game uses, so
+ * a puzzle guess and a game guess mean the same thing. The correct coordinates
+ * never reach the client until the attempt is over.
+ *
+ * The attempt settles when either the guesses run out or a guess clears the
+ * solve threshold, and settling is what pays. It is guarded on `settledAt`
+ * being null inside the transaction, which is what makes a double-submit
+ * impossible to double-credit.
+ */
+export async function POST(req: Request) {
+  const session = await auth()
+  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const userId = Number(session.user.id)
+
+  const body = schema.safeParse(await req.json().catch(() => null))
+  if (!body.success) return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400 })
+
+  const puzzle = await prisma.dailyPuzzle.findUnique({
+    where: { date: utcDayKey() },
+    select: {
+      id: true,
+      panorama: { select: { x: true, y: true, floor: true, validFloors: true, name: true } },
+    },
+  })
+  if (!puzzle) return NextResponse.json({ error: 'PUZZLE_NOT_READY' }, { status: 404 })
+
+  const attempt = await prisma.puzzleAttempt.findUnique({
+    where: { userId_puzzleId: { userId, puzzleId: puzzle.id } },
+    select: {
+      id: true, startedAt: true, assembledAt: true, settledAt: true,
+      guessesUsed: true, bestScore: true, guesses: true,
+    },
+  })
+  if (!attempt) return NextResponse.json({ error: 'NOT_STARTED' }, { status: 409 })
+  // The jigsaw is the gate on the guess; otherwise the puzzle is just a map quiz.
+  if (!attempt.assembledAt) return NextResponse.json({ error: 'NOT_ASSEMBLED' }, { status: 409 })
+  if (attempt.settledAt) return NextResponse.json({ error: 'ALREADY_SETTLED' }, { status: 409 })
+  if (attempt.guessesUsed >= PUZZLE_MAX_GUESSES) {
+    return NextResponse.json({ error: 'NO_GUESSES_LEFT' }, { status: 409 })
+  }
+
+  let validFloors: number[] = []
+  try {
+    const parsed: unknown = JSON.parse(puzzle.panorama.validFloors || '[]')
+    if (Array.isArray(parsed)) validFloors = parsed.filter((f): f is number => typeof f === 'number')
+  } catch { /* JSON-as-TEXT; treat as "only the true floor" */ }
+
+  const result = calculateRoundScore(
+    body.data.floor,
+    body.data.x,
+    body.data.y,
+    puzzle.panorama.floor,
+    puzzle.panorama.x,
+    puzzle.panorama.y,
+    validFloors,
+  )
+
+  let guesses: StoredGuess[] = []
+  try {
+    const parsed: unknown = JSON.parse(attempt.guesses || '[]')
+    if (Array.isArray(parsed)) guesses = parsed as StoredGuess[]
+  } catch { /* start a fresh list rather than lose the guess */ }
+  guesses.push({ x: body.data.x, y: body.data.y, floor: body.data.floor, score: result.score })
+
+  const guessesUsed = attempt.guessesUsed + 1
+  const bestScore = Math.max(attempt.bestScore, result.score)
+  const solved = bestScore >= PUZZLE_SOLVE_THRESHOLD
+  const shouldSettle = solved || guessesUsed >= PUZZLE_MAX_GUESSES
+
+  if (!shouldSettle) {
+    await prisma.puzzleAttempt.update({
+      where: { id: attempt.id },
+      data: { guessesUsed, bestScore, guesses: JSON.stringify(guesses) },
+    })
+    return NextResponse.json({
+      settled: false,
+      score: result.score,
+      distance: result.distance === Infinity ? null : Math.round(result.distance),
+      wrongFloor: result.wrongFloor,
+      bestScore,
+      guessesLeft: PUZZLE_MAX_GUESSES - guessesUsed,
+    })
+  }
+
+  /* ── Settle ─────────────────────────────────────────────────────────────── */
+
+  const now = new Date()
+  const totalMs = Math.max(0, now.getTime() - attempt.startedAt.getTime())
+  const reward = puzzleReward(bestScore, guessesUsed)
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, level: true, experience: true, ...STREAK_SELECT },
+  })
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  // Quest windows have to exist before progress can be written to them — the
+  // same materialisation the solo finish route needs.
+  await ensureQuestWindows(userId, now)
+
+  // Unboosted by contract: an XP potion multiplies gameplay, not daily claims.
+  // See lib/grants.ts.
+  const grant = planGrant(userId, { level: user.level, experience: user.experience }, {
+    coins: reward.coins,
+    gems: reward.gems,
+    xp: reward.xp,
+  })
+
+  // A solved puzzle counts as activity for the one unified streak. There is
+  // deliberately no separate puzzle streak — see the migration's header.
+  const streakPlan = solved ? planStreakTouch(userId, user, 'puzzle', now) : null
+
+  try {
+    await prisma.$transaction([
+      prisma.puzzleAttempt.update({
+        // `settledAt: null` in the where is the double-credit guard: a second
+        // concurrent settle matches no row and throws P2025.
+        where: { id: attempt.id, settledAt: null },
+        data: {
+          guessesUsed,
+          bestScore,
+          solved,
+          guesses: JSON.stringify(guesses),
+          settledAt: now,
+          totalMs,
+          coinsEarned: reward.coins,
+          gemsEarned: reward.gems,
+          xpEarned: reward.xp,
+        },
+      }),
+      ...(grant.ops as never[]),
+      ...(solved
+        ? [
+            prisma.user.update({
+              where: { id: userId },
+              data: {
+                puzzlesSolved: { increment: 1 },
+                ...(streakPlan
+                  ? {
+                      dailyStreak: streakPlan.streak,
+                      streakLastDay: utcDayKey(now),
+                      streakBest: Math.max(user.streakBest, streakPlan.streak),
+                    }
+                  : {}),
+              },
+            }),
+            prisma.streakDay.createMany({
+              data: [{ userId, day: utcDayKey(now), source: 'puzzle' }],
+              skipDuplicates: true,
+            }),
+          ]
+        : []),
+    ])
+  } catch {
+    return NextResponse.json({ error: 'ALREADY_SETTLED' }, { status: 409 })
+  }
+
+  return NextResponse.json({
+    settled: true,
+    score: result.score,
+    distance: result.distance === Infinity ? null : Math.round(result.distance),
+    wrongFloor: result.wrongFloor,
+    bestScore,
+    solved,
+    guessesLeft: 0,
+    totalMs,
+    reward,
+    // Only now that the attempt is over.
+    answer: {
+      x: puzzle.panorama.x,
+      y: puzzle.panorama.y,
+      floor: puzzle.panorama.floor,
+      name: puzzle.panorama.name,
+    },
+  })
+}

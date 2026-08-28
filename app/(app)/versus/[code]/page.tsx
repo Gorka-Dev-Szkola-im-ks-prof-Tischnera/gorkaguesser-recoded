@@ -1,44 +1,61 @@
+import { cache } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
-import GuestJoinButton from './GuestJoinButton'
+import { absoluteUrl } from '@/lib/siteUrl'
 
-const OG_IMAGE = 'https://gorkaguesser.pl/opengraph/gorkaguesser_banner_grapg.png'
+/**
+ * `generateMetadata` and the page body both need the room, and both used to
+ * issue their own `findUnique` with a different select — two round-trips per
+ * render against a pool capped at 3. That mattered little while the route was
+ * auth-gated and unreachable; now that it is public (see PUBLIC_PREFIX in
+ * proxy.ts) and crawlers actually hit it, `cache()` collapses them into one.
+ */
+const getRoom = cache(async (code: string) =>
+  prisma.room.findUnique({
+    where: { code: code.toUpperCase() },
+    select: { code: true, status: true, currentPlayers: true, maxPlayers: true, gamemode: true },
+  }),
+)
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
   const { code } = await params
-  const room = await prisma.room.findUnique({
-    where: { code: code.toUpperCase() },
-    select: { code: true, status: true, currentPlayers: true, maxPlayers: true },
-  })
+  const room = await getRoom(code)
 
+  /* Bare titles: the root layout applies the '%s · GórkaGuesser' template, so a
+     title that appends the brand itself renders it twice. */
   if (!room) {
     return {
-      title: 'Pokój nie istnieje – GórkaGuesser',
-      openGraph: { title: 'GórkaGuesser', description: 'Gra w zgadywanie miejsc w szkole', images: [OG_IMAGE] },
+      title: 'Pokój nie istnieje',
+      description: 'Ten pokój został zamknięty albo link jest nieprawidłowy.',
     }
   }
 
+  const title = 'Zaproszono Cię do gry'
+  const description = `Pokój ${room.code} — dołącz i zagraj w GórkaGuesser ze znajomymi.`
+
+  /* No `images` here on purpose. The sibling opengraph-image.tsx is a Next file
+     convention, and Next injects its (content-hashed) URL into og:image itself.
+     Setting `images` manually would override that with a guessed path — the
+     real one is /versus/<code>/opengraph-image-<hash>. */
   return {
-    title: 'Zaproszono Cię do gry – GórkaGuesser',
-    description: 'Dołącz do pokoju multiplayer i zagraj ze znajomymi w GórkaGuesser',
+    title,
+    description,
     openGraph: {
       title: 'Zaproszono Cię do gry w GórkaGuesser!',
-      description: 'Dołącz do pokoju multiplayer i zagraj ze znajomymi w GórkaGuesser',
-      url: `https://gorkaguesser.pl/versus/${room.code}`,
+      description,
+      url: absoluteUrl(`/versus/${room.code}`),
       siteName: 'GórkaGuesser',
-      images: [{ url: OG_IMAGE, width: 774, height: 442, alt: 'GórkaGuesser – zaproszenie do gry' }],
       locale: 'pl_PL',
       type: 'website',
     },
     twitter: {
       card: 'summary_large_image',
       title: 'Zaproszono Cię do gry w GórkaGuesser!',
-      description: 'Dołącz do pokoju multiplayer i zagraj ze znajomymi',
-      images: [OG_IMAGE],
+      description,
     },
   }
 }
@@ -49,13 +66,7 @@ export default async function VersusInvitePage({ params }: { params: Promise<{ c
   const { code } = await params
   const upperCode = code.toUpperCase()
 
-  const [session, room] = await Promise.all([
-    auth(),
-    prisma.room.findUnique({
-      where: { code: upperCode },
-      select: { code: true, status: true, currentPlayers: true, maxPlayers: true, gamemode: true },
-    }),
-  ])
+  const [session, room] = await Promise.all([auth(), getRoom(upperCode)])
 
   if (session?.user) {
     redirect(`/versus?join=${upperCode}`)
@@ -128,10 +139,17 @@ export default async function VersusInvitePage({ params }: { params: Promise<{ c
                 >
                   Zaloguj się i dołącz
                 </Link>
-                <GuestJoinButton code={upperCode} />
-                <p className="m-0 text-center font-ui text-[11px] text-[var(--gg-meta)]">
-                  Goście nie mogą pisać na czacie
-                </p>
+                {/* The guest path was removed rather than repaired: it pushed to
+                    /versus?join=…&guest=…, which is not public either, and
+                    `join_room` resolves the username against a real User row
+                    (lib/socket.ts) — nothing in the app has ever created a
+                    "#guest" user, so every guest join was rejected. */}
+                <Link
+                  href="/register"
+                  className="text-center font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] no-underline hover:text-[var(--gg-pink)]"
+                >
+                  Nie masz konta? Załóż w 30 sekund
+                </Link>
               </div>
             </>
           ) : (

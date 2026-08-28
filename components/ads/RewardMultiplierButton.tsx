@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import RewardedAdModal from './RewardedAdModal'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
+import { adSlot } from '@/lib/adSlots'
 import { GGMeta, GGNum } from '@/components/gg'
 
 interface RewardMultiplierButtonProps {
@@ -15,7 +16,9 @@ interface RewardMultiplierButtonProps {
   onMultiplied: (bonusCoins: number, bonusGems: number) => void
 }
 
-const REWARDED_SLOT_ID = 'REWARDED_SLOT_ID'
+// The real numeric slot from the AdSense dashboard, or null when it is not
+// configured for this deployment. See lib/adSlots.ts.
+const REWARDED_SLOT_ID = adSlot('rewarded')
 
 export default function RewardMultiplierButton({
   baseCoins,

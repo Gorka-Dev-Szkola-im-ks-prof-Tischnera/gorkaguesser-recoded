@@ -8,6 +8,8 @@ import TitleBadge from '@/components/TitleBadge'
 import { getProfileTheme } from '@/lib/profileThemes'
 import { getFontFamily } from '@/lib/shopFonts'
 import { ggIcon } from '@/lib/ggAssets'
+import AdBanner from '@/components/ads/AdBanner'
+import { adSlot } from '@/lib/adSlots'
 import {
   GGButton,
   GGHeading,
@@ -340,6 +342,22 @@ export default function LeaderboardPage() {
                 )
               })}
             </div>
+          )}
+
+          {/* ── AD ───────────────────────────────────────────────────────────
+              Between the podium and the rows, on a public, crawlable page whose
+              content is a populated ranking table. `hasContent` is gated on the
+              rows actually being there, so the empty state, the loading
+              skeleton and an out-of-range page never carry a unit.
+              See components/ads/AdBanner.tsx for the policy this satisfies. */}
+          {listUsers.length > 0 && (
+            <AdBanner
+              slot={adSlot('leaderboard')}
+              format="horizontal"
+              surface="content-listing"
+              hasContent={listUsers.length > 0}
+              className="my-4 w-full"
+            />
           )}
 
           {/* ── RANKING ROWS ─────────────────────────────────────────────── */}

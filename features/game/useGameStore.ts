@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { ROUNDS_PER_GAME, type Building } from '@/lib/constants'
 import { type GameSettings } from '@/lib/gameSettings'
+import type { SummaryBoost } from './GameSummary'
 
 export interface RoundResult {
   roundNumber: number
@@ -26,6 +27,16 @@ export interface PanoramaInfo {
 
 type GamePhase = 'idle' | 'loading' | 'playing' | 'round-result' | 'finished'
 
+/**
+ * The `boost` block on the finish response. `SummaryBoost` is exported by
+ * `GameSummary` as the shape of one currency's slice; the import above is
+ * type-only, so nothing about the component reaches the store at runtime.
+ */
+export interface FinishBoost {
+  xp?: SummaryBoost
+  coins?: SummaryBoost
+}
+
 interface GameStore {
   sessionId: number | null
   totalRounds: number
@@ -40,6 +51,16 @@ interface GameStore {
   xpEarned: number
   newLevel: number
   levelsGained: number
+  /**
+   * The authoritative `boost` block from `POST /api/game/finish`.
+   *
+   * Carried here rather than re-derived on the summary: the client can only
+   * reconstruct the bonus as `xpEarned / liveMultiplier`, which invents a bonus
+   * when the boost expired server-side but the client clock has not caught up,
+   * and loses it entirely when the boost expires between the finish POST and
+   * the render. `null` until a game is finished.
+   */
+  boost: FinishBoost | null
   roundStartTime: number | null
   timePerRound: number
 
@@ -64,6 +85,7 @@ const initialState = {
   xpEarned: 0,
   newLevel: 1,
   levelsGained: 0,
+  boost: null as FinishBoost | null,
   roundStartTime: null,
   timePerRound: 0,
 }
@@ -159,7 +181,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const res = await fetch('/api/game/finish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, timePerRound }) })
     const data = await res.json()
     if (!res.ok) return
-    set({ phase: 'finished', coinsEarned: data.coinsEarned, gemsEarned: data.gemsEarned ?? 0, xpEarned: data.xpEarned, newLevel: data.newLevel, levelsGained: data.levelsGained })
+    set({
+      phase: 'finished',
+      coinsEarned: data.coinsEarned,
+      gemsEarned: data.gemsEarned ?? 0,
+      xpEarned: data.xpEarned,
+      newLevel: data.newLevel,
+      levelsGained: data.levelsGained,
+      boost: (data.boost as FinishBoost | undefined) ?? null,
+    })
   },
 
   reset: () => set(initialState),

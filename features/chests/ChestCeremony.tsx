@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { ggArt } from '@/lib/ggAssets'
-import { GG_CEREMONY_SCRIM_CLASS, GG_FLIGHT_LAYER_ID } from '@/components/appDocksLayers'
+import { GG_CEREMONY_SCRIM_CLASS } from '@/components/appDocksLayers'
 import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
+import { flyToTarget, type FlyKind } from '@/features/rewards/flyToTarget'
 import { useChestStore } from './chestStore'
 import type { Drop } from '@/lib/chestRoll'
 
@@ -29,11 +30,6 @@ const DROP_LABEL: Record<string, string> = {
   gems: 'gemów',
   xp: 'XP',
   item: '',
-}
-
-function prefersReducedMotion() {
-  return typeof window !== 'undefined'
-    && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 }
 
 /**
@@ -64,48 +60,13 @@ export default function ChestCeremony() {
    * reward from being banked.
    */
   const flyToAvatar = useCallback((drops: Drop[]) => {
-    if (prefersReducedMotion()) return
-    const layer = document.getElementById(GG_FLIGHT_LAYER_ID)
-    if (!layer) return
-
-    const kinds: Array<'coins' | 'gems'> = []
+    const kinds: FlyKind[] = []
     for (const d of drops) {
       if (d.kind === 'coins') kinds.push('coins')
       else if (d.kind === 'gems') kinds.push('gems')
+      else if (d.kind === 'xp') kinds.push('xp')
     }
-
-    kinds.forEach((kind, i) => {
-      const target = document.querySelector(`[data-gg-fly-target="${kind}"]`)
-      if (!target) return
-      const to = target.getBoundingClientRect()
-      const pip = document.createElement('img')
-      pip.src = kind === 'coins' ? ggArt('coinG') : ggArt('gemV2')
-      pip.alt = ''
-      pip.setAttribute('aria-hidden', 'true')
-      pip.style.cssText = [
-        'position:fixed',
-        `left:${window.innerWidth / 2}px`,
-        `top:${window.innerHeight / 2}px`,
-        'width:34px;height:auto',
-        'translate:-50% -50%',
-        'pointer-events:none',
-        'will-change:transform,opacity',
-      ].join(';')
-      layer.appendChild(pip)
-
-      const dx = to.left + to.width / 2 - window.innerWidth / 2
-      const dy = to.top + to.height / 2 - window.innerHeight / 2
-      const anim = pip.animate(
-        [
-          { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
-          { transform: `translate(calc(-50% + ${dx * 0.4}px), calc(-50% + ${dy * 0.25 - 60}px)) scale(1.15)`, opacity: 1, offset: 0.45 },
-          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.35)`, opacity: 0 },
-        ],
-        { duration: 780 + i * 90, delay: i * 70, easing: 'cubic-bezier(.4,0,.5,1)', fill: 'forwards' },
-      )
-      anim.onfinish = () => pip.remove()
-      anim.oncancel = () => pip.remove()
-    })
+    flyToTarget(kinds)
   }, [])
 
   // Bank the loot once the chest has burst, then send the pips on their way.

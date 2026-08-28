@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import RewardedAdModal from './RewardedAdModal'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
+import { adSlot } from '@/lib/adSlots'
 import {
   GGCooldownRing,
   GGHeading,
@@ -30,7 +31,9 @@ interface AdStatus {
 
 const COIN_REWARDS = [50, 100, 200]
 const GEM_REWARDS = [10, 10, 20]
-const REWARDED_SLOT_ID = 'REWARDED_SLOT_ID'
+// The real numeric slot from the AdSense dashboard, or null when it is not
+// configured for this deployment. See lib/adSlots.ts.
+const REWARDED_SLOT_ID = adSlot('rewarded')
 
 /** Ring colour per tier — the design ramps lime → warm/cool → hot per currency. */
 const RING_COLOUR: Record<'coins' | 'gems', string[]> = {

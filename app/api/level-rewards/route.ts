@@ -88,10 +88,19 @@ export async function POST(request: Request) {
       const shopItem = await prisma.shopItem.findUnique({ where: { id: reward.rewardItemId } })
       await prisma.$transaction([
         prisma.claimedReward.create({ data: { userId, rewardId: reward.id } }),
+        /* A consumable has to stack. The empty `update: {}` this replaces meant a
+           player who already owned "XP Boost x2 (24h)" claimed the level-16
+           reward and received nothing at all — the upsert found the row and did
+           nothing to it. Cosmetics are owned once, so they keep the no-op.
+           Same rule the shop uses (app/api/shop/buy/route.ts) and the same
+           increment chest drops use (app/api/chests/collect/route.ts). */
         prisma.userInventory.upsert({
           where: { userId_itemId: { userId, itemId: reward.rewardItemId } },
           create: { userId, itemId: reward.rewardItemId },
-          update: {},
+          update:
+            shopItem?.category === 'boost' || shopItem?.itemType === 'consumable'
+              ? { quantity: { increment: 1 } }
+              : {},
         }),
         ...(shopItem?.itemType === 'unlock'
           ? [prisma.user.update({ where: { id: userId }, data: { bannerUnlocked: true } })]

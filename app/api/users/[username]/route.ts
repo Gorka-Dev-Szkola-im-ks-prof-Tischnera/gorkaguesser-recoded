@@ -22,6 +22,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
       totalScore: true,
       gamesPlayed: true,
       wins: true,
+      // Bot-ladder rating. Public, like the rest of this payload — it is the
+      // same information the ladder shows anyway.
+      botElo: true,
+      botPeakElo: true,
+      botMatchesPlayed: true,
+      botMatchesWon: true,
       createdAt: true,
       isAdmin: true,
       isModerator: true,

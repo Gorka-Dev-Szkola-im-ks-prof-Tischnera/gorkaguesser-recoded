@@ -39,24 +39,92 @@ into `features/versus/versusSocket` so navigating no longer drops your room;
 `VersusDock`; route transitions via `app/(app)/template.tsx`.
 
 **Phase 2 — the reward layer.** `lib/streak` + the `StreakDay` ledger across
-four touch sites; quest windows materialized on game finish (fixing the bug
-where a player who never opened the season pass earned no quest progress at
-all); chests end to end — `lib/chestRoll`, the two-phase open/collect API, the
-break-open ceremony with loot flying into the navbar pills, and a drop-table
-seed that refuses to write a coin-positive coin-priced chest.
+four touch sites; quest windows materialized on game finish; chests end to end —
+`lib/chestRoll`, the two-phase open/collect API, the break-open ceremony with
+loot flying into the navbar pills, and a drop-table seed that refuses to write a
+coin-positive coin-priced chest. **The daily reward is now the daily chest.**
 
-**The daily reward is now the daily chest.** The flat coin payout
-(`/api/rewards/daily`, `DailyRewardCard`) is gone — two daily claims were
-competing for one habit slot. The chest carries everything it did: streak,
-+5%/day bonus capped at +50%, and 10 gems every fifth day. See
-`lib/dailyChest.ts` for why the daily chest is pinned to the wood tier.
+**Phase 2c — the mascot.** `lib/mascotLines` (13 buckets of Polish copy),
+`lib/mascot` (deterministic per-day line choice), `GorekDock` in the dock layer,
+the three-state `gg-mascot` preference, and `StreakPill` — because until now the
+streak number appeared in exactly one place in the whole app. Mascot poses are
+downscaled to 256 px (`npm run art:blobs`); the full-size blobs are ~1 MB each
+and a dock renders one on every route.
 
-**Three live bugs fixed:** the `validFloors` migration drift, the level-reward
-re-seed that wiped every player's claim history, and `/queue` matchmaking that
-could never match anyone (superseded — it becomes the bot entry point).
+**Phase 3 — bots and the ELO ladder.** Ten opponents built on the four teacher
+portraits (`lib/bots/roster`), a guess generator that *inverts* the scoring curve
+rather than jittering coordinates (`lib/bots/botGuess`), standard Elo with a
+provisional K (`lib/bots/elo`), `BotMatch` + six `User` columns, the picker
+sheet, the in-character taunt bubble, and the rating card on both profiles.
+Measured over 4,000 simulated matches the ladder tracks its ratings: 100%
+human-win at bekier, 34% at wąchała, 0% at węglarz o 7:00.
+**Bot matches never touch `versusWins` or versus quest credit**, and pay capped
+currency for the first five per day.
+`/queue` — which polled an endpoint that could never see a socket quick-match
+room — is now a redirect into the real matchmaker, with a 25 s timeout that
+offers a bot instead of dumping you into a solo game.
 
-Still open from Phase 2: the mascot (2c). Then Phase 3 (bots + ELO), Phase 4
-(daily puzzle), Phase 5 (explore, deferred).
+**Phase 4 — codzienne puzzle.** `lib/panoramaImage` (R2-or-local reads,
+mid-latitude cropping, entropy-based crop selection, scrambled sheet builder),
+`lib/puzzle` (rules and rewards), `lib/friends` (`getFriendIds`, clamped),
+`scripts/generatePuzzle.ts`, four API routes, the swap-in-place `PuzzleBoard`,
+and the friends scoreboard. The permutation never leaves the server.
+
+> The first crop metric — mean absolute deviation of luminance — **did not
+> work**: it scored a single pipe against a dark wall at 0.47, as highly as a
+> real classroom. It was replaced with the geometric mean of histogram entropy
+> and tonal spread, which now accepts 10/10 sampled panoramas and rejects the
+> flat windows. Re-check that with the probe in `lib/panoramaImage` before
+> retuning.
+
+**Phase 5 — eksploruj / lern-map.** `MapArea` (circles, not polygons), the
+public `/lern-map` with a guided tour that is an ordering over those rows rather
+than a second data model, and an admin editor at `/admin/lern-map` — its own
+route, not a ninth tab in the 2,323-line admin component. **It ships empty:** the
+~30 Polish area descriptions are a writing task, and the empty state says so.
+
+**Ads.** The CSP did not allow `pagead2.googlesyndication.com`, so the AdSense
+loader in `app/layout.tsx` had been blocked by the browser and no ad had ever
+served. Fixed, and the placeholder slot strings (`HOME_LEADERBOARD_SLOT`) are now
+env-driven numeric IDs that render nothing when unset. Four new placements on
+public, content-rich pages; `AdBanner`'s fail-closed policy guard untouched.
+
+**Sharing.** `/versus/<code>` was auth-gated, so every Discord unfurl of an
+invite link previewed `/login`. Opened via `PUBLIC_PREFIX`, plus three generated
+OpenGraph cards through `next/og` (invite, public profile, "Zobacz moje
+puzzle!"), `robots.ts`, `sitemap.ts`, and an env-driven site URL.
+
+---
+
+## Fixed along the way
+
+| # | Bug | Where it was |
+|---|---|---|
+| 1 | CSP blocked AdSense — no ad had ever served | `next.config.ts` |
+| 2 | Invite links unfurled as the login page | `proxy.ts` + `versus/[code]` |
+| 3 | Quick match structurally could not match anyone | `quickplay` vs `socket.ts` |
+| 4 | A free ×1.5 potion silently downgraded a running ×2 | `boost/activate` |
+| 5 | Level-reward boost claim granted nothing if you owned one | `level-rewards` |
+| 6 | Solo summary invented or lost the boost bonus | `useGameStore` |
+| 7 | Versus podium discarded the `xpFromBoost` it was sent | `versus/page.tsx` |
+| 8 | Podium showed an XP multiplier the server never paid | `versus/page.tsx` |
+| 9 | A lapsed streak still passed shop gates | `layout.tsx`, `shop` |
+| 10 | Guest versus join could never succeed — dead code, removed | `socket.ts` |
+| 11 | Admin re-seed `all` silently skipped chest tiers | `admin/seed` |
+| 12 | `npm run db:migrate` ran the forbidden `prisma migrate dev` | `package.json` |
+
+---
+
+## Still open
+
+- **Content, not code.** ~30 Polish area descriptions for `/lern-map`; a
+  `PuzzleCrop` allowlist so the daily jigsaw stops relying on a heuristic.
+- **Ad slot IDs.** `NEXT_PUBLIC_ADSENSE_SLOT_*` — the units render nothing until
+  the numeric IDs from the AdSense dashboard are set.
+- **Font licensing.** Palamecia Titling and Pakenham Rg ship Typodermic desktop
+  EULAs. Fallbacks are wired; the OG cards deliberately use Zupiter only.
+- **Nothing behind auth has been runtime-verified** — there is no local database.
+  Types, lint, build, and pure-function simulation only.
 
 ---
 

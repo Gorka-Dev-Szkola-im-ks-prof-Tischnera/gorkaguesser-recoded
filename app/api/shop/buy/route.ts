@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { displayStreak } from '@/lib/streak'
 
 const schema = z.object({ itemId: z.number().int().positive() })
 
@@ -35,7 +36,9 @@ export async function POST(request: Request) {
       unmet.push(`${item.requiredGamesPlayed} rozegranych gier`)
     if (item.requiredTotalScore > 0 && user.totalScore < item.requiredTotalScore)
       unmet.push(`${item.requiredTotalScore.toLocaleString()} łącznych punktów`)
-    if (item.requiredDailyStreak > 0 && user.dailyStreak < item.requiredDailyStreak)
+    // displayStreak, not the raw column: a lapsed streak is still stored until
+    // the player next plays, and it should not keep opening streak-gated items.
+    if (item.requiredDailyStreak > 0 && displayStreak(user) < item.requiredDailyStreak)
       unmet.push(`Seria ${item.requiredDailyStreak} dni logowania`)
     if (unmet.length > 0)
       return NextResponse.json({ error: `Wymagania: ${unmet.join(', ')}` }, { status: 403 })

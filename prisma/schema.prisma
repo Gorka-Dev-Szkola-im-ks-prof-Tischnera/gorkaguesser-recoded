@@ -96,7 +96,23 @@ model User {
   streakDays             StreakDay[]
   chestOpenings          ChestOpening[]
 
+  /// Rating on the bot ladder. Separate from `versusWins` on purpose: beating a
+  /// bot must never move a human-versus statistic.
+  botElo            Int       @default(1000)
+  botPeakElo        Int       @default(1000)
+  botMatchesPlayed  Int       @default(0)
+  botMatchesWon     Int       @default(0)
+  botLastPlayedAt   DateTime?
+  botMatches        BotMatch[]
+
+  /// Lifetime puzzles solved. There is deliberately no separate puzzle streak:
+  /// a solve is a StreakDay with source "puzzle", so one number and one calendar
+  /// serve every feature instead of two that drift apart.
+  puzzlesSolved     Int       @default(0)
+  puzzleAttempts    PuzzleAttempt[]
+
   @@index([displayName])
+  @@index([botElo])
 }
 
 model Panorama {
@@ -119,6 +135,8 @@ model Panorama {
   reviewedAt   DateTime?
   createdAt    DateTime    @default(now())
   rounds       GameRound[]
+  dailyPuzzles DailyPuzzle[]
+  puzzleCrops  PuzzleCrop[]
 }
 
 // Temporary sessions for unauthenticated guest games — no user FK, no rewards
@@ -203,6 +221,13 @@ model ShopItem {
   lastSaleAt       DateTime?
   /// Set on a shop item that IS a chest; resolved against ChestTier.key.
   chestTierKey     String?
+  /// What activating this consumable does. "xp" | "coins" | null (not a boost).
+  /// Before these three columns existed, /api/boost/activate resolved the
+  /// multiplier and duration by matching the item's NAME, so renaming an item
+  /// in the shop made it permanently un-activatable with no error anywhere.
+  boostKind        String?
+  boostMultiplier  Float?
+  boostDurationMs  Int?
   chestDrops       ChestDropEntry[] @relation("ChestDropItem")
   createdAt        DateTime        @default(now())
   inventory        UserInventory[]
@@ -520,6 +545,159 @@ model ChestDropEntry {
 
 /// One opening. The loot is rolled and stored server-side at `open` time and
 /// only credited at `collect`, so the client plays a ceremony it cannot rig.
+/// One completed match against a roster bot.
+///
+/// Bots are code (lib/bots/roster.ts), not rows — so `botKey` is a plain string
+/// and `botElo` is denormalised, which means re-tuning a bot's rating later
+/// never rewrites the history of matches already played against it.
+/// One day's jigsaw, generated ahead of time from an existing panorama.
+///
+/// The scrambled sheet lives in `imageBytes` rather than on disk: it is one
+/// small JPEG per day, the generator must never run on a request path (server.ts
+/// deliberately sets sharp.concurrency(1)), and keeping it in the row means the
+/// puzzle survives a redeploy that wipes the filesystem.
+///
+/// `permutation` is the answer key and is NEVER sent to the client — the sprite
+/// route serves the tiles already shuffled.
+model DailyPuzzle {
+  id          Int      @id @default(autoincrement())
+  /// "YYYY-MM-DD" UTC, same convention as DailyShopState and ChestOpening.
+  date        String   @unique
+  panoramaId  Int
+  panorama    Panorama @relation(fields: [panoramaId], references: [id])
+  cropLeft    Int
+  cropTop     Int
+  cropSize    Int
+  cols        Int      @default(3)
+  rows        Int      @default(3)
+  sheetSize   Int      @default(1008)
+  /// JSON int[] — where each source tile ended up in the scrambled sheet.
+  permutation String   @default("[]")
+  imageBytes  Bytes?
+  generatedAt DateTime?
+  createdAt   DateTime @default(now())
+  attempts    PuzzleAttempt[]
+
+  @@index([date])
+}
+
+/// One player's run at one day's puzzle. Unique per (user, puzzle), so there is
+/// exactly one attempt per person per day and no way to reroll a bad time.
+model PuzzleAttempt {
+  id          Int         @id @default(autoincrement())
+  userId      Int
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  puzzleId    Int
+  puzzle      DailyPuzzle @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
+  startedAt   DateTime    @default(now())
+  assembledAt DateTime?
+  settledAt   DateTime?
+  assembleMs  Int?
+  totalMs     Int?
+  /// Display only. Never gates a reward — a slow solver is not a cheat.
+  moveCount   Int         @default(0)
+  guessesUsed Int         @default(0)
+  bestScore   Int         @default(0)
+  solved      Boolean     @default(false)
+  /// JSON array of {x, y, floor, score}.
+  guesses     String      @default("[]")
+  coinsEarned Int         @default(0)
+  gemsEarned  Int         @default(0)
+  xpEarned    Int         @default(0)
+
+  @@unique([userId, puzzleId])
+  @@index([puzzleId, solved, totalMs])
+  @@index([userId, settledAt])
+}
+
+/// An owner-curated crop window.
+///
+/// Nothing in the database says which part of a panorama is interesting, so a
+/// hash-picked window lands on a blank corridor wall about as often as not. The
+/// generator prefers a row from here when one exists for the chosen panorama and
+/// falls back to its entropy heuristic otherwise. Populating this is the real
+/// fix; the heuristic is the stopgap.
+model PuzzleCrop {
+  id         Int      @id @default(autoincrement())
+  panoramaId Int
+  panorama   Panorama @relation(fields: [panoramaId], references: [id], onDelete: Cascade)
+  cropLeft   Int
+  cropTop    Int
+  cropSize   Int
+  note       String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@unique([panoramaId, cropLeft, cropTop])
+  @@index([panoramaId])
+}
+
+/// A named place on the floor plan, for the Eksploruj / lern-map mode.
+///
+/// A CIRCLE, not a polygon. `radius` is what makes that decision cost nothing:
+/// polygon drawing is the single most over-promisable item in this feature, it
+/// needs vertex editing, self-intersection handling and an undo stack, and it is
+/// close to unusable with a thumb — which is exactly how an admin will map a
+/// room, standing in it with a phone. A circle is one tap and one drag.
+///
+/// `orderIndex` is the tour. The guided walk is an ordering over these rows
+/// rather than a second Tour/TourStop pair of tables, so authoring a tour is
+/// reordering a list you already wrote instead of a second content job.
+model MapArea {
+  id          Int      @id @default(autoincrement())
+  building    String   @default("WF-1")
+  floor       Int
+  /// Centre, in the same natural floor-plan pixels the game scores against.
+  x           Float
+  y           Float
+  radius      Float    @default(60)
+  name        String
+  description String   @default("")
+  /// lab | gym | canteen | library | office | toilet | stairs | lift | corridor | outside | other
+  roomType    String   @default("other")
+  /// Position in the guided tour. Lower comes first; ties fall back to id.
+  orderIndex  Int      @default(0)
+  /// Unpublished areas are visible to admins only, so a half-written
+  /// description never reaches a new student.
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@index([building, floor])
+  @@index([isPublished, orderIndex])
+}
+
+model BotMatch {
+  id          Int      @id @default(autoincrement())
+  /// Minted when the match starts. THE idempotency key: settling is keyed on
+  /// this, so a reconnect or a duplicate finish cannot move ELO twice.
+  matchRef    String   @unique
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  botKey      String
+  botElo      Int
+  roomCode    String
+  rounds      Int
+  playerScore Int
+  botScore    Int
+  /// win | loss | draw | forfeit
+  result      String
+  eloBefore   Int
+  eloAfter    Int
+  eloDelta    Int
+  /// Whether this match paid currency, or only moved ELO (daily cap reached).
+  paid        Boolean  @default(false)
+  coinsEarned Int      @default(0)
+  xpEarned    Int      @default(0)
+  gamemode    String   @default("standard")
+  restriction String   @default("none")
+  /// JSON string, house convention for list columns.
+  modifiers   String   @default("[]")
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([botKey])
+}
+
 model ChestOpening {
   id          Int       @id @default(autoincrement())
   userId      Int

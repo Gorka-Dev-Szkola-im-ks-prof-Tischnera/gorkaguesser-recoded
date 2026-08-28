@@ -44,6 +44,10 @@ export interface VersusPlayer {
   eliminated: boolean
   /** True while the socket is gone but the seat is still held open. */
   disconnected?: boolean
+  /** True for a roster bot. Bots have no socket and never hold a round open. */
+  isBot?: boolean
+  /** Roster key (lib/bots/roster.ts) when `isBot`. Drives the portrait. */
+  botKey?: string
 }
 
 export interface RoomState {
@@ -95,6 +99,15 @@ export interface PlayerFinalResult {
    */
   xpFromBoost: number
   coinsFromBoost: number
+  /**
+   * The crowd bonus actually applied to `xpEarned` — `1 + 0.1 * (humans - 1)`.
+   *
+   * It is on the wire because the client cannot derive it. The podium used to
+   * recompute it from the length of the results array, but the server pays on
+   * `connectedPlayerCount`, so a seat whose owner dropped mid-match inflated
+   * the number shown without inflating the number paid.
+   */
+  crowdMultiplier: number
 }
 
 export interface GameStartedPayload {
@@ -151,6 +164,32 @@ export interface ServerToClientEvents {
   seat_token: (data: { roomCode: string; seatToken: string }) => void
   /** A rejoin succeeded and the seat is live again. */
   seat_reclaimed: (data: { roomCode: string }) => void
+
+  /* ── Bots ───────────────────────────────────────────────────────────────── */
+
+  /** In-character line from the bot, shown as a speech bubble. */
+  bot_taunt: (data: { botKey: string; text: string; round: number }) => void
+  /** A bot match has been created and the client should drop into its lobby. */
+  'bot_match:started': (data: { roomCode: string; botKey: string; matchRef: string }) => void
+  /** Settled: the rating moved, and this is by how much. */
+  'bot_match:settled': (data: {
+    matchRef: string
+    botKey: string
+    result: 'win' | 'loss' | 'draw' | 'forfeit'
+    eloBefore: number
+    eloAfter: number
+    eloDelta: number
+    coinsEarned: number
+    xpEarned: number
+    /** False once the daily paid-match cap is reached — rating still moves. */
+    paid: boolean
+  }) => void
+  /**
+   * Nobody turned up for quick match inside the timeout. The client offers a
+   * bot instead of dumping the player into a solo game, which is what the old
+   * (structurally broken) HTTP matchmaker did.
+   */
+  'quickMatch:noOpponent': (data: { suggestedBotKey: string; waitedMs: number }) => void
 }
 
 export interface ClientToServerEvents {
@@ -189,6 +228,16 @@ export interface ClientToServerEvents {
     timePerRound?: number
     modifiers?: string[]
   }) => void
+  /**
+   * Start a 1v1 against a roster bot.
+   *
+   * `standard` gamemode only at v1: `best_score` eliminates the lower scorer
+   * every round, which at 1v1 ends the match after round one.
+   */
+  'bot_match:start': (
+    data: { username: string; botKey: string; rounds?: number; timePerRound?: number },
+    cb: (ok: boolean, roomCodeOrError?: string) => void
+  ) => void
   'quickMatch:join': (data: { username: string }) => void
   'quickMatch:cancel': () => void
 }

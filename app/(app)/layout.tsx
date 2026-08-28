@@ -5,6 +5,7 @@ import MobileNav from '@/components/MobileNav'
 import AppDocks from '@/components/AppDocks'
 import SessionProvider from '@/components/SessionProvider'
 import AppStateProvider from '@/features/app-state/AppStateProvider'
+import { displayStreak } from '@/lib/streak'
 import VerificationBanner from '@/components/VerificationBanner'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -13,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   let user = {
     coins: 0, gems: 0, level: 1, avatarUrl: null as string | null, username: '', isAdmin: false, isModerator: false, unreadCount: 0, lastDailyClaimedAt: null as Date | null, equippedFrameId: null as number | null, emailVerified: true, createdAt: new Date(),
     // Seed data for AppStateProvider — no extra query, just a wider select.
-    dailyStreak: 0, xpBoostActiveUntil: null as Date | null, xpBoostMultiplier: 1, coinsBoostActiveUntil: null as Date | null, coinsBoostMultiplier: 1,
+    dailyStreak: 0, streakLastDay: null as string | null, streakBest: 0, xpBoostActiveUntil: null as Date | null, xpBoostMultiplier: 1, coinsBoostActiveUntil: null as Date | null, coinsBoostMultiplier: 1,
   }
 
   if (session?.user?.id) {
@@ -21,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       where: { id: parseInt(session.user.id) },
       select: {
         coins: true, gems: true, level: true, avatarUrl: true, username: true, isAdmin: true, isModerator: true, lastDailyClaimedAt: true, equippedFrameId: true, emailVerified: true, createdAt: true,
-        dailyStreak: true, xpBoostActiveUntil: true, xpBoostMultiplier: true, coinsBoostActiveUntil: true, coinsBoostMultiplier: true,
+        dailyStreak: true, streakLastDay: true, streakBest: true, xpBoostActiveUntil: true, xpBoostMultiplier: true, coinsBoostActiveUntil: true, coinsBoostMultiplier: true,
         _count: { select: { notifications: { where: { read: false } } } },
       },
     })
@@ -44,6 +45,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const isAuthenticated = !!session?.user?.id
 
+  /* The streak as it should be SHOWN. `User.dailyStreak` is only reset the next
+     time the player does something, so a run that broke three days ago still
+     reads 30 in the column. Seeding the provider with the raw value would have
+     had the navbar pill and the mascot both cheerfully reporting a streak that
+     is already over. */
+  const liveStreak = displayStreak(user, nowUtc)
+
   return (
     <SessionProvider>
       {/* Renders no DOM of its own — see the containing-block note in AppDocks. */}
@@ -51,7 +59,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         coins={user.coins}
         gems={user.gems}
         level={user.level}
-        streak={user.dailyStreak}
+        streak={liveStreak}
         xpBoostEndsAt={user.xpBoostActiveUntil?.getTime() ?? null}
         xpBoostMultiplier={user.xpBoostMultiplier}
         coinsBoostEndsAt={user.coinsBoostActiveUntil?.getTime() ?? null}

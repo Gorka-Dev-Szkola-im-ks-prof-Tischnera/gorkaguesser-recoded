@@ -6,7 +6,8 @@ import { ggArt, ggIcon } from '@/lib/ggAssets'
 import { GGMeta, GGNum } from '@/components/gg'
 
 interface RewardedAdModalProps {
-  adSlotId: string
+  /** Numeric AdSense slot, or null when the rewarded unit is unconfigured. */
+  adSlotId: string | null
   rewardLabel: string
   onReward: () => void
   onClose: () => void
@@ -34,7 +35,7 @@ export default function RewardedAdModal({ adSlotId, rewardLabel, onReward, onClo
       w.adsbygoogle = w.adsbygoogle ?? []
       w.adsbygoogle.push({
         google_ad_client: 'ca-pub-1822577494437935',
-        google_ad_slot: adSlotId,
+        google_ad_slot: adSlotId ?? undefined,
         google_ad_format: 'rewarded',
         onReward: () => {
           setRewarded(true)
@@ -101,7 +102,7 @@ export default function RewardedAdModal({ adSlotId, rewardLabel, onReward, onClo
             className="adsbygoogle"
             style={{ display: 'block', minHeight: 250, width: '100%' }}
             data-ad-client="ca-pub-1822577494437935"
-            data-ad-slot={adSlotId}
+            data-ad-slot={adSlotId ?? undefined}
             data-ad-format="rewarded"
           />
         </div>

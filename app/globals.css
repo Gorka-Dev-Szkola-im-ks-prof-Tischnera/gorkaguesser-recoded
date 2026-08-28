@@ -376,6 +376,14 @@
   to { opacity: 1; transform: none; }
 }
 
+/* Boost edge glow. OPACITY ONLY, deliberately: this animates a fixed box that
+   spans the viewport inside AppDocks, and any transform/filter on it would make
+   it the containing block for every descendant position:fixed box. */
+@keyframes ggedgeglow {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+
 /* Hard-edged blink for the verification code caret. */
 @keyframes ggcaret {
   0%, 49% { opacity: 1; }

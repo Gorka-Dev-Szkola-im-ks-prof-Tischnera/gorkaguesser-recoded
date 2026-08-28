@@ -2,12 +2,15 @@
 
 import { motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { MAX_ROUND_SCORE } from '@/lib/constants'
 import { ggIcon } from '@/lib/ggAssets'
 import { GGCurrencyIcon, GGGrain, GGSticker } from '@/components/gg'
 import type { RoundResult } from './useGameStore'
 import RewardMultiplierButton from '@/components/ads/RewardMultiplierButton'
+import AdBanner from '@/components/ads/AdBanner'
+import { adSlot } from '@/lib/adSlots'
 import BoostBadge from '@/components/BoostBadge'
 import XPCountUp from './XPCountUp'
 import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
@@ -77,6 +80,7 @@ function RewardTile({
 export default function GameSummary({ totalScore, totalRounds, coinsEarned, gemsEarned, xpEarned, levelsGained, rounds, sessionId, onPlayAgain, boost }: Props) {
   const maxScore = totalRounds * MAX_ROUND_SCORE
   const pct = Math.round((totalScore / maxScore) * 100)
+  const { data: session } = useSession()
   const [multiplierUsedToday, setMultiplierUsedToday] = useState(3)
   const [bonusCoins, setBonusCoins] = useState(0)
   const [bonusGems, setBonusGems] = useState(0)
@@ -115,9 +119,42 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
       .catch(() => {})
   }, [])
 
+  /**
+   * Share the result as something that actually previews.
+   *
+   * This used to copy a bare sentence with no URL at all, so pasting it into
+   * Discord produced text and nothing else. It now carries a link to the
+   * player's public profile, which has its own generated OpenGraph card
+   * (app/(app)/profile/[username]/opengraph-image.tsx) — and falls back to the
+   * site root for a player whose username is not to hand.
+   */
+  const [shared, setShared] = useState(false)
+
   async function handleShare() {
-    const text = `Zdobyłem ${totalScore}/${maxScore} punktów w GórkaGuesser! 🏫`
-    await navigator.clipboard.writeText(text)
+    const origin = typeof window !== 'undefined' ? window.location.origin : ''
+    const username = session?.user?.name
+    const url = username ? `${origin}/profile/${encodeURIComponent(username)}` : origin
+    const text = `Zdobyłem ${totalScore}/${maxScore} punktów w GórkaGuesser! 🏫
+${url}`
+
+    // navigator.share is the better affordance on a phone, which is where most
+    // of these are sent from; it throws on cancel, hence the catch.
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({ title: 'GórkaGuesser', text, url })
+        return
+      } catch {
+        /* dismissed — fall through to the clipboard */
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(text)
+      setShared(true)
+      setTimeout(() => setShared(false), 2500)
+    } catch {
+      /* clipboard blocked — nothing useful to say, and nothing broken */
+    }
   }
 
   return (
@@ -285,6 +322,23 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
           )}
         </div>
 
+        {/* ── AD ───────────────────────────────────────────────────────────
+            Below the per-round breakdown, which is the page's real content, and
+            above the actions. Deliberately NOT mid-round: nothing may sit on the
+            panorama, the map drawer or the guess→result transition.
+            `hasContent` follows the round list, so a summary with no rounds — a
+            session that errored — carries no unit.
+            See components/ads/AdBanner.tsx for the policy this satisfies. */}
+        {rounds.length > 0 && (
+          <AdBanner
+            slot={adSlot('gameSummary')}
+            format="horizontal"
+            surface="game-summary"
+            hasContent={rounds.length > 0}
+            className="w-full"
+          />
+        )}
+
         {/* Actions */}
         <div className="mt-1 flex w-full flex-col gap-3">
           <button
@@ -312,7 +366,7 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
               onClick={handleShare}
               className="cursor-pointer border-[3px] border-dashed border-[#9587AE] bg-transparent px-4 py-3 font-mono text-[12px] font-bold uppercase tracking-[1px] text-[#F5EDFF] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
             >
-              Skopiuj wynik
+              {shared ? 'Skopiowano!' : 'Udostępnij wynik'}
             </button>
           </div>
 

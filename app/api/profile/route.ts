@@ -26,6 +26,9 @@ export async function GET() {
         equippedFrameId: true, equippedThemeId: true, equippedTitleId: true, equippedFontId: true, bannerUnlocked: true, bannerBlurBg: true,
         xpBoostActiveUntil: true, xpBoostMultiplier: true,
         coinsBoostActiveUntil: true, coinsBoostMultiplier: true,
+        // Bot-ladder rating. Deliberately alongside, never merged into,
+        // versusWins — beating a bot is not beating a person.
+        botElo: true, botPeakElo: true, botMatchesPlayed: true, botMatchesWon: true,
         inventory: {
           include: { item: { select: { id: true, name: true, icon: true, imageUrl: true, category: true, itemType: true, frameEffect: true, titleEffect: true } } },
           orderBy: { purchasedAt: 'desc' },

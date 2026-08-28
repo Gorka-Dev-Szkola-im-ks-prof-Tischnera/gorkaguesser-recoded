@@ -140,6 +140,7 @@ export default function GamePage() {
         levelsGained={store.levelsGained}
         rounds={store.rounds}
         sessionId={store.sessionId}
+        boost={store.boost ?? undefined}
         onPlayAgain={() => { store.reset(); setShowSettings(true) }}
       />
     )

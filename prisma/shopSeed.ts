@@ -689,6 +689,11 @@ const items = [
     isPermanent: true,
     isDailyFree: false,
     isActive: true,
+    // What activation does. These columns are what /api/boost/activate reads;
+    // the name match is only a fallback for rows seeded before they existed.
+    boostKind: 'xp',
+    boostMultiplier: 2.0,
+    boostDurationMs: 24 * 60 * 60 * 1000,
   },
   {
     name: 'Coins Boost x1.5 (12h)',
@@ -702,6 +707,9 @@ const items = [
     isPermanent: true,
     isDailyFree: false,
     isActive: true,
+    boostKind: 'coins',
+    boostMultiplier: 1.5,
+    boostDurationMs: 12 * 60 * 60 * 1000,
   },
   {
     name: 'Darmowy XP Boost',
@@ -715,6 +723,9 @@ const items = [
     isPermanent: true,
     isDailyFree: true,
     isActive: true,
+    boostKind: 'xp',
+    boostMultiplier: 1.5,
+    boostDurationMs: 2 * 60 * 60 * 1000,
   },
   // ── Skrzynki ──────────────────────────────────────────────────────────────
   // `chestTierKey` is what makes a shop item BE a chest: /api/chests/open reads

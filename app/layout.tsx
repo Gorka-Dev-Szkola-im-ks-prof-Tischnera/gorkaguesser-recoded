@@ -19,6 +19,7 @@ import './globals.css'
 import { Toaster } from '@/components/ui/sonner'
 import CookieConsent from '@/components/CookieConsent'
 import ThemeProvider from '@/components/ThemeProvider'
+import { SITE_URL as SITE_URL_ENV } from '@/lib/siteUrl'
 
 /* ── Brand faces ──────────────────────────────────────────────────────────
    Zupiter carries the headlines, Palamecia every numeral, Pakenham the UI
@@ -78,7 +79,9 @@ export const viewport: Viewport = {
   themeColor: '#0F0A17',
 }
 
-const SITE_URL = 'https://gorkaguesser.pl'
+// Origin comes from NEXT_PUBLIC_SITE_URL so a preview build does not emit
+// production OpenGraph URLs. See lib/siteUrl.ts.
+const SITE_URL = SITE_URL_ENV
 const OG_IMAGE = '/opengraph/gg-og.jpg'
 const TAGLINE =
   'Rozpoznasz miejsca w swojej szkole? Zgadnij, gdzie w Górce zrobiono to zdjęcie — solo albo w pojedynku 1v1.'

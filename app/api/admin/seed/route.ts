@@ -33,7 +33,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Body wymaga { target, confirm: true }' }, { status: 400 })
   }
 
-  const order: Target[] = body.target === 'all' ? ['shop', 'rewards', 'quests'] : [body.target]
+  /* `all` used to expand to ['shop','rewards','quests'], silently skipping
+     chests even though they are in TARGETS — so a button wired to `all` never
+     re-seeded a chest tier. Chests go last: their drop tables reference shop
+     items by id. */
+  const order: Target[] = body.target === 'all' ? ['shop', 'rewards', 'quests', 'chests'] : [body.target]
   const results: { target: Target; ok: boolean; output: string }[] = []
 
   for (const target of order) {

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { STREAK_SELECT, displayStreak } from '@/lib/streak'
 
 export const dynamic = 'force-dynamic'
 
@@ -84,11 +85,14 @@ export async function GET() {
         ? prisma.dailyFreeClaim.findMany({ where: { userId, claimedAt: { gte: todayStart } }, select: { itemId: true } })
         : Promise.resolve([] as { itemId: number }[]),
       userId
-        ? prisma.user.findUnique({ where: { id: userId }, select: { level: true, gamesPlayed: true, totalScore: true, dailyStreak: true, createdAt: true } })
+        ? prisma.user.findUnique({ where: { id: userId }, select: { level: true, gamesPlayed: true, totalScore: true, ...STREAK_SELECT, createdAt: true } })
         : Promise.resolve(null),
     ])
     if (userId && !dbUser) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    const user = dbUser ?? { level: 0, gamesPlayed: 0, totalScore: 0, dailyStreak: 0, createdAt: new Date() }
+    const user = dbUser ?? { level: 0, gamesPlayed: 0, totalScore: 0, dailyStreak: 0, streakLastDay: null, streakBest: 0, createdAt: new Date() }
+    // See the note in /api/shop/buy — gates read the displayed streak, not the
+    // stored one, so the listing and the purchase agree.
+    const liveStreak = displayStreak(user)
     const accountAgeDays = Math.floor((Date.now() - user.createdAt.getTime()) / 86_400_000)
 
     // Items excluded from the rotation pool (handled separately)
@@ -170,7 +174,7 @@ export async function GET() {
             user.level < item.requiredLevel ||
             user.gamesPlayed < item.requiredGamesPlayed ||
             user.totalScore < item.requiredTotalScore ||
-            user.dailyStreak < item.requiredDailyStreak ||
+            liveStreak < item.requiredDailyStreak ||
             accountAgeDays < item.requiredAccountAgeDays
           ),
           inRotation,
@@ -188,7 +192,7 @@ export async function GET() {
         level: user.level,
         gamesPlayed: user.gamesPlayed,
         totalScore: user.totalScore,
-        dailyStreak: user.dailyStreak,
+        dailyStreak: liveStreak,
         accountAgeDays,
       },
     })

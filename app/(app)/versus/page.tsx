@@ -13,10 +13,12 @@ import Link from 'next/link'
 import { UserAvatar } from '@/components/UserAvatar'
 import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
 import RewardMultiplierButton from '@/components/ads/RewardMultiplierButton'
-import { ggArt, ggIcon, ggSvg } from '@/lib/ggAssets'
+import { ggArt, ggBotAvatar, ggIcon, ggSvg } from '@/lib/ggAssets'
 import { GGGrain, GGModal, GGSticker, GGVideoTexture } from '@/components/gg'
 import { getVersusSocket, leaveVersusRoom } from '@/features/versus/versusSocket'
-import type { ServerToClientEvents } from '@/lib/versusTypes'
+import type { PlayerFinalResult, ServerToClientEvents } from '@/lib/versusTypes'
+import BotPicker from '@/features/versus/BotPicker'
+import { getBot } from '@/lib/bots/roster'
 
 /* eslint-disable @next/next/no-img-element -- the design's flat icon art is
    served straight from /public at fixed sizes; the optimiser would add a
@@ -127,16 +129,24 @@ interface PlayerRoundResult {
   guessFloor?: number
 }
 
-interface PodiumEntry {
-  username: string
-  displayName: string
-  avatarUrl?: string | null
-  frameEffect?: string | null
-  totalScore: number
+/**
+ * The podium row IS the server's final result. This used to be a hand-copied
+ * interface that omitted `xpFromBoost` / `coinsFromBoost`, so the server
+ * computed the boost split, put it on the wire, and the podium threw it away.
+ * Aliasing the shared contract is what stops that drifting again.
+ */
+type PodiumEntry = PlayerFinalResult
+
+/** What `bot_match:settled` reports back after a match against a roster bot. */
+interface BotSettlement {
+  result: 'win' | 'loss' | 'draw' | 'forfeit'
+  eloBefore: number
+  eloAfter: number
+  eloDelta: number
   coinsEarned: number
-  gemsEarned: number
   xpEarned: number
-  rank: number
+  /** False once the daily paid-match cap is hit — the rating still moved. */
+  paid: boolean
 }
 
 interface ChatMsg {
@@ -1303,12 +1313,14 @@ function LobbyCountdown({ endsAt }: { endsAt: number }) {
 
 // ── Post-game Podium ──────────────────────────────────────────────────────────
 
-function GamePodium({ results, onPlayAgain, onLeave, username, gameId }: {
+function GamePodium({ results, onPlayAgain, onLeave, username, gameId, botSettlement }: {
   results: PodiumEntry[]
   onPlayAgain: () => void
   onLeave: () => void
   username: string
   gameId: string
+  /** Present only for a match against a roster bot — the rating change. */
+  botSettlement?: BotSettlement | null
 }) {
   const sorted = [...results].sort((a, b) => b.totalScore - a.totalScore)
   const [visible, setVisible] = useState(0)
@@ -1341,7 +1353,9 @@ function GamePodium({ results, onPlayAgain, onLeave, username, gameId }: {
     { height: 150, bg: YELLOW, numSize: 48, inset: 'inset -6px -8px 12px rgb(150 100 0 / 0.45), inset 6px 8px 12px rgb(255 255 255 / 0.65), 0 0 22px rgb(255 208 46 / 0.55)' },
     { height: 82, bg: '#D69A5B', numSize: 34, inset: 'inset -6px -8px 12px rgb(90 50 10 / 0.4), inset 6px 8px 12px rgb(255 255 255 / 0.55)' },
   ]
-  const xpMultiplier = sorted.length > 1 ? 1 + (sorted.length - 1) * 0.1 : 1
+  // The multiplier the server actually paid, not one re-derived from how many
+  // rows happen to be in this array — a dropped seat still has a row.
+  const xpMultiplier = myEntry?.crowdMultiplier ?? 1
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-[#140B20]">
@@ -1452,6 +1466,28 @@ function GamePodium({ results, onPlayAgain, onLeave, username, gameId }: {
         )}
 
         {/* My rewards */}
+        {/* Rating change, for a bot match. Shown above the currency chips because
+            on this screen it is the result that actually matters — a bot match
+            deliberately pays very little. */}
+        {botSettlement && (
+          <div className="flex w-full flex-col items-center gap-1.5">
+            <span className="inline-flex items-center gap-2 border-[3px] border-[#141118] bg-[var(--gg-purple)] px-4 py-2 font-mono text-xs font-bold uppercase tracking-[1px] text-white shadow-[0_0_0_3px_#F3ECDE,4px_5px_0_rgb(0_0_0_/_0.45)]">
+              Ranking
+              <span className="font-num text-base leading-none">{botSettlement.eloBefore}</span>
+              <span aria-hidden>→</span>
+              <span className="font-num text-lg leading-none text-[var(--gg-yellow)]">{botSettlement.eloAfter}</span>
+              <span className={botSettlement.eloDelta >= 0 ? 'text-[var(--gg-lime)]' : 'text-[var(--gg-pink)]'}>
+                {botSettlement.eloDelta >= 0 ? `+${botSettlement.eloDelta}` : botSettlement.eloDelta}
+              </span>
+            </span>
+            {!botSettlement.paid && (
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#9587AE]">
+                Dzienny limit nagród wyczerpany — ranking dalej się liczy
+              </span>
+            )}
+          </div>
+        )}
+
         {myEntry && (
           <div className="flex w-full flex-wrap items-center justify-center gap-2.5">
             <span className="inline-flex -rotate-1 items-center gap-1.5 border-2 border-[#141118] bg-[var(--gg-yellow)] px-2.5 py-1.5 font-mono text-xs font-bold text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
@@ -1467,10 +1503,15 @@ function GamePodium({ results, onPlayAgain, onLeave, username, gameId }: {
             <span className="inline-flex -rotate-1 items-center gap-1.5 border-2 border-[#141118] bg-[#B18FE0] px-2.5 py-1.5 font-mono text-xs font-bold text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
               <img src={ggArt('xpOrb')} alt="" aria-hidden draggable={false} className="w-4" />
               +{myEntry.xpEarned} XP
+              {myEntry.xpFromBoost > 0 && (
+                <span className="opacity-70">(+{myEntry.xpFromBoost} z boosta)</span>
+              )}
             </span>
-            {xpMultiplier > 1 && (
+            {(xpMultiplier > 1 || myEntry.coinsFromBoost > 0) && (
               <span className="w-full text-center font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#CDB9F2]">
-                Bonus za grę wieloosobową: ×{xpMultiplier.toFixed(1)} XP
+                {xpMultiplier > 1 && `Bonus za grę wieloosobową: ×${xpMultiplier.toFixed(1)} XP`}
+                {xpMultiplier > 1 && myEntry.coinsFromBoost > 0 && ' · '}
+                {myEntry.coinsFromBoost > 0 && `+${myEntry.coinsFromBoost} monet z boosta`}
               </span>
             )}
           </div>
@@ -1577,7 +1618,35 @@ function QuickMatchPanel({ queueCount, onCancel }: { queueCount: number; onCance
   )
 }
 
-// ── Main Component ────────────────────────────────────────────────────────────
+/**
+ * The bot's speech bubble.
+ *
+ * Anchored bottom-left rather than over the panorama: the panorama is the thing
+ * being guessed, and nothing may cover it mid-round.
+ */
+function BotTauntBubble({ botKey, text }: { botKey: string; text: string }) {
+  const bot = getBot(botKey)
+  if (!bot) return null
+  return (
+    <div className="pointer-events-none fixed bottom-24 left-3 z-40 flex max-w-[min(320px,calc(100vw-1.5rem))] items-end gap-2 lg:bottom-6 lg:left-6">
+      <img
+        src={ggBotAvatar(bot.avatar)}
+        alt=""
+        aria-hidden
+        draggable={false}
+        className="h-10 w-10 flex-none rounded-full border-2 border-[var(--gg-edge)] object-cover"
+      />
+      <div className="relative rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-2 shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]">
+        <span className="block font-mono text-[8px] font-bold uppercase tracking-[1.5px] text-[var(--gg-meta)]">
+          {bot.name}
+        </span>
+        <span className="block font-ui text-[13px] leading-snug text-[var(--gg-ink)]">{text}</span>
+      </div>
+    </div>
+  )
+}
+
+// -- Main Component ------------------------------------------------------------
 
 export default function VersusPage() {
   const { data: session, status: sessionStatus } = useSession()
@@ -1615,6 +1684,27 @@ export default function VersusPage() {
   const [banModalTarget, setBanModalTarget] = useState<string | null>(null)
   const [localMutes, setLocalMutes] = useState<Set<string>>(new Set())
   const [quickMatchQueueCount, setQuickMatchQueueCount] = useState(1)
+
+  /* ── Bots ────────────────────────────────────────────────────────────────
+     A bot match is an ordinary room with one synthetic seat, so the lobby, the
+     round loop and the podium all work unchanged; only these four pieces of
+     presentation are new. */
+  const [showBotPicker, setShowBotPicker] = useState(false)
+  const [botPickerReason, setBotPickerReason] = useState<string | null>(null)
+  const [suggestedBotKey, setSuggestedBotKey] = useState<string | null>(null)
+  const [botBusy, setBotBusy] = useState(false)
+  const [activeBotKey, setActiveBotKey] = useState<string | null>(null)
+  const [botTaunt, setBotTaunt] = useState<{ botKey: string; text: string } | null>(null)
+  const [botSettlement, setBotSettlement] = useState<{
+    result: 'win' | 'loss' | 'draw' | 'forfeit'
+    eloBefore: number
+    eloAfter: number
+    eloDelta: number
+    coinsEarned: number
+    xpEarned: number
+    paid: boolean
+  } | null>(null)
+  const [playerElo, setPlayerElo] = useState(1000)
   const [openMenuFor, setOpenMenuFor] = useState<string | null>(null)
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false)
   const [lobbyCountdownEndsAt, setLobbyCountdownEndsAt] = useState<number | null>(null)
@@ -1644,6 +1734,19 @@ export default function VersusPage() {
 
   // Keep phaseRef in sync so socket disconnect handler can read current phase without stale closure
   useEffect(() => { phaseRef.current = phase }, [phase])
+
+  /* The bot picker states the odds against each opponent, which needs the
+     player's own rating. One fetch on mount; a guest simply keeps the 1000
+     default and sees the ladder as a newcomer would. */
+  useEffect(() => {
+    if (sessionStatus !== 'authenticated') return
+    let cancelled = false
+    fetch('/api/profile')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancelled && typeof d?.botElo === 'number') setPlayerElo(d.botElo) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [sessionStatus])
 
   // Prevent browser navigation during active game
   useEffect(() => {
@@ -1685,6 +1788,14 @@ export default function VersusPage() {
     if (joinCode) {
       hasAutoJoinedRef.current = true
       const timer = setTimeout(() => { joinRoom(joinCode.toUpperCase()) }, 600)
+      return () => clearTimeout(timer)
+    }
+    /* `?quick=1` is where /queue now lands. That page used to run a second,
+       socket-free matchmaker that could never match anyone and then dropped the
+       player into a solo game; this is the real queue. */
+    if (searchParams.get('quick') === '1' && sessionStatus === 'authenticated') {
+      hasAutoJoinedRef.current = true
+      const timer = setTimeout(() => { handleQuickMatch() }, 400)
       return () => clearTimeout(timer)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1792,6 +1903,29 @@ export default function VersusPage() {
       setPhase('lobby')
       setLobbyCountdownEndsAt(null)
     })
+
+    /* Nobody turned up. The old behaviour here was to wait forever (socket
+       queue) or to drop the player into a SOLO game (the /queue poller) --
+       neither is what someone who pressed "1v1" asked for. Offer a bot. */
+    on('quickMatch:noOpponent', ({ suggestedBotKey }) => {
+      setSuggestedBotKey(suggestedBotKey)
+      setBotPickerReason('Nikt się nie zgłosił. Zagraj z botem — ranking i tak leci.')
+      setShowBotPicker(true)
+    })
+
+    on('bot_match:started', ({ roomCode: code, botKey }) => {
+      setShowBotPicker(false)
+      setBotBusy(false)
+      setActiveBotKey(botKey)
+      setBotTaunt(null)
+      setRoomCode(code)
+      setPhase('lobby')
+      setLobbyCountdownEndsAt(null)
+    })
+
+    on('bot_taunt', ({ botKey, text }) => setBotTaunt({ botKey, text }))
+
+    on('bot_match:settled', (data) => setBotSettlement(data))
 
     onReserved('disconnect', (reason: string) => {
       if (reason === 'io client disconnect') return
@@ -1958,6 +2092,30 @@ export default function VersusPage() {
     setPhase('browser')
   }
 
+  function openBotPicker(reason?: string) {
+    if (!requireAccount()) return
+    setBotPickerReason(reason ?? null)
+    setSuggestedBotKey(null)
+    setShowBotPicker(true)
+  }
+
+  function handlePickBot(botKey: string) {
+    if (!requireAccount()) return
+    setBotBusy(true)
+    // socketRef holds an untyped socket.io Socket, so the ack signature comes
+    // from the shared contract by hand rather than by inference.
+    socketRef.current?.emit('bot_match:start', { username, botKey }, (ok: boolean, codeOrError?: string) => {
+      setBotBusy(false)
+      if (!ok) {
+        setShowBotPicker(false)
+        setError(codeOrError ?? 'Nie udało się rozpocząć gry z botem')
+        return
+      }
+      // `bot_match:started` does the phase change; this callback only reports
+      // failures, so a dropped event cannot leave the button spinning forever.
+    })
+  }
+
   const xpBonus = room ? Math.round((room.players.length - 1) * 10) : 0
 
   // ── Auth guard ───────────────────────────────────────────────────────────────
@@ -1978,6 +2136,16 @@ export default function VersusPage() {
       <ArenaGridBG />
       {showCreateModal && <CreateRoomModal onClose={() => setShowCreateModal(false)} onCreate={createRoom} />}
       {phase === 'quick-match' && <QuickMatchPanel queueCount={quickMatchQueueCount} onCancel={handleCancelQuickMatch} />}
+      {showBotPicker && (
+        <BotPicker
+          playerElo={playerElo}
+          suggestedKey={suggestedBotKey}
+          reason={botPickerReason ?? undefined}
+          busy={botBusy}
+          onPick={handlePickBot}
+          onClose={() => { setShowBotPicker(false); handleCancelQuickMatch() }}
+        />
+      )}
 
       <div className="relative z-10 h-full overflow-y-auto">
         <div className="mx-auto max-w-[1180px] px-4 py-6 sm:px-8">
@@ -2019,8 +2187,9 @@ export default function VersusPage() {
                 <img src={ggIcon('ui', 'lightning-bolt')} alt="" aria-hidden draggable={false} className="mr-2 inline-block w-4" />
                 Szybka gra
               </button>
-              <button onClick={handleQuickMatch} className={`${GHOST_BTN} hidden px-4 py-2.5 sm:inline-block`}>
-                Szybka gra 1v1 · 5 rund
+              <button onClick={() => openBotPicker()} className={`${GHOST_BTN} px-4 py-2.5`}>
+                <img src={ggArt('vs')} alt="" aria-hidden draggable={false} className="mr-2 inline-block w-4" />
+                Graj z botem
               </button>
               <button onClick={() => setShowCreateModal(true)} className="gg-chrome cursor-pointer px-5 py-2.5 font-display text-sm uppercase tracking-[2px]">
                 Stwórz pokój
@@ -2584,6 +2753,7 @@ export default function VersusPage() {
       gameId={roomCode}
       onPlayAgain={() => { setPhase('lobby'); setFinalResults([]) }}
       onLeave={leaveRoom}
+      botSettlement={botSettlement}
     />
   )
 
@@ -2767,6 +2937,7 @@ export default function VersusPage() {
   return (
     <div className="fixed inset-0 z-[100] overflow-hidden bg-[#1B1524]">
       {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.panoramaPath} className="h-full w-full" modifiers={activeModifiers} gamemode={restriction as 'standard' | 'no_move' | 'no_zoom' | 'no_move_no_zoom'} initialYaw={currentPanorama.initialYaw} />}
+      {activeBotKey && botTaunt && <BotTauntBubble botKey={botTaunt.botKey} text={botTaunt.text} />}
       <span aria-hidden className="gg-dots pointer-events-none absolute inset-0 mix-blend-overlay opacity-40" />
       <span aria-hidden className="pointer-events-none absolute inset-0" style={{ boxShadow: 'inset 0 0 140px rgb(0 0 0 / 0.7)' }} />
 

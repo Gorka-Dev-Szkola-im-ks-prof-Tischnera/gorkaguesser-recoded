@@ -38,6 +38,7 @@
  * ───────────────────────────────────────────────────────────────────────────── */
 
 import { useEffect, useRef, useState } from 'react'
+import { AD_CLIENT, isRealAdSlot } from '@/lib/adSlots'
 
 /**
  * The content surfaces cleared to carry an ad unit. Add a new entry only for a
@@ -46,13 +47,26 @@ import { useEffect, useRef, useState } from 'react'
 export type AdContentSurface =
   /** Signed-in /home: player stats, mode cover cards, quick links. */
   | 'home-dashboard'
-  /** A live versus lobby: room settings plus the player roster. */
+  /**
+   * A live versus lobby: room settings plus the player roster.
+   *
+   * Declared but deliberately UNUSED. A lobby is a waiting screen, which is the
+   * category Google flagged; it is kept here only so nobody re-adds it thinking
+   * it was an oversight.
+   */
   | 'lobby-roster'
   /** A populated listing of publisher content (never the empty state). */
   | 'content-listing'
+  /** A populated public player card: stats, cosmetics, history. */
+  | 'profile-card'
+  /** The end-of-game summary: per-round score breakdown and rewards. */
+  | 'game-summary'
+  /** Long-form editorial: the changelog, the learn-map area descriptions. */
+  | 'article'
 
 interface AdBannerBaseProps {
-  slot: string
+  /** Numeric AdSense slot ID, or null when that placement is unconfigured. */
+  slot: string | null
   format?: 'auto' | 'horizontal' | 'rectangle'
   className?: string
   responsive?: boolean
@@ -86,8 +100,11 @@ export default function AdBanner({
   const pushedRef = useRef(false)
   const [status, setStatus] = useState<'pending' | 'filled' | 'unfilled'>('pending')
 
-  /** The only way an ad unit is ever allowed on screen. */
-  const permitted = surface !== undefined && hasContent === true
+  /* The only way an ad unit is ever allowed on screen.
+     `isRealAdSlot` is part of the gate because a placeholder slot string (which
+     is what every call site used to pass) produces a malformed ad request that
+     can never fill — better to render nothing than to ship a dead <ins>. */
+  const permitted = surface !== undefined && hasContent === true && isRealAdSlot(slot)
 
   useEffect(() => {
     if (!permitted || pushedRef.current) return
@@ -123,12 +140,19 @@ export default function AdBanner({
   /* Loud in development, silent in production: a call site that forgot the
      contract gets an explanation instead of a mysteriously missing banner. */
   useEffect(() => {
-    if (process.env.NODE_ENV === 'production' || surface !== undefined) return
-    console.warn(
-      `[AdBanner] slot "${slot}" renders nothing: no content surface declared. ` +
-        'Pass surface="…" and hasContent={…} only if the screen around the slot ' +
-        'shows real publisher content (AdSense policy — see AdBanner.tsx).',
-    )
+    if (process.env.NODE_ENV === 'production') return
+    if (surface === undefined) {
+      console.warn(
+        `[AdBanner] slot "${slot}" renders nothing: no content surface declared. ` +
+          'Pass surface="…" and hasContent={…} only if the screen around the slot ' +
+          'shows real publisher content (AdSense policy — see AdBanner.tsx).',
+      )
+    } else if (!isRealAdSlot(slot)) {
+      console.warn(
+        `[AdBanner] slot "${slot}" renders nothing: not a configured AdSense slot ID. ` +
+          'Set the matching NEXT_PUBLIC_ADSENSE_SLOT_* env var (see lib/adSlots.ts).',
+      )
+    }
   }, [slot, surface])
 
   // No declared content surface, or the content is not on screen right now.
@@ -149,7 +173,7 @@ export default function AdBanner({
         ref={insRef}
         className="adsbygoogle"
         style={{ display: 'block', width: '100%' }}
-        data-ad-client="ca-pub-1822577494437935"
+        data-ad-client={AD_CLIENT}
         data-ad-slot={slot}
         data-ad-format={format}
         data-full-width-responsive={responsive ? 'true' : 'false'}

@@ -83,6 +83,23 @@ export const GG_ART = {
   blobNervous: A('/gg/assets/blob-nervous.png'),
   blobCool: A('/gg/assets/blob-cool.png'),
 
+  // 256px copies of the poses above, for GorekDock. The full-size art is ~1 MB
+  // each, which is fine for a sticker a page shows once and wrong for a dock
+  // that renders one at 52-78px on every route. Regenerate with
+  // `node scripts/blob-sm.mjs`.
+  blobIdleSm: A('/gg/assets/blob-idle-sm.png'),
+  blobLaughingSm: A('/gg/assets/blob-laughing-sm.png'),
+  blobCelebrateSm: A('/gg/assets/blob-celebrate-sm.png'),
+  blobSadSm: A('/gg/assets/blob-sad-sm.png'),
+  blobThinkingSm: A('/gg/assets/blob-thinking-sm.png'),
+  blobShockedSm: A('/gg/assets/blob-shocked-sm.png'),
+  blobGhostSm: A('/gg/assets/blob-ghost-sm.png'),
+  blobMoneySm: A('/gg/assets/blob-money-sm.png'),
+  blobBrokenSm: A('/gg/assets/blob-broken-sm.png'),
+  blobSleepingSm: A('/gg/assets/blob-sleeping-sm.png'),
+  blobNervousSm: A('/gg/assets/blob-nervous-sm.png'),
+  blobCoolSm: A('/gg/assets/blob-cool-sm.png'),
+
   // ── Spray splotches (die-cut underlays / CSS masks) ──────────────────────
   splotchBlue: A('/gg/assets/cut-splotch-blue.png'),
   splotchMagenta: A('/gg/assets/cut-splotch-magenta.png'),

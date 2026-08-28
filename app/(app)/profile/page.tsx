@@ -30,6 +30,9 @@ import {
   GGSurface,
   ggTabClass,
 } from '@/components/gg'
+import BoostBadge from '@/components/BoostBadge'
+import BotEloCard from '@/features/versus/BotEloCard'
+import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
 
 interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null; frameEffect?: string | null }
 interface InventoryItem { itemId: number; quantity: number; isEquipped: boolean; item: { id: number; name: string; icon: string; imageUrl: string | null; category: string; itemType: string; frameEffect?: string | null; titleEffect?: string | null } }
@@ -56,6 +59,11 @@ interface Profile {
   gamesPlayed: number
   wins: number
   versusWins: number
+  /** Bot-ladder rating. Separate from versusWins on purpose. */
+  botElo: number
+  botPeakElo: number
+  botMatchesPlayed: number
+  botMatchesWon: number
   isAdmin: boolean
   isModerator: boolean
   xpProgress: { current: number; needed: number; pct: number }
@@ -175,6 +183,7 @@ function ItemArt({ inv, size = 84 }: { inv: InventoryItem; size?: number }) {
 
 function BoostCard({ inv, onActivated }: { inv: InventoryItem; onActivated: () => void }) {
   const [activating, setActivating] = useState(false)
+  const app = useAppStateOptional()
 
   async function handleActivate() {
     setActivating(true)
@@ -188,10 +197,17 @@ function BoostCard({ inv, onActivated }: { inv: InventoryItem; onActivated: () =
       if (res.ok) {
         const expires = new Date(data.expiresAt)
         const label = expires.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
-        toast.success(`Boost aktywowany do ${label}!`)
+        toast.success(
+          data.extended ? `Boost przedłużony do ${label}!` : `Boost aktywowany do ${label}!`,
+        )
         onActivated()
+        // Refresh the navbar badge and the edge glow, which read app state, not
+        // this page's `profile` fetch.
+        void app?.sync()
       } else {
-        toast.error(data.error ?? 'Nie udało się aktywować.')
+        // The route now refuses to let a weaker potion overwrite a stronger
+        // running one, and explains why in `message`.
+        toast.error(data.message ?? data.error ?? 'Nie udało się aktywować.')
       }
     } catch {
       toast.error('Błąd połączenia.')
@@ -650,7 +666,6 @@ export default function ProfilePage() {
 
   const xpBoostOn = !!profile.xpBoostActiveUntil && new Date(profile.xpBoostActiveUntil) > new Date()
   const coinsBoostOn = !!profile.coinsBoostActiveUntil && new Date(profile.coinsBoostActiveUntil) > new Date()
-  const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
 
   const stats = [
     { icon: ggIcon('fun', 'dice'), value: nf(profile.gamesPlayed), label: 'GIER', tone: 'text-[var(--gg-ink)]', tilt: '-rotate-[0.7deg]' },
@@ -846,19 +861,22 @@ export default function ProfilePage() {
                 />
               </div>
 
+              {/* BoostBadge instead of hand-rolled chips: these used to be computed
+                  once at render from a bare `new Date()` with no ticker, so an
+                  expired boost stayed on screen until something unrelated caused
+                  a re-render. The badge owns its own countdown. */}
+              <BotEloCard
+                stats={{
+                  botElo: profile.botElo ?? 1000,
+                  botPeakElo: profile.botPeakElo ?? 1000,
+                  botMatchesPlayed: profile.botMatchesPlayed ?? 0,
+                  botMatchesWon: profile.botMatchesWon ?? 0,
+                }}
+                className="mt-5"
+              />
+
               <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
-                {xpBoostOn && (
-                  <GGChip tone="purple" tilt>
-                    <GGIcon group="ui" name="lightning-bolt" size={14} />
-                    XP ×{profile.xpBoostMultiplier} · do {hhmm(profile.xpBoostActiveUntil!)}
-                  </GGChip>
-                )}
-                {coinsBoostOn && (
-                  <GGChip tone="yellow" tilt>
-                    <GGCurrencyIcon kind="coins" size={14} />
-                    Monety ×{profile.coinsBoostMultiplier} · do {hhmm(profile.coinsBoostActiveUntil!)}
-                  </GGChip>
-                )}
+                <BoostBadge />
                 <GGMeta className="inline self-center">
                   {xpBoostOn || coinsBoostOn ? 'AKTYWNE BOOSTY' : 'BRAK AKTYWNYCH BOOSTÓW'}
                 </GGMeta>

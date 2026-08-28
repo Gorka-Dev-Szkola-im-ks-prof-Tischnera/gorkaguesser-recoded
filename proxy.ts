@@ -3,7 +3,10 @@ import { prisma } from '@/lib/prisma'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/game/guest', '/api/game/guest-panoramas', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email']
+// '/lern-map' is public deliberately: its audience is a new student who does
+// not have an account yet and is trying to find their form room. Gating that
+// behind a sign-up is the opposite of what the feature is for.
+const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/game/guest', '/api/game/guest-panoramas', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email', '/lern-map', '/api/lern-map']
 
 // Browsable-by-guests routes, matched EXACTLY (never by prefix). These sit above
 // protected children — '/api/shop' as a prefix would also unlock /api/shop/buy —
@@ -14,7 +17,14 @@ const PUBLIC_EXACT = ['/shop', '/leaderboard', '/search', '/api/shop', '/api/lea
 // '/profile/someone' (another player's public card) while leaving '/profile'
 // — your own editable account page — behind auth. Both routes below are
 // GET-only and expose the same fields the public leaderboard already shows.
-const PUBLIC_PREFIX = ['/profile/', '/api/users/']
+//
+// '/versus/' is the same idiom and it fixes a real bug: /versus/<code> is the
+// only route in the app with its own OpenGraph card, and it was auth-gated, so
+// every Discord or Messenger unfurl of an invite link followed the 307 to
+// /login and previewed the generic site card instead. The trailing slash is
+// load-bearing — '/versus' in PUBLIC_PATHS would open the entire lobby, because
+// that list matches with startsWith().
+const PUBLIC_PREFIX = ['/profile/', '/api/users/', '/versus/']
 
 // Mutating endpoints that stay behind auth no matter what the lists above say.
 // Checked before any public match, so a future prefix slip cannot open them.

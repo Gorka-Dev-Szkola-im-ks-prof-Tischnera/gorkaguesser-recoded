@@ -11,6 +11,8 @@ import NotificationBell from '@/features/notifications/NotificationBell'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 import { GGChip, GGNum } from '@/components/gg'
 import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
+import BoostBadge from '@/components/BoostBadge'
+import StreakPill from '@/components/StreakPill'
 
 const NAV_ITEMS = [
   { href: '/home', label: 'Główna' },
@@ -160,9 +162,22 @@ export default function Navbar({
               <CurrencyPill icon={ggArt('coin')} value={liveCoins} tone="text-[var(--gg-yellow)]" flyTarget="coins" />
               <CurrencyPill icon={ggArt('gem')} value={liveGems} tone="text-[var(--gg-cyan)]" flyTarget="gems" size={19} />
 
-              <span className="hidden -rotate-2 items-center border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-2.5 py-1 shadow-[2px_2px_0_rgb(0_0_0_/_0.5)] sm:flex">
+              {/* XP is credited against the level, so the LVL chip is where an XP
+                  pip should land. Same `hidden sm:flex` caveat as the pills. */}
+              <span
+                data-gg-fly-target="xp"
+                className="hidden -rotate-2 items-center border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-2.5 py-1 shadow-[2px_2px_0_rgb(0_0_0_/_0.5)] sm:flex"
+              >
                 <GGNum className="text-[13px] text-white">LVL {liveLevel}</GGNum>
               </span>
+
+              {/* A running potion used to be visible only on the profile page and
+                  the game-over screen. BoostBadge renders null when nothing is
+                  live, so it can sit here unconditionally. */}
+              <BoostBadge compact className="hidden lg:inline-flex" />
+
+              {/* The streak used to be visible only on the daily chest card. */}
+              <StreakPill className="hidden -rotate-1 sm:inline-flex" />
 
               <NotificationBell initialUnreadCount={unreadCount} />
               <SearchBar variant="navbar" />

@@ -10,6 +10,10 @@ import { STREAK_SELECT, planStreakTouch } from './streak'
 import { utcDayKey } from './dayUtils'
 import { ROUNDS_PER_GAME } from './constants'
 import { calcXpBoost, calcCoinsBoost, calcGemsBoostFromRestriction, calcGemsBoostFromTime, MODIFIERS, type ModifierKey } from './gameSettings'
+import { getBot, closestBot, type BotDefinition } from './bots/roster'
+import { computeBotGuess, botThinkDelay, pickTaunt, tauntBucketForScore } from './bots/botGuess'
+import { applyElo, botPayout, type MatchResult } from './bots/elo'
+import { planGrant } from './grants'
 import type {
   ClientToServerEvents,
   PlayerFinalResult,
@@ -79,6 +83,32 @@ interface PlayerState {
   seatToken: string
   /** When the socket went away, or null while connected. */
   disconnectedAt: number | null
+  /**
+   * Set when this seat is a roster bot rather than a person.
+   *
+   * An explicit flag, never inferred from "has no live socket": a real player
+   * inside their reconnect grace also has no live socket, and conflating the
+   * two is what would break the capacity gate, the host handover and the
+   * early-resolve set all at once.
+   *
+   * MUST be stripped in `getRoomState` — the wire carries `isBot`/`botKey`, not
+   * the whole definition with its taunt pools.
+   */
+  bot?: BotDefinition
+}
+
+/** The bookkeeping a bot match needs beyond an ordinary room. */
+interface BotMatchState {
+  /** Idempotency key, minted at creation. Settling is keyed on it. */
+  matchRef: string
+  botKey: string
+  /** The human. Bot matches are strictly 1v1. */
+  userId: number
+  username: string
+  /** Set once the result has been written, so a double finish cannot re-rate. */
+  settled: boolean
+  /** Pending think-timer, cleared on teardown. */
+  guessTimer?: ReturnType<typeof setTimeout>
 }
 
 interface RoomData {
@@ -95,6 +125,8 @@ interface RoomData {
   resolveTimer?: ReturnType<typeof setTimeout>
   countdownEndsAt?: number
   roundEndsAt?: number
+  /** Present only for a match against a roster bot. */
+  botMatch?: BotMatchState
 }
 
 
@@ -102,6 +134,23 @@ interface RoomData {
 
 const rooms = new Map<string, RoomData>()
 const quickMatchQueue = new Map<string, { socketId: string; username: string }>()
+
+/**
+ * Per-socket "nobody came" timers for quick match.
+ *
+ * The socket queue had no timeout at all: a lone player sat in it indefinitely,
+ * and the only ways out were the Cancel button and disconnecting. Meanwhile the
+ * separate HTTP matchmaker behind /queue fell back to a *solo* game, which is
+ * not what anyone queueing for 1v1 asked for. After this window the player is
+ * offered a bot instead.
+ */
+const quickMatchTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const QUICK_MATCH_TIMEOUT_MS = 25_000
+
+function clearQuickMatchTimer(socketId: string): void {
+  const t = quickMatchTimers.get(socketId)
+  if (t) { clearTimeout(t); quickMatchTimers.delete(socketId) }
+}
 
 // Hard cap on rounds for any single game. Elimination modes (health_loss /
 // best_score) keep picking new panoramas each round, so without a ceiling a
@@ -131,9 +180,38 @@ function occupiedSeatCount(room: RoomData): number {
   if (!io) return room.players.size
   let n = 0
   for (const p of room.players.values()) {
+    // A bot holds its seat permanently. Without this it counts as zero — its
+    // socketId is synthetic and its `disconnectedAt` is null — and the join
+    // capacity gate would happily let real players in over `maxPlayers`.
+    if (p.bot || io.sockets.sockets.has(p.socketId) || p.disconnectedAt !== null) n++
+  }
+  return n
+}
+
+/** Seats held by a real person: connected, or inside the reconnect grace. */
+function humanSeatCount(room: RoomData): number {
+  if (!io) return room.players.size
+  let n = 0
+  for (const p of room.players.values()) {
+    if (p.bot) continue
     if (io.sockets.sockets.has(p.socketId) || p.disconnectedAt !== null) n++
   }
   return n
+}
+
+/**
+ * Is this room finished with, or just quiet?
+ *
+ * `connectedPlayerCount(room) === 0` is the right test for an ordinary room.
+ * It is the wrong test for a bot match: the bot has no socket to hold the room
+ * open, so the moment the human refreshes the count hits zero and the room —
+ * and the match — is destroyed mid-game. A bot match therefore survives for as
+ * long as its human's seat is still held.
+ */
+function roomIsAbandoned(room: RoomData): boolean {
+  if (connectedPlayerCount(room) > 0) return false
+  if (room.botMatch && humanSeatCount(room) > 0) return false
+  return true
 }
 
 // Fully tear a room down: clear every pending timer and drop the map entry so
@@ -144,6 +222,9 @@ function destroyRoom(code: string): void {
   if (room.countdownTimer) clearTimeout(room.countdownTimer)
   if (room.guessTimeout) clearTimeout(room.guessTimeout)
   if (room.resolveTimer) clearTimeout(room.resolveTimer)
+  // A bot's pending "think" timer is a fourth timer chain on the room; missing
+  // it would fire a guess into a room that no longer exists.
+  if (room.botMatch?.guessTimer) clearTimeout(room.botMatch.guessTimer)
   rooms.delete(code)
   prisma.room.deleteMany({ where: { code } }).catch(() => {})
 }
@@ -224,9 +305,14 @@ function getRoomState(room: RoomData): RoomState {
     // seat, and this object goes to every player in the room — leaking it would
     // let anyone reclaim anyone else's seat, and `finishGame` pays by username.
     // `guess` comes out for the obvious reason: it is the answer.
-    players: Array.from(room.players.values()).map(({ guess, seatToken, disconnectedAt, ...p }) => ({
+    // `bot` comes out too: it carries the whole roster definition including the
+    // taunt pools, and the client only needs to know that this seat is a bot
+    // and which portrait to draw.
+    players: Array.from(room.players.values()).map(({ guess, seatToken, disconnectedAt, bot, ...p }) => ({
       ...p,
       disconnected: disconnectedAt !== null,
+      isBot: bot !== undefined,
+      botKey: bot?.key,
     })),
     status: room.status,
     currentRound: room.currentRound,
@@ -276,7 +362,9 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
   // Created exactly once thanks to the `if (io) return io` guard above.
   setInterval(() => {
     for (const [code, room] of rooms) {
-      if (connectedPlayerCount(room) === 0) destroyRoom(code)
+      // roomIsAbandoned, not connectedPlayerCount: a bot match whose human is
+      // mid-reconnect has zero connected sockets and is still a live game.
+      if (roomIsAbandoned(room)) destroyRoom(code)
     }
     for (const id of quickMatchQueue.keys()) {
       if (!io!.sockets.sockets.has(id)) quickMatchQueue.delete(id)
@@ -595,11 +683,39 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
       socket.join('quickMatchQueue')
       io!.to('quickMatchQueue').emit('quickMatch:queueCount', quickMatchQueue.size)
 
+      // Offer a bot if nobody turns up, instead of waiting forever.
+      clearQuickMatchTimer(socket.id)
+      quickMatchTimers.set(
+        socket.id,
+        setTimeout(async () => {
+          quickMatchTimers.delete(socket.id)
+          if (!quickMatchQueue.has(socket.id)) return
+
+          // Suggest an opponent near the player's own rating, so the offer is a
+          // real match rather than a random difficulty.
+          let elo = 1000
+          try {
+            const u = await prisma.user.findUnique({
+              where: { username: sanitized },
+              select: { botElo: true },
+            })
+            if (u) elo = u.botElo
+          } catch { /* the rating is a nicety; the offer still stands without it */ }
+
+          socket.emit('quickMatch:noOpponent', {
+            suggestedBotKey: closestBot(elo).key,
+            waitedMs: QUICK_MATCH_TIMEOUT_MS,
+          })
+        }, QUICK_MATCH_TIMEOUT_MS),
+      )
+
       if (quickMatchQueue.size >= 2) {
         const entries = Array.from(quickMatchQueue.entries())
         const [[id1, p1], [id2, p2]] = entries.slice(0, 2) as [[string, { socketId: string; username: string }], [string, { socketId: string; username: string }]]
         quickMatchQueue.delete(id1)
         quickMatchQueue.delete(id2)
+        clearQuickMatchTimer(id1)
+        clearQuickMatchTimer(id2)
         const s1 = io!.sockets.sockets.get(id1)
         const s2 = io!.sockets.sockets.get(id2)
         s1?.leave('quickMatchQueue')
@@ -660,8 +776,114 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
 
     socket.on('quickMatch:cancel', () => {
       quickMatchQueue.delete(socket.id)
+      clearQuickMatchTimer(socket.id)
       socket.leave('quickMatchQueue')
       io!.to('quickMatchQueue').emit('quickMatch:queueCount', quickMatchQueue.size)
+    })
+
+    // -- Bot match -------------------------------------------------------------
+
+    socket.on('bot_match:start', async ({ username, botKey, rounds, timePerRound }, cb) => {
+      const sanitized = sanitizeUsername(username)
+      const bot = getBot(botKey)
+      if (!bot) { cb(false, 'Nie ma takiego przeciwnika'); return }
+
+      // The same identity check create_room and join_room do. `quickMatch:join`
+      // skips it, which is a separate pre-existing hole -- but a handler that
+      // ends up writing to a rating must not repeat it.
+      const user = await prisma.user.findUnique({
+        where: { username: sanitized },
+        select: { id: true, isBanned: true },
+      })
+      if (!user || user.isBanned) { cb(false, 'Konto zablokowane lub nieznane'); return }
+
+      // Leave whatever room this socket was in, so it cannot hold two seats.
+      quickMatchQueue.delete(socket.id)
+      clearQuickMatchTimer(socket.id)
+      socket.leave('quickMatchQueue')
+      if (socket.data.roomCode) {
+        cleanupPlayer(socket.id, socket.data.roomCode)
+        socket.leave(socket.data.roomCode)
+      }
+
+      const roundCount = Math.min(10, Math.max(1, Math.trunc(rounds ?? ROUNDS_PER_GAME)))
+      const perRound = Math.min(300, Math.max(0, Math.trunc(timePerRound ?? 60)))
+
+      const selected = await prisma.$queryRaw<{ id: number }[]>`
+        SELECT id FROM "Panorama" WHERE "isActive" = true AND NOT (x = 0 AND y = 0)
+        ORDER BY RANDOM() LIMIT ${roundCount}
+      `
+      const panoramaIds = (selected as { id: number }[]).map((p) => p.id)
+      if (panoramaIds.length === 0) { cb(false, 'Brak dostepnych panoram'); return }
+
+      const code = generateRoomCode()
+      const matchRef = randomBytes(16).toString('hex')
+      const cosmetics = await getUserCosmetics(sanitized)
+      const seatToken = generateSeatToken()
+
+      /* The bot's map key is namespaced so it can never collide with a socket id
+         (socket.io ids are ~20-char base64url), and its username is prefixed
+         with '#' -- not a legal username -- so that even if a payout path were
+         ever reached by accident, the `findUnique({ where: { username } })`
+         behind it resolves to nothing and the bot earns nothing. */
+      const botSeatId = `bot:${bot.key}:${code}`
+      const botUsername = `#bot:${bot.key}`
+
+      const settings: RoomSettings = {
+        // `standard` only at v1: best_score eliminates the lower scorer every
+        // round, so at 1v1 the match would end after round one.
+        gamemode: 'standard',
+        restriction: 'none',
+        maxPlayers: 2,
+        rounds: roundCount,
+        timePerRound: perRound,
+        modifiers: [],
+        guessStress: false,
+        guessStressPercent: 25,
+      }
+
+      rooms.set(code, {
+        code,
+        hostSocketId: socket.id,
+        mutedUsernames: new Set(),
+        players: new Map([
+          [socket.id, { socketId: socket.id, username: sanitized, ...cosmetics, ready: false, score: 0, hp: 2000, eliminated: false, seatToken, disconnectedAt: null }],
+          // `ready: true` is load-bearing: a bot has no socket to emit
+          // `set_ready`, so without it the all-ready start path can never fire
+          // and the lobby waits for a readiness that will never arrive.
+          [botSeatId, { socketId: botSeatId, username: botUsername, displayName: bot.name, avatarUrl: null, frameEffect: null, title: bot.premise, ready: true, score: 0, hp: 2000, eliminated: false, seatToken: generateSeatToken(), disconnectedAt: null, bot }],
+        ]),
+        status: 'lobby',
+        currentRound: 0,
+        panoramaIds,
+        settings,
+        botMatch: { matchRef, botKey: bot.key, userId: user.id, username: sanitized, settled: false },
+      })
+
+      socket.data.roomCode = code
+      socket.join(code)
+
+      try {
+        await prisma.room.create({
+          data: {
+            code,
+            name: `Bot: ${bot.name}`,
+            hostId: user.id,
+            maxPlayers: 2,
+            currentPlayers: 2,
+            isPrivate: true,
+            status: 'waiting',
+            gamemode: 'standard',
+            rounds: roundCount,
+            timePerRound: perRound,
+          },
+        })
+      } catch { /* the DB row is only a shell for the browser list */ }
+
+      socket.emit('seat_token', { roomCode: code, seatToken })
+      socket.emit('bot_match:started', { roomCode: code, botKey: bot.key, matchRef })
+      io!.to(code).emit('room_updated', getRoomState(rooms.get(code)!))
+      cb(true, code)
     })
 
     // ── Leave / Disconnect ────────────────────────────────────────────────────
@@ -677,6 +899,9 @@ export function getSocketIO(server?: HTTPServer): SocketIOServer | null {
     // An involuntary drop — refresh, tab switch, wifi blip. The seat is held so
     // the player can reclaim it with `rejoin_room` instead of losing a match.
     socket.on('disconnect', () => {
+      // The pending "nobody came" timer holds a closure over this socket; left
+      // armed it would fire into a dead connection every time.
+      clearQuickMatchTimer(socket.id)
       if (quickMatchQueue.delete(socket.id)) {
         io!.to('quickMatchQueue').emit('quickMatch:queueCount', quickMatchQueue.size)
       }
@@ -775,7 +1000,7 @@ async function applyGuess(
 async function startRound(room: RoomData, code: string) {
   // Bail out if the room is gone or everyone has disconnected — this is what
   // stops the resolveRound→startRound timer chain from looping on a dead room.
-  if (!rooms.has(code) || connectedPlayerCount(room) === 0) { destroyRoom(code); return }
+  if (!rooms.has(code) || roomIsAbandoned(room)) { destroyRoom(code); return }
   // Safety ceiling so a runaway elimination game can't loop forever.
   if (room.currentRound >= MAX_ROUNDS) { finishGame(room, code); return }
 
@@ -823,11 +1048,86 @@ async function startRound(room: RoomData, code: string) {
     roundEndsAt: room.roundEndsAt ?? 0,
     initialYaw: sharedYaw,
   })
+
+  // A bot in the room now takes its turn on a timer.
+  scheduleBotGuess(room, code, panorama)
+  if (room.currentRound === 1) emitBotTaunt(room, code, 'intro')
+}
+
+/**
+ * Arm the bot's guess for the round that has just started.
+ *
+ * It goes through `applyGuess` like everything else, which is the whole reason
+ * that function was lifted out of the `submit_guess` closure: validation, the
+ * early-resolve trigger and the Guess Stress squeeze all live there, so there
+ * is exactly one path into a round result and a bot cannot take a different one.
+ *
+ * The delay exists so a match does not feel scripted — a bot that answers in
+ * 30 ms reads as a rigged demo rather than an opponent.
+ */
+function scheduleBotGuess(
+  room: RoomData,
+  code: string,
+  panorama: { x: number; y: number; floor: number; validFloors: string },
+): void {
+  const match = room.botMatch
+  if (!match) return
+
+  const seat = Array.from(room.players.values()).find((p) => p.bot)
+  if (!seat?.bot) return
+
+  const round = room.currentRound
+  if (match.guessTimer) clearTimeout(match.guessTimer)
+
+  match.guessTimer = setTimeout(() => {
+    match.guessTimer = undefined
+
+    // The room may have been torn down, or moved on, while the timer was pending.
+    const live = rooms.get(code)
+    if (!live || live.currentRound !== round || live.status !== 'playing') return
+
+    let validFloors: number[] = []
+    try {
+      const parsed: unknown = JSON.parse(panorama.validFloors || '[]')
+      if (Array.isArray(parsed)) validFloors = parsed.filter((f): f is number => typeof f === 'number')
+    } catch {
+      /* JSON-as-TEXT column; a malformed value just means "only the true floor" */
+    }
+
+    const guess = computeBotGuess({
+      bot: seat.bot!,
+      matchRef: match.matchRef,
+      roundNumber: round,
+      correctX: panorama.x,
+      correctY: panorama.y,
+      correctFloor: panorama.floor,
+      validFloors,
+      tighterGuess: live.settings.modifiers.includes('tighter_guess'),
+    })
+
+    void applyGuess(live, code, seat, guess.x, guess.y, guess.floor)
+  }, botThinkDelay(seat.bot, match.matchRef, round))
+}
+
+/** Say something in character, if this room has a bot in it. */
+function emitBotTaunt(
+  room: RoomData,
+  code: string,
+  bucket: 'intro' | 'roundGood' | 'roundBad' | 'win' | 'loss',
+  salt = 0,
+): void {
+  const match = room.botMatch
+  if (!match) return
+  const bot = getBot(match.botKey)
+  if (!bot) return
+  const text = pickTaunt(bot.taunts[bucket], match.matchRef, room.currentRound, salt)
+  if (!text) return
+  io?.to(code).emit('bot_taunt', { botKey: bot.key, text, round: room.currentRound })
 }
 
 async function resolveRound(room: RoomData, code: string) {
   // Tear down instead of resolving if the room is gone or everyone left.
-  if (!rooms.has(code) || connectedPlayerCount(room) === 0) { destroyRoom(code); return }
+  if (!rooms.has(code) || roomIsAbandoned(room)) { destroyRoom(code); return }
   // Guard: prevent double-resolution from concurrent timer + all-guessed paths
   if (room.status !== 'playing') return
   room.status = 'results'
@@ -925,6 +1225,13 @@ async function resolveRound(room: RoomData, code: string) {
   })
   room.status = 'results'
 
+  // React to how the bot's own round went.
+  if (room.botMatch) {
+    const botSeat = Array.from(room.players.values()).find((p) => p.bot)
+    const botResult = results.find((r) => r.username === botSeat?.username)
+    if (botResult) emitBotTaunt(room, code, tauntBucketForScore(botResult.score), 1)
+  }
+
   const stillActive = Array.from(room.players.values()).filter((p) => !p.eliminated)
   const isEliminationMode = room.settings.gamemode === 'health_loss' || room.settings.gamemode === 'best_score'
   const gameOver = stillActive.length <= 1 || (!isEliminationMode && room.currentRound >= room.panoramaIds.length)
@@ -936,12 +1243,125 @@ async function resolveRound(room: RoomData, code: string) {
   }
 }
 
+/**
+ * Write the result of a match against a roster bot.
+ *
+ * Everything about the reward here is deliberately NOT the versus payout:
+ *
+ *  - `versusWins`, `versusWinStreak` and versus quest credit are untouched, so
+ *    the human ladder keeps meaning "beat people".
+ *  - Currency is flat and capped at BOT_PAID_MATCHES_PER_DAY per UTC day. Past
+ *    the cap the rating still moves and the coins stop, which is what keeps
+ *    grinding bekier from out-earning the actual game.
+ *  - The grant goes through `planGrant`, so it is unboosted by contract — a
+ *    stockpile of bot matches opened under a ×2 potion is not a thing.
+ *
+ * Idempotent on `matchRef`: the unique index is what actually enforces it, so a
+ * double finish loses the race rather than re-rating the player.
+ */
+async function settleBotMatch(room: RoomData, code: string, forced?: MatchResult): Promise<void> {
+  const match = room.botMatch
+  if (!match || match.settled) return
+  match.settled = true
+
+  const bot = getBot(match.botKey)
+  if (!bot) return
+
+  const botSeat = Array.from(room.players.values()).find((p) => p.bot?.key === match.botKey)
+  const humanSeat = Array.from(room.players.values()).find((p) => !p.bot)
+  const playerScore = humanSeat?.score ?? 0
+  const botScore = botSeat?.score ?? 0
+
+  const result: MatchResult =
+    forced ?? (playerScore > botScore ? 'win' : playerScore < botScore ? 'loss' : 'draw')
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: match.userId },
+      select: {
+        id: true, level: true, experience: true,
+        botElo: true, botPeakElo: true, botMatchesPlayed: true, botMatchesWon: true,
+      },
+    })
+    if (!user) return
+
+    const elo = applyElo(user.botElo, bot.elo, result, user.botMatchesPlayed)
+
+    // How many of today's bot matches already paid. Same UTC day key as every
+    // other daily window in the app.
+    const dayStart = new Date(`${utcDayKey()}T00:00:00.000Z`)
+    const paidToday = await prisma.botMatch.count({
+      where: { userId: user.id, paid: true, createdAt: { gte: dayStart } },
+    })
+    const payout = botPayout(bot.elo, result, paidToday)
+    const paid = payout.coins > 0 || payout.xp > 0
+
+    const grant = planGrant(user.id, { level: user.level, experience: user.experience }, {
+      coins: payout.coins,
+      xp: payout.xp,
+    })
+
+    await prisma.$transaction([
+      prisma.botMatch.create({
+        data: {
+          matchRef: match.matchRef,
+          userId: user.id,
+          botKey: bot.key,
+          botElo: bot.elo,
+          roomCode: code,
+          rounds: room.currentRound,
+          playerScore,
+          botScore,
+          result,
+          eloBefore: elo.before,
+          eloAfter: elo.after,
+          eloDelta: elo.delta,
+          paid,
+          coinsEarned: payout.coins,
+          xpEarned: payout.xp,
+          gamemode: room.settings.gamemode,
+          restriction: room.settings.restriction,
+          modifiers: JSON.stringify(room.settings.modifiers),
+        },
+      }),
+      prisma.user.update({
+        where: { id: user.id },
+        data: {
+          botElo: elo.after,
+          botPeakElo: Math.max(user.botPeakElo, elo.after),
+          botMatchesPlayed: { increment: 1 },
+          ...(result === 'win' ? { botMatchesWon: { increment: 1 } } : {}),
+          botLastPlayedAt: new Date(),
+        },
+      }),
+      ...(grant.ops as never[]),
+    ])
+
+    io?.to(code).emit('bot_match:settled', {
+      matchRef: match.matchRef,
+      botKey: bot.key,
+      result,
+      eloBefore: elo.before,
+      eloAfter: elo.after,
+      eloDelta: elo.delta,
+      coinsEarned: payout.coins,
+      xpEarned: payout.xp,
+      paid,
+    })
+  } catch {
+    // A duplicate matchRef means somebody already settled this match — the
+    // unique index doing its job. Anything else is a database problem the
+    // player cannot act on, and must not take the room down with it.
+  }
+}
+
 async function finishGame(room: RoomData, code: string) {
   // Only players who are actually here earn the crowd bonus. Counting
   // `room.players.size` paid the bonus for seats whose owner had dropped — and
   // once bots exist it would pay a human for playing against fake opponents.
   const humanCount = Math.max(1, connectedPlayerCount(room))
-  const xpMult = xpMultiplierForPlayers(humanCount) * (1 + calcXpBoost(room.settings.modifiers))
+  const crowdMultiplier = xpMultiplierForPlayers(humanCount)
+  const xpMult = crowdMultiplier * (1 + calcXpBoost(room.settings.modifiers))
   const coinsMult = 1 + calcCoinsBoost(room.settings.modifiers)
   const sorted = Array.from(room.players.values()).sort((a, b) => b.score - a.score)
 
@@ -950,10 +1370,35 @@ async function finishGame(room: RoomData, code: string) {
     const coinsEarned = Math.round(baseCoins * coinsMult)
     const xpEarned = Math.round(xpFromCoins(baseCoins) * xpMult)
     const gemsEarned = gemsFromScore(p.score, room.settings)
-    return { username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl ?? null, frameEffect: p.frameEffect ?? null, totalScore: p.score, coinsEarned, gemsEarned, xpEarned, rank: i + 1, xpFromBoost: 0, coinsFromBoost: 0 }
+    return { username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl ?? null, frameEffect: p.frameEffect ?? null, totalScore: p.score, coinsEarned, gemsEarned, xpEarned, rank: i + 1, xpFromBoost: 0, coinsFromBoost: 0, crowdMultiplier }
   })
 
   const byUsername = new Map(final.map((entry) => [entry.username, entry]))
+
+  /* A bot match settles through its own path and pays nothing here.
+     Routing it through the versus payout would credit `versusWins`, feed versus
+     quest progress and pay a full match's coins for beating a machine — three
+     separate ways for the ladder to inflate the things it is supposed to leave
+     alone. The podium is still emitted, so the player sees the scores. */
+  if (room.botMatch) {
+    for (const entry of final) {
+      entry.coinsEarned = 0
+      entry.gemsEarned = 0
+      entry.xpEarned = 0
+    }
+    await settleBotMatch(room, code)
+    io!.to(code).emit('game_finished', final)
+    room.players.forEach((p) => {
+      p.ready = Boolean(p.bot)
+      p.score = 0
+      p.hp = 2000
+      p.eliminated = false
+      p.guess = undefined
+    })
+    room.currentRound = 0
+    room.status = 'lobby'
+    return
+  }
 
   // Award economy to authenticated users — parallel to avoid N sequential DB round-trips
   const awards = Promise.allSettled(final.map(async (entry) => {
@@ -1091,7 +1536,7 @@ function holdSeat(socketId: string, code: string | null) {
 
   player.disconnectedAt = Date.now()
 
-  if (connectedPlayerCount(room) === 0) {
+  if (roomIsAbandoned(room)) {
     for (const p of room.players.values()) {
       const t = seatGraceTimers.get(p.socketId)
       if (t) { clearTimeout(t); seatGraceTimers.delete(p.socketId) }
@@ -1103,8 +1548,10 @@ function holdSeat(socketId: string, code: string | null) {
   // Hand the host role on straight away — a room whose host is mid-refresh
   // should not have its lobby controls frozen.
   if (room.hostSocketId === socketId) {
+    // Never hand the host role to a bot: a bot cannot emit `set_ready` or
+    // `change_settings`, so a bot host freezes the lobby permanently.
     const live = Array.from(room.players.values()).find(
-      (p) => p.socketId !== socketId && p.disconnectedAt === null,
+      (p) => !p.bot && p.socketId !== socketId && p.disconnectedAt === null,
     )
     if (live) room.hostSocketId = live.socketId
   }
@@ -1142,11 +1589,23 @@ function cleanupPlayer(socketId: string, code: string | null) {
 
   room.players.delete(socketId)
 
+  /* A bot match whose human has gone is finished, not merely quiet. Settle it as
+     a forfeit — which counts as a loss, the chess.com rule — so "quit before
+     losing" is not a free way to protect a rating. Then tear the room down;
+     otherwise a bot-only room would sit in memory with its timers running. */
+  if (room.botMatch && humanSeatCount(room) === 0) {
+    void settleBotMatch(room, code, 'forfeit')
+    destroyRoom(code)
+    return
+  }
+
   if (room.players.size === 0) {
     destroyRoom(code)
   } else {
     if (room.hostSocketId === socketId) {
-      room.hostSocketId = room.players.keys().next().value ?? socketId
+      // Same rule as holdSeat: a bot host can never start or configure a game.
+      const nextHost = Array.from(room.players.values()).find((p) => !p.bot)
+      room.hostSocketId = nextHost?.socketId ?? room.players.keys().next().value ?? socketId
     }
     if (room.status === 'playing') {
       const active = Array.from(room.players.values()).filter((p) => !p.eliminated)

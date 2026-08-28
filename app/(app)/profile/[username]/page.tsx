@@ -28,6 +28,9 @@ import {
   GGSticker,
   GGSurface,
 } from '@/components/gg'
+import AdBanner from '@/components/ads/AdBanner'
+import BotEloCard from '@/features/versus/BotEloCard'
+import { adSlot } from '@/lib/adSlots'
 
 interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null; frameEffect?: string | null }
 
@@ -45,6 +48,11 @@ interface PublicProfile {
   totalScore: number
   gamesPlayed: number
   wins: number
+  /** Bot-ladder rating, separate from the human versus record. */
+  botElo: number
+  botPeakElo: number
+  botMatchesPlayed: number
+  botMatchesWon: number
   createdAt: string
   isAdmin: boolean
   isModerator: boolean
@@ -366,6 +374,31 @@ export default function PublicProfilePage() {
             </GGSurface>
           ))}
         </div>
+
+        {/* ── BOT LADDER ──────────────────────────────────────────────── */}
+        <BotEloCard
+          stats={{
+            botElo: profile.botElo ?? 1000,
+            botPeakElo: profile.botPeakElo ?? 1000,
+            botMatchesPlayed: profile.botMatchesPlayed ?? 0,
+            botMatchesWon: profile.botMatchesWon ?? 0,
+          }}
+          className="mb-7"
+        />
+
+        {/* ── AD ───────────────────────────────────────────────────────
+            Under a populated public player card, on one of the few routes a
+            logged-out visitor (and a crawler) can actually reach. Gated on the
+            profile having loaded, so the skeleton and the "no such player"
+            state never carry a unit.
+            See components/ads/AdBanner.tsx for the policy this satisfies. */}
+        <AdBanner
+          slot={adSlot('publicProfile')}
+          format="horizontal"
+          surface="profile-card"
+          hasContent={Boolean(profile)}
+          className="mb-7 w-full"
+        />
 
         {/* ── BIO + SOCIALS ───────────────────────────────────────────── */}
         {(profile.bio || profile.instagram || profile.discord) && (

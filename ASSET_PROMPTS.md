@@ -139,17 +139,27 @@ All cut, trimmed and committed to `public/gg/assets/`.
 > | `bot-wachala` | wąchała | 1500 | Networking and servers. "My machine could run this." "Shall we host it on my servers?" "Does it have DDoS protection?" "You didn't leave an API key in the dev console?" |
 > | `bot-weglarz` | węglarz | 2500 | Networks. Says little. Meant to read as intimidating. |
 >
-> The ladder fills the gaps between these four with tiered variants (e.g.
-> "bekier na macu" at ~250) that reuse the same four faces with a different
-> frame colour, or take new faces from §4.3.
-
----|---|---|---|
-> | `bot-a` | Cap, dark aviators, patterned polo | **wąchała** — reads most "server guy who will offer to host it" | 1500 |
-> | `bot-b` | Bald, round glasses, purple roll-neck | **bekier** — the most teacherly of the four | 100 |
-> | `bot-c` | Backwards cap, mirrored blue shades, grin | **bekier na macu** (tier-2 variant) | 250 |
-> | `bot-d` | Shirt and tie, flat stare | **węglarz** — already looks unimpressed | 2500 |
+> **The ladder is complete on these four faces.** `lib/bots/roster.ts` ships ten
+> bots: the four teachers above, plus six tier variants that reuse the same
+> portraits with a hue shift and an ELO chevron. No new art is required for the
+> feature to work.
 >
-> That leaves **mierzwa** (500) needing a face from the next batch — §4.3.
+> | Key | ELO | Face |
+> |---|---|---|
+> | `bekier` | 100 | `bot-bekier` |
+> | `bekier-mac` | 250 | `bot-bekier` |
+> | `mierzwa` | 500 | `bot-mierzwa` |
+> | `mierzwa-kawa` | 800 | `bot-mierzwa` |
+> | `wachala-dyzur` | 1150 | `bot-wachala` |
+> | `wachala` | 1500 | `bot-wachala` |
+> | `wachala-serwerownia` | 1850 | `bot-wachala` |
+> | `weglarz-zastepstwo` | 2150 | `bot-weglarz` |
+> | `weglarz` | 2500 | `bot-weglarz` |
+> | `weglarz-7` | 3000 | `bot-weglarz` |
+>
+> The six faces in §4.3 are therefore a *nice-to-have*: generating them lets the
+> variants become distinct characters instead of tinted repeats. Nothing breaks
+> without them.
 
 ---
 
@@ -244,6 +254,35 @@ choreography.
 |---|---|
 | `share-badge-puzzle.png` | A rounded plaque with a jigsaw piece and a small stopwatch, designed to sit on a social share card. |
 | `share-badge-streak.png` | A rounded plaque with a flame and a laurel sprig. |
+
+### 4.7 Now shipped, and what would improve it
+
+Everything below is **live in code already**, using art that exists. These are
+the upgrades, not blockers — each one replaces a stand-in.
+
+| Where it is used | Standing in today | What would replace it |
+|---|---|---|
+| `GorekDock` mascot poses | the 12 `blob-*.png`, downscaled to 256 px by `npm run art:blobs` | the 5 poses in §4.5 (`blob-wave`, `blob-point`, `blob-fire`, `blob-chest`, `blob-puzzle`) |
+| Bot portraits in the picker and taunt bubble | the 4 teacher faces, hue-shifted per tier | the 6 faces in §4.3, so each variant is its own character |
+| Bot ELO rank insignia | `sparkle-star.png`, repeated 1–5 times | `elo-chevron-1…5` from §4.3 |
+| Room markers on `/lern-map` | `explore-pin.png` for every room type | the 13 markers in §4.2 — wire them into `roomTypeArt()` in `lib/mapAreas.ts`, one line each |
+| Puzzle result screen | `puzzle-grid` / `blob-thinking` | `puzzle-solved-stamp`, `puzzle-failed-stamp`, `puzzle-perfect` from §4.1 |
+| Puzzle guess counter | plain text ("Strzały: 2") | `puzzle-attempt-pip` / `-spent` from §4.1 |
+
+> **The puzzle image itself needs no art.** It is cropped from an existing
+> panorama at generation time by `scripts/generatePuzzle.ts`.
+
+### 4.8 Where the die-cut pipeline is wired in
+
+`scripts/blob-sm.mjs` is a worked example of the second half of the pipeline:
+it takes already-cut art and produces a smaller variant, and it deliberately
+does **not** use `png({ palette: true })` — libimagequant drops the alpha and
+leaves a white box that still reports `hasAlpha: true`. Verify by counting
+transparent pixels, never by eye:
+
+```bash
+node -e "const sharp=require('sharp');(async()=>{const{data,info}=await sharp('public/gg/assets/blob-idle-sm.png').ensureAlpha().raw().toBuffer({resolveWithObject:true});let c=0;for(let i=3;i<data.length;i+=4)if(data[i]<8)c++;console.log((100*c/(info.width*info.height)).toFixed(1)+'% transparent')})()"
+```
 
 ---
 

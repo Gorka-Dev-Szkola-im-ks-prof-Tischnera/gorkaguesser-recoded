@@ -6,6 +6,7 @@ import Footer from '@/components/Footer'
 import HomeHero from '@/components/HomeHero'
 import PatchNotesModal from '@/components/PatchNotesModal'
 import AdBanner from '@/components/ads/AdBanner'
+import { adSlot } from '@/lib/adSlots'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 import {
   GGButton,
@@ -339,7 +340,7 @@ export default async function HomePage() {
             renders no frame, no label and no reserved box when it does not
             fill; see components/ads/AdBanner.tsx before changing this. */}
         <AdBanner
-          slot="HOME_LEADERBOARD_SLOT"
+          slot={adSlot('homeDashboard')}
           format="horizontal"
           surface="home-dashboard"
           hasContent={Boolean(user)}

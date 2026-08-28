@@ -1,0 +1,253 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { Loader2 } from 'lucide-react'
+import { ggArt } from '@/lib/ggAssets'
+import { GGGrain, GGMeta, GGSticker } from '@/components/gg'
+import AreaMap from '@/features/explore/AreaMap'
+import { ROOM_TYPE_META, type MapAreaDTO, type RoomType } from '@/lib/mapAreas'
+import { AVAILABLE_BUILDINGS, FLOORS, floorLabel, type Building, type Floor } from '@/lib/constants'
+
+/* eslint-disable @next/next/no-img-element -- flat design art from /public at a
+   fixed size; the optimiser adds a request per sticker for no benefit. */
+
+/**
+ * Eksploruj — the school map, for people who do not know the school yet.
+ *
+ * Public on purpose: the audience is a new student who has not signed up and is
+ * trying to find their form room. `/lern-map` and `/api/lern-map` are both in
+ * `PUBLIC_PATHS` (proxy.ts).
+ *
+ * Two modes over the same data:
+ *   browse  tap an area, read what it is
+ *   tour    walk the areas in `orderIndex` order, one at a time
+ *
+ * The tour is an ordering over `MapArea`, not a second data model — so writing
+ * a tour is reordering the list you already wrote.
+ */
+
+const CARD =
+  'relative rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-4 shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]'
+
+export default function LernMapPage() {
+  const [areas, setAreas] = useState<MapAreaDTO[] | null>(null)
+  const [building, setBuilding] = useState<Building>(AVAILABLE_BUILDINGS[0])
+  const [floor, setFloor] = useState<Floor>(1)
+  const [selected, setSelected] = useState<MapAreaDTO | null>(null)
+  const [tourStep, setTourStep] = useState<number | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/lern-map')
+      .then((r) => (r.ok ? r.json() : { areas: [] }))
+      .then((d) => { if (!cancelled) setAreas(d.areas ?? []) })
+      .catch(() => { if (!cancelled) setAreas([]) })
+    return () => { cancelled = true }
+  }, [])
+
+  /** The tour, in author order. */
+  const tour = useMemo(() => areas ?? [], [areas])
+  const tourArea = tourStep !== null ? tour[tourStep] : null
+
+  /* Moving the tour moves the map. Done here rather than in an effect on
+     `tourStep`: this repo lints `react-hooks/set-state-in-effect` as an error,
+     and an effect would also mean a render where the card shows the new stop
+     while the map still shows the old floor. */
+  const goToStep = useCallback(
+    (index: number) => {
+      const area = tour[index]
+      if (!area) return
+      setTourStep(index)
+      setBuilding(area.building as Building)
+      setFloor(area.floor as Floor)
+      setSelected(area)
+    },
+    [tour],
+  )
+
+  const startTour = useCallback(() => {
+    if (tour.length === 0) return
+    goToStep(0)
+  }, [tour.length, goToStep])
+
+  const floorsWithAreas = useMemo(() => {
+    const set = new Set<number>()
+    for (const a of areas ?? []) if (a.building === building) set.add(a.floor)
+    return set
+  }, [areas, building])
+
+  if (areas === null) {
+    return (
+      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-[var(--gg-pink)]" />
+        <GGMeta>Wczytywanie planu…</GGMeta>
+      </div>
+    )
+  }
+
+  return (
+    <div className="relative min-h-screen overflow-hidden">
+      <GGGrain className="absolute inset-0" colors={['#7B2FF2', '#B18FE0', '#22C9E0']} back="#140B20" intensity={0.35} />
+      <GGSticker art="exploreCompass" rotate={-8} float={4} className="absolute right-[5%] top-[6%] hidden w-[92px] lg:block" />
+
+      <div className="relative z-10 mx-auto flex max-w-[1000px] flex-col gap-4 px-4 py-8">
+        <header className="flex flex-col items-center gap-1.5 text-center">
+          <span className="gg-tape bg-[var(--gg-cyan)] text-[#141118]">Eksploruj</span>
+          <h1
+            className="m-0 font-display text-[clamp(1.9rem,4.4vw,2.8rem)] uppercase leading-none tracking-[1px] text-[var(--gg-ink)]"
+            style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
+          >
+            Plan szkoły
+          </h1>
+          <p className="m-0 max-w-[52ch] font-ui text-[14px] text-[var(--gg-muted)]">
+            Nowy w Górce? Kliknij dowolne miejsce na planie, żeby dowiedzieć się, co tam jest.
+          </p>
+        </header>
+
+        {areas.length === 0 ? (
+          /* The honest empty state. The machinery ships before the ~30 Polish
+             descriptions do, and pretending otherwise with fake pins would be
+             worse than saying so. */
+          <div className={`${CARD} mx-auto max-w-[460px] -rotate-[0.4deg] text-center`}>
+            <img src={ggArt('exploreSchool')} alt="" aria-hidden draggable={false} className="mx-auto w-[120px]" />
+            <p className="m-0 mt-3 font-hand text-[24px] text-[var(--gg-muted)]">mapa się jeszcze tworzy</p>
+            <GGMeta className="mt-1 block">Wkrótce opiszemy tu każdą salę</GGMeta>
+            <Link href="/" className="mt-4 inline-block font-mono text-[11px] text-[var(--gg-link)] no-underline">
+              ← strona główna
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {AVAILABLE_BUILDINGS.map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => setBuilding(b)}
+                    className={`cursor-pointer border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] ${
+                      b === building ? 'bg-[var(--gg-yellow)]' : 'bg-[var(--gg-paper)]'
+                    }`}
+                  >
+                    {b}
+                  </button>
+                ))}
+                {FLOORS.map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setFloor(f)}
+                    disabled={!floorsWithAreas.has(f)}
+                    className={`cursor-pointer border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] disabled:cursor-not-allowed disabled:opacity-35 ${
+                      f === floor ? 'bg-[var(--gg-lime)]' : 'bg-[var(--gg-paper)]'
+                    }`}
+                  >
+                    {floorLabel(building, f)}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={startTour}
+                className="cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-2 font-display text-[14px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5"
+                style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
+              >
+                ▸ Zacznij wycieczkę ({tour.length})
+              </button>
+            </div>
+
+            <AreaMap
+              building={building}
+              floor={floor}
+              areas={areas}
+              selectedId={selected?.id ?? null}
+              focusId={tourArea?.id ?? null}
+              onSelect={(a) => { setSelected(a); setTourStep(null) }}
+              className="h-[min(62vh,560px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)]"
+            />
+
+            {selected && (
+              <div className={`${CARD} -rotate-[0.3deg]`}>
+                <span
+                  className="absolute -top-3 left-3 -rotate-2 border-2 border-[var(--gg-edge)] px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[2px] shadow-[2px_2px_0_var(--gg-shadow)]"
+                  style={{
+                    background: (ROOM_TYPE_META[selected.roomType as RoomType] ?? ROOM_TYPE_META.other).colour,
+                    color: (ROOM_TYPE_META[selected.roomType as RoomType] ?? ROOM_TYPE_META.other).ink,
+                  }}
+                >
+                  {(ROOM_TYPE_META[selected.roomType as RoomType] ?? ROOM_TYPE_META.other).label}
+                </span>
+
+                <div className="flex items-start justify-between gap-3 pt-1.5">
+                  <div className="min-w-0">
+                    <p className="m-0 font-display text-[19px] uppercase tracking-[1px] text-[var(--gg-ink)]">
+                      {selected.name}
+                    </p>
+                    <GGMeta className="mt-0.5 block">
+                      {selected.building} · {floorLabel(selected.building as Building, selected.floor as Floor)}
+                    </GGMeta>
+                  </div>
+                  {tourStep !== null && (
+                    <span className="shrink-0 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                      {tourStep + 1} / {tour.length}
+                    </span>
+                  )}
+                </div>
+
+                {selected.description && (
+                  <p className="m-0 mt-2 font-ui text-[14px] leading-snug text-[var(--gg-muted)]">
+                    {selected.description}
+                  </p>
+                )}
+
+                {tourStep !== null && (
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t-2 border-dashed border-[var(--gg-rule)] pt-3">
+                    <button
+                      type="button"
+                      disabled={tourStep === 0}
+                      onClick={() => goToStep(Math.max(0, tourStep - 1))}
+                      className="cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] disabled:opacity-40"
+                    >
+                      ← Wstecz
+                    </button>
+
+                    {/* Progress dots, so the walk has a visible length. */}
+                    <span className="flex flex-wrap justify-center gap-1" aria-hidden>
+                      {tour.slice(0, 20).map((a, i) => (
+                        <span
+                          key={a.id}
+                          className="h-1.5 w-1.5 rounded-full border border-[var(--gg-edge)]"
+                          style={{ background: i <= tourStep ? 'var(--gg-pink)' : 'transparent' }}
+                        />
+                      ))}
+                    </span>
+
+                    {tourStep < tour.length - 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => goToStep(Math.min(tour.length - 1, tourStep + 1))}
+                        className="cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118]"
+                      >
+                        Dalej →
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setTourStep(null)}
+                        className="cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118]"
+                      >
+                        Koniec
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

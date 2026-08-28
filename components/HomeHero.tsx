@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
-import { ggIcon } from '@/lib/ggAssets'
+import { ggArt, ggIcon } from '@/lib/ggAssets'
 
 interface Props {
   username: string
@@ -73,7 +73,7 @@ export default function HomeHero({ username, rank }: Props) {
     <div className="flex flex-wrap items-center gap-3 pt-1">
       {/* Quick Play CTA */}
       <button
-        onClick={() => router.push('/queue')}
+        onClick={() => router.push('/versus?quick=1')}
         className="group relative inline-flex -rotate-[0.8deg] items-center gap-2 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-purple)] px-5 py-2.5 font-display text-sm uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
         style={{ textShadow: '2px 2px 0 #2C0A63' }}
       >
@@ -86,6 +86,28 @@ export default function HomeHero({ username, rank }: Props) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={ggIcon('ui', 'play')} alt="" aria-hidden draggable={false} className="w-5" />
         Szybka gra
+      </button>
+
+      {/* Daily puzzle. Surfaced here rather than as a sixth MobileNav tab —
+          five tabs are already ~72px each at 360px, and a nav "available today"
+          dot would cost a third Prisma query in the (app) layout against a pool
+          capped at 3, for a cosmetic marker. */}
+      <button
+        onClick={() => router.push('/puzzle')}
+        className="group relative inline-flex rotate-[0.6deg] items-center gap-2 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-5 py-2.5 font-display text-sm uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ggArt('puzzlePiece')} alt="" aria-hidden draggable={false} className="w-5" />
+        Puzzle dnia
+      </button>
+
+      <button
+        onClick={() => router.push('/lern-map')}
+        className="group relative inline-flex -rotate-[0.5deg] items-center gap-2 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-5 py-2.5 font-display text-sm uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ggArt('exploreCompass')} alt="" aria-hidden draggable={false} className="w-5" />
+        Eksploruj
       </button>
 
       {/* Room code — collapsed by default, expands on icon click */}

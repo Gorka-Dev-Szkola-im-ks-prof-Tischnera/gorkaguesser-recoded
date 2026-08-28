@@ -17,6 +17,8 @@ import {
   GGIcon, GGMeta, GGNum, GGRarityTape, GGSurface, GG_RARITY, ggTabClass, type GGRarity,
 } from '@/components/gg'
 import { ggArt } from '@/lib/ggAssets'
+import AdBanner from '@/components/ads/AdBanner'
+import { adSlot } from '@/lib/adSlots'
 
 interface ShopItem {
   id: number
@@ -1123,6 +1125,21 @@ export default function ShopPage() {
                   ))}
                 </div>
               </div>
+
+              {/* ── AD ─────────────────────────────────────────────────────────
+                  Above a populated catalogue grid on a page guests can browse.
+                  `hasContent` follows the *filtered* list, so a category with no
+                  matches shows its empty state without a unit beside it.
+                  See components/ads/AdBanner.tsx for the policy this satisfies. */}
+              {filtered.length > 0 && (
+                <AdBanner
+                  slot={adSlot('shop')}
+                  format="horizontal"
+                  surface="content-listing"
+                  hasContent={filtered.length > 0}
+                  className="mb-4 w-full"
+                />
+              )}
 
               {/* Item grid — tilted die-cut cards */}
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-[18px]">
