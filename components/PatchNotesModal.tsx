@@ -85,7 +85,7 @@ const ANNOUNCEMENTS: readonly Announcement[] = [
     art: 'blobCool',
     splotch: 'splotchBlue',
     icon: ggIcon('ui', 'bubble-dots'),
-    cta: { label: 'Dołącz na Discorda', href: 'https://discord.gg/gorka', external: true },
+    cta: { label: 'Dołącz na Discorda', href: 'https://discord.gg/EeStgVSB4R', external: true },
   },
   {
     id: 'shop',
