@@ -85,7 +85,7 @@ export async function POST(request: Request) {
   // did or the change is a stealth nerf: the streak bonus on coins and XP, and
   // the gem milestone every fifth day.
   const now = new Date()
-  const streakPlan = source === 'daily' ? planStreakTouch(userId, user, 'daily_reward', now) : null
+  const streakPlan = source === 'daily' ? planStreakTouch(user, now) : null
   const bonusPct = streakPlan ? dailyStreakBonusPct(streakPlan.streak) : 0
 
   if (streakPlan) {

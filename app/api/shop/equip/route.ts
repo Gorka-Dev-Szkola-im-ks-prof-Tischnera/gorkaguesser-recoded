@@ -2,15 +2,9 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { CATEGORY_TO_FIELD, getEquippedId } from '@/lib/equipCategory'
 
 const schema = z.object({ itemId: z.number().int().positive() })
-
-const CATEGORY_TO_FIELD: Record<string, 'equippedFrameId' | 'equippedThemeId' | 'equippedTitleId' | 'equippedFontId'> = {
-  avatar_frame: 'equippedFrameId',
-  profile_theme: 'equippedThemeId',
-  title: 'equippedTitleId',
-  font: 'equippedFontId',
-}
 
 export async function POST(request: Request) {
   const session = await auth()
@@ -37,7 +31,7 @@ export async function POST(request: Request) {
 
     // Un-equip any previously equipped item in the same category
     const currentUser = await prisma.user.findUnique({ where: { id: userId }, select: { [userField]: true } })
-    const currentEquippedId = (currentUser as Record<string, unknown>)?.[userField] as number | null | undefined
+    const currentEquippedId = getEquippedId(currentUser, userField)
 
     // Run in transaction
     await prisma.$transaction(async (tx) => {

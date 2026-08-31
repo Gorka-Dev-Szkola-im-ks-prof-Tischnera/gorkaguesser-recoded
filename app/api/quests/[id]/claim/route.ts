@@ -30,7 +30,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
   // Claiming a quest counts as activity for the daily streak.
   const now = new Date()
-  const streakPlan = planStreakTouch(userId, user, 'quest_claim', now)
+  const streakPlan = planStreakTouch(user, now)
 
   try {
     await prisma.$transaction([

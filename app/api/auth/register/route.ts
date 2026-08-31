@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server'
-import { createHash, randomInt } from 'crypto'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { containsProfanity } from '@/lib/profanity'
 import { sendEmailVerificationEmail } from '@/lib/email'
+import { generateVerificationCode } from '@/lib/verificationCode'
 
 const schema = z.object({
   username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/, 'Tylko litery, cyfry i _'),
@@ -71,9 +71,7 @@ export async function POST(request: Request) {
     }
 
     const passwordHash = await bcrypt.hash(password, 12)
-    const verifyCode = String(randomInt(100000, 1000000))
-    const verifyCodeHash = createHash('sha256').update(verifyCode).digest('hex')
-    const verifyExpires = new Date(Date.now() + 30 * 60 * 1000)
+    const { code: verifyCode, codeHash: verifyCodeHash, expires: verifyExpires } = generateVerificationCode(30 * 60 * 1000)
 
     const user = await prisma.user.create({
       data: {

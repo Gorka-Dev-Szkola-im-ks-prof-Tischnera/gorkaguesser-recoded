@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createHash, randomInt } from 'crypto'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { sendEmailChangeEmail } from '@/lib/email'
+import { generateVerificationCode } from '@/lib/verificationCode'
 
 // Request email change — sends a 6-digit code to the new address
 export async function PATCH(req: NextRequest) {
@@ -26,9 +26,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Ten adres e-mail jest już zajęty' }, { status: 409 })
     }
 
-    const code = String(randomInt(100000, 1000000))
-    const codeHash = createHash('sha256').update(code).digest('hex')
-    const expires = new Date(Date.now() + 60 * 60 * 1000) // 1 hour
+    const { code, codeHash, expires } = generateVerificationCode(60 * 60 * 1000)
 
     await prisma.user.update({
       where: { id: Number(session.user.id) },

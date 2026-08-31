@@ -1,5 +1,7 @@
+import { SITE_URL } from './siteUrl'
+
 const FROM = process.env.SMTP_FROM ?? 'GórkaGuesser <noreply@gorkaguesser.pl>'
-const BASE_URL = process.env.NEXTAUTH_URL ?? 'https://gorkaguesser.pl'
+const BASE_URL = SITE_URL
 const LOGO_URL = `${BASE_URL}/logo/GG_Logo_text_below.png`
 
 async function sendViaResend(to: string, subject: string, html: string) {
