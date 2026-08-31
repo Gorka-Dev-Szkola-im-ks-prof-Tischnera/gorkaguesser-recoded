@@ -82,8 +82,13 @@ export function WishlistPanel({ cardStyle }: { cardStyle: React.CSSProperties | 
           ) : (
             wishlist.map((item) => (
               <div key={item.id} className="flex items-center gap-2.5 border-b-2 border-dashed border-[var(--gg-rule)] px-3.5 py-2.5 last:border-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={ggArt('pixelHeart')} alt="" aria-hidden draggable={false} className="w-[22px] flex-none" />
+                <span className="flex h-8 w-8 flex-none items-center justify-center overflow-hidden border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[2px_2px_0_var(--gg-shadow)]">
+                  {item.imageUrl ? (
+                    <Image src={item.imageUrl} alt="" width={28} height={28} className="object-contain" unoptimized />
+                  ) : (
+                    <span aria-hidden className="text-base leading-none">{item.icon}</span>
+                  )}
+                </span>
                 <span className="min-w-0 flex-1 truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">{item.name}</span>
                 <span className={`inline-flex flex-none items-center gap-1 ${item.currency === 'coins' ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`}>
                   <GGCurrencyIcon kind={item.currency === 'coins' ? 'coins' : 'gems'} size={12} />
