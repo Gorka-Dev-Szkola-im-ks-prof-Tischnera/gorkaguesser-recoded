@@ -14,6 +14,7 @@ import {
   GGSticker,
   GGSurface,
 } from '@/components/gg'
+import { ggRewardToast } from '@/components/gg/GGRewardToast'
 
 interface ReferredUser {
   id: number
@@ -158,7 +159,13 @@ export default function ReferralsPage() {
       } else if (j.claimed === 0) {
         toast.info('Brak nagród do odebrania')
       } else {
-        toast.success(`Odebrano nagrody za ${j.claimed} zaproszonych! +${j.coinsEarned} 🪙 +${j.gemsEarned} 💎`)
+        ggRewardToast({
+          tape: 'Polecenia',
+          title: 'Nagrody odebrane!',
+          note: `Za ${j.claimed} zaproszonych graczy`,
+          coins: j.coinsEarned,
+          gems: j.gemsEarned,
+        })
         // Refresh stats
         const fresh = await fetch('/api/referrals').then(r => r.json())
         setStats(fresh)

@@ -145,7 +145,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
           {children}
-          <Toaster richColors position="top-right" />
+          {/* No `richColors`: the type colour is carried by the stripe and the
+              icon chip in globals.css, not by a flat coloured banner. */}
+          <Toaster position="top-right" />
           <CookieConsent />
         </ThemeProvider>
       </body>
