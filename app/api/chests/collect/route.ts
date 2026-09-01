@@ -62,7 +62,7 @@ export async function POST(request: Request) {
         where: { id: opening.id, collectedAt: null },
         data: { collectedAt: new Date() },
       }),
-      ...(grant.ops as never[]),
+      ...grant.ops,
       ...itemIds.map((itemId) =>
         prisma.userInventory.upsert({
           where: { userId_itemId: { userId, itemId } },

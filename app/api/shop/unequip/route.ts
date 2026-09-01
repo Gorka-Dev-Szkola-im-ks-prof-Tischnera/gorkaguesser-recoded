@@ -2,13 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-
-const CATEGORY_TO_FIELD: Record<string, 'equippedFrameId' | 'equippedThemeId' | 'equippedTitleId' | 'equippedFontId'> = {
-  avatar_frame: 'equippedFrameId',
-  profile_theme: 'equippedThemeId',
-  title: 'equippedTitleId',
-  font: 'equippedFontId',
-}
+import { CATEGORY_TO_FIELD, getEquippedId } from '@/lib/equipCategory'
 
 const schema = z.object({
   category: z.enum(['avatar_frame', 'profile_theme', 'title', 'font']),
@@ -32,7 +26,7 @@ export async function POST(request: Request) {
       where: { id: userId },
       select: { [userField]: true },
     })
-    const currentEquippedId = (currentUser as Record<string, unknown>)?.[userField] as number | null
+    const currentEquippedId = getEquippedId(currentUser, userField)
 
     await prisma.$transaction(async (tx) => {
       if (currentEquippedId) {

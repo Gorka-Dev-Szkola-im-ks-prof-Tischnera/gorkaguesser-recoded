@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createHash, randomInt } from 'crypto'
+import { createHash } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { sendEmailVerificationEmail } from '@/lib/email'
 import { createRateLimitStore, checkRateLimit } from '@/lib/rateLimit'
+import { generateVerificationCode } from '@/lib/verificationCode'
 
 // Max 5 code attempts per email per 10 minutes.
 const attemptMap = createRateLimitStore()
@@ -30,9 +31,7 @@ export async function POST(req: NextRequest) {
       if (user.emailVerifyExpires && user.emailVerifyExpires > cooldownThreshold) {
         return NextResponse.json({ error: 'Poczekaj przed ponownym wysłaniem' }, { status: 429 })
       }
-      const newCode = String(randomInt(100000, 1000000))
-      const newCodeHash = createHash('sha256').update(newCode).digest('hex')
-      const newExpires = new Date(Date.now() + 30 * 60 * 1000)
+      const { code: newCode, codeHash: newCodeHash, expires: newExpires } = generateVerificationCode(30 * 60 * 1000)
       await prisma.user.update({
         where: { id: user.id },
         data: { emailVerifyCode: newCodeHash, emailVerifyExpires: newExpires },

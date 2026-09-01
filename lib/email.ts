@@ -1,5 +1,7 @@
+import { SITE_URL } from './siteUrl'
+
 const FROM = process.env.SMTP_FROM ?? 'GórkaGuesser <noreply@gorkaguesser.pl>'
-const BASE_URL = process.env.NEXTAUTH_URL ?? 'https://gorkaguesser.pl'
+const BASE_URL = SITE_URL
 const LOGO_URL = `${BASE_URL}/logo/GG_Logo_text_below.png`
 
 async function sendViaResend(to: string, subject: string, html: string) {
@@ -183,19 +185,86 @@ function codeTemplate(opts: {
   return shell(preheader, inner)
 }
 
+// ─── Password reset (the site's actual y2k art, not the plain linkTemplate) ──
+// The other transactional emails still use the minimal linkTemplate/
+// codeTemplate above; this one alone gets the full GG_ART treatment (the
+// padlock hero + Gorek mascot) since it's the one flagged as looking dated.
+
+function passwordResetEmailHtml(link: string): string {
+  const lockUrl = `${BASE_URL}/gg/assets/lock-closed.png`
+  const gorekUrl = `${BASE_URL}/gg/assets/blob-idle-sm.png`
+  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+  const inner = `
+    <tr>
+      <td style="background:#130d2b;border:3px solid #141118;border-radius:20px;overflow:hidden;box-shadow:6px 7px 0 rgba(0,0,0,0.35);">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+          <tr><td style="height:6px;background:#7b2ff2;line-height:0;font-size:0;">&nbsp;</td></tr>
+        </table>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+          <tr>
+            <td style="padding:36px 40px 0;" align="center">
+              <img src="${lockUrl}" width="84" height="84" alt=""
+                style="display:block;width:84px;height:84px;border:0;outline:none;" />
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 40px 0;" align="center">
+              <p style="margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#ff3d9a;font-family:${font};">GórkaGuesser &middot; Bezpieczeństwo konta</p>
+              <h1 style="margin:0 0 14px;font-size:24px;font-weight:800;color:#f5f3ff;line-height:1.3;font-family:${font};">Resetowanie hasła</h1>
+              <p style="margin:0 0 30px;font-size:15px;color:#a1a1aa;line-height:1.75;font-family:${font};">Otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta. Kliknij poniższy przycisk, aby ustawić nowe hasło.</p>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:0 40px;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="border-radius:10px;border:3px solid #141118;background:#ff3d9a;box-shadow:4px 5px 0 rgba(0,0,0,0.35);">
+                    <a href="${link}"
+                      style="display:inline-block;padding:14px 34px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:1px;font-family:${font};">Resetuj hasło &rarr;</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:18px 0 0;font-size:13px;color:#6b7280;font-family:${font};">Link wygasa po <strong style="color:#9ca3af;">30 minut</strong>.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 40px 0;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="border-top:1px solid #2d1f5e;padding-top:20px;">
+                    <p style="margin:0 0 6px;font-size:12px;color:#4b5563;font-family:${font};">Jeśli przycisk nie działa, skopiuj ten link do przeglądarki:</p>
+                    <p style="margin:0;font-size:12px;color:#4f46e5;word-break:break-all;font-family:${font};">${link}</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:26px 40px 32px;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="vertical-align:middle;padding-right:14px;width:56px;">
+                    <img src="${gorekUrl}" width="56" height="56" alt=""
+                      style="display:block;width:56px;height:56px;border:0;outline:none;border-radius:50%;" />
+                  </td>
+                  <td style="vertical-align:middle;text-align:left;">
+                    <p style="margin:0;font-size:13px;color:#a1a1aa;line-height:1.6;font-family:${font};">Jeśli to nie Ty wysłałeś tę prośbę, zignoruj tę wiadomość &mdash; hasło pozostanie bez zmian.</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>`
+  return shell('Kliknij, aby zresetować swoje hasło w GórkaGuesser. Link wygasa po 30 minutach.', inner)
+}
+
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 export async function sendPasswordResetEmail(email: string, token: string) {
   const link = `${BASE_URL}/reset-password?token=${token}`
-  const html = linkTemplate({
-    accentColor: '#7c3aed',
-    heading: 'Resetowanie hasła',
-    body: 'Otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta. Kliknij poniższy przycisk, aby ustawić nowe hasło.<br><br>Jeśli to nie Ty, zignoruj tę wiadomość &mdash; hasło pozostanie bez zmian.',
-    ctaHref: link,
-    ctaLabel: 'Resetuj hasło',
-    expiry: '30 minut',
-    preheader: 'Kliknij, aby zresetować swoje hasło w GórkaGuesser. Link wygasa po 30 minutach.',
-  })
+  const html = passwordResetEmailHtml(link)
   await sendViaResend(email, 'Resetowanie hasła · GórkaGuesser', html)
 }
 

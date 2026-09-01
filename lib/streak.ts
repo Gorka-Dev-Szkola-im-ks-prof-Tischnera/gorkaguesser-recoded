@@ -1,4 +1,3 @@
-import { prisma } from '@/lib/prisma'
 import { utcDayKey, daysBetweenUtcDays } from '@/lib/dayUtils'
 
 /**
@@ -26,8 +25,6 @@ export interface StreakPlan {
   advanced: boolean
   /** True when a gap broke the run and it restarted at 1. */
   reset: boolean
-  /** Un-awaited Prisma ops, to spread into a `$transaction`. */
-  ops: unknown[]
 }
 
 interface StreakUserFields {
@@ -37,26 +34,22 @@ interface StreakUserFields {
 }
 
 /**
- * Work out what one act of play does to the streak, and return the writes
- * un-awaited so the caller can fold them into the transaction it is already
- * running. Same contract as `buildQuestProgressUpdates`, on purpose — the call
- * sites are the same ones, and they should read the same way.
+ * Work out what one act of play does to the streak. Pure: every caller
+ * folds `dailyStreak`/`streakLastDay`/`streakBest` into its own single
+ * `user.update` (to avoid a second write to the same row inside the same
+ * transaction) and issues its own `streakDay.createMany` alongside it, so
+ * this only computes the numbers — it does not touch the database itself.
  *
  * Idempotent within a day: the second game you finish today does not advance
- * anything, and the `StreakDay` row is created with `skipDuplicates`.
+ * anything, and callers create the `StreakDay` row with `skipDuplicates`.
  */
-export function planStreakTouch(
-  userId: number,
-  user: StreakUserFields,
-  source: StreakSource,
-  now: Date = new Date(),
-): StreakPlan {
+export function planStreakTouch(user: StreakUserFields, now: Date = new Date()): StreakPlan {
   const today = utcDayKey(now)
   const last = user.streakLastDay
 
   // Already counted today — nothing to do, and crucially no double increment.
   if (last === today) {
-    return { streak: user.dailyStreak, advanced: false, reset: false, ops: [] }
+    return { streak: user.dailyStreak, advanced: false, reset: false }
   }
 
   const gap = last ? daysBetweenUtcDays(last, today) : null
@@ -64,20 +57,8 @@ export function planStreakTouch(
   // that went backwards — starts again at 1.
   const continues = gap === 1
   const streak = continues ? user.dailyStreak + 1 : 1
-  const best = Math.max(user.streakBest, streak)
 
-  const ops: unknown[] = [
-    prisma.user.update({
-      where: { id: userId },
-      data: { dailyStreak: streak, streakLastDay: today, streakBest: best },
-    }),
-    prisma.streakDay.createMany({
-      data: [{ userId, day: today, source }],
-      skipDuplicates: true,
-    }),
-  ]
-
-  return { streak, advanced: true, reset: !continues && last !== null, ops }
+  return { streak, advanced: true, reset: !continues && last !== null }
 }
 
 /** The fields `planStreakTouch` needs — select exactly these. */

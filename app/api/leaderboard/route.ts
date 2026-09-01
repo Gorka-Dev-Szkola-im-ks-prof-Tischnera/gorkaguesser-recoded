@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { getSelectedField } from '@/lib/prismaSelect'
 
 export const dynamic = 'force-dynamic'
 
@@ -112,7 +113,7 @@ export async function GET(request: Request) {
     let callerEntry: (typeof users)[0] | null = null
     if (callerId && callerUser) {
       const allAbove = await prisma.user.count({
-        where: { isBanned: false, [sort]: { gt: (callerUser as unknown as Record<string, number>)[sort] } },
+        where: { isBanned: false, [sort]: { gt: getSelectedField<number>(callerUser, sort) } },
       })
       callerRank = allAbove + 1
       callerEntry = users.find((u) => u.id === callerId) ?? null
