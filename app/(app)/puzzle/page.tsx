@@ -307,8 +307,8 @@ export default function PuzzlePage() {
 
             <div className="mt-3 flex flex-wrap justify-center gap-2">
               {[
-                { art: 'coinG' as const, value: settled?.reward.coins ?? meta?.attempt?.coinsEarned ?? 0 },
-                { art: 'gemV2' as const, value: settled?.reward.gems ?? meta?.attempt?.gemsEarned ?? 0 },
+                { art: 'coin' as const, value: settled?.reward.coins ?? meta?.attempt?.coinsEarned ?? 0 },
+                { art: 'gem' as const, value: settled?.reward.gems ?? meta?.attempt?.gemsEarned ?? 0 },
                 { art: 'xpOrb' as const, value: settled?.reward.xp ?? meta?.attempt?.xpEarned ?? 0 },
               ]
                 .filter((r) => r.value > 0)

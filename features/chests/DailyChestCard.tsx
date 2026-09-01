@@ -150,7 +150,7 @@ export default function DailyChestCard({ className }: { className?: string }) {
               )}
               {daily.milestoneGems > 0 ? (
                 <span className="inline-flex items-center gap-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-1.5 py-[1px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118]">
-                  <img src={ggArt('gemV2')} alt="" aria-hidden draggable={false} style={{ width: 11, height: 'auto' }} />
+                  <img src={ggArt('gem')} alt="" aria-hidden draggable={false} style={{ width: 11, height: 'auto' }} />
                   +{daily.milestoneGems} gemów!
                 </span>
               ) : (

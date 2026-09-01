@@ -44,17 +44,35 @@ export function applyNpa() {
   w.adsbygoogle.requestNonPersonalizedAds = 1
 }
 
+/**
+ * Drop the non-personalised-ads flag.
+ *
+ * `delete` on the live `adsbygoogle` object is not safe: the AdSense script owns
+ * it, and deleting a non-configurable property throws in strict mode — which is
+ * every module here. That throw used to abort the accept handler before it could
+ * dismiss the banner. Swallow it: failing to clear a flag on a third-party
+ * object is not a reason to break the caller.
+ */
 export function removeNpa() {
   type AdsArray = { requestNonPersonalizedAds?: number } & unknown[]
   const w = window as typeof window & { adsbygoogle?: AdsArray }
-  if (w.adsbygoogle) delete w.adsbygoogle.requestNonPersonalizedAds
+  try {
+    if (w.adsbygoogle) delete w.adsbygoogle.requestNonPersonalizedAds
+  } catch {
+    /* non-configurable property on the live ads object */
+  }
 }
 
 export default function CookieConsent() {
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
-    const stored = localStorage.getItem('gdpr_consent') as Consent | null
+    let stored: Consent | null = null
+    try {
+      stored = localStorage.getItem('gdpr_consent') as Consent | null
+    } catch {
+      /* storage blocked — treat as a first visit and ask again */
+    }
     if (!stored) {
       setVisible(true)
     } else if (stored === 'rejected') {
@@ -64,18 +82,39 @@ export default function CookieConsent() {
     }
   }, [])
 
-  function accept() {
-    localStorage.setItem('gdpr_consent', 'accepted')
-    grantConsent()
-    removeNpa()
+  /**
+   * Record the choice, then dismiss, then tell Google.
+   *
+   * The order is load-bearing. `removeNpa()` deletes a property from the live
+   * `window.adsbygoogle` object, which the AdSense script owns — and module code
+   * is strict mode, so `delete` on a non-configurable property throws. When that
+   * happened the banner never dismissed, because `setVisible(false)` sat after
+   * the throw. "Tylko niezbędne" worked the whole time purely because
+   * `applyNpa()` is a plain assignment and cannot throw.
+   *
+   * So: the banner closes first and the ad-side effects run last, inside a
+   * `try`. Consent is stored either way, which is the part that actually
+   * matters — a failure to reconfigure a third-party script must never trap the
+   * player behind a banner they have already answered.
+   */
+  function decide(consent: Consent) {
+    try {
+      localStorage.setItem('gdpr_consent', consent)
+    } catch {
+      /* private mode / storage disabled — the session still gets its choice */
+    }
     setVisible(false)
-  }
-
-  function reject() {
-    localStorage.setItem('gdpr_consent', 'rejected')
-    denyConsent()
-    applyNpa()
-    setVisible(false)
+    try {
+      if (consent === 'accepted') {
+        grantConsent()
+        removeNpa()
+      } else {
+        denyConsent()
+        applyNpa()
+      }
+    } catch {
+      /* gtag or adsbygoogle not co-operating; the banner is already closed */
+    }
   }
 
   if (!visible) return null
@@ -120,13 +159,13 @@ export default function CookieConsent() {
             .
           </p>
           <button
-            onClick={reject}
+            onClick={() => decide('rejected')}
             className="cursor-pointer border-2 border-dashed border-[var(--gg-sketch)] bg-transparent px-4 py-2 font-ui text-[13px] font-bold uppercase tracking-[0.5px] text-[#C2B2D8] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
           >
             Tylko niezbędne
           </button>
           <button
-            onClick={accept}
+            onClick={() => decide('accepted')}
             className="-rotate-1 cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-5 py-2 font-display text-sm uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
             style={{ textShadow: '2px 2px 0 var(--gg-pink-deep)' }}
           >
