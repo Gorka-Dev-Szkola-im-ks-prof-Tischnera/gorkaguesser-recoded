@@ -7,11 +7,27 @@ import type { NextRequest } from 'next/server'
 // not have an account yet and is trying to find their form room. Gating that
 // behind a sign-up is the opposite of what the feature is for.
 //
-// '/api/game/panorama' is public because the logged-out guest game renders
-// spheres through it. It is not an open door: the path IS a signed, expiring
-// token naming one panorama, so the signature is the authorisation. See
-// lib/panoramaToken.ts.
-const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/game/guest', '/api/game/guest-panoramas', '/api/game/panorama', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email', '/lern-map', '/api/lern-map']
+// '/api/bot/' is here for the opposite reason to everything else on this list:
+// not because it is open, but because the check below is the wrong shape for it.
+// The Gorek Discord bot is a machine caller with no session cookie, so it would
+// take the 307 to /login and get an HTML page where it expected JSON — a failure
+// that reads as an API bug rather than a routing one. Those routes carry their
+// own bearer check instead (`requireBot` in lib/botAuth.ts), which fails closed
+// when BOT_API_TOKEN is unset. Skipping this branch also spares them the live
+// isBanned/emailVerified read below, which means nothing for a bot and is pure
+// pressure on a connection pool capped at three.
+//
+// '/api/game/panorama/' is public because the logged-out guest game renders
+// spheres through it. It is not an open door either: the path IS an encrypted,
+// expiring token naming one panorama, so decrypting it is the authorisation.
+// See lib/panoramaToken.ts.
+//
+// The trailing slash on both is load-bearing, for the reason spelled out above
+// PUBLIC_EXACT: this list matches with startsWith(), so a bare '/api/bot' would
+// also unlock any future '/api/bot-something' the moment somebody adds one. The
+// request path is normalised of its own trailing slash before matching, so
+// '/api/bot/health' still hits.
+const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/bot/', '/api/game/guest', '/api/game/guest-panoramas', '/api/game/panorama/', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email', '/lern-map', '/api/lern-map']
 
 // Browsable-by-guests routes, matched EXACTLY (never by prefix). These sit above
 // protected children — '/api/shop' as a prefix would also unlock /api/shop/buy —
@@ -77,7 +93,11 @@ export async function proxy(request: NextRequest) {
 
   if (!session) {
     const loginUrl = new URL('/login', request.url)
-    loginUrl.searchParams.set('callbackUrl', pathname)
+    // The query string is part of the destination, not decoration. '/link/discord'
+    // without its ?token= is a dead page, so signing in mid-flow has to come back
+    // to the whole URL. The login page only follows same-origin relative paths
+    // (app/(auth)/login/page.tsx), so carrying the search along opens nothing.
+    loginUrl.searchParams.set('callbackUrl', `${pathname}${request.nextUrl.search}`)
     return NextResponse.redirect(loginUrl)
   }
 

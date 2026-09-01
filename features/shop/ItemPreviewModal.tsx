@@ -15,12 +15,13 @@ import { CATEGORY_LABELS, effectivePrice, isConsumable, rarityKey, relativeTime 
 import { CountdownBadge, CurrencyIcon } from '@/features/shop/shopUi'
 import type { Balance, ShopItem, UserStats } from '@/features/shop/types'
 
-export default function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, buying, balance, ownedItemIds, userStats, startConfirm, guest }: {
+export default function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEquip, onGift, buying, balance, ownedItemIds, userStats, startConfirm, guest }: {
   item: ShopItem
   onClose: () => void
   onBuy: (item: ShopItem) => void
   onClaim: (item: ShopItem) => void
   onEquip: (item: ShopItem) => void
+  onGift: (item: ShopItem) => void
   buying: number | null
   balance: Balance
   ownedItemIds: Set<number>
@@ -240,6 +241,20 @@ export default function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEqui
                     <GGIcon group="object" name="shopping-cart" size={17} />
                     {!canAfford ? 'Za mało środków' : isConsumable(item) && item.owned ? `Kup jeszcze (x${item.quantity})` : 'Kup teraz'}
                   </GGButton>
+                )}
+
+                {/* Gift. Offered next to every other action, including on an
+                    item you already own — what you have has nothing to do with
+                    what you can buy for a friend. */}
+                {!guest && !item.isDailyFree && (
+                  <button
+                    type="button"
+                    onClick={() => onGift(item)}
+                    className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-yellow)] py-2.5 font-display text-[14px] uppercase tracking-[1px] text-[#141118] shadow-[3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5"
+                  >
+                    <GGIcon group="fun" name="gift" size={17} />
+                    Podaruj znajomemu
+                  </button>
                 )}
               </div>
             </motion.div>

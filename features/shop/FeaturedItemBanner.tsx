@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { Loader2 } from 'lucide-react'
-import { GGButton, GGGrain, GGNum, GG_RARITY } from '@/components/gg'
+import { GGButton, GGGrain, GGIcon, GGNum, GG_RARITY } from '@/components/gg'
 import { ggArt } from '@/lib/ggAssets'
 import { GuestBuyCTA, GuestHeart } from '@/features/shop/GuestCTAs'
 import { effectivePrice, rarityKey } from '@/features/shop/shopCatalog'
@@ -16,6 +16,7 @@ interface Props {
   wishlistIds: Set<number>
   setPreviewItem: (item: ShopItem) => void
   openModal: (item: ShopItem, confirm?: boolean) => void
+  openGift: (item: ShopItem) => void
   toggleWishlist: (e: React.MouseEvent, item: ShopItem) => void
 }
 
@@ -23,7 +24,7 @@ interface Props {
  * The hero/spotlight card for the current super-category's featured item —
  * grain background, floating art with discount splotch, wishlist heart, buy CTA.
  */
-export default function FeaturedItemBanner({ item: featured, guest, buying, wishlistIds, setPreviewItem, openModal, toggleWishlist }: Props) {
+export default function FeaturedItemBanner({ item: featured, guest, buying, wishlistIds, setPreviewItem, openModal, openGift, toggleWishlist }: Props) {
   return (
     <div
       className="relative -rotate-[0.3deg] cursor-pointer overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[#0d060f] shadow-[0_0_0_3px_var(--gg-halo),8px_9px_0_var(--gg-shadow)]"
@@ -127,6 +128,17 @@ export default function FeaturedItemBanner({ item: featured, guest, buying, wish
                   draggable={false}
                   className={`w-[34px] select-none drop-shadow-[2px_3px_0_rgb(0_0_0_/_0.4)] ${wishlistIds.has(featured.id) ? '' : 'opacity-30'}`}
                 />
+              </button>
+            )}
+            {!guest && !featured.isDailyFree && (
+              <button
+                onClick={(e) => { e.stopPropagation(); openGift(featured) }}
+                title={`Podaruj ${featured.name} znajomemu`}
+                aria-label={`Podaruj ${featured.name} znajomemu`}
+                className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_rgb(0_0_0_/_0.4)] transition-transform duration-150 hover:-translate-y-0.5"
+              >
+                <GGIcon group="fun" name="gift" size={14} />
+                Podaruj
               </button>
             )}
             {featured.isLimitedEdition && featured.limitedUntil && (

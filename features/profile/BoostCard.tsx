@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
 import { GGMeta } from '@/components/gg'
 import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
-import { ItemArt, ITEM_CARD } from './ItemArt'
+import { ItemArt, ITEM_CARD } from '@/components/ItemArt'
 import type { InventoryItem } from './types'
 
 const BTN_ACTIVATE =
@@ -48,7 +48,7 @@ export function BoostCard({ inv, onActivated }: { inv: InventoryItem; onActivate
 
   return (
     <div className={`${ITEM_CARD} rotate-[0.8deg]`}>
-      <ItemArt inv={inv} />
+      <ItemArt item={inv.item} />
       <span className="font-ui text-xs font-bold leading-tight text-[var(--gg-ink)]">{inv.item.name}</span>
       <GGMeta>×{inv.quantity}</GGMeta>
       <button type="button" onClick={handleActivate} disabled={activating} className={BTN_ACTIVATE}>

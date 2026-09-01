@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { displayStreak } from '@/lib/streak'
+import { effectiveItemPrice, isItemAvailable, readDailyShopSnapshot } from '@/lib/shopPricing'
 
 const schema = z.object({ itemId: z.number().int().positive() })
 
@@ -45,15 +46,10 @@ export async function POST(request: Request) {
 
     const now = new Date()
 
-    // Availability check — item must be in rotation, permanent, daily-free, or a valid limited edition
-    const todayStr = now.toISOString().slice(0, 10)
-    const dailyState = await prisma.dailyShopState.findUnique({ where: { date: todayStr } })
-    const rotationIds: number[] = dailyState ? JSON.parse(dailyState.rotatedInIds) : []
-    const isAvailable =
-      item.isDailyFree ||
-      (item.isLimitedEdition && (!item.limitedUntil || item.limitedUntil > now)) ||
-      rotationIds.includes(item.id)
-    if (!isAvailable) {
+    // Availability check — item must be in rotation, daily-free, or a live
+    // limited edition. Same predicate `/api/shop` renders `inRotation` with.
+    const snapshot = await readDailyShopSnapshot(now)
+    if (!isItemAvailable(item, snapshot, now)) {
       return NextResponse.json({ error: 'Niedostępne — przedmiot nie jest w tej chwili w sklepie' }, { status: 422 })
     }
 
@@ -75,12 +71,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Już posiadasz ten przedmiot' }, { status: 409 })
     }
 
-    const adminSaleActive = item.onSale && (!item.saleEndsAt || new Date(item.saleEndsAt) > now)
-    const saleItemIds: number[] = dailyState ? (() => { try { return JSON.parse(dailyState.saleItemIds) } catch { return [] } })() : []
-    const dayOfMonth = now.getDate()
-    const dailySalePercent = saleItemIds.includes(itemId) ? (5 + ((itemId * 17 + dayOfMonth) % 26)) : 0
-    const effectiveSalePercent = Math.max(adminSaleActive ? item.salePercent : 0, dailySalePercent)
-    const effectivePrice = effectiveSalePercent > 0 ? Math.round(item.price * (1 - effectiveSalePercent / 100)) : item.price
+    const effectivePrice = effectiveItemPrice(item, snapshot, now)
 
     const deductField = item.currency === 'coins' ? 'coins' : 'gems'
     const userBalance = item.currency === 'coins' ? user.coins : user.gems

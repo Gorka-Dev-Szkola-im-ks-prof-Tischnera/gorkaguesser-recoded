@@ -11,6 +11,7 @@ import { adSlot } from '@/lib/adSlots'
 import { GuestBuyCTA } from '@/features/shop/GuestCTAs'
 import { SUPER_CATS } from '@/features/shop/shopCatalog'
 import ItemPreviewModal from '@/features/shop/ItemPreviewModal'
+import GiftFlowModal from '@/features/gifting/GiftFlowModal'
 import { useShopData } from '@/features/shop/useShopData'
 import { useShopFilters } from '@/features/shop/useShopFilters'
 import ShopSidebar from '@/features/shop/ShopSidebar'
@@ -29,6 +30,10 @@ export default function ShopPage() {
     setPreviewItem,
     modalStartConfirm,
     openModal,
+    giftItem,
+    openGift,
+    closeGift,
+    handleGifted,
     userStats,
     countdown,
     items,
@@ -144,6 +149,7 @@ export default function ShopPage() {
               wishlistIds={wishlistIds}
               setPreviewItem={setPreviewItem}
               openModal={openModal}
+              openGift={openGift}
               toggleWishlist={toggleWishlist}
             />
           )}
@@ -218,6 +224,7 @@ export default function ShopPage() {
                     handleClaim={handleClaim}
                     handleEquip={handleEquip}
                     openModal={openModal}
+                    openGift={openGift}
                   />
                 ))}
                 {filtered.length === 0 && (
@@ -244,6 +251,7 @@ export default function ShopPage() {
             onBuy={handleBuy}
             onClaim={handleClaim}
             onEquip={handleEquip}
+            onGift={openGift}
             buying={buying}
             balance={balance}
             ownedItemIds={ownedItemIds}
@@ -253,6 +261,15 @@ export default function ShopPage() {
           />
         )}
       </AnimatePresence>
+
+      {/* Gift flow — friend picker, confirmation, then the ceremony. */}
+      {giftItem && (
+        <GiftFlowModal
+          item={giftItem}
+          onClose={closeGift}
+          onGifted={handleGifted}
+        />
+      )}
     </div>
   )
 }

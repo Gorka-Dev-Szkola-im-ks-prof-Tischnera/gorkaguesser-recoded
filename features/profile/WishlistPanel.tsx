@@ -1,13 +1,23 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import Image from 'next/image'
 import { toast } from 'sonner'
 import { ggArt } from '@/lib/ggAssets'
 import { GGChip, GGCurrencyIcon, GGMeta, GGModal, GGNum, GGPanel } from '@/components/gg'
-import { ITEM_CARD } from './ItemArt'
+import { ItemArt, ITEM_CARD } from '@/components/ItemArt'
 
-interface ShopItem { id: number; name: string; icon: string; imageUrl?: string | null; price: number; currency: string }
+interface ShopItem {
+  id: number
+  name: string
+  icon: string
+  imageUrl?: string | null
+  price: number
+  currency: string
+  /** Art fields — the row draws the real cosmetic, not the placeholder emoji. */
+  category: string
+  frameEffect?: string | null
+  titleEffect?: string | null
+}
 
 export function WishlistPanel({ cardStyle }: { cardStyle: React.CSSProperties | undefined }) {
   const [wishlist, setWishlist] = useState<ShopItem[]>([])
@@ -82,13 +92,7 @@ export function WishlistPanel({ cardStyle }: { cardStyle: React.CSSProperties | 
           ) : (
             wishlist.map((item) => (
               <div key={item.id} className="flex items-center gap-2.5 border-b-2 border-dashed border-[var(--gg-rule)] px-3.5 py-2.5 last:border-0">
-                <span className="flex h-8 w-8 flex-none items-center justify-center overflow-hidden border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[2px_2px_0_var(--gg-shadow)]">
-                  {item.imageUrl ? (
-                    <Image src={item.imageUrl} alt="" width={28} height={28} className="object-contain" unoptimized />
-                  ) : (
-                    <span aria-hidden className="text-base leading-none">{item.icon}</span>
-                  )}
-                </span>
+                <ItemArt item={item} size={36} />
                 <span className="min-w-0 flex-1 truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">{item.name}</span>
                 <span className={`inline-flex flex-none items-center gap-1 ${item.currency === 'coins' ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`}>
                   <GGCurrencyIcon kind={item.currency === 'coins' ? 'coins' : 'gems'} size={12} />
@@ -123,13 +127,7 @@ export function WishlistPanel({ cardStyle }: { cardStyle: React.CSSProperties | 
                     onClick={() => addToWishlist(item.id)}
                     className={`${ITEM_CARD} cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-[0.8deg]'}`}
                   >
-                    <span className="flex h-11 w-11 flex-none items-center justify-center overflow-hidden border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-xl shadow-[2px_2px_0_var(--gg-shadow)]">
-                      {item.imageUrl ? (
-                        <Image src={item.imageUrl} alt="" width={40} height={40} className="object-contain" unoptimized />
-                      ) : (
-                        item.icon
-                      )}
-                    </span>
+                    <ItemArt item={item} size={64} />
                     <span className="line-clamp-2 font-ui text-xs font-bold leading-tight text-[var(--gg-ink)]">{item.name}</span>
                     <span className={`inline-flex items-center gap-1 ${item.currency === 'coins' ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`}>
                       <GGCurrencyIcon kind={item.currency === 'coins' ? 'coins' : 'gems'} size={12} />
