@@ -29,6 +29,7 @@ import { useEffect, useState } from 'react'
 import { ggArt, type GGArtKey } from '@/lib/ggAssets'
 import { cn } from '@/lib/utils'
 import { useAppStateOptional, type GGBoost } from '@/features/app-state/AppStateProvider'
+import { useReducedMotion } from '@/lib/reducedMotion'
 
 export type BoostKind = 'xp' | 'coins'
 
@@ -138,19 +139,10 @@ export default function BoostBadge({ only, compact = false, className }: BoostBa
   // a countdown it computed would mismatch on hydration. One tick later the
   // badge appears with the right number.
   const [now, setNow] = useState<number | null>(null)
-  const [animate, setAnimate] = useState(true)
+  const animate = !useReducedMotion()
 
   const xpEndsAt = app?.xpBoost.endsAt ?? null
   const coinsEndsAt = app?.coinsBoost.endsAt ?? null
-
-  useEffect(() => {
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-    if (!mq) return
-    const sync = () => setAnimate(!mq.matches)
-    sync()
-    mq.addEventListener('change', sync)
-    return () => mq.removeEventListener('change', sync)
-  }, [])
 
   // One timer, and only while something is still counting down. Ticks once a
   // second inside the last hour, every half minute above it — the coarse

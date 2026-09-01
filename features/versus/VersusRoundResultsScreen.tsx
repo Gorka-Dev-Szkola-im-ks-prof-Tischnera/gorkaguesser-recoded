@@ -36,7 +36,7 @@ export function VersusRoundResultsScreen({
   const PLACE_BG = [YELLOW, '#D9DEE8', '#D69A5B']
 
   return (
-    <div className="relative flex flex-col bg-[var(--gg-paper)]" style={{ height: 'calc(100dvh - 3.5rem)' }}>
+    <div className="gg-swap-in relative flex flex-col bg-[var(--gg-paper)]" style={{ height: 'calc(100dvh - 3.5rem)' }}>
       <ArenaGridBG />
 
       {socketDisconnected && (

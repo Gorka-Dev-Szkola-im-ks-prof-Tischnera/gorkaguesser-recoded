@@ -10,7 +10,7 @@ import { ArenaGridBG } from '@/features/versus/VersusDecor'
 import { CreateRoomModal } from '@/features/versus/CreateRoomModal'
 import { QuickMatchPanel } from '@/features/versus/QuickMatchPanel'
 import { RoomCard } from '@/features/versus/RoomCard'
-import { CARD, GHOST_BTN, SKETCH, SLIDER_CSS, SOLID_BTN, PINK_TEXT_SHADOW } from '@/features/versus/versusTheme'
+import { CARD, GHOST_BTN, SKETCH, SOLID_BTN, PINK_TEXT_SHADOW } from '@/features/versus/versusTheme'
 import type { Phase, RoomInfo } from '@/features/versus/versusTypes'
 import type { ModifierKey } from '@/lib/gameSettings'
 
@@ -56,8 +56,13 @@ export function VersusBrowserScreen({
   copied, setCopied, handleQuickMatch, openBotPicker,
 }: VersusBrowserScreenProps) {
   return (
-    <div className="relative overflow-hidden bg-[var(--gg-paper)]" style={{ height: 'calc(100dvh - 3.5rem)' }}>
-      <style>{SLIDER_CSS}</style>
+    <div className="gg-swap-in relative overflow-hidden bg-[var(--gg-paper)]" style={{ height: 'calc(100dvh - 3.5rem)' }}>
+      {/* `gg-swap-in` is a one-shot 200 ms opacity fade on mount, which is how a
+          phase change reads as a transition rather than a cut. It is on the
+          screen's own root and not on a wrapper in versus/page.tsx on purpose:
+          a wrapper would be an unpositioned element with opacity < 1, i.e. a
+          stacking context at z-0, and the fullscreen screens inside it would
+          spend those 200 ms painting underneath the z-50 navbar. */}
       <ArenaGridBG />
       {showCreateModal && <CreateRoomModal onClose={() => setShowCreateModal(false)} onCreate={createRoom} />}
       {phase === 'quick-match' && <QuickMatchPanel queueCount={quickMatchQueueCount} onCancel={handleCancelQuickMatch} />}

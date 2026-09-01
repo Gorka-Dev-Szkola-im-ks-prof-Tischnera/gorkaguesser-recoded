@@ -41,6 +41,11 @@ export function GGButton({
   const base = cn(
     'relative inline-flex items-center justify-center gap-2 no-underline',
     'cursor-pointer select-none transition-[transform,box-shadow,filter] duration-150',
+    // `gg-press` is a 120 ms squash on :active. It animates the `scale`
+    // property, which is independent of `transform` in Tailwind v4, so it
+    // stacks on top of each variant's hover/active translate rather than
+    // fighting it.
+    'gg-press',
     'disabled:cursor-not-allowed disabled:opacity-50',
     SIZE[size],
   )

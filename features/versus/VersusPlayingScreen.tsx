@@ -1,10 +1,12 @@
 'use client'
 
+import { useState } from 'react'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
 import type { Floor, Building } from '@/lib/constants'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 import { UserAvatar } from '@/components/UserAvatar'
+import { GGMatchIntro } from '@/components/gg'
 import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
 import { BotTauntBubble } from '@/features/versus/BotTauntBubble'
 import { ChatPanel } from '@/features/versus/ChatPanel'
@@ -65,9 +67,40 @@ export function VersusPlayingScreen({
   const sortedPlayers = [...allPlayersInGame].sort((a, b) => b.score - a.score)
   const isLowTime = timeLeft !== null && timeLeft <= 10
 
+  // Match intro, one per round. The curtain is `pointer-events-none`, so even
+  // while it is up the player can open the map and guess: the round clock is
+  // already running server-side and a decoration must never cost anyone a
+  // second of it. That is also why the hold is much shorter than the solo one
+  // and capped against the round length.
+  const [panoReady, setPanoReady] = useState(false)
+  const [introDone, setIntroDone] = useState(false)
+  const [introRound, setIntroRound] = useState(roundNumber)
+  // A new round means a new panorama and a new viewer, so the curtain comes
+  // back down. This is React's documented "adjust state when a prop changes"
+  // pattern rather than an effect: resetting in an effect renders the stale
+  // state once first, and the repo's lint rule rejects it for that reason.
+  if (introRound !== roundNumber) {
+    setIntroRound(roundNumber)
+    setPanoReady(false)
+    setIntroDone(false)
+  }
+  const introMinMs = Math.min(600, Math.round((timeLeft ?? 60) * 1000 * 0.15))
+
   return (
-    <div className="fixed inset-0 z-[100] overflow-hidden bg-[#1B1524]">
-      {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.imageUrl} className="h-full w-full" modifiers={activeModifiers} gamemode={restriction as 'standard' | 'no_move' | 'no_zoom' | 'no_move_no_zoom'} initialYaw={currentPanorama.initialYaw} />}
+    <div className="gg-swap-in fixed inset-0 z-[100] overflow-hidden bg-[#1B1524]">
+      {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.imageUrl} className="h-full w-full" modifiers={activeModifiers} gamemode={restriction as 'standard' | 'no_move' | 'no_zoom' | 'no_move_no_zoom'} initialYaw={currentPanorama.initialYaw} onReady={() => setPanoReady(true)} />}
+
+      {!introDone && (
+        <GGMatchIntro
+          title={`Runda ${roundNumber}`}
+          subtitle={`z ${totalRounds}`}
+          chips={activeModifiers.map((m) => MODIFIERS[m].label)}
+          ready={panoReady}
+          minMs={introMinMs}
+          ceilingMs={1800}
+          onDone={() => setIntroDone(true)}
+        />
+      )}
       {activeBotKey && botTaunt && <BotTauntBubble botKey={botTaunt.botKey} text={botTaunt.text} />}
       <span aria-hidden className="gg-dots pointer-events-none absolute inset-0 mix-blend-overlay opacity-40" />
       <span aria-hidden className="pointer-events-none absolute inset-0" style={{ boxShadow: 'inset 0 0 140px rgb(0 0 0 / 0.7)' }} />

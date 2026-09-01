@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { MAX_ROUND_SCORE } from '@/lib/constants'
@@ -14,6 +14,8 @@ import { adSlot } from '@/lib/adSlots'
 import BoostBadge from '@/components/BoostBadge'
 import XPCountUp from './XPCountUp'
 import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
+import { flyToTarget, type FlyKind } from '@/features/rewards/flyToTarget'
+import { burstFromElement } from '@/features/rewards/burstAt'
 
 /** One currency's slice of the `boost` block on `POST /api/game/finish`. */
 export interface SummaryBoost {
@@ -84,6 +86,37 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
   const [multiplierUsedToday, setMultiplierUsedToday] = useState(3)
   const [bonusCoins, setBonusCoins] = useState(0)
   const [bonusGems, setBonusGems] = useState(0)
+
+  // Send the reward pips into the navbar currency pills, so it is obvious
+  // where what was just earned actually went.
+  //
+  // This screen is the right place for it and the versus podium is not: it
+  // renders as `relative min-h-screen` in normal flow, so the pills are on
+  // screen above it. `flyToTarget` is decoration and self-guards for reduced
+  // motion, an off-screen target and a missing flight layer, so there is
+  // nothing to check here beyond firing it once.
+  const flewRef = useRef(false)
+  const levelUpRef = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    if (flewRef.current) return
+    flewRef.current = true
+    const kinds: FlyKind[] = []
+    if (coinsEarned > 0) kinds.push('coins', 'coins', 'coins')
+    if (gemsEarned > 0) kinds.push('gems', 'gems')
+    if (xpEarned > 0) kinds.push('xp', 'xp', 'xp')
+    // After the entry animation, or the pips launch from a card that is still
+    // sliding into place.
+    const id = setTimeout(() => flyToTarget(kinds), 700)
+    return () => clearTimeout(id)
+  }, [coinsEarned, gemsEarned, xpEarned])
+
+  // Sparks off the rocket, timed to land with the banner's slam.
+  useEffect(() => {
+    if (levelsGained <= 0) return
+    const id = setTimeout(() => burstFromElement(levelUpRef.current, { count: 10, distance: 70 }), 500)
+    return () => clearTimeout(id)
+  }, [levelsGained])
+
 
   // Null on the public /guest-game route, which has no provider above it — and
   // no boosts either, so the fallback below correctly resolves to nothing.
@@ -162,26 +195,6 @@ ${url}`
       {/* Grainy gradient wall — the design's summary backdrop */}
       <GGGrain colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" speed={1} softness={0.85} intensity={0.5} grain={0.6} />
 
-      {/* Rewarded-ad CTA — the design's orange clay button. Scoped here because
-          the ad component itself is shared with the versus screen. */}
-      <style>{`
-        .gg-ad-slot > button {
-          width: 100%;
-          border: 0;
-          border-radius: 18px;
-          background: #FF9E3D;
-          padding: 14px 16px;
-          box-shadow:
-            inset -5px -7px 10px rgb(140 60 0 / 0.35),
-            inset 5px 7px 10px rgb(255 255 255 / 0.55),
-            5px 8px 12px rgb(0 0 0 / 0.35);
-          transition: transform 0.15s;
-        }
-        .gg-ad-slot > button:hover { background: #FFAE55; transform: translateY(-3px); }
-        .gg-ad-slot > button:active { background: #FF9E3D; transform: scale(0.97); }
-        .gg-ad-slot > button * { color: #4A2600; }
-      `}</style>
-
       {/* Floating die-cut art */}
       <GGSticker art="blobCelebrate" rotate={8} float={4} className="absolute right-[6%] top-[6%] w-[104px] sm:w-[160px]" />
       <GGSticker art="star" rotate={-12} float={3.4} delay={0.4} className="absolute left-[5%] top-[15%] w-[54px] sm:w-[76px]" />
@@ -215,20 +228,23 @@ ${url}`
           </p>
         </div>
 
-        {/* Level-up banner */}
+        {/* Level-up banner.
+            The rarest thing on this screen, so it is the one that gets to
+            slam in and throw sparks. Kept as a banner rather than promoted to
+            a full `GGCeremony`: the summary is already counting XP up and
+            flying pips into the navbar, and a scrim over all of that would be
+            three celebrations arguing. */}
         {levelsGained > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: -14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.35 }}
+          <div
             className="flex -rotate-[1.5deg] items-center gap-3 border-[3px] border-[#141118] bg-[var(--gg-lime)] px-4 py-2.5 shadow-[0_0_0_3px_#F3ECDE,4px_5px_0_rgb(0_0_0_/_0.4)]"
+            style={{ animation: 'ggslam 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) 0.35s backwards' }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ggIcon('fun', 'rocket')} alt="" aria-hidden draggable={false} width={30} height={30} className="w-[30px] select-none" />
+            <img ref={levelUpRef} src={ggIcon('fun', 'rocket')} alt="" aria-hidden draggable={false} width={30} height={30} className="w-[30px] select-none" />
             <span className="font-ui text-[15px] font-bold text-[#141118] sm:text-base">
               Awansowałeś o {levelsGained} {levelsGained === 1 ? 'poziom' : 'poziomy'}!
             </span>
-          </motion.div>
+          </div>
         )}
 
         {/* Reward tiles */}
@@ -344,7 +360,7 @@ ${url}`
           <button
             type="button"
             onClick={onPlayAgain}
-            className="flex w-full -rotate-[0.6deg] cursor-pointer items-center justify-center gap-2.5 rounded-[4px] border-[3px] border-[#141118] bg-[var(--gg-pink)] px-4 py-3.5 font-display text-[19px] uppercase tracking-[1.5px] text-white shadow-[0_0_0_3px_#F3ECDE,5px_7px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-[3px] active:translate-x-0.5 active:translate-y-[3px]"
+            className="flex w-full -rotate-[0.6deg] gg-press cursor-pointer items-center justify-center gap-2.5 rounded-[4px] border-[3px] border-[#141118] bg-[var(--gg-pink)] px-4 py-3.5 font-display text-[19px] uppercase tracking-[1.5px] text-white shadow-[0_0_0_3px_#F3ECDE,5px_7px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-[3px] active:translate-x-0.5 active:translate-y-[3px]"
             style={{ textShadow: '2px 2px 0 var(--gg-pink-deep)' }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}

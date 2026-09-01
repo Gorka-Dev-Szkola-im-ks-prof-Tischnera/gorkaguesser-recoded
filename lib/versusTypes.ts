@@ -15,6 +15,20 @@
 
 import type { ModifierKey } from '@/lib/gameSettings'
 
+/**
+ * How long the results screen is held before the server moves on, in ms.
+ *
+ * These belong in the wire contract rather than in `lib/socket/roundLifecycle.ts`
+ * with the `setTimeout`s that use them, because the client counts the same gap
+ * down on screen and importing the server module into a client bundle is not an
+ * option. Keeping them here is what stops the two drifting: the countdown badge
+ * used to be seeded with a flat 9 s against a 5 s server gap, so it read 00:04
+ * at the exact moment the next round started.
+ */
+export const ROUND_GAP_MS = 5000
+/** The longer hold before the podium, so the last scores can be read. */
+export const FINISH_GAP_MS = 8000
+
 export type Gamemode = 'standard' | 'health_loss' | 'best_score'
 export type Restriction = 'none' | 'no_zoom' | 'no_move' | 'no_move_no_zoom'
 export type RoomStatus = 'lobby' | 'playing' | 'results'

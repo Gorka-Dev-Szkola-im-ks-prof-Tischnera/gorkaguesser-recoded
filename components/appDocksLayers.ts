@@ -10,6 +10,10 @@
  *
  * ─── Z-INDEX LADDER (keep this in sync with reality) ────────────────────────
  *
+ *   z-[260]  CEREMONY-OVER-MODAL — a ceremony opened from inside a dialog, so
+ *            it has to clear z-250 too. The gift flow is the case: its modal
+ *            is still mounted behind the parcel. Use
+ *            GG_CEREMONY_OVER_MODAL_CLASS rather than another bare z-[260].
  *   z-[250]  page modals — GGModal, and the admin panorama viewer. Above
  *            everything here on purpose: a dialog must cover the docks.
  *   z-[60]   FLIGHT layer — reward pips flying into the navbar currency pills.
@@ -35,6 +39,16 @@ export const GG_FLIGHT_LAYER_ID = 'gg-flight-layer'
  */
 export const GG_CEREMONY_SCRIM_CLASS = 'fixed inset-x-0 top-14 bottom-16 z-[45] lg:bottom-0'
 
+/**
+ * The other ceremony geometry: full-bleed and above page modals.
+ *
+ * A ceremony triggered from inside a GGModal (the gift flow) cannot use the
+ * scrim above, because the dialog it was launched from is still mounted at
+ * z-250 and would sit on top of it. Reach for this only in that case; the
+ * page-level scrim keeps the app chrome legible and is the better default.
+ */
+export const GG_CEREMONY_OVER_MODAL_CLASS = 'fixed inset-0 z-[260]'
+
 /** The ladder, for code that has to compute a z-index instead of writing one. */
 export const GG_Z = {
   docks: 40,
@@ -42,4 +56,5 @@ export const GG_Z = {
   chrome: 50,
   flight: 60,
   modal: 250,
+  ceremonyOverModal: 260,
 } as const

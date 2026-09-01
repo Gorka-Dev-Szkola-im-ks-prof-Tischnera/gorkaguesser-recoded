@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
+import { prefersReducedMotion } from '@/lib/reducedMotion'
 
 /**
  * The design's animated grainy-gradient backdrop.
@@ -91,7 +92,7 @@ export function GGGrain({
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    if (prefersReducedMotion()) return
 
     const gl = (canvas.getContext('webgl', { antialias: false, alpha: false }) ??
       canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null

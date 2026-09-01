@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
 import { GGModal } from '@/components/gg'
-import { PINK, PINK_TEXT_SHADOW, PURPLE, SLIDER_CSS, SOLID_BTN, pickClass } from '@/features/versus/versusTheme'
+import { PINK, PINK_TEXT_SHADOW, PURPLE, SOLID_BTN, pickClass } from '@/features/versus/versusTheme'
 import { GAMEMODE_META, ModIcon, RESTRICTION_META } from '@/features/versus/versusMeta'
 import { SettingSlider } from '@/features/versus/SettingSlider'
 
@@ -62,7 +62,6 @@ export function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pok�
         </>
       }
     >
-      <style>{SLIDER_CSS}</style>
       <div className="flex flex-col gap-5 p-5">
           {/* Room name */}
           <div>
@@ -240,7 +239,7 @@ export function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pok�
                   value={guessStressPercent}
                   aria-label="Skrócenie czasu po zgadnięciu"
                   onChange={(e) => setGuessStressPercent(Number(e.target.value))}
-                  className="slider-thumb h-3.5 w-full cursor-pointer appearance-none border-2 border-[var(--gg-edge)] outline-none"
+                  className="gg-slider h-3.5 w-full cursor-pointer appearance-none border-2 border-[var(--gg-edge)] outline-none"
                   style={{ background: `linear-gradient(to right, ${PINK} ${((guessStressPercent - 5) / 70) * 100}%, var(--gg-track) ${((guessStressPercent - 5) / 70) * 100}%)` }}
                 />
                 <div className="mt-1 flex justify-between">

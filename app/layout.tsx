@@ -145,7 +145,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
           {children}
-          <Toaster richColors position="top-right" />
+          {/* No `richColors`: it styles each type with a five-attribute selector
+            that outranks the `.cn-toast` recipe in globals.css, which owns the
+            palette instead. */}
+          <Toaster position="top-right" />
           <CookieConsent />
         </ThemeProvider>
       </body>

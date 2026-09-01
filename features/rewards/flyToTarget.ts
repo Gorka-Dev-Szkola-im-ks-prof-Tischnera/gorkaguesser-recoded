@@ -13,6 +13,7 @@
  */
 import { ggArt, type GGArtKey } from '@/lib/ggAssets'
 import { GG_FLIGHT_LAYER_ID } from '@/components/appDocksLayers'
+import { prefersReducedMotion } from '@/lib/reducedMotion'
 
 export type FlyKind = 'coins' | 'gems' | 'xp'
 
@@ -25,13 +26,6 @@ const PIP_ART: Record<FlyKind, GGArtKey> = {
 
 /** More than this and the screen is confetti rather than feedback. */
 const MAX_PIPS = 12
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-}
 
 /**
  * Where a pip should land.

@@ -13,13 +13,10 @@ export const CARD = 'border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] sh
 export const PLATE = 'border-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)]'
 export const SKETCH = 'border-[3px] border-dashed border-[var(--gg-sketch)]'
 /** Loud pink primary. */
-export const SOLID_BTN = 'cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] font-display uppercase tracking-[1px] text-white shadow-[0_0_0_3px_var(--gg-halo),4px_6px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50'
-export const GHOST_BTN = 'cursor-pointer border-[3px] border-dashed border-[var(--gg-sketch)] font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] transition-colors duration-150 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]'
+export const SOLID_BTN = 'gg-press cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] font-display uppercase tracking-[1px] text-white shadow-[0_0_0_3px_var(--gg-halo),4px_6px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50'
+export const GHOST_BTN = 'gg-press cursor-pointer border-[3px] border-dashed border-[var(--gg-sketch)] font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] transition-colors duration-150 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]'
 export const TAPE = 'inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]'
 export const PINK_TEXT_SHADOW = { textShadow: '1px 1px 0 var(--gg-pink-deep)' } as const
-
-/** Square pink slider thumb with the hard black edge — the design's handle. */
-export const SLIDER_CSS = `.slider-thumb::-webkit-slider-thumb{appearance:none;width:16px;height:20px;background:${PINK};cursor:pointer;border:3px solid #141118;box-shadow:2px 2px 0 rgba(0,0,0,.35);}.slider-thumb::-moz-range-thumb{width:16px;height:20px;border-radius:0;background:${PINK};cursor:pointer;border:3px solid #141118;}`
 
 export const PLAYER_COLORS = [PINK, CYAN, YELLOW, LIME, PURPLE, ORANGE, '#B18FE0', '#9C0055']
 

@@ -13,6 +13,7 @@ import { MAX_ROUND_SCORE } from '@/lib/constants'
 import type { Floor, Building } from '@/lib/constants'
 import type { GameSettings } from '@/lib/gameSettings'
 import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
+import { GGMatchIntro } from '@/components/gg'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 import { Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -57,6 +58,20 @@ export default function GamePage() {
   const [userCoins, setUserCoins] = useState(0)
   const [activeSettings, setActiveSettings] = useState<GameSettings | null>(null)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
+  // Match intro. `panoReady` is fed by PanoramaViewer's `onReady`; `introDone`
+  // is what unmounts the curtain. Both are keyed off the round below.
+  const [panoReady, setPanoReady] = useState(false)
+  const [introDone, setIntroDone] = useState(false)
+  const [introRound, setIntroRound] = useState(store.currentRound)
+  // A new round means a new panorama and a new viewer, so the curtain comes
+  // back down. This is React's documented "adjust state when a prop changes"
+  // pattern rather than an effect: resetting in an effect renders the stale
+  // state once first, and the repo's lint rule rejects it for that reason.
+  if (introRound !== store.currentRound) {
+    setIntroRound(store.currentRound)
+    setPanoReady(false)
+    setIntroDone(false)
+  }
   const resultPanoRef = useRef<PanoramaViewerHandle>(null)
   const router = useRouter()
 
@@ -158,7 +173,7 @@ export default function GamePage() {
     return (
       <GameWall>
         <div className="flex flex-col items-center gap-6">
-          <div className="gg-surface flex -rotate-1 flex-col items-center gap-3 px-8 py-7">
+          <div className="gg-surface gg-pop-in flex -rotate-1 flex-col items-center gap-3 px-8 py-7">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={ggArt('blobThinking')}
@@ -236,7 +251,7 @@ export default function GamePage() {
             onClick={() => resultPanoRef.current?.resetView()}
             aria-label="Wróć do pozycji startowej"
             title="Wróć do pozycji startowej"
-            className="group absolute right-4 top-4 z-10 flex h-12 w-12 cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-y-0.5 hover:-rotate-3 active:translate-y-[2px] active:shadow-[0_0_0_3px_var(--gg-halo),1px_1px_0_rgb(0_0_0_/_0.45)]"
+            className="group absolute right-4 top-4 z-10 flex h-12 w-12 gg-press cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-y-0.5 hover:-rotate-3 active:translate-y-[2px] active:shadow-[0_0_0_3px_var(--gg-halo),1px_1px_0_rgb(0_0_0_/_0.45)]"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -363,7 +378,7 @@ export default function GamePage() {
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-5 py-2.5 font-display text-[16px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-edge)] transition-[transform,box-shadow] duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[0_0_0_2px_var(--gg-halo),6px_7px_0_var(--gg-edge)] active:translate-x-0.5 active:translate-y-[3px] active:shadow-[0_0_0_2px_var(--gg-halo),1px_1px_0_var(--gg-edge)]"
+                  className="gg-press cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-5 py-2.5 font-display text-[16px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-edge)] transition-[transform,box-shadow] duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[0_0_0_2px_var(--gg-halo),6px_7px_0_var(--gg-edge)] active:translate-x-0.5 active:translate-y-[3px] active:shadow-[0_0_0_2px_var(--gg-halo),1px_1px_0_var(--gg-edge)]"
                   style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
                 >
                   {isLast ? 'Pokaż wyniki →' : 'Następna runda →'}
@@ -390,7 +405,22 @@ export default function GamePage() {
         className="h-full w-full"
         modifiers={mods}
         gamemode={activeSettings?.gamemode ?? 'standard'}
+        onReady={() => setPanoReady(true)}
       />
+
+      {/* The curtain over the panorama while it downloads. Round one gets the
+          full beat; later rounds get half of it, or five in a row starts to
+          feel like waiting rather than like arriving. */}
+      {!introDone && (
+        <GGMatchIntro
+          title={`Runda ${store.currentRound}`}
+          subtitle={`z ${store.totalRounds}`}
+          chips={mods.map((m) => MODIFIERS[m].label)}
+          ready={panoReady}
+          minMs={store.currentRound === 1 ? 900 : 450}
+          onDone={() => setIntroDone(true)}
+        />
+      )}
 
       {/* TOP LEFT: round tape + active modifiers */}
       <div className="absolute left-3 top-3 z-10 flex max-w-[46vw] flex-col items-start gap-2 sm:left-[18px] sm:top-4 sm:max-w-[340px]">

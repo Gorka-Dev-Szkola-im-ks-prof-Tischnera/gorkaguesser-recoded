@@ -9,6 +9,7 @@ import { Loader2 } from 'lucide-react'
 import { type ModifierKey } from '@/lib/gameSettings'
 import { getVersusSocket, leaveVersusRoom } from '@/features/versus/versusSocket'
 import type { ServerToClientEvents } from '@/lib/versusTypes'
+import { ROUND_GAP_MS, FINISH_GAP_MS } from '@/lib/versusTypes'
 import { GamePodium } from '@/features/versus/GamePodium'
 import { VersusBrowserScreen } from '@/features/versus/VersusBrowserScreen'
 import { VersusLobbyScreen } from '@/features/versus/VersusLobbyScreen'
@@ -322,10 +323,16 @@ export default function VersusPage() {
     }
   }, [])
 
-  // Next-round countdown
+  // Next-round countdown.
+  //
+  // Seeded from the server's own gap, not from a hand-picked number. It used to
+  // start at 9 against a 5 s server gap, so the badge read 00:04 at the moment
+  // the round actually started and hit 00:00 five seconds late. The last round
+  // is held longer so the final scores can be read before the podium.
   useEffect(() => {
     if (phase !== 'round-results') { setNextRoundIn(null); return }
-    setNextRoundIn(9)
+    const gapMs = roundNumber >= totalRounds ? FINISH_GAP_MS : ROUND_GAP_MS
+    setNextRoundIn(Math.round(gapMs / 1000))
     const id = setInterval(() => {
       setNextRoundIn((prev) => {
         if (prev === null || prev <= 1) { clearInterval(id); return 0 }
@@ -333,7 +340,7 @@ export default function VersusPage() {
       })
     }, 1000)
     return () => clearInterval(id)
-  }, [phase])
+  }, [phase, roundNumber, totalRounds])
 
   // Auto-refresh room list
   useEffect(() => {

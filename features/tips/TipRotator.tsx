@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { GGIcon } from '@/components/gg'
 import { tipsFor, type Tip, type TipCategory } from '@/lib/tips'
 import { cn } from '@/lib/utils'
+import { useReducedMotion } from '@/lib/reducedMotion'
 
 /** Cross-fade half-cycle. Kept short so a 6 s slot still reads as one tip. */
 const FADE_MS = 260
@@ -37,7 +38,7 @@ export default function TipRotator({ category, intervalMs = 6000, className }: T
   const [queue, setQueue] = useState<Tip[]>([])
   const [index, setIndex] = useState(0)
   const [visible, setVisible] = useState(true)
-  const [reduced, setReduced] = useState(false)
+  const reduced = useReducedMotion()
   const fadeRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Draw the order on the client only — picking it during render would make the
@@ -52,15 +53,6 @@ export default function TipRotator({ category, intervalMs = 6000, className }: T
     })
     return () => cancelAnimationFrame(id)
   }, [category])
-
-  useEffect(() => {
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-    if (!mq) return
-    const sync = () => setReduced(mq.matches)
-    sync()
-    mq.addEventListener('change', sync)
-    return () => mq.removeEventListener('change', sync)
-  }, [])
 
   // Rotate, but never while the tab is in the background.
   useEffect(() => {

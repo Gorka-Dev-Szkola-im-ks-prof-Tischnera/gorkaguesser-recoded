@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
@@ -427,8 +426,10 @@
   0% { transform: scale(0.4); opacity: 0.85; }
   100% { transform: scale(2.2); opacity: 0; }
 }
-/* A single spark flying outward along its own --gg-spark-x/y vector. */
-@keyframes gggiftspark {
+/* A single spark flying outward along its own --gg-spark-x/y vector.
+   Named generically because it is not gift-specific: the podium, the level-up
+   and every future `burstAt()` caller fire the same fan. */
+@keyframes ggspark {
   0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 0; }
   20% { opacity: 1; }
   100% {
@@ -443,15 +444,195 @@
   100% { transform: scale(1) rotate(-4deg); opacity: 1; }
 }
 
+/* ── Shared motion vocabulary ─────────────────────────────────────────────
+   The five keyframes every new surface reaches for. Deliberately small and
+   composable rather than one timeline per feature, for the same reason the
+   gift ceremony is split into seven: a ceremony has to be able to hold on
+   "waiting" for as long as the network actually takes.
+
+   Every overshoot uses cubic-bezier(0.2, 1.4, 0.4, 1), the ceremony's own
+   curve, and the thing that makes something land like a sticker instead of
+   sliding into place.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* Opacity only. The ONLY safe enter for a wrapper that has `position: fixed`
+   children. See the `gg-swap-in` utility for the full reasoning. */
+@keyframes ggfadein {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* A card arriving: undershoot, overshoot, settle. */
+@keyframes ggpop {
+  0% { transform: scale(0.82); opacity: 0; }
+  60% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+/* Something thrown at the page from the front: big, hard, one bounce. */
+@keyframes ggslam {
+  0% { scale: 1.35; opacity: 0; }
+  55% { scale: 0.96; opacity: 1; }
+  100% { scale: 1; opacity: 1; }
+}
+/* Press feedback. Uses the `scale` property, not `transform`, so it composes
+   with the hover/active `translate` every button in the design already has. */
+@keyframes ggpress {
+  0% { scale: 1; }
+  45% { scale: 0.94; }
+  100% { scale: 1; }
+}
+/* The map pin landing. Hoisted from FloorPlanMap's local <style> tag, which
+   re-injected it once per render. */
+@keyframes ggpindrop {
+  0% { transform: translateY(-14px) scale(1.18); opacity: 0.7; }
+  60% { transform: translateY(3px) scale(0.95); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+/* The match-entry curtain lifting off the panorama. clip-path and opacity
+   only: this runs over a live WebGL sphere. */
+@keyframes ggcurtain {
+  0% { clip-path: inset(0 0 0 0); opacity: 1; }
+  100% { clip-path: inset(0 0 100% 0); opacity: 0; }
+}
+
+/* ── Cosmetic keyframes, hoisted out of component <style> tags ────────────
+   These were injected from inside `TitleBadge` and `UserAvatar`, both of which
+   render once PER ROW: a 50-row leaderboard shipped about fifty duplicate
+   <style> elements into the head for the same four rules. Same reason the rest
+   of this file exists.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* TitleBadge, the four cosmetic title effects. */
+@keyframes ggtitleglow {
+  0%, 100% { box-shadow: 0 0 6px 1px var(--glow-a), 0 0 2px var(--glow-a); }
+  50% { box-shadow: 0 0 14px 4px var(--glow-a), 0 0 6px var(--glow-b); }
+}
+@keyframes ggtitleshine {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+@keyframes ggtitlerainbow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes ggtitlesparkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.6); }
+  50% { opacity: 1; transform: scale(1.4); }
+}
+
+/* UserAvatar, the animated frame effects. */
+@keyframes ggframespin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes ggframepulse { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+@keyframes ggfirerise {
+  0% { transform: translateY(0) scale(1); opacity: 0.9; }
+  100% { transform: translateY(-20px) scale(0.05); opacity: 0; }
+}
+@keyframes ggstartwinkle {
+  0%, 100% { transform: scale(0.4); opacity: 0.25; }
+  50% { transform: scale(1); opacity: 1; }
+}
+
+/* GameSummary's rewarded-ad slot: the orange clay button the ad component
+   renders into. Scoped by class, not by file, so it stops being re-injected
+   on every summary. */
+.gg-ad-slot > button {
+  width: 100%;
+  border: 0;
+  border-radius: 18px;
+  background: #ff9e3d;
+  padding: 14px 16px;
+  box-shadow:
+    inset -5px -7px 10px rgb(140 60 0 / 0.35),
+    inset 5px 7px 10px rgb(255 255 255 / 0.55),
+    5px 8px 12px rgb(0 0 0 / 0.35);
+  transition: transform 0.15s;
+}
+.gg-ad-slot > button:hover { background: #ffae55; transform: translateY(-3px); }
+.gg-ad-slot > button:active { background: #ff9e3d; transform: scale(0.97); }
+.gg-ad-slot > button * { color: #4a2600; }
+
+/* The versus settings slider handle. Was injected three times over, once by
+   each screen that renders a slider. */
+.gg-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 20px;
+  background: var(--gg-pink);
+  cursor: pointer;
+  border: 3px solid #141118;
+  box-shadow: 2px 2px 0 rgb(0 0 0 / 0.35);
+}
+.gg-slider::-moz-range-thumb {
+  width: 16px;
+  height: 20px;
+  border-radius: 0;
+  background: var(--gg-pink);
+  cursor: pointer;
+  border: 3px solid #141118;
+}
+
+/* The global motion kill switch.
+   `animation-delay` and `transition-delay` matter as much as the durations:
+   without them a staggered list leaves its twelfth row invisible for 660 ms
+   and the podium sits blank for 1.4 s, because collapsing the *duration* of a
+   `backwards`-filled animation does not bring its start time forward. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: -1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }
+
+/* ── Motion utilities ─────────────────────────────────────────────────────
+   All four use `backwards`, never `both`. The reason is spelled out on
+   `gg-page-in` further down and it applies to every one of them.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* A full-bleed layer arriving: a modal scrim, a ceremony scrim, or one screen
+   of the versus phase machine replacing another.
+   OPACITY ONLY, deliberately, and that is the whole point of it existing
+   separately from `gg-page-in`: a transform here would make the element the
+   containing block for every descendant `position: fixed` box for the length
+   of the animation, and a fullscreen child would visibly jump. Put the
+   movement on the content inside, which is what `gg-pop-in` is for. */
+@utility gg-swap-in {
+  animation: ggfadein 0.2s ease-out backwards;
+}
+
+/* A card, panel or dialog arriving. Safe on anything that is already
+   transformed (a tilted card is already a containing block). */
+@utility gg-pop-in {
+  animation: ggpop 0.34s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+
+/* One row of a staggered list. The parent sets `--gg-i` per child via
+   `ggStagger()` in components/gg/ggStagger.ts, which caps the index so a
+   200-row leaderboard does not make its last row wait eleven seconds. */
+@utility gg-stagger {
+  animation: ggfadeinup 0.3s ease-out backwards;
+  animation-delay: calc(var(--gg-i, 0) * 55ms);
+}
+
+/* Press feedback, on top of whatever hover/active translate the button
+   already carries. `scale` is an independent property in Tailwind v4, so this
+   composes instead of clobbering.
+
+   A plain class, not an `@utility`, and not by accident: the whole recipe
+   lives on `:active` and Tailwind rejects an `@utility` with no declarations
+   of its own. There is nothing sensible to put on the base either. The one
+   thing `@utility` would buy is variant support (`sm:gg-press`), which no
+   button wants, and the obvious filler, `will-change: transform`, is exactly
+   the property that would make every button a containing block for its own
+   `position: fixed` descendants. */
+.gg-press:active {
+  animation: ggpress 0.12s ease-out;
+}
+
 
 /* ── Component recipe ─────────────────────────────────────────────────────
    Hard black edge + cream halo ring + hard offset shadow. Every panel, card
@@ -723,6 +904,167 @@
   padding: 0.375rem 1rem;
   opacity: 0.92;
   transform: rotate(-9deg);
+}
+
+/* ── Toasts ───────────────────────────────────────────────────────────────
+   Sonner, re-cut to the design. The `cn-toast` class is attached in
+   components/ui/sonner.tsx; every rule here qualifies it with sonner's own
+   `[data-sonner-toast][data-styled='true']` so it outranks the library
+   stylesheet without needing `unstyled` and rebuilding its layout.
+
+   THREE THINGS SONNER OWNS AND THIS MUST NOT TOUCH:
+
+   1. `transform` on the toast element. It stacks the pile with
+      `transform: var(--y)`. Tilting with `transform: rotate()` here would
+      throw the stack maths out and the toasts would land on top of each
+      other. The `rotate` property is independent of `transform` in modern
+      CSS, so the tilt goes there instead and the two compose.
+   2. `opacity` on the toast element. Sonner transitions it over 400 ms, and
+      transitions beat animations in the cascade, so a keyframe would simply
+      not run. The entry punch is therefore `scale` only, which sonner never
+      writes.
+   3. `::before` and `::after`. Both are load-bearing swipe and expand hit
+      areas. The type colour lives on the icon chip instead, which is more
+      like the rest of the design anyway.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+[data-sonner-toast][data-styled='true'].cn-toast {
+  padding: 13px 14px;
+  gap: 10px;
+  align-items: flex-start;
+  border: 3px solid var(--gg-edge);
+  border-radius: 3px;
+  background: var(--gg-card);
+  color: var(--gg-ink);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  box-shadow:
+    0 0 0 3px var(--gg-halo),
+    5px 6px 0 var(--gg-shadow);
+  rotate: -1.1deg;
+  animation: ggslam 0.28s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+/* Nothing in this design stands square to the page, so alternate the lean. */
+[data-sonner-toast]:nth-child(even)[data-styled='true'].cn-toast {
+  rotate: 0.9deg;
+}
+
+/* The pile behind the front toast.
+   Only the front one leans: three tilted cards with a 3px edge and a cream
+   halo each read as a broken layout rather than as depth, because sonner hides
+   their content and clips them to the front toast's height. Same reason the
+   ones behind lose the halo ring and drop to the muted rule colour: at full
+   contrast they are three empty boxes, not a stack. */
+[data-sonner-toast][data-front='false'][data-styled='true'].cn-toast {
+  rotate: 0deg;
+}
+[data-sonner-toast][data-front='false'][data-expanded='false'][data-styled='true'].cn-toast {
+  border-color: var(--gg-rule);
+  box-shadow: none;
+}
+
+/* Let an expanded toast be as tall as its content.
+   Sonner measures each toast once, on insert, and pins that height when the
+   stack expands. On a cold cache that measurement is taken before the webfont
+   the rules above ask for has loaded, so it captures the taller fallback line
+   box (87 px against the 58 px the toast settles at) and the expanded card
+   ends up with a band of dead space under its text. Sizing to content is
+   right whichever way the measurement went; the only cost is a slightly more
+   generous gap between expanded toasts, since sonner still lays the offsets
+   out from its own numbers. */
+[data-sonner-toast][data-expanded='true'][data-styled='true'].cn-toast {
+  height: auto;
+}
+
+[data-sonner-toast][data-styled='true'].cn-toast [data-title] {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--gg-ink);
+}
+
+[data-sonner-toast][data-styled='true'].cn-toast [data-description] {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--gg-meta);
+}
+
+/* The icon becomes a die-cut chip, and the chip is where the type colour
+   lives. Sized in its own right so the 16px lucide glyph sits centred. */
+[data-sonner-toast][data-styled='true'].cn-toast [data-icon] {
+  height: 26px;
+  width: 26px;
+  margin: 0;
+  justify-content: center;
+  border: 2px solid var(--gg-edge);
+  border-radius: 2px;
+  background: var(--gg-purple);
+  color: #ffffff;
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+  rotate: -3deg;
+  animation: ggpop 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) 0.06s backwards;
+}
+
+[data-sonner-toast][data-type='success'][data-styled='true'].cn-toast [data-icon] {
+  background: var(--gg-lime);
+  color: var(--gg-lime-ink);
+}
+[data-sonner-toast][data-type='error'][data-styled='true'].cn-toast [data-icon] {
+  background: var(--gg-pink);
+  color: #ffffff;
+}
+[data-sonner-toast][data-type='warning'][data-styled='true'].cn-toast [data-icon] {
+  background: var(--gg-yellow);
+  color: #141118;
+}
+[data-sonner-toast][data-type='info'][data-styled='true'].cn-toast [data-icon] {
+  background: var(--gg-cyan);
+  color: #141118;
+}
+
+/* The spinner is already turning; a pop on top of it reads as a stutter. */
+[data-sonner-toast][data-type='loading'][data-styled='true'].cn-toast [data-icon] {
+  animation: none;
+}
+
+/* Square close button, same voice as the one on GGModal's title bar. */
+[data-sonner-toast][data-styled='true'].cn-toast [data-close-button] {
+  height: 22px;
+  width: 22px;
+  border: 2px solid var(--gg-edge);
+  border-radius: 2px;
+  background: var(--gg-card);
+  color: var(--gg-ink);
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+  transition: background 150ms, color 150ms;
+}
+
+[data-sonner-toast][data-styled='true'].cn-toast [data-close-button]:hover {
+  background: var(--gg-pink);
+  color: #ffffff;
+}
+
+/* Action and cancel buttons: the design's small solid and ghost voices. */
+[data-sonner-toast][data-styled='true'].cn-toast [data-button] {
+  border: 2px solid var(--gg-edge);
+  border-radius: 2px;
+  background: var(--gg-pink);
+  color: #ffffff;
+  font-family: var(--font-ui);
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+}
+
+[data-sonner-toast][data-styled='true'].cn-toast [data-cancel] {
+  background: transparent;
+  color: var(--gg-muted);
+  box-shadow: none;
+  border-style: dashed;
+  border-color: var(--gg-sketch);
 }
 
 /* ── Złoty Motyw — animated golden rain ── */

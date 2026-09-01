@@ -38,7 +38,7 @@ function GuessPin({ drop = false }: { drop?: boolean }) {
       className="w-9 max-w-none select-none object-contain"
       style={{
         filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.45))',
-        animation: drop ? 'pinDrop 0.35s ease-out both' : undefined,
+        animation: drop ? 'ggpindrop 0.35s ease-out both' : undefined,
       }}
     />
   )
@@ -62,7 +62,7 @@ function CorrectPin() {
 }
 
 /** Sonar ring under a freshly dropped pin. */
-function PulseRing() {
+function PulseRing({ color = 'var(--gg-pink)', delay = 0 }: { color?: string; delay?: number }) {
   return (
     <div className="pointer-events-none absolute" style={{ top: '-8px', left: '-10px', width: '56px', height: '56px' }}>
       <div
@@ -70,8 +70,8 @@ function PulseRing() {
           position: 'absolute',
           inset: 0,
           borderRadius: '50%',
-          border: '3px solid var(--gg-pink)',
-          animation: 'ggring 1.6s ease-out infinite',
+          border: `3px solid ${color}`,
+          animation: `ggring 1.6s ease-out ${delay}s infinite`,
         }}
       />
     </div>
@@ -390,12 +390,6 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
 
   return (
     <div className={`flex select-none flex-col overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] ${className}`}>
-      <style>{`@keyframes pinDrop {
-        0%   { transform: translateY(-14px) scale(1.18); opacity: 0.7 }
-        60%  { transform: translateY(3px)   scale(0.95); opacity: 1 }
-        100% { transform: translateY(0)     scale(1);    opacity: 1 }
-      }`}</style>
-
       {/* Floor / building tabs — scrollable so nothing overflows on a phone */}
       <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-2.5">
         {BUILDINGS.map((b) => {
@@ -518,7 +512,11 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
               className="absolute pointer-events-none"
               style={{ left: resultGuessPinScreen.x, top: resultGuessPinScreen.y, transform: 'translate(-50%, -100%)', zIndex: 20 }}
             >
-              <GuessPin />
+              {/* A badly missed guess wobbles once. One shot, not a loop: this
+                  is a reaction, not a state. */}
+              <span style={{ display: 'block', animation: result && result.score < 100 ? 'ggshake 0.4s ease-out' : undefined }}>
+                <GuessPin />
+              </span>
               <span className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap">
                 <PinLabel tone="you">Ty</PinLabel>
               </span>
@@ -531,6 +529,14 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
               className="absolute pointer-events-none"
               style={{ left: correctPinScreen.x, top: correctPinScreen.y, transform: 'translate(-50%, -100%)', zIndex: 21 }}
             >
+              {/* A great round gets a lime sonar on the answer, so the map
+                  itself reacts instead of only the score card. */}
+              {result && result.score >= 400 && (
+                <>
+                  <PulseRing color="var(--gg-lime)" />
+                  <PulseRing color="var(--gg-yellow)" delay={0.55} />
+                </>
+              )}
               <CorrectPin />
               <span className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap">
                 <PinLabel tone="target">Cel</PinLabel>

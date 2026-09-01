@@ -9,7 +9,7 @@ import { BanModal, LeaveConfirmModal } from '@/features/versus/VersusConfirmModa
 import { ChatPanel } from '@/features/versus/ChatPanel'
 import { LobbyCountdown } from '@/features/versus/LobbyCountdown'
 import { GAMEMODE_META, ModIcon, RESTRICTION_META } from '@/features/versus/versusMeta'
-import { CARD, SKETCH, SLIDER_CSS, TAPE } from '@/features/versus/versusTheme'
+import { CARD, SKETCH, TAPE } from '@/features/versus/versusTheme'
 import type { ChatMsg, RoomState } from '@/features/versus/versusTypes'
 
 /* eslint-disable @next/next/no-img-element -- the design's flat icon art is
@@ -84,8 +84,7 @@ export function VersusLobbyScreen({
   const myEntry = room?.players.find((p) => p.username === username)
 
   return (
-    <div className="relative flex flex-col bg-[var(--gg-paper)]" style={{ height: 'calc(100dvh - 3.5rem)' }}>
-      <style>{SLIDER_CSS}</style>
+    <div className="gg-swap-in relative flex flex-col bg-[var(--gg-paper)]" style={{ height: 'calc(100dvh - 3.5rem)' }}>
       <ArenaGridBG />
       {socketDisconnected && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgb(11_7_19_/_0.8)]">
