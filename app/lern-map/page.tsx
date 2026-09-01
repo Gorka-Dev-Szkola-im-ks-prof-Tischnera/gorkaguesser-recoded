@@ -328,8 +328,10 @@ export default function LernMapPage() {
                     key={b}
                     type="button"
                     onClick={() => setBuilding(b)}
-                    className={`cursor-pointer border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] ${
-                      b === building ? 'bg-[var(--gg-yellow)]' : 'bg-[var(--gg-paper)]'
+                    className={`cursor-pointer border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] ${
+                      b === building
+                        ? 'bg-[var(--gg-yellow)] text-[#141118]'
+                        : 'bg-[var(--gg-card)] text-[var(--gg-ink)]'
                     }`}
                   >
                     {b}
@@ -341,8 +343,10 @@ export default function LernMapPage() {
                     type="button"
                     onClick={() => setFloor(f)}
                     disabled={!floorsWithContent.has(f)}
-                    className={`cursor-pointer border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] disabled:cursor-not-allowed disabled:opacity-35 ${
-                      f === floor ? 'bg-[var(--gg-lime)]' : 'bg-[var(--gg-paper)]'
+                    className={`cursor-pointer border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] disabled:cursor-not-allowed disabled:opacity-35 ${
+                      f === floor
+                        ? 'bg-[var(--gg-lime)] text-[#141118]'
+                        : 'bg-[var(--gg-card)] text-[var(--gg-ink)]'
                     }`}
                   >
                     {floorLabel(building, f)}

@@ -37,9 +37,13 @@ import { AVAILABLE_BUILDINGS, FLOORS, floorLabel, type Building, type Floor } fr
 const CARD =
   'rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-3.5 shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]'
 const FIELD =
-  'w-full border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1.5 font-ui text-[13px] text-[var(--gg-ink)] outline-none focus:border-[var(--gg-pink)]'
+  'w-full border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-[var(--gg-ink)] px-2.5 py-1.5 font-ui text-[13px] text-[var(--gg-ink)] outline-none focus:border-[var(--gg-pink)]'
+/* No colour here: every caller pairs it with a background, and the ink has to
+   follow that background rather than being hardcoded dark — on the bright chips
+   it is near-black, on the neutral ones it is the theme's ink, and hardcoding
+   either one made the other unreadable in the opposite colour scheme. */
 const BTN =
-  'cursor-pointer border-[3px] border-[var(--gg-edge)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] disabled:cursor-not-allowed disabled:opacity-50'
+  'cursor-pointer border-[3px] border-[var(--gg-edge)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] disabled:cursor-not-allowed disabled:opacity-50'
 
 type Draft = Omit<MapAreaDTO, 'id'> & { id: number | null }
 
@@ -146,10 +150,10 @@ export default function AdminLernMapPage() {
           </GGMeta>
         </div>
         <div className="flex gap-2">
-          <Link href="/lern-map" className={`${BTN} bg-[var(--gg-cyan)] no-underline`}>
+          <Link href="/lern-map" className={`${BTN} bg-[var(--gg-cyan)] text-[#141118] no-underline`}>
             Podgląd
           </Link>
-          <Link href="/admin" className={`${BTN} bg-[var(--gg-paper)] no-underline`}>
+          <Link href="/admin" className={`${BTN} bg-[var(--gg-card)] text-[var(--gg-ink)] no-underline`}>
             ← Admin
           </Link>
         </div>
@@ -161,7 +165,7 @@ export default function AdminLernMapPage() {
             key={b}
             type="button"
             onClick={() => setBuilding(b)}
-            className={`${BTN} ${b === building ? 'bg-[var(--gg-yellow)]' : 'bg-[var(--gg-paper)]'}`}
+            className={`${BTN} ${b === building ? 'bg-[var(--gg-yellow)] text-[#141118]' : 'bg-[var(--gg-card)] text-[var(--gg-ink)]'}`}
           >
             {b}
           </button>
@@ -171,7 +175,7 @@ export default function AdminLernMapPage() {
             key={f}
             type="button"
             onClick={() => setFloor(f)}
-            className={`${BTN} ${f === floor ? 'bg-[var(--gg-lime)]' : 'bg-[var(--gg-paper)]'}`}
+            className={`${BTN} ${f === floor ? 'bg-[var(--gg-lime)] text-[#141118]' : 'bg-[var(--gg-card)] text-[var(--gg-ink)]'}`}
           >
             {floorLabel(building, f)}
           </button>
@@ -264,7 +268,7 @@ export default function AdminLernMapPage() {
                     key={sh}
                     type="button"
                     onClick={() => setDraft({ ...draft, shape: sh })}
-                    className={`${BTN} flex-1 ${draft.shape === sh ? 'bg-[var(--gg-yellow)]' : 'bg-[var(--gg-paper)]'}`}
+                    className={`${BTN} flex-1 ${draft.shape === sh ? 'bg-[var(--gg-yellow)] text-[#141118]' : 'bg-[var(--gg-card)] text-[var(--gg-ink)]'}`}
                   >
                     {sh === 'rect' ? '▭ Prostokąt' : '◯ Koło'}
                   </button>
@@ -357,10 +361,10 @@ export default function AdminLernMapPage() {
               </label>
 
               <div className="flex flex-wrap gap-2 border-t-2 border-dashed border-[var(--gg-rule)] pt-2.5">
-                <button type="button" disabled={saving} onClick={save} className={`${BTN} bg-[var(--gg-lime)]`}>
+                <button type="button" disabled={saving} onClick={save} className={`${BTN} bg-[var(--gg-lime)] text-[#141118]`}>
                   {saving ? '…' : 'Zapisz'}
                 </button>
-                <button type="button" onClick={() => setDraft(null)} className={`${BTN} bg-[var(--gg-paper)]`}>
+                <button type="button" onClick={() => setDraft(null)} className={`${BTN} bg-[var(--gg-card)] text-[var(--gg-ink)]`}>
                   Anuluj
                 </button>
                 {draft.id !== null && (
