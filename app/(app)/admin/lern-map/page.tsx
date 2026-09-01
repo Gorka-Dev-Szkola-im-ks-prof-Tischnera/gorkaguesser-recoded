@@ -6,7 +6,14 @@ import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { GGMeta } from '@/components/gg'
 import AreaMap from '@/features/explore/AreaMap'
-import { ROOM_TYPES, ROOM_TYPE_META, type MapAreaDTO, type RoomType } from '@/lib/mapAreas'
+import {
+  ROOM_TYPES,
+  ROOM_TYPE_META,
+  type AreaShape,
+  type ExplorePanoramaDTO,
+  type MapAreaDTO,
+  type RoomType,
+} from '@/lib/mapAreas'
 import { AVAILABLE_BUILDINGS, FLOORS, floorLabel, type Building, type Floor } from '@/lib/constants'
 
 /**
@@ -44,6 +51,13 @@ function emptyDraft(building: Building, floor: Floor, x: number, y: number): Dra
     x,
     y,
     radius: 60,
+    // A classroom is a box, and "classroom" is the default room type, so the
+    // default shape should agree with it rather than making every new area a
+    // two-step edit.
+    shape: 'rect',
+    width: 160,
+    height: 120,
+    panoramaId: null,
     name: '',
     description: '',
     roomType: 'classroom',
@@ -54,16 +68,26 @@ function emptyDraft(building: Building, floor: Floor, x: number, y: number): Dra
 
 export default function AdminLernMapPage() {
   const [areas, setAreas] = useState<MapAreaDTO[] | null>(null)
+  const [panoramas, setPanoramas] = useState<ExplorePanoramaDTO[]>([])
   const [building, setBuilding] = useState<Building>(AVAILABLE_BUILDINGS[0])
   const [floor, setFloor] = useState<Floor>(1)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
-    const res = await fetch('/api/admin/lern-map')
-    if (!res.ok) { setAreas([]); return }
-    const data = await res.json()
+    // The public route already returns the placed 360s, which is exactly what
+    // the "stoi przy panoramie" picker needs — no second admin endpoint.
+    const [adminRes, publicRes] = await Promise.all([
+      fetch('/api/admin/lern-map'),
+      fetch('/api/lern-map'),
+    ])
+    if (!adminRes.ok) { setAreas([]); return }
+    const data = await adminRes.json()
     setAreas(data.areas ?? [])
+    if (publicRes.ok) {
+      const pub = await publicRes.json()
+      setPanoramas(pub.panoramas ?? [])
+    }
   }, [])
 
   useEffect(() => { void load() }, [load])
@@ -159,8 +183,13 @@ export default function AdminLernMapPage() {
           building={building}
           floor={floor}
           areas={areas}
+          panoramas={panoramas}
           selectedId={draft?.id ?? null}
+          selectedPanoramaId={draft?.panoramaId ?? null}
           onSelect={(a) => setDraft({ ...a })}
+          // Tapping a 360 pin while drafting links the area to it — the common
+          // case is "this room is the one you see from that photo".
+          onSelectPanorama={(p) => setDraft((d) => (d ? { ...d, panoramaId: p.id } : d))}
           onPlace={(x, y) => setDraft(emptyDraft(building, floor, x, y))}
           className="h-[min(66vh,620px)] w-full"
         />
@@ -229,21 +258,79 @@ export default function AdminLernMapPage() {
                 ))}
               </select>
 
-              <label className="flex items-center gap-2">
-                <span className="w-[86px] flex-none font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
-                  Promień
+              <div className="flex gap-1.5">
+                {(['rect', 'circle'] as AreaShape[]).map((sh) => (
+                  <button
+                    key={sh}
+                    type="button"
+                    onClick={() => setDraft({ ...draft, shape: sh })}
+                    className={`${BTN} flex-1 ${draft.shape === sh ? 'bg-[var(--gg-yellow)]' : 'bg-[var(--gg-paper)]'}`}
+                  >
+                    {sh === 'rect' ? '▭ Prostokąt' : '◯ Koło'}
+                  </button>
+                ))}
+              </div>
+
+              {draft.shape === 'circle' ? (
+                <label className="flex items-center gap-2">
+                  <span className="w-[86px] flex-none font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                    Promień
+                  </span>
+                  <input
+                    type="range"
+                    min={15}
+                    max={300}
+                    value={draft.radius}
+                    onChange={(e) => setDraft({ ...draft, radius: Number(e.target.value) })}
+                    className="flex-1"
+                  />
+                  <span className="w-9 flex-none text-right font-num text-[13px] text-[var(--gg-ink)]">
+                    {Math.round(draft.radius)}
+                  </span>
+                </label>
+              ) : (
+                /* Independent, because a corridor is long and thin. */
+                ([
+                  ['Szerokość', 'width'],
+                  ['Wysokość', 'height'],
+                ] as const).map(([label, field]) => (
+                  <label key={field} className="flex items-center gap-2">
+                    <span className="w-[86px] flex-none font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                      {label}
+                    </span>
+                    <input
+                      type="range"
+                      min={20}
+                      max={800}
+                      value={draft[field]}
+                      onChange={(e) => setDraft({ ...draft, [field]: Number(e.target.value) })}
+                      className="flex-1"
+                    />
+                    <span className="w-9 flex-none text-right font-num text-[13px] text-[var(--gg-ink)]">
+                      {Math.round(draft[field])}
+                    </span>
+                  </label>
+                ))
+              )}
+
+              <label className="flex flex-col gap-1">
+                <span className="font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                  Widok 360 (opcjonalnie)
                 </span>
-                <input
-                  type="range"
-                  min={15}
-                  max={300}
-                  value={draft.radius}
-                  onChange={(e) => setDraft({ ...draft, radius: Number(e.target.value) })}
-                  className="flex-1"
-                />
-                <span className="w-9 flex-none text-right font-num text-[13px] text-[var(--gg-ink)]">
-                  {Math.round(draft.radius)}
-                </span>
+                <select
+                  className={FIELD}
+                  value={draft.panoramaId ?? ''}
+                  onChange={(e) =>
+                    setDraft({ ...draft, panoramaId: e.target.value ? Number(e.target.value) : null })
+                  }
+                >
+                  <option value="">— brak —</option>
+                  {panoramas
+                    .filter((p) => p.building === draft.building && p.floor === draft.floor)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                </select>
               </label>
 
               <label className="flex items-center gap-2">

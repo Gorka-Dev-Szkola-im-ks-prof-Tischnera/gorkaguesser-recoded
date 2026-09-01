@@ -7,7 +7,15 @@ import { useSession } from 'next-auth/react'
 import { ggArt } from '@/lib/ggAssets'
 import { GGGrain, GGMeta, GGSticker } from '@/components/gg'
 import AreaMap from '@/features/explore/AreaMap'
-import { ROOM_TYPE_META, type MapAreaDTO, type RoomType } from '@/lib/mapAreas'
+import ExploreViewer from '@/features/explore/ExploreViewer'
+import {
+  ROOM_TYPE_META,
+  type ExploreNeighbourDTO,
+  type ExplorePanoramaDTO,
+  type MapAreaDTO,
+  type PanoramaHotspotDTO,
+  type RoomType,
+} from '@/lib/mapAreas'
 import { AVAILABLE_BUILDINGS, FLOORS, floorLabel, type Building, type Floor } from '@/lib/constants'
 
 /* eslint-disable @next/next/no-img-element -- flat design art from /public at a
@@ -20,9 +28,18 @@ import { AVAILABLE_BUILDINGS, FLOORS, floorLabel, type Building, type Floor } fr
  * trying to find their form room. `/lern-map` and `/api/lern-map` are both in
  * `PUBLIC_PATHS` (proxy.ts).
  *
- * Two modes over the same data:
- *   browse  tap an area, read what it is
- *   tour    walk the areas in `orderIndex` order, one at a time
+ * Two layers over one floor plan:
+ *   areas       described rooms, as circles or boxes
+ *   panoramas   the 360s you can stand in, as pins
+ *
+ * Tapping a pin opens the sphere beside the map and you walk from there, the way
+ * a map app works. Tapping an area shows its card, and opens its sphere too when
+ * one is linked.
+ *
+ * Three modes over the same data:
+ *   browse   tap something, read what it is
+ *   tour     walk the areas in `orderIndex` order, one at a time
+ *   search   type a room name and go straight there
  *
  * The tour is an ordering over `MapArea`, not a second data model — so writing
  * a tour is reordering the list you already wrote.
@@ -31,12 +48,33 @@ import { AVAILABLE_BUILDINGS, FLOORS, floorLabel, type Building, type Floor } fr
 const CARD =
   'relative rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-4 shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]'
 
+interface PanoramaDetail {
+  panorama: ExplorePanoramaDTO
+  hotspots: PanoramaHotspotDTO[]
+  neighbours: ExploreNeighbourDTO[]
+}
+
+/** One row of the search dropdown — an area or a 360, unified. */
+interface SearchHit {
+  key: string
+  kind: 'area' | 'panorama'
+  id: number
+  name: string
+  building: string
+  floor: number
+  detail: string
+}
+
 export default function LernMapPage() {
   const [areas, setAreas] = useState<MapAreaDTO[] | null>(null)
+  const [panoramas, setPanoramas] = useState<ExplorePanoramaDTO[]>([])
   const [building, setBuilding] = useState<Building>(AVAILABLE_BUILDINGS[0])
   const [floor, setFloor] = useState<Floor>(1)
   const [selected, setSelected] = useState<MapAreaDTO | null>(null)
   const [tourStep, setTourStep] = useState<number | null>(null)
+  const [query, setQuery] = useState('')
+  const [detail, setDetail] = useState<PanoramaDetail | null>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
 
   /* The page is public, so most visitors have no session at all. An admin
      looking at the empty state should not have to remember where the editor
@@ -44,13 +82,40 @@ export default function LernMapPage() {
   const { data: session } = useSession()
   const isAdmin = Boolean(session?.user?.isAdmin)
 
-  useEffect(() => {
-    let cancelled = false
-    fetch('/api/lern-map')
-      .then((r) => (r.ok ? r.json() : { areas: [] }))
-      .then((d) => { if (!cancelled) setAreas(d.areas ?? []) })
-      .catch(() => { if (!cancelled) setAreas([]) })
-    return () => { cancelled = true }
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch('/api/lern-map')
+      const d = res.ok ? await res.json() : { areas: [], panoramas: [] }
+      setAreas(d.areas ?? [])
+      setPanoramas(d.panoramas ?? [])
+    } catch {
+      setAreas([])
+    }
+  }, [])
+
+  useEffect(() => { void load() }, [load])
+
+  /**
+   * Open a 360.
+   *
+   * Also moves the plan to that floor, so the pin you are standing on is the pin
+   * you can see — walking two floors up through the arrows and leaving the map
+   * behind would be disorienting.
+   */
+  const openPanorama = useCallback(async (id: number) => {
+    setDetailLoading(true)
+    try {
+      const res = await fetch(`/api/lern-map/panorama/${id}`)
+      if (!res.ok) return
+      const d: PanoramaDetail = await res.json()
+      setDetail(d)
+      setBuilding(d.panorama.building as Building)
+      setFloor(d.panorama.floor as Floor)
+    } catch {
+      /* leave whatever was open — a failed walk should not blank the screen */
+    } finally {
+      setDetailLoading(false)
+    }
   }, [])
 
   /** The tour, in author order. */
@@ -69,8 +134,9 @@ export default function LernMapPage() {
       setBuilding(area.building as Building)
       setFloor(area.floor as Floor)
       setSelected(area)
+      if (area.panoramaId) void openPanorama(area.panoramaId)
     },
-    [tour],
+    [tour, openPanorama],
   )
 
   const startTour = useCallback(() => {
@@ -78,11 +144,97 @@ export default function LernMapPage() {
     goToStep(0)
   }, [tour.length, goToStep])
 
-  const floorsWithAreas = useMemo(() => {
+  const selectArea = useCallback((a: MapAreaDTO) => {
+    setSelected(a)
+    setTourStep(null)
+    if (a.panoramaId) void openPanorama(a.panoramaId)
+  }, [openPanorama])
+
+  const floorsWithContent = useMemo(() => {
     const set = new Set<number>()
     for (const a of areas ?? []) if (a.building === building) set.add(a.floor)
+    for (const p of panoramas) if (p.building === building) set.add(p.floor)
     return set
-  }, [areas, building])
+  }, [areas, panoramas, building])
+
+  /**
+   * Search across both layers.
+   *
+   * Client-side, because everything the map draws is already in memory: an API
+   * round trip per keystroke would be slower and would buy nothing. Matches the
+   * name first, then the description, so typing "religijna" finds the room whose
+   * description mentions it.
+   */
+  const hits = useMemo<SearchHit[]>(() => {
+    const q = query.trim().toLowerCase()
+    if (q.length < 2) return []
+    const matches = (...fields: string[]) => fields.some((f) => f.toLowerCase().includes(q))
+
+    const areaHits: SearchHit[] = (areas ?? [])
+      .filter((a) => matches(a.name, a.description))
+      .map((a) => ({
+        key: `a-${a.id}`,
+        kind: 'area' as const,
+        id: a.id,
+        name: a.name,
+        building: a.building,
+        floor: a.floor,
+        detail: (ROOM_TYPE_META[a.roomType as RoomType] ?? ROOM_TYPE_META.other).label,
+      }))
+
+    const panoHits: SearchHit[] = panoramas
+      .filter((p) => matches(p.name, p.description))
+      .map((p) => ({
+        key: `p-${p.id}`,
+        kind: 'panorama' as const,
+        id: p.id,
+        name: p.name,
+        building: p.building,
+        floor: p.floor,
+        detail: 'Widok 360',
+      }))
+
+    // Areas first: a described room answers "where is my form room" better than
+    // a viewpoint that happens to share a word with it.
+    return [...areaHits, ...panoHits].slice(0, 8)
+  }, [query, areas, panoramas])
+
+  const openHit = useCallback((hit: SearchHit) => {
+    setQuery('')
+    setBuilding(hit.building as Building)
+    setFloor(hit.floor as Floor)
+    if (hit.kind === 'panorama') {
+      void openPanorama(hit.id)
+      setSelected(null)
+      return
+    }
+    const area = (areas ?? []).find((a) => a.id === hit.id)
+    if (area) selectArea(area)
+  }, [areas, openPanorama, selectArea])
+
+  /* ── Admin: authoring labels from inside the sphere ──────────────────────── */
+
+  const addHotspot = useCallback(async (spot: {
+    yaw: number; pitch: number; name: string; description: string; roomType: RoomType
+  }) => {
+    if (!detail) return
+    const res = await fetch(`/api/admin/panoramas/${detail.panorama.id}/hotspots`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(spot),
+    })
+    if (res.ok) await openPanorama(detail.panorama.id)
+  }, [detail, openPanorama])
+
+  const deleteHotspot = useCallback(async (id: number) => {
+    if (!detail) return
+    const res = await fetch(`/api/admin/panoramas/${detail.panorama.id}/hotspots`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    })
+    if (res.ok) await openPanorama(detail.panorama.id)
+  }, [detail, openPanorama])
 
   if (areas === null) {
     return (
@@ -93,12 +245,14 @@ export default function LernMapPage() {
     )
   }
 
+  const isEmpty = areas.length === 0 && panoramas.length === 0
+
   return (
     <div className="relative min-h-screen overflow-hidden">
       <GGGrain className="absolute inset-0" colors={['#7B2FF2', '#B18FE0', '#22C9E0']} back="#140B20" intensity={0.35} />
       <GGSticker art="exploreCompass" rotate={-8} float={4} className="absolute right-[5%] top-[6%] hidden w-[92px] lg:block" />
 
-      <div className="relative z-10 mx-auto flex max-w-[1000px] flex-col gap-4 px-4 py-8">
+      <div className="relative z-10 mx-auto flex max-w-[1240px] flex-col gap-4 px-4 py-8">
         <header className="flex flex-col items-center gap-1.5 text-center">
           <span className="gg-tape bg-[var(--gg-cyan)] text-[#141118]">Eksploruj</span>
           <h1
@@ -108,12 +262,12 @@ export default function LernMapPage() {
             Plan szkoły
           </h1>
           <p className="m-0 max-w-[52ch] font-ui text-[14px] text-[var(--gg-muted)]">
-            Nowy w Górce? Kliknij dowolne miejsce na planie, żeby dowiedzieć się, co tam jest.
+            Nowy w Górce? Kliknij dowolne miejsce na planie albo wpisz numer sali, żeby zobaczyć, gdzie to jest.
           </p>
         </header>
 
-        {areas.length === 0 ? (
-          /* The honest empty state. The machinery ships before the ~30 Polish
+        {isEmpty ? (
+          /* The honest empty state. The machinery ships before the Polish
              descriptions do, and pretending otherwise with fake pins would be
              worse than saying so. */
           <div className={`${CARD} mx-auto max-w-[460px] -rotate-[0.4deg] text-center`}>
@@ -136,6 +290,37 @@ export default function LernMapPage() {
           </div>
         ) : (
           <>
+            {/* Search. Above the controls, because "which room is 214" is the
+                single most common reason anybody opens this page. */}
+            <div className="relative mx-auto w-full max-w-[520px]">
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Szukaj sali — np. „12”, „biblioteka”, „religijna”"
+                aria-label="Szukaj sali"
+                className="w-full rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-3.5 py-2.5 font-ui text-[14px] text-[var(--gg-ink)] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)] outline-none focus:border-[var(--gg-pink)]"
+              />
+              {hits.length > 0 && (
+                <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]">
+                  {hits.map((hit) => (
+                    <button
+                      key={hit.key}
+                      type="button"
+                      onClick={() => openHit(hit)}
+                      className="flex w-full cursor-pointer items-center gap-2 border-b-2 border-dashed border-[var(--gg-rule)] px-3 py-2 text-left last:border-b-0 hover:bg-[var(--gg-paper)]"
+                    >
+                      <span className="min-w-0 flex-1 truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">
+                        {hit.name}
+                      </span>
+                      <span className="flex-none font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                        {hit.detail} · {floorLabel(hit.building as Building, hit.floor as Floor)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-1.5">
                 {AVAILABLE_BUILDINGS.map((b) => (
@@ -155,7 +340,7 @@ export default function LernMapPage() {
                     key={f}
                     type="button"
                     onClick={() => setFloor(f)}
-                    disabled={!floorsWithAreas.has(f)}
+                    disabled={!floorsWithContent.has(f)}
                     className={`cursor-pointer border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] disabled:cursor-not-allowed disabled:opacity-35 ${
                       f === floor ? 'bg-[var(--gg-lime)]' : 'bg-[var(--gg-paper)]'
                     }`}
@@ -175,26 +360,52 @@ export default function LernMapPage() {
                   </Link>
                 )}
 
-                <button
-                  type="button"
-                  onClick={startTour}
-                  className="cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-2 font-display text-[14px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5"
-                  style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
-                >
-                  ▸ Zacznij wycieczkę ({tour.length})
-                </button>
+                {tour.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={startTour}
+                    className="cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-2 font-display text-[14px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5"
+                    style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
+                  >
+                    ▸ Zacznij wycieczkę ({tour.length})
+                  </button>
+                )}
               </div>
             </div>
 
-            <AreaMap
-              building={building}
-              floor={floor}
-              areas={areas}
-              selectedId={selected?.id ?? null}
-              focusId={tourArea?.id ?? null}
-              onSelect={(a) => { setSelected(a); setTourStep(null) }}
-              className="h-[min(62vh,560px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)]"
-            />
+            {/* Map and sphere side by side once something is open. Stacked on a
+                phone with the sphere first, because that is the thing you asked
+                for by tapping a pin. */}
+            <div className={detail ? 'grid gap-4 lg:grid-cols-2' : ''}>
+              {detail && (
+                <div className="order-first lg:order-last">
+                  <ExploreViewer
+                    panorama={detail.panorama}
+                    hotspots={detail.hotspots}
+                    neighbours={detail.neighbours}
+                    onWalk={(id) => void openPanorama(id)}
+                    onClose={() => setDetail(null)}
+                    onAddHotspot={isAdmin ? addHotspot : undefined}
+                    onDeleteHotspot={isAdmin ? deleteHotspot : undefined}
+                    className="h-[min(62vh,560px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)]"
+                  />
+                  {detailLoading && <GGMeta className="mt-1 block">Wczytywanie…</GGMeta>}
+                </div>
+              )}
+
+              <AreaMap
+                building={building}
+                floor={floor}
+                areas={areas}
+                panoramas={panoramas}
+                selectedId={selected?.id ?? null}
+                focusId={tourArea?.id ?? null}
+                selectedPanoramaId={detail?.panorama.id ?? null}
+                onSelect={selectArea}
+                onSelectPanorama={(p) => void openPanorama(p.id)}
+                className="h-[min(62vh,560px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)]"
+              />
+            </div>
 
             {selected && (
               <div className={`${CARD} -rotate-[0.3deg]`}>
@@ -228,6 +439,16 @@ export default function LernMapPage() {
                   <p className="m-0 mt-2 font-ui text-[14px] leading-snug text-[var(--gg-muted)]">
                     {selected.description}
                   </p>
+                )}
+
+                {selected.panoramaId && !detail && (
+                  <button
+                    type="button"
+                    onClick={() => void openPanorama(selected.panoramaId!)}
+                    className="mt-3 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]"
+                  >
+                    Zobacz w 360 →
+                  </button>
                 )}
 
                 {tourStep !== null && (

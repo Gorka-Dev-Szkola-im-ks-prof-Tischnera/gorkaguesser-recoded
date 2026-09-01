@@ -48,3 +48,6 @@ next-env.d.ts
 
 # User-uploaded content (now stored in Cloudflare R2, not local filesystem)
 /public/avatars/
+
+# local-only helper scripts (not part of the repo)
+/scripts/.local/

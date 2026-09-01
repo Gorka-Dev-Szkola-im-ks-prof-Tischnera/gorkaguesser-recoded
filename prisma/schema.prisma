@@ -126,6 +126,22 @@ model Panorama {
   isActive     Boolean     @default(false)
   validFloors  String      @default("[]")
   status       String      @default("pending")
+  /// Shown under the room name in Eksploruj. Free text, unlike MapArea's, because
+  /// a 360 is a viewpoint rather than a room: "widok z korytarza na salę 12".
+  description  String      @default("")
+  /// Whether this 360 appears on the Eksploruj map at all.
+  ///
+  /// Defaults to true, because a school map with holes in it is not a map. The
+  /// switch exists for the panorama an admin would rather keep as a game-only
+  /// surprise — it is not a cheat control. Rounds stopped naming their panorama
+  /// at all (lib/panoramaToken.ts), which is what makes publishing these safe.
+  showInExplore Boolean    @default(true)
+  /// Which yaw, in radians, points at the top of the floor plan.
+  ///
+  /// Null means uncalibrated, which is the normal state: the walk arrows are
+  /// then laid out by map bearing alone and simply do not rotate with the
+  /// camera. Setting it is a nicety, never a prerequisite.
+  northYaw     Float?
   notes           String?
   rejectionReason String?
   uploadedById Int?
@@ -137,6 +153,10 @@ model Panorama {
   rounds       GameRound[]
   dailyPuzzles DailyPuzzle[]
   puzzleCrops  PuzzleCrop[]
+  hotspots     PanoramaHotspot[]
+  mapAreas     MapArea[]
+
+  @@index([isActive, showInExplore])
 }
 
 // Temporary sessions for unauthenticated guest games — no user FK, no rewards
@@ -650,6 +670,23 @@ model MapArea {
   x           Float
   y           Float
   radius      Float    @default(60)
+  /// "circle" | "rect".
+  ///
+  /// The circle came first and the reasoning above still holds for a pin dropped
+  /// with a thumb. But a classroom is a rectangle, and drawing one as a circle
+  /// either spills into the corridor or fails to cover the corners — so an admin
+  /// who is at a desk with a mouse can drag a box instead. Still not a polygon:
+  /// two shapes cover every room in this building, and a polygon editor needs
+  /// vertex handles, self-intersection handling and an undo stack.
+  shape       String   @default("circle")
+  /// Box size in floor-plan pixels. Ignored when `shape` is "circle", exactly as
+  /// `radius` is ignored when it is "rect".
+  width       Float    @default(120)
+  height      Float    @default(120)
+  /// The 360 you are standing in when you look at this room, if there is one.
+  /// Tapping the area in Eksploruj then opens the sphere rather than just a card.
+  panoramaId  Int?
+  panorama    Panorama? @relation(fields: [panoramaId], references: [id], onDelete: SetNull)
   name        String
   description String   @default("")
   /// lab | gym | canteen | library | office | toilet | stairs | lift | corridor | outside | other
@@ -664,6 +701,36 @@ model MapArea {
 
   @@index([building, floor])
   @@index([isPublished, orderIndex])
+  @@index([panoramaId])
+}
+
+/// A label an admin dropped while standing inside a 360.
+///
+/// The floor plan says where a room is; it cannot say which of the four doors in
+/// front of you is the one you want. So this is authored from inside the sphere:
+/// look at the thing, tap "Dodaj etykietę", type what it is. `yaw` and `pitch`
+/// are the direction you were looking, in radians, which is exactly what
+/// photo-sphere-viewer anchors a marker to.
+///
+/// Deliberately not a MapArea with extra columns: an area is a footprint on a
+/// plan with a position the game scores against, and a hotspot is a direction
+/// from one viewpoint. Sharing a table would mean half the columns are null on
+/// every row.
+model PanoramaHotspot {
+  id          Int      @id @default(autoincrement())
+  panoramaId  Int
+  panorama    Panorama @relation(fields: [panoramaId], references: [id], onDelete: Cascade)
+  /// Radians, as photo-sphere-viewer reports them.
+  yaw         Float
+  pitch       Float
+  name        String
+  description String   @default("")
+  /// Same closed vocabulary as MapArea — see lib/mapAreas.ts.
+  roomType    String   @default("other")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@index([panoramaId])
 }
 
 model BotMatch {
