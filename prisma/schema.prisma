@@ -598,6 +598,35 @@ model DailyPuzzle {
   createdAt   DateTime @default(now())
   attempts    PuzzleAttempt[]
 
+  /// "grid" = the legacy 3×3 swap board, "scatter" = the ragged free-drag board.
+  ///
+  /// Rows written before the rework read as "grid" and are not playable by the
+  /// current client; nothing about them is dropped, because the scoreboard and
+  /// the admin listing never touch image bytes. Regenerating a date with
+  /// --force upgrades it.
+  mode        String   @default("grid")
+  pieceCount  Int      @default(0)
+
+  /// Variant A — the crop the day opens on. Its window is cropLeft/Top/Size above.
+  atlasA      Bytes?
+  atlasAW     Int      @default(0)
+  atlasAH     Int      @default(0)
+  /// JSON PuzzlePieceMeta[], house convention for structured columns. Carries
+  /// home positions, which the client is trusted with; carries no map coordinates.
+  piecesA     String   @default("[]")
+
+  /// Variant B — the pre-generated "obróć kamerę" reroll: same panorama, a
+  /// different yaw, its own cut and its own scatter. Null when the generator
+  /// could not find a second interesting window, in which case /reroll 409s.
+  /// Pre-generated because image work must never touch a request path.
+  cropLeftB   Int?
+  cropTopB    Int?
+  cropSizeB   Int?
+  atlasB      Bytes?
+  atlasBW     Int      @default(0)
+  atlasBH     Int      @default(0)
+  piecesB     String   @default("[]")
+
   @@index([date])
 }
 
@@ -624,6 +653,15 @@ model PuzzleAttempt {
   coinsEarned Int         @default(0)
   gemsEarned  Int         @default(0)
   xpEarned    Int         @default(0)
+
+  /// 0 = variant A, 1 = variant B. The atlas route refuses to serve B to an
+  /// attempt still on A: two crops of one panorama is materially more of the
+  /// answer than one, so B has to be paid for with the reroll.
+  variant      Int       @default(0)
+  /// When the once-per-run reroll was spent. Null means it is still available.
+  rerolledAt   DateTime?
+  /// How many pieces were home at settle time. Display only, never gates a reward.
+  piecesPlaced Int       @default(0)
 
   @@unique([userId, puzzleId])
   @@index([puzzleId, solved, totalMs])
@@ -771,15 +809,16 @@ model ChestOpening {
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   tierId      Int
   tier        ChestTier @relation(fields: [tierId], references: [id])
-  source      String // daily | shop | admin
-  dayKey      String? // set ONLY for source = "daily"
+  source      String // daily | puzzle | shop | admin
+  dayKey      String? // set for the once-a-day sources: "daily" and "puzzle"
   loot        String // JSON array of resolved drops
   seed        String // drives the client's debris scatter
   rolledAt    DateTime  @default(now())
   collectedAt DateTime?
 
-  /// Postgres treats NULLs as distinct, so this caps the DAILY chest at one per
-  /// day while leaving shop-bought openings unlimited.
+  /// Postgres treats NULLs as distinct, so this caps each once-a-day source at
+  /// one opening per day — the daily chest and the puzzle crate independently —
+  /// while leaving shop-bought openings unlimited.
   @@unique([userId, source, dayKey])
   @@index([userId, collectedAt])
 }

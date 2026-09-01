@@ -142,6 +142,9 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
   const dragRef = useRef({ active: false, startX: 0, startY: 0, panX: 0, panY: 0 })
   const movedRef = useRef(false)
 
+  // Whether the plan has been fitted to a container that had a real size.
+  const fittedRef = useRef(false)
+
   // Multi-pointer tracking for pinch-to-zoom
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
   const lastPinchDistRef = useRef<number | null>(null)
@@ -165,6 +168,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
     }
     const scale = Math.min(c.clientWidth / img.naturalWidth, c.clientHeight / img.naturalHeight, 1)
     if (scale <= 0) return
+    fittedRef.current = true
     setPan({ x: (c.clientWidth - img.naturalWidth * scale) / 2, y: (c.clientHeight - img.naturalHeight * scale) / 2 })
     setZoom(scale)
   }, [])
@@ -283,6 +287,34 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
     el.addEventListener('wheel', handleWheel, { passive: false })
     return () => el.removeEventListener('wheel', handleWheel)
   }, [handleWheel])
+
+  /**
+   * Fit the plan once the container actually has a size.
+   *
+   * `initView` retries once on the next frame, which covers a container that is
+   * merely mid-layout. It does not cover one that is `display: none` — that
+   * measures 0x0 for as long as it stays hidden, both attempts fail, and the map
+   * is still blank when it is finally revealed. The daily puzzle keeps the map
+   * behind a tab for exactly that reason, and this is what makes revealing it
+   * work.
+   *
+   * Deliberately only fires while the view is unfitted: re-fitting on every
+   * resize would throw away a pan and zoom the player had set, which is the last
+   * thing you want when the phone rotates mid-guess.
+   */
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      if (fittedRef.current) return
+      const img = imgRef.current
+      if (!img?.naturalWidth || el.clientWidth <= 0 || el.clientHeight <= 0) return
+      fittedRef.current = true
+      initView()
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [initView])
 
   // ── Space bar submits guess ────────────────────────────────────────────────
 

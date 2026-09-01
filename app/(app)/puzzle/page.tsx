@@ -7,8 +7,10 @@ import { Loader2 } from 'lucide-react'
 import { ggArt } from '@/lib/ggAssets'
 import { GGGrain, GGMeta, GGNum, GGSticker } from '@/components/gg'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
-import PuzzleBoard from '@/features/puzzle/PuzzleBoard'
-import { formatPuzzleTime, initialSlots, isSolved } from '@/lib/puzzle'
+import ScatterBoard from '@/features/puzzle/ScatterBoard'
+import PuzzleClock from '@/features/puzzle/PuzzleClock'
+import { useChestStore } from '@/features/chests/chestStore'
+import { formatPuzzleTime, type PuzzlePieceMeta, type XY } from '@/lib/puzzle'
 import type { Floor } from '@/lib/constants'
 import type { RoundResult } from '@/features/game/useGameStore'
 
@@ -18,10 +20,15 @@ import type { RoundResult } from '@/features/game/useGameStore'
 /**
  * Codzienne puzzle.
  *
- * Two halves in sequence: assemble a scrambled crop of a real panorama against
- * the clock, then say where in the school it was taken — three guesses, best
- * one counts. The clock runs across both, so being quick at one covers being
- * slow at the other.
+ * A crop of a real panorama, cut into ragged pieces and scattered across a
+ * whiteboard, plus the question of where in the school it was taken.
+ *
+ * ── One phase, two tabs ────────────────────────────────────────────────────
+ * The board and the map are both live from the first second. Assembling is how
+ * you work out what you are looking at — and it pays a bonus — but it is not a
+ * gate: a player who recognises the corridor from two pieces has earned the
+ * right to say so. The clock and the guess counter sit above the tabs so they
+ * are readable from either.
  *
  * The guess half reuses `FloorPlanMap` rather than growing a second map: it
  * already owns the pan/zoom/pin behaviour, the floor switcher and the
@@ -37,17 +44,18 @@ interface ScoreRow {
   bestScore: number
   solved: boolean
   guessesUsed: number
+  assembled: boolean
 }
 
 interface PuzzleMeta {
   available: boolean
   date: string
-  cols?: number
-  rows?: number
+  mode?: string
+  pieceCount?: number
   building?: string
-  spriteUrl?: string
   nextAt: string
   maxGuesses?: number
+  rerollAvailable?: boolean
   attempt?: {
     startedAt: string
     assembledAt: string | null
@@ -60,11 +68,29 @@ interface PuzzleMeta {
     coinsEarned: number
     gemsEarned: number
     xpEarned: number
+    piecesPlaced: number
   } | null
   scoreboard?: ScoreRow[]
+  todayBoard?: ScoreRow[]
 }
 
-type Phase = 'loading' | 'unavailable' | 'intro' | 'assembling' | 'guessing' | 'done'
+/** What `/start` and `/reroll` both return. */
+interface Board {
+  variant: number
+  atlasUrl: string
+  atlasWidth: number
+  atlasHeight: number
+  sheetSize: number
+  pieces: PuzzlePieceMeta[]
+  startedAt: string
+  serverNow: string
+  rerollUsed: boolean
+  rerollAvailable: boolean
+}
+
+type Phase = 'loading' | 'unavailable' | 'intro' | 'playing' | 'done'
+type Tab = 'board' | 'map'
+type BoardTab = 'friends' | 'today'
 
 const CARD =
   'relative rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-4 shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]'
@@ -72,25 +98,32 @@ const CARD =
 const PRIMARY =
   'cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-2.5 font-display text-[15px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50'
 
+const TAB =
+  'flex-1 cursor-pointer border-[3px] border-[var(--gg-edge)] px-3 py-2 font-display text-[14px] uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150'
+
 export default function PuzzlePage() {
   const router = useRouter()
   const [meta, setMeta] = useState<PuzzleMeta | null>(null)
   const [phase, setPhase] = useState<Phase>('loading')
-  const [permutation, setPermutation] = useState<number[]>([])
-  const [slots, setSlots] = useState<number[]>([])
-  const [moves, setMoves] = useState(0)
+  const [tab, setTab] = useState<Tab>('board')
+  const [boardTab, setBoardTab] = useState<BoardTab>('friends')
+  const [board, setBoard] = useState<Board | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [assembleMs, setAssembleMs] = useState<number | null>(null)
   const [guessResult, setGuessResult] = useState<RoundResult | null>(null)
   const [guessesLeft, setGuessesLeft] = useState(3)
+  const [chestReady, setChestReady] = useState(false)
   const [settled, setSettled] = useState<{
     bestScore: number
     solved: boolean
     totalMs: number
+    assembled: boolean
     reward: { coins: number; gems: number; xp: number }
     answer: { x: number; y: number; floor: number; name: string }
   } | null>(null)
+
+  const openChest = useChestStore((s) => s.openChest)
 
   const load = useCallback(async () => {
     try {
@@ -99,7 +132,7 @@ export default function PuzzlePage() {
       const data: PuzzleMeta = await res.json()
       setMeta(data)
       if (!data.available) { setPhase('unavailable'); return }
-      if (data.attempt?.settledAt) { setPhase('done'); return }
+      if (data.attempt?.settledAt) { setPhase('done'); setChestReady(true); return }
       setGuessesLeft((data.maxGuesses ?? 3) - (data.attempt?.guessesUsed ?? 0))
       setPhase('intro')
     } catch {
@@ -117,31 +150,50 @@ export default function PuzzlePage() {
       const res = await fetch('/api/puzzle/start', { method: 'POST' })
       const data = await res.json()
       if (!res.ok) { setError(data.error ?? 'Nie udało się zacząć.'); return }
-      setPermutation(data.permutation)
-      setSlots(initialSlots(data.permutation))
-      setPhase(data.assembledAt ? 'guessing' : 'assembling')
+      setBoard(data as Board)
+      setAssembleMs(data.assembleMs ?? null)
       setGuessesLeft((meta?.maxGuesses ?? 3) - (data.guessesUsed ?? 0))
+      setPhase('playing')
     } finally {
       setBusy(false)
     }
   }
 
-  const handleBoardChange = useCallback(async (next: number[], moveCount: number) => {
-    setSlots(next)
-    setMoves(moveCount)
-    if (!isSolved(next)) return
+  /** Obróć kamerę — swap to the day's second crop. Once, and the clock runs on. */
+  async function reroll() {
+    if (busy || !board?.rerollAvailable) return
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/puzzle/reroll', { method: 'POST' })
+      const data = await res.json()
+      if (!res.ok) {
+        setError(data.error === 'NO_SECOND_VIEW'
+          ? 'Ta panorama nie ma drugiego ujęcia.'
+          : 'Nie udało się obrócić kamery.')
+        return
+      }
+      // Keep the clock: the reroll costs the seconds already spent, which is the
+      // only thing stopping everyone from opening with it.
+      setBoard((b) => (b ? { ...b, ...data } : b))
+      setAssembleMs(null)
+      setTab('board')
+    } finally {
+      setBusy(false)
+    }
+  }
 
-    // Solved — stamp the assembly time and move on to the guess.
+  const handleSolved = useCallback(async (positions: XY[], moveCount: number) => {
     const res = await fetch('/api/puzzle/assemble', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slots: next, moveCount }),
+      body: JSON.stringify({
+        placements: positions.map((p, i) => ({ i, x: p.x, y: p.y })),
+        moveCount,
+      }),
     })
     const data = await res.json()
-    if (res.ok) {
-      setAssembleMs(data.assembleMs)
-      setPhase('guessing')
-    }
+    if (res.ok) setAssembleMs(data.assembleMs)
   }, [])
 
   async function handleGuess(x: number, y: number, floor: Floor) {
@@ -176,9 +228,11 @@ export default function PuzzlePage() {
           bestScore: data.bestScore,
           solved: data.solved,
           totalMs: data.totalMs,
+          assembled: data.assembled,
           reward: data.reward,
           answer: data.answer,
         })
+        setChestReady(Boolean(data.chestAvailable))
         setPhase('done')
         void load()
       }
@@ -211,12 +265,14 @@ export default function PuzzlePage() {
     )
   }
 
+  const activeBoard = boardTab === 'friends' ? meta?.scoreboard : meta?.todayBoard
+
   return (
     <div className="relative min-h-[calc(100dvh-3.5rem)] overflow-hidden">
       <GGGrain className="absolute inset-0" colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" intensity={0.35} />
       <GGSticker art="puzzlePiece" rotate={-10} float={4} className="absolute right-[6%] top-[8%] hidden w-[90px] lg:block" />
 
-      <div className="relative z-10 mx-auto flex max-w-[900px] flex-col items-center gap-5 px-4 py-8">
+      <div className="relative z-10 mx-auto flex max-w-[900px] flex-col items-center gap-4 px-4 py-8">
         <div className="flex flex-col items-center gap-1.5 text-center">
           <span className="gg-tape bg-[var(--gg-lime)] text-[#141118]">Codzienne puzzle</span>
           <h1
@@ -231,10 +287,10 @@ export default function PuzzlePage() {
           <div className={`${CARD} w-full max-w-[520px] -rotate-[0.4deg] text-center`}>
             <img src={ggArt('puzzleScattered')} alt="" aria-hidden draggable={false} className="mx-auto w-[120px]" />
             <p className="m-0 mt-3 font-ui text-[15px] leading-snug text-[var(--gg-ink)]">
-              Ułóż zdjęcie z dziewięciu kawałków, a potem zgadnij, gdzie w Górce je zrobiono.
+              Poukładaj rozsypane kawałki zdjęcia i zgadnij, gdzie w Górce je zrobiono.
             </p>
             <p className="m-0 mt-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
-              Trzy strzały · czas liczy się od startu
+              Trzy strzały · zgadywać możesz od razu · czas liczy się od startu
             </p>
             <button type="button" disabled={busy} onClick={begin} className={`${PRIMARY} mt-4 w-full`} style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}>
               {busy ? '…' : 'Zaczynamy'}
@@ -242,37 +298,74 @@ export default function PuzzlePage() {
           </div>
         )}
 
-        {phase === 'assembling' && meta?.spriteUrl && (
-          <>
-            <PuzzleBoard
-              spriteUrl={meta.spriteUrl}
-              cols={meta.cols ?? 3}
-              rows={meta.rows ?? 3}
-              permutation={permutation}
-              slots={slots}
-              onChange={handleBoardChange}
-            />
-            <GGMeta>Ruchy: {moves} · przeciągnij albo stuknij dwa kafelki</GGMeta>
-          </>
-        )}
-
-        {phase === 'guessing' && (
-          <div className="flex w-full flex-col items-center gap-3">
+        {phase === 'playing' && board && (
+          <div className="flex w-full flex-col gap-3">
+            {/* The strip both tabs read from. */}
             <div className="flex flex-wrap items-center justify-center gap-2">
               <span className="gg-tape bg-[var(--gg-yellow)] text-[#141118]">
-                Ułożone w {formatPuzzleTime(assembleMs ?? meta?.attempt?.assembleMs)}
+                <PuzzleClock startedAt={board.startedAt} serverNow={board.serverNow} />
               </span>
-              <span className="gg-tape bg-[var(--gg-cyan)] text-[#141118]">
-                Strzały: {guessesLeft}
-              </span>
+              <span className="gg-tape bg-[var(--gg-cyan)] text-[#141118]">Strzały: {guessesLeft}</span>
+              {assembleMs !== null && (
+                <span className="gg-tape bg-[var(--gg-lime)] text-[#141118]">
+                  Ułożone w {formatPuzzleTime(assembleMs)}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={reroll}
+                disabled={busy || !board.rerollAvailable}
+                title="Zmienia ujęcie panoramy i rozsypuje zdjęcie od nowa. Raz na rundę — czas leci dalej."
+                className="cursor-pointer -rotate-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-orange)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {board.rerollUsed ? 'Kamera obrócona' : '↻ Obróć kamerę'}
+              </button>
             </div>
-            {guessResult && guessResult.score >= 0 && guessesLeft > 0 && (
-              <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)]">
-                {guessResult.wrongFloor ? 'Złe piętro!' : `${guessResult.score} pkt — spróbuj bliżej`}
-              </span>
-            )}
-            <div className="h-[min(70vh,620px)] w-full">
-              <FloorPlanMap onGuess={handleGuess} hasGuessed={false} className="h-full w-full" />
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setTab('board')}
+                className={`${TAB} ${tab === 'board' ? 'bg-[var(--gg-lime)]' : 'bg-[var(--gg-paper)] opacity-70'}`}
+              >
+                Układanka
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('map')}
+                className={`${TAB} ${tab === 'map' ? 'bg-[var(--gg-lime)]' : 'bg-[var(--gg-paper)] opacity-70'}`}
+              >
+                Mapa
+              </button>
+            </div>
+
+            {/* Both stay mounted: switching tabs must not throw away a
+                half-assembled board or a pin the player has already dropped. */}
+            <div className={tab === 'board' ? 'block' : 'hidden'}>
+              <ScatterBoard
+                key={board.atlasUrl}
+                atlasUrl={board.atlasUrl}
+                atlasWidth={board.atlasWidth}
+                atlasHeight={board.atlasHeight}
+                sheetSize={board.sheetSize}
+                pieces={board.pieces}
+                onSolved={handleSolved}
+                className="h-[min(56vh,440px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)]"
+              />
+              <GGMeta className="mt-1 block text-center">
+                Przeciągaj kawałki · dwa palce albo kółko myszy, żeby przybliżyć
+              </GGMeta>
+            </div>
+
+            <div className={tab === 'map' ? 'block' : 'hidden'}>
+              {guessResult && guessResult.score >= 0 && guessesLeft > 0 && (
+                <p className="m-0 mb-2 text-center font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)]">
+                  {guessResult.wrongFloor ? 'Złe piętro!' : `${guessResult.score} pkt — spróbuj bliżej`}
+                </p>
+              )}
+              <div className="h-[min(56vh,440px)] w-full">
+                <FloorPlanMap onGuess={handleGuess} hasGuessed={false} className="h-full w-full" />
+              </div>
             </div>
           </div>
         )}
@@ -297,6 +390,9 @@ export default function PuzzlePage() {
               <span className="gg-tape bg-[var(--gg-lime)] text-[#141118]">
                 {formatPuzzleTime(settled?.totalMs ?? meta?.attempt?.totalMs)}
               </span>
+              {(settled?.assembled ?? meta?.attempt?.assembledAt != null) && (
+                <span className="gg-tape bg-[var(--gg-cyan)] text-[#141118]">Ułożone +20%</span>
+              )}
             </div>
 
             {settled?.answer?.name && (
@@ -314,26 +410,54 @@ export default function PuzzlePage() {
                 .filter((r) => r.value > 0)
                 .map((r) => (
                   <span key={r.art} className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1">
-                    <img src={ggArt(r.art)} alt="" aria-hidden draggable={false} style={{ width: 15, height: 'auto' }} />
+                    <img src={ggArt(r.art)} alt="" aria-hidden draggable={false} style={{ width: 18, height: 'auto' }} />
                     <GGNum className="text-[14px] text-[var(--gg-ink)]">+{r.value}</GGNum>
                   </span>
                 ))}
             </div>
+
+            {/* The crate. Opened through the shared ceremony rather than paid
+                out silently, so it lands where every other chest lands. */}
+            {chestReady && (
+              <button
+                type="button"
+                onClick={() => { setChestReady(false); void openChest('puzzle') }}
+                className={`${PRIMARY} mt-4 w-full`}
+                style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
+              >
+                Odbierz skrzynkę
+              </button>
+            )}
           </div>
         )}
 
-        {/* Friends scoreboard — the point of the daily, and the reason it is a
-            friends list rather than a global one: a global daily board is won by
-            whoever is awake at 00:01 UTC. */}
-        {(meta?.scoreboard?.length ?? 0) > 0 && (
+        {/* Scoreboards. Friends is the small, real audience you compete with;
+            today is the whole field, which is the point of a daily. */}
+        {((meta?.scoreboard?.length ?? 0) > 0 || (meta?.todayBoard?.length ?? 0) > 0) && (
           <div className={`${CARD} w-full max-w-[520px] rotate-[0.3deg]`}>
-            <span className="absolute -top-3 left-3 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
-              Znajomi dzisiaj
-            </span>
-            <div className="pt-2">
-              {meta!.scoreboard!.map((row, i) => (
+            <div className="mb-2 flex gap-1.5">
+              {([['friends', 'Znajomi'], ['today', 'Dzisiaj']] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setBoardTab(key)}
+                  className={`flex-1 cursor-pointer border-2 border-[var(--gg-edge)] px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] ${
+                    boardTab === key ? 'bg-[var(--gg-cyan)]' : 'bg-[var(--gg-paper)] opacity-70'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {(activeBoard?.length ?? 0) === 0 ? (
+              <GGMeta className="block py-3 text-center">
+                {boardTab === 'friends' ? 'Nikt ze znajomych jeszcze nie grał' : 'Nikt jeszcze nie skończył'}
+              </GGMeta>
+            ) : (
+              activeBoard!.map((row, i) => (
                 <div
-                  key={row.username}
+                  key={`${boardTab}-${row.username}`}
                   className={`flex items-center gap-2.5 border-b-2 border-dashed border-[var(--gg-rule)] py-2 last:border-b-0 ${
                     row.isMe ? 'bg-[var(--gg-paper)]' : ''
                   }`}
@@ -342,6 +466,7 @@ export default function PuzzlePage() {
                   <span className="min-w-0 flex-1 truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">
                     {row.displayName || row.username}
                     {row.isMe && <span className="ml-1 font-mono text-[9px] text-[var(--gg-meta)]">(TY)</span>}
+                    {row.assembled && <span className="ml-1" title="Ułożył całe zdjęcie">🧩</span>}
                   </span>
                   <span className="flex-none font-mono text-[10px] font-bold text-[var(--gg-meta)]">
                     {formatPuzzleTime(row.totalMs)}
@@ -350,8 +475,8 @@ export default function PuzzlePage() {
                     {row.bestScore}
                   </GGNum>
                 </div>
-              ))}
-            </div>
+              ))
+            )}
           </div>
         )}
 

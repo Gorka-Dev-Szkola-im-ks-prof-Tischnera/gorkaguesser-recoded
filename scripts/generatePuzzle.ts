@@ -14,6 +14,13 @@
  * Determinism: everything is seeded from the day key, so re-running for the same
  * date without `--force` is a no-op, and with `--force` produces the same puzzle
  * unless the panorama pool itself has changed.
+ *
+ * ── Two variants per day ───────────────────────────────────────────────────
+ * A is the crop the day opens on. B is what the once-per-run "obróć kamerę"
+ * swaps to: the same panorama seen in a different direction, because the crop
+ * heuristic will occasionally land on a blank wall and a blank wall is not a
+ * puzzle. B is built HERE rather than on demand — see this file's header for
+ * why nothing may decode a panorama on a request path.
  */
 
 import sharp from 'sharp'
@@ -26,13 +33,18 @@ import { utcDayKey } from '../lib/dayUtils'
 import {
   readPanoramaBytes,
   pickInterestingCrop,
-  buildScrambledSheet,
+  cropInterest,
+  buildScatterAtlas,
+  type CropWindow,
 } from '../lib/panoramaImage'
+import { cutSquare } from '../lib/jigsawCut'
 import {
   PUZZLE_COLS,
   PUZZLE_ROWS,
   PUZZLE_SHEET_SIZE,
   PUZZLE_CROP_SIZE,
+  scatterPositions,
+  type PuzzlePieceMeta,
 } from '../lib/puzzle'
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
@@ -40,6 +52,80 @@ const prisma = new PrismaClient({ adapter })
 
 /** How many panoramas to try before giving up on a day. */
 const MAX_PANORAMA_TRIES = 8
+
+/**
+ * How far variant B must be from variant A, as a fraction of image width.
+ *
+ * In an equirectangular image a horizontal shift IS a camera turn, so this is
+ * literally "look somewhere else". 20% of the width is roughly 72 degrees —
+ * enough that the reroll shows a different wall rather than the same one
+ * slightly off-centre, which is the entire point of offering it.
+ */
+const MIN_VARIANT_SEPARATION = 0.2
+
+/** Days after which a puzzle's image bytes are dead weight. */
+const IMAGE_RETENTION_DAYS = 30
+
+/**
+ * A second crop of the same panorama, aimed somewhere else.
+ *
+ * Prefers a second curated `PuzzleCrop` when the owner wrote one, exactly as the
+ * first crop does. Falls back to sweeping yaw a half-turn away from A.
+ */
+async function pickSecondCrop(
+  image: sharp.Sharp,
+  first: CropWindow,
+  curated: CropWindow[],
+  rnd: () => number,
+): Promise<CropWindow | null> {
+  const meta = await image.metadata()
+  const width = meta.width ?? 0
+  if (!width) return null
+
+  const farEnough = (left: number) => {
+    // The image wraps, so the distance between two yaws is the shorter way round.
+    const raw = Math.abs(left - first.left)
+    return Math.min(raw, width - raw) >= width * MIN_VARIANT_SEPARATION
+  }
+
+  const other = curated.find((c) => farEnough(c.left))
+  if (other) return other
+
+  for (let i = 0; i < 24; i++) {
+    // A quarter to three-quarters of a turn away from A.
+    const turn = 0.25 + rnd() * 0.5
+    // extract() cannot wrap the seam, so fold the window back inside the image
+    // rather than stitching two extracts — that would double peak RSS on a box
+    // where libvips is deliberately pinned to one worker.
+    const left = Math.min(Math.max(0, Math.round(first.left + width * turn) % width), width - first.size)
+    if (!farEnough(left)) continue
+    const candidate = { left, top: first.top, size: first.size }
+    if ((await cropInterest(image, candidate)) >= 0.45) return candidate
+  }
+  return null
+}
+
+/** Cut one crop into pieces, pack the atlas, and lay out the scatter. */
+async function buildVariant(
+  image: sharp.Sharp,
+  crop: CropWindow,
+  seed: number,
+): Promise<{ webp: Buffer; atlasW: number; atlasH: number; pieces: PuzzlePieceMeta[] }> {
+  const rnd = mulberry32(seed)
+  const geometry = cutSquare(PUZZLE_COLS, PUZZLE_ROWS, rnd)
+  const atlas = await buildScatterAtlas(image, crop, geometry, PUZZLE_SHEET_SIZE, rnd)
+
+  const home = atlas.pieces.map((p) => ({ x: p.hx, y: p.hy, w: p.hw, h: p.hh }))
+  const scatter = scatterPositions(atlas.pieces.length, home, rnd)
+
+  const pieces: PuzzlePieceMeta[] = atlas.pieces.map((p, i) => ({
+    ...p,
+    sx: Number(scatter[i].x.toFixed(4)),
+    sy: Number(scatter[i].y.toFixed(4)),
+  }))
+
+  return { webp: atlas.webp, atlasW: atlas.atlasW, atlasH: atlas.atlasH, pieces }
+}
 
 interface Args {
   dates: string[]
@@ -103,10 +189,16 @@ async function generateFor(date: string, force: boolean): Promise<void> {
       select: { cropLeft: true, cropTop: true, cropSize: true },
     })
 
-    const crop = curated.length
+    const curatedWindows: CropWindow[] = curated.map((c) => ({
+      left: c.cropLeft,
+      top: c.cropTop,
+      size: c.cropSize,
+    }))
+
+    const crop = curatedWindows.length
       ? (() => {
-          const c = curated[Math.floor(rnd() * curated.length) % curated.length]
-          return { left: c.cropLeft, top: c.cropTop, size: c.cropSize, interest: 1 }
+          const c = curatedWindows[Math.floor(rnd() * curatedWindows.length) % curatedWindows.length]
+          return { ...c, interest: 1 }
         })()
       : await pickInterestingCrop(image, { size: PUZZLE_CROP_SIZE, random: rnd })
 
@@ -115,14 +207,15 @@ async function generateFor(date: string, force: boolean): Promise<void> {
       continue
     }
 
-    const { jpeg, permutation } = await buildScrambledSheet(
-      image,
-      crop,
-      PUZZLE_COLS,
-      PUZZLE_ROWS,
-      PUZZLE_SHEET_SIZE,
-      rnd,
-    )
+    // Independent streams per variant, so B's cut is not correlated with A's.
+    const a = await buildVariant(image, crop, dayHash(date, 71))
+
+    // A day with no reroll beats no day, so a missing B is a warning.
+    const cropB = await pickSecondCrop(image, crop, curatedWindows, rnd)
+    const b = cropB ? await buildVariant(image, cropB, dayHash(date, 72)) : null
+    if (!cropB) {
+      console.warn(`${date}  panorama ${panorama.id}: no second window found — reroll unavailable`)
+    }
 
     const data = {
       panoramaId: panorama.id,
@@ -132,10 +225,25 @@ async function generateFor(date: string, force: boolean): Promise<void> {
       cols: PUZZLE_COLS,
       rows: PUZZLE_ROWS,
       sheetSize: PUZZLE_SHEET_SIZE,
-      permutation: JSON.stringify(permutation),
+      mode: 'scatter',
+      pieceCount: a.pieces.length,
       // Prisma 7 types `Bytes` as Uint8Array; a Node Buffer is one, but its
       // generic ArrayBufferLike does not satisfy the stricter signature.
-      imageBytes: new Uint8Array(jpeg),
+      atlasA: new Uint8Array(a.webp),
+      atlasAW: a.atlasW,
+      atlasAH: a.atlasH,
+      piecesA: JSON.stringify(a.pieces),
+      cropLeftB: cropB?.left ?? null,
+      cropTopB: cropB?.top ?? null,
+      cropSizeB: cropB?.size ?? null,
+      atlasB: b ? new Uint8Array(b.webp) : null,
+      atlasBW: b?.atlasW ?? 0,
+      atlasBH: b?.atlasH ?? 0,
+      piecesB: b ? JSON.stringify(b.pieces) : '[]',
+      // The old swap board's columns, cleared so a regenerated day cannot be
+      // half one shape and half the other.
+      permutation: '[]',
+      imageBytes: null,
       generatedAt: new Date(),
     }
 
@@ -146,9 +254,11 @@ async function generateFor(date: string, force: boolean): Promise<void> {
     })
 
     console.log(
-      `${date}  panorama ${panorama.id} ("${panorama.name}")  crop ${crop.left},${crop.top} ${crop.size}px  ` +
-        `interest ${crop.interest.toFixed(2)}  ${(jpeg.length / 1024).toFixed(0)} KB  ` +
-        `${curated.length ? 'curated' : 'auto'}`,
+      `${date}  panorama ${panorama.id} ("${panorama.name}")  ` +
+        `A ${crop.left},${crop.top} ${crop.size}px interest ${crop.interest.toFixed(2)} ` +
+        `${a.atlasW}x${a.atlasH} ${(a.webp.length / 1024).toFixed(0)} KB  ` +
+        (b ? `B ${cropB!.left},${cropB!.top} ${(b.webp.length / 1024).toFixed(0)} KB  ` : 'B —  ') +
+        `${curatedWindows.length ? 'curated' : 'auto'}`,
     )
     return
   }
@@ -156,11 +266,35 @@ async function generateFor(date: string, force: boolean): Promise<void> {
   throw new Error(`${date}: could not find a usable panorama after ${MAX_PANORAMA_TRIES} tries`)
 }
 
+/**
+ * Drop image bytes for days nobody can play any more.
+ *
+ * Only today's puzzle is ever served, and at roughly 300–450 KB a day for the
+ * two atlases that is about 150 MB a year of BYTEA nobody reads. The rows stay:
+ * the scoreboard, `User.puzzlesSolved` and every `PuzzleAttempt` are still real
+ * history, and none of them touch the pixels.
+ */
+async function sweepOldImages(): Promise<void> {
+  const cutoff = new Date()
+  cutoff.setUTCDate(cutoff.getUTCDate() - IMAGE_RETENTION_DAYS)
+  const cutoffKey = utcDayKey(cutoff)
+
+  const { count } = await prisma.dailyPuzzle.updateMany({
+    where: {
+      date: { lt: cutoffKey },
+      OR: [{ atlasA: { not: null } }, { atlasB: { not: null } }, { imageBytes: { not: null } }],
+    },
+    data: { atlasA: null, atlasB: null, imageBytes: null },
+  })
+  if (count > 0) console.log(`swept image bytes from ${count} puzzle(s) older than ${cutoffKey}`)
+}
+
 async function main() {
   const { dates, force } = parseArgs(process.argv.slice(2))
   for (const date of dates) {
     await generateFor(date, force)
   }
+  await sweepOldImages()
 }
 
 main()

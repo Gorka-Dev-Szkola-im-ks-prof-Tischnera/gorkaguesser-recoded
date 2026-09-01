@@ -23,9 +23,16 @@ export async function GET() {
   const userId = Number(session.user.id)
   const today = utcDayKey()
 
-  const [tiers, dailyToday, pending, inventory, user] = await Promise.all([
+  const [tiers, dailyToday, puzzleToday, puzzleSettled, pending, inventory, user] = await Promise.all([
     prisma.chestTier.findMany({ where: { isActive: true }, orderBy: { rank: 'asc' } }),
     prisma.chestOpening.findFirst({ where: { userId, source: 'daily', dayKey: today } }),
+    prisma.chestOpening.findFirst({ where: { userId, source: 'puzzle', dayKey: today } }),
+    // The crate the daily jigsaw pays out. Earned by finishing a run, not by
+    // solving it — a bad guess after a real attempt still bought the crate.
+    prisma.puzzleAttempt.findFirst({
+      where: { userId, settledAt: { not: null }, puzzle: { date: today } },
+      select: { id: true },
+    }),
     prisma.chestOpening.findFirst({
       where: { userId, collectedAt: null },
       orderBy: { rolledAt: 'asc' },
@@ -63,6 +70,25 @@ export async function GET() {
       milestoneGems: isGemMilestone(wouldBeStreak) ? DAILY_MILESTONE_GEMS : 0,
       /** Days until the next gem milestone. */
       daysToMilestone: (DAILY_GEM_MILESTONE - (wouldBeStreak % DAILY_GEM_MILESTONE)) % DAILY_GEM_MILESTONE,
+    },
+    /**
+     * The crate a finished puzzle earns.
+     *
+     * Offered rather than granted at settle time: `/api/chests/open` allows one
+     * uncollected opening at a time, so minting a ChestOpening inside the
+     * puzzle's settle transaction would collide with a daily chest sitting
+     * unclaimed and there would be no ceremony to show it in. This way the
+     * puzzle page gets a button and the whole existing roll/collect path is
+     * reused unchanged.
+     *
+     * Pinned to the lowest tier, same as the daily — see lib/dailyChest.ts for
+     * why a free chest that climbs is serious inflation.
+     */
+    puzzle: {
+      tierKey: tiers[0]?.key ?? null,
+      earned: puzzleSettled !== null,
+      available: puzzleSettled !== null && puzzleToday === null && tiers.length > 0,
+      nextAvailableAt: puzzleToday ? nextUtcMidnight().toISOString() : null,
     },
     owned: inventory.map((row) => ({
       inventoryId: row.id,

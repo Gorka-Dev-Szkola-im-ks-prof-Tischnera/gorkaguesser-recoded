@@ -36,8 +36,14 @@ interface ChestState {
   hits: number
   error: string | null
   busy: boolean
-  /** Roll a chest. `inventoryId` is required for a shop chest. */
-  openChest: (source: 'daily' | 'shop', inventoryId?: number) => Promise<void>
+  /**
+   * Roll a chest. `inventoryId` is required for a shop chest.
+   *
+   * "puzzle" is the crate a finished daily jigsaw earns. It is a separate source
+   * rather than a second daily so the two are capped independently by the
+   * unique index on (userId, source, dayKey).
+   */
+  openChest: (source: 'daily' | 'puzzle' | 'shop', inventoryId?: number) => Promise<void>
   /** Resume a ceremony the server already rolled. */
   resume: (chest: PendingChest) => void
   /** One click on the lid. */

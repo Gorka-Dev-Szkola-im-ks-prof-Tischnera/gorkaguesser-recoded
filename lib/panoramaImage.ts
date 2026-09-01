@@ -24,6 +24,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import sharp from 'sharp'
+import type { CutGeometry } from '@/lib/jigsawCut'
 
 /**
  * The vertical band a crop may be taken from, as a fraction of image height.
@@ -234,4 +235,188 @@ export async function buildScrambledSheet(
     .toBuffer()
 
   return { jpeg, permutation }
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   The scatter atlas
+   ──────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Cut a crop into ragged pieces and pack them into one image.
+ *
+ * ── Why the alpha is baked in ──────────────────────────────────────────────
+ * The cheap build is a JPEG atlas of bare bounding boxes plus a client-side
+ * `clip-path`. It is wrong, and not for a cosmetic reason: the bounding box of a
+ * ragged piece overlaps its neighbours' territory, so every cell would carry
+ * slivers of the pieces next to it. That is an adjacency oracle — enough to
+ * reassemble the picture without solving anything. Masking each piece before it
+ * is packed means every pixel outside a piece is simply gone, so the atlas is
+ * shuffled cells of disjoint cut-outs and reassembling it IS solving the puzzle.
+ * That is the same guarantee `buildScrambledSheet` gives, slightly stronger.
+ *
+ * ── Why lossy WebP ─────────────────────────────────────────────────────────
+ * PNG needs the alpha, and PNG at 1500² of photographic content is 3–5 MB, which
+ * is not a thing to send a phone every morning. Lossy WebP with
+ * `alphaQuality: 100` keeps the cut edge crisp while the photograph compresses
+ * like a JPEG, landing around 150–250 KB.
+ *
+ * ⚠ Runs in the generator only. See this file's header.
+ */
+
+export interface ScatterPieceGeometry {
+  i: number
+  /** Atlas cell rect, in atlas pixels. */
+  ax: number
+  ay: number
+  aw: number
+  ah: number
+  /** Home bounding box, in unit coordinates. */
+  hx: number
+  hy: number
+  hw: number
+  hh: number
+  /** Outline as percentages of the piece's own box, flat [x0,y0,x1,y1,…]. */
+  poly: number[]
+}
+
+export interface ScatterAtlas {
+  webp: Buffer
+  atlasW: number
+  atlasH: number
+  pieces: ScatterPieceGeometry[]
+}
+
+/** Gutter between atlas cells, so neighbouring cells cannot bleed into each other. */
+const ATLAS_GUTTER = 4
+
+/**
+ * Pull the outline in by this fraction of the piece box before handing it to the
+ * client as a clip path.
+ *
+ * Lossy WebP smears colour a pixel or two across the alpha boundary. The mask
+ * already cut the shape, so that smear is outside the piece — but a clip path
+ * exactly on the boundary would still draw it. Insetting hides it.
+ */
+const CLIP_INSET = 0.012
+
+export async function buildScatterAtlas(
+  image: sharp.Sharp,
+  crop: CropWindow,
+  geometry: CutGeometry,
+  sheetSize: number,
+  random: () => number,
+): Promise<ScatterAtlas> {
+  // The intact photograph. Never stored, never served — it exists only long
+  // enough to be cut up.
+  const square = await image
+    .clone()
+    .extract({ left: crop.left, top: crop.top, width: crop.size, height: crop.size })
+    .resize(sheetSize, sheetSize, { fit: 'fill' })
+    .toBuffer()
+
+  const cut: { geom: ScatterPieceGeometry; png: Buffer }[] = []
+
+  for (const piece of geometry.pieces) {
+    const px = piece.outline.map((p) => ({ x: p.x * sheetSize, y: p.y * sheetSize }))
+
+    // One pixel of slack, then clamped: `cutSquare` guarantees the outline stays
+    // inside the unit square, so this only ever absorbs rounding.
+    const bx = Math.max(0, Math.floor(Math.min(...px.map((q) => q.x))) - 1)
+    const by = Math.max(0, Math.floor(Math.min(...px.map((q) => q.y))) - 1)
+    const bw = Math.min(sheetSize - bx, Math.ceil(Math.max(...px.map((q) => q.x))) + 1 - bx)
+    const bh = Math.min(sheetSize - by, Math.ceil(Math.max(...px.map((q) => q.y))) + 1 - by)
+
+    const d =
+      px
+        .map((q, i) => `${i ? 'L' : 'M'}${(q.x - bx).toFixed(2)},${(q.y - by).toFixed(2)}`)
+        .join(' ') + ' Z'
+
+    const mask = Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${bw}" height="${bh}">` +
+        `<path d="${d}" fill="#fff"/></svg>`,
+    )
+
+    const png = await sharp(square)
+      .extract({ left: bx, top: by, width: bw, height: bh })
+      // Load-bearing: `dest-in` multiplies the destination's alpha, and without
+      // this there is no alpha channel to multiply — the composite would be a
+      // no-op and every piece would ship as its full rectangle.
+      .ensureAlpha()
+      .composite([{ input: mask, blend: 'dest-in' }])
+      .png()
+      .toBuffer()
+
+    // The clip path, in percentages of this piece's own box, pulled in slightly.
+    const poly: number[] = []
+    for (const q of px) {
+      const fx = (q.x - bx) / bw
+      const fy = (q.y - by) / bh
+      poly.push(
+        Number((100 * (CLIP_INSET + fx * (1 - 2 * CLIP_INSET))).toFixed(1)),
+        Number((100 * (CLIP_INSET + fy * (1 - 2 * CLIP_INSET))).toFixed(1)),
+      )
+    }
+
+    cut.push({
+      png,
+      geom: {
+        i: piece.i,
+        ax: 0, // filled in once the packing order is known
+        ay: 0,
+        aw: bw,
+        ah: bh,
+        hx: bx / sheetSize,
+        hy: by / sheetSize,
+        hw: bw / sheetSize,
+        hh: bh / sheetSize,
+        poly,
+      },
+    })
+  }
+
+  // ── Pack, shuffled ───────────────────────────────────────────────────────
+  // Uniform cells sized to the largest piece. Wasteful in pixels, but the waste
+  // is fully transparent and costs almost nothing once encoded, and it keeps the
+  // client's cell maths to one multiply.
+  const cellW = Math.max(...cut.map((c) => c.geom.aw)) + ATLAS_GUTTER
+  const cellH = Math.max(...cut.map((c) => c.geom.ah)) + ATLAS_GUTTER
+  const gridN = Math.ceil(Math.sqrt(cut.length))
+  const gridRows = Math.ceil(cut.length / gridN)
+
+  const order = cut.map((_, i) => i)
+  // Fisher–Yates on the seeded stream, then reject the identity: an atlas laid
+  // out in reading order is the picture with gaps in it.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[order[i], order[j]] = [order[j], order[i]]
+    }
+    if (order.some((v, i) => v !== i)) break
+  }
+
+  const composites = order.map((pieceIdx, slot) => {
+    const left = (slot % gridN) * cellW
+    const top = Math.floor(slot / gridN) * cellH
+    cut[pieceIdx].geom.ax = left
+    cut[pieceIdx].geom.ay = top
+    return { input: cut[pieceIdx].png, left, top }
+  })
+
+  const atlasW = gridN * cellW
+  const atlasH = gridRows * cellH
+
+  const webp = await sharp({
+    create: { width: atlasW, height: atlasH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+  })
+    .composite(composites)
+    .webp({ quality: 80, alphaQuality: 100, effort: 5 })
+    .toBuffer()
+
+  return {
+    webp,
+    atlasW,
+    atlasH,
+    // Back into piece order, so `pieces[i].i === i` and the client can index it.
+    pieces: cut.map((c) => c.geom).sort((a, b) => a.i - b.i),
+  }
 }
