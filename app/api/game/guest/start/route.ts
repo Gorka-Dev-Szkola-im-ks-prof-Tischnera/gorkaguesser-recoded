@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { ROUNDS_PER_GAME } from '@/lib/constants'
+import { panoramaImageUrl } from '@/lib/panoramaToken'
 import { createRateLimitStore, checkRateLimit } from '@/lib/rateLimit'
 
 const guestRateMap = createRateLimitStore()
@@ -19,8 +20,8 @@ export async function GET(request: NextRequest) {
 
   try {
     // DB-level random sampling — avoids loading the full table into memory
-    const selected = await prisma.$queryRaw<{ id: number; panoramaPath: string }[]>`
-      SELECT id, "panoramaPath" FROM "Panorama"
+    const selected = await prisma.$queryRaw<{ id: number }[]>`
+      SELECT id FROM "Panorama"
       WHERE "isActive" = true AND NOT (x = 0 AND y = 0)
       ORDER BY RANDOM()
       LIMIT ${ROUNDS_PER_GAME}
@@ -36,7 +37,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       sessionId: guestSession.id,
       totalRounds: selected.length,
-      firstPanorama: { id: selected[0].id, panoramaPath: selected[0].panoramaPath, roundNumber: 1 },
+      // Opaque reference, same as the signed-in game — see lib/panoramaToken.ts.
+      firstPanorama: { imageUrl: panoramaImageUrl(selected[0].id), roundNumber: 1 },
     })
   } catch {
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })

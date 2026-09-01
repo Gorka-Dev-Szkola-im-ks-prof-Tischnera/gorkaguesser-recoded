@@ -38,7 +38,7 @@ export default function VersusPage() {
   const [room, setRoom] = useState<RoomState | null>(null)
   const [roomCode, setRoomCode] = useState('')
   const [error, setError] = useState('')
-  const [currentPanorama, setCurrentPanorama] = useState<{ id: number; panoramaPath: string; initialYaw: number } | null>(null)
+  const [currentPanorama, setCurrentPanorama] = useState<{ imageUrl: string; initialYaw: number } | null>(null)
   const [roundNumber, setRoundNumber] = useState(1)
   const [totalRounds, setTotalRounds] = useState(5)
   const [gamemode, setGamemode] = useState<string>('standard')

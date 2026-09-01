@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { ROUNDS_PER_GAME } from '@/lib/constants'
+import { panoramaImageUrl } from '@/lib/panoramaToken'
 
 const VALID_MODIFIERS = ['pixelated','grayscale','fog_of_war','cropped_view','zoomed_in','mirror','inverted','tighter_guess'] as const
 
@@ -30,8 +31,8 @@ export async function POST(request: Request) {
     if (caller?.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
 
     // Use DB-level random sampling instead of loading the full table into memory
-    const selected = await prisma.$queryRaw<{ id: number; panoramaPath: string }[]>`
-      SELECT id, "panoramaPath" FROM "Panorama"
+    const selected = await prisma.$queryRaw<{ id: number }[]>`
+      SELECT id FROM "Panorama"
       WHERE "isActive" = true AND NOT (x = 0 AND y = 0)
       ORDER BY RANDOM()
       LIMIT ${rounds}
@@ -56,9 +57,11 @@ export async function POST(request: Request) {
     return NextResponse.json({
       sessionId: gameSession.id,
       totalRounds: selected.length,
+      // No id and no file path: both used to be readable from the network tab
+      // and both name a pin in Eksploruj, which publishes exact coordinates.
+      // See lib/panoramaToken.ts.
       firstPanorama: {
-        id: selected[0].id,
-        panoramaPath: selected[0].panoramaPath,
+        imageUrl: panoramaImageUrl(selected[0].id),
         roundNumber: 1,
       },
     })

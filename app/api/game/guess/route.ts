@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { calculateRoundScore } from '@/lib/scoreUtils'
+import { panoramaImageUrl } from '@/lib/panoramaToken'
 
 const schema = z.object({
   sessionId: z.number().int().positive(),
@@ -84,13 +85,17 @@ export async function POST(request: Request) {
 
     const isLastRound = roundNumber === panoramaIds.length
 
-    // Get the next panorama path (without coordinates) if not last round
-    let nextPanorama: { id: number; panoramaPath: string; roundNumber: number } | null = null
+    // The next round's image, as an opaque reference — no id, no file path, so
+    // it cannot be matched against an Eksploruj pin (lib/panoramaToken.ts).
+    let nextPanorama: { imageUrl: string; roundNumber: number } | null = null
     if (!isLastRound) {
       const nextId = panoramaIds[roundNumber]
-      const next = await prisma.panorama.findUnique({ where: { id: nextId } })
+      const next = await prisma.panorama.findUnique({
+        where: { id: nextId },
+        select: { id: true },
+      })
       if (next) {
-        nextPanorama = { id: next.id, panoramaPath: next.panoramaPath, roundNumber: roundNumber + 1 }
+        nextPanorama = { imageUrl: panoramaImageUrl(next.id), roundNumber: roundNumber + 1 }
       }
     }
 

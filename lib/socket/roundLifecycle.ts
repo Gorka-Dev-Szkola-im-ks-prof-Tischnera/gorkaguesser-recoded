@@ -3,6 +3,7 @@ import { calculateRoundScore } from '@/lib/scoreUtils'
 import { getBot } from '@/lib/bots/roster'
 import { computeBotGuess, botThinkDelay, pickTaunt, tauntBucketForScore } from '@/lib/bots/botGuess'
 import type { PlayerRoundResult } from '@/lib/versusTypes'
+import { panoramaImageUrl } from '@/lib/panoramaToken'
 import { io } from './io'
 import { rooms, roomIsAbandoned, destroyRoom, MAX_ROUNDS } from './roomState'
 import { pickRandomPanoramaIds } from './panoramaPool'
@@ -102,7 +103,7 @@ export async function startRound(room: RoomData, code: string) {
   }
 
   io!.to(code).emit('game_started', {
-    panorama: { id: panorama.id, panoramaPath: panorama.panoramaPath },
+    panorama: { imageUrl: panoramaImageUrl(panorama.id) },
     roundNumber: room.currentRound,
     totalRounds: isEliminationMode ? 0 : room.panoramaIds.length,
     gamemode: room.settings.gamemode,

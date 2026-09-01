@@ -6,7 +6,12 @@ import type { NextRequest } from 'next/server'
 // '/lern-map' is public deliberately: its audience is a new student who does
 // not have an account yet and is trying to find their form room. Gating that
 // behind a sign-up is the opposite of what the feature is for.
-const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/game/guest', '/api/game/guest-panoramas', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email', '/lern-map', '/api/lern-map']
+//
+// '/api/game/panorama' is public because the logged-out guest game renders
+// spheres through it. It is not an open door: the path IS a signed, expiring
+// token naming one panorama, so the signature is the authorisation. See
+// lib/panoramaToken.ts.
+const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/game/guest', '/api/game/guest-panoramas', '/api/game/panorama', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email', '/lern-map', '/api/lern-map']
 
 // Browsable-by-guests routes, matched EXACTLY (never by prefix). These sit above
 // protected children — '/api/shop' as a prefix would also unlock /api/shop/buy —

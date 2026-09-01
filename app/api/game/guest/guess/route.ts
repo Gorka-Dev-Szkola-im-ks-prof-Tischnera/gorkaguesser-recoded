@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { calculateRoundScore } from '@/lib/scoreUtils'
+import { panoramaImageUrl } from '@/lib/panoramaToken'
 
 const schema = z.object({
   sessionId: z.number().int().positive(),
@@ -48,13 +49,13 @@ export async function POST(request: Request) {
 
     const isLastRound = roundNumber === panoramaIds.length
 
-    let nextPanorama: { id: number; panoramaPath: string; roundNumber: number } | null = null
+    let nextPanorama: { imageUrl: string; roundNumber: number } | null = null
     if (!isLastRound) {
       const next = await prisma.panorama.findUnique({
         where: { id: panoramaIds[roundNumber] },
-        select: { id: true, panoramaPath: true },
+        select: { id: true },
       })
-      if (next) nextPanorama = { id: next.id, panoramaPath: next.panoramaPath, roundNumber: roundNumber + 1 }
+      if (next) nextPanorama = { imageUrl: panoramaImageUrl(next.id), roundNumber: roundNumber + 1 }
     }
 
     return NextResponse.json({

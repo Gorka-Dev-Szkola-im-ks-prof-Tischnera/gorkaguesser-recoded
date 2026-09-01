@@ -111,7 +111,13 @@ export interface PlayerFinalResult {
 }
 
 export interface GameStartedPayload {
-  panorama: { id: number; panoramaPath: string }
+  /**
+   * An opaque, signed reference — not an id and not a file path. Both of those
+   * name a pin in Eksploruj, which publishes exact coordinates, so putting
+   * either on the wire mid-round handed players the answer. See
+   * lib/panoramaToken.ts.
+   */
+  panorama: { imageUrl: string }
   roundNumber: number
   totalRounds: number
   gamemode: Gamemode
