@@ -10,7 +10,17 @@ import { GHOST_BTN } from '@/features/versus/versusTheme'
 
 // ── Quick Match Waiting Panel ─────────────────────────────────────────────────
 
-export function QuickMatchPanel({ queueCount, onCancel }: { queueCount: number; onCancel: () => void }) {
+export function QuickMatchPanel({
+  queueCount,
+  onCancel,
+  onPlayBot,
+}: {
+  queueCount: number
+  onCancel: () => void
+  /** Leave the queue and open the bot sheet now, instead of sitting out the
+      25s server timeout that offers the same thing. */
+  onPlayBot: () => void
+}) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#140B20] p-4">
       <GGGrain className="absolute inset-0" colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" intensity={0.55} />
@@ -65,11 +75,22 @@ export function QuickMatchPanel({ queueCount, onCancel }: { queueCount: number; 
 
         <p className="m-0 text-center font-ui text-[13px] text-[var(--gg-muted)]">
           Kiedy ktoś wskoczy, wrzucimy Was od razu do wspólnego pokoju.
+          <br />
+          Nie chce ci się czekać? Bot jest gotowy od razu.
         </p>
 
-        <button onClick={onCancel} className={`${GHOST_BTN} px-5 py-3`}>
-          Anuluj
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <button
+            onClick={onPlayBot}
+            className="cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-5 py-3 font-display text-sm uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+          >
+            <img src={ggArt('vs')} alt="" aria-hidden draggable={false} className="mr-2 inline-block w-4 align-[-2px]" />
+            Graj z botem
+          </button>
+          <button onClick={onCancel} className={`${GHOST_BTN} px-5 py-3`}>
+            Anuluj
+          </button>
+        </div>
       </div>
     </div>
   )
