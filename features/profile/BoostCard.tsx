@@ -49,7 +49,7 @@ export function BoostCard({ inv, onActivated }: { inv: InventoryItem; onActivate
   return (
     <div className={`${ITEM_CARD} rotate-[0.8deg]`}>
       <ItemArt item={inv.item} />
-      <span className="font-ui text-xs font-bold leading-tight text-[var(--gg-ink)]">{inv.item.name}</span>
+      <span className="w-full break-words font-ui text-xs font-bold leading-tight text-[var(--gg-ink)]">{inv.item.name}</span>
       <GGMeta>×{inv.quantity}</GGMeta>
       <button type="button" onClick={handleActivate} disabled={activating} className={BTN_ACTIVATE}>
         {activating ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Aktywuj'}

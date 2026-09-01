@@ -3,7 +3,7 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { ggIcon } from '@/lib/ggAssets'
-import { GGMeta, GGPanel, ggTabClass } from '@/components/gg'
+import { GGMeta, GGPanel, GGShowMore, ggTabClass, useCollapsedList } from '@/components/gg'
 import { ItemArt, ITEM_CARD } from '@/components/ItemArt'
 import { BoostCard } from './BoostCard'
 import type { InventoryItem, Profile } from './types'
@@ -22,8 +22,25 @@ const EQUIP_TABS = [
 ] as const
 type EquipTab = (typeof EQUIP_TABS)[number]['key']
 
+/**
+ * How much of a tab the backpack shows before the "pokaż więcej" band. Two
+ * rows either way: the grid runs two cards wide on a phone and four on a
+ * laptop, so a big collection no longer pushes the rest of the profile a
+ * screen and a half down.
+ */
+const PREVIEW = { mobile: 4, desktop: 8 }
+
 function isConsumable(inv: InventoryItem) {
   return inv.item.itemType === 'consumable' || inv.item.category === 'boost'
+}
+
+function itemsForTab(inventory: InventoryItem[], tab: EquipTab) {
+  const items = tab === 'consumable'
+    ? inventory.filter(isConsumable)
+    : inventory.filter((i) => i.item.category === tab)
+  // What you are wearing leads, so the collapsed preview always shows it
+  // rather than hiding it somewhere down the list.
+  return items.slice().sort((a, b) => Number(b.isEquipped) - Number(a.isEquipped))
 }
 
 export function InventoryPanel({
@@ -39,10 +56,11 @@ export function InventoryPanel({
 }) {
   const [equipTab, setEquipTab] = useState<EquipTab>('avatar_frame')
 
-  const consumables = profile.inventory.filter(isConsumable)
-  const tabItems = equipTab === 'consumable'
-    ? consumables
-    : profile.inventory.filter((i) => i.item.category === equipTab)
+  const tabItems = itemsForTab(profile.inventory, equipTab)
+  const { visible, hidden, expanded, toggle } = useCollapsedList(tabItems, {
+    ...PREVIEW,
+    resetKey: equipTab,
+  })
 
   async function handleEquipItem(itemId: number) {
     const res = await fetch('/api/shop/equip', {
@@ -81,18 +99,22 @@ export function InventoryPanel({
       headClassName="flex-wrap"
       action={
         <span role="tablist" className="flex flex-wrap gap-1.5">
-          {EQUIP_TABS.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              role="tab"
-              aria-selected={equipTab === t.key}
-              onClick={() => setEquipTab(t.key)}
-              className={ggTabClass(equipTab === t.key, 'lime', 'sm')}
-            >
-              {t.label}
-            </button>
-          ))}
+          {EQUIP_TABS.map((t) => {
+            const count = itemsForTab(profile.inventory, t.key).length
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={equipTab === t.key}
+                onClick={() => setEquipTab(t.key)}
+                className={ggTabClass(equipTab === t.key, 'lime', 'sm')}
+              >
+                {t.label}
+                {count > 0 && <span className="font-mono text-[9px] opacity-70">{count}</span>}
+              </button>
+            )
+          })}
         </span>
       }
     >
@@ -104,34 +126,51 @@ export function InventoryPanel({
           <GGMeta>KOSMETYKI KUPISZ W SKLEPIE</GGMeta>
         </div>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3.5 p-4" style={cardStyle}>
-          {tabItems.map((inv, i) =>
-            equipTab === 'consumable' ? (
-              <BoostCard
-                key={inv.itemId}
-                inv={inv}
-                onActivated={() => fetch('/api/profile').then((r) => r.json()).then(setProfile)}
-              />
-            ) : (
-              <div key={inv.itemId} className={`${ITEM_CARD} ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-[0.8deg]'}`} style={innerStyle}>
-                <ItemArt item={inv.item} />
-                <span className="font-ui text-xs font-bold leading-tight text-[var(--gg-ink)]">{inv.item.name}</span>
-                {inv.isEquipped ? (
-                  <button
-                    type="button"
-                    onClick={() => handleUnequipItem(inv.item.category)}
-                    title="Kliknij aby zdjąć"
-                    className={BTN_EQUIPPED}
-                  >
-                    ✓ Założone
-                  </button>
-                ) : (
-                  <button type="button" onClick={() => handleEquipItem(inv.itemId)} className={BTN_EQUIP}>
-                    Załóż
-                  </button>
-                )}
-              </div>
-            )
+        <div className="flex flex-col gap-3.5 p-4" style={cardStyle}>
+          {/* Two fixed columns on a phone: `auto-fill` with a 168px track
+              collapsed to a single column on a narrow screen, which is what
+              made a full backpack scroll forever. */}
+          <div
+            id="gg-inventory-grid"
+            className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] sm:gap-3.5"
+          >
+            {visible.map((inv, i) =>
+              equipTab === 'consumable' ? (
+                <BoostCard
+                  key={inv.itemId}
+                  inv={inv}
+                  onActivated={() => fetch('/api/profile').then((r) => r.json()).then(setProfile)}
+                />
+              ) : (
+                <div key={inv.itemId} className={`${ITEM_CARD} ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-[0.8deg]'}`} style={innerStyle}>
+                  <ItemArt item={inv.item} />
+                  <span className="w-full break-words font-ui text-xs font-bold leading-tight text-[var(--gg-ink)]">{inv.item.name}</span>
+                  {inv.isEquipped ? (
+                    <button
+                      type="button"
+                      onClick={() => handleUnequipItem(inv.item.category)}
+                      title="Kliknij aby zdjąć"
+                      className={BTN_EQUIPPED}
+                    >
+                      ✓ Założone
+                    </button>
+                  ) : (
+                    <button type="button" onClick={() => handleEquipItem(inv.itemId)} className={BTN_EQUIP}>
+                      Załóż
+                    </button>
+                  )}
+                </div>
+              )
+            )}
+          </div>
+
+          {hidden > 0 && (
+            <GGShowMore
+              expanded={expanded}
+              hidden={hidden}
+              onToggle={toggle}
+              controls="gg-inventory-grid"
+            />
           )}
         </div>
       )}
