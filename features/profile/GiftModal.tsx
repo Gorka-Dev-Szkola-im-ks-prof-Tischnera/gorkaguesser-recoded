@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Image from 'next/image'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { GGButton, GGCurrencyIcon, GGIcon, GGMeta, GGModal, GGNum } from '@/components/gg'
@@ -9,6 +10,7 @@ interface WishlistItem {
   id: number
   name: string
   icon: string
+  imageUrl: string | null
   price: number
   currency: string
 }
@@ -93,8 +95,12 @@ export default function GiftModal({ item, receiverId, receiverUsername, receiver
       <div className="flex flex-col gap-4 p-5">
         {/* Item preview */}
         <div className="flex -rotate-[0.4deg] items-center gap-3.5 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] px-4 py-3 shadow-[3px_4px_0_var(--gg-shadow)]">
-          <span className="gg-graph flex h-16 w-16 flex-none items-center justify-center border-[3px] border-[var(--gg-edge)] text-[34px] leading-none shadow-[2px_3px_0_var(--gg-shadow)]">
-            <span aria-hidden>{item.icon}</span>
+          <span className="gg-graph flex h-16 w-16 flex-none items-center justify-center overflow-hidden border-[3px] border-[var(--gg-edge)] shadow-[2px_3px_0_var(--gg-shadow)]">
+            {item.imageUrl ? (
+              <Image src={item.imageUrl} alt="" width={52} height={52} className="object-contain" unoptimized />
+            ) : (
+              <span aria-hidden className="text-[34px] leading-none">{item.icon}</span>
+            )}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate font-ui text-sm font-bold text-[var(--gg-ink)]">{item.name}</p>

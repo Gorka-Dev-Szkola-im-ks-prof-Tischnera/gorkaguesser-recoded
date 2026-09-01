@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
-import { createHash, randomInt } from 'crypto'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { sendEmailVerificationEmail } from '@/lib/email'
+import { generateVerificationCode } from '@/lib/verificationCode'
 
 export async function POST() {
   const session = await auth()
@@ -22,9 +22,7 @@ export async function POST() {
     return NextResponse.json({ error: 'Poczekaj chwilę przed ponownym wysłaniem' }, { status: 429 })
   }
 
-  const code = String(randomInt(100000, 1000000))
-  const codeHash = createHash('sha256').update(code).digest('hex')
-  const expires = new Date(Date.now() + 30 * 60 * 1000)
+  const { code, codeHash, expires } = generateVerificationCode(30 * 60 * 1000)
 
   await prisma.user.update({
     where: { id: user.id },

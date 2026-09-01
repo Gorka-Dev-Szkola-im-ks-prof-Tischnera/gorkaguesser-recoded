@@ -1,0 +1,76 @@
+'use client'
+
+import { ggArt } from '@/lib/ggAssets'
+import { GGGrain, GGSticker } from '@/components/gg'
+import { GHOST_BTN } from '@/features/versus/versusTheme'
+
+/* eslint-disable @next/next/no-img-element -- the design's flat icon art is
+   served straight from /public at fixed sizes; the optimiser would add a
+   request per glyph for no benefit. Matches components/gg. */
+
+// ── Quick Match Waiting Panel ─────────────────────────────────────────────────
+
+export function QuickMatchPanel({ queueCount, onCancel }: { queueCount: number; onCancel: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#140B20] p-4">
+      <GGGrain className="absolute inset-0" colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" intensity={0.55} />
+      <img
+        src={ggArt('clashBoom')}
+        alt=""
+        aria-hidden
+        draggable={false}
+        className="pointer-events-none absolute right-[6%] top-[6%] hidden w-[220px] opacity-90 lg:block"
+      />
+      <GGSticker art="vs" rotate={10} float={4} className="absolute right-[10%] top-[13%] hidden w-[120px] lg:block" />
+      <GGSticker art="knot" rotate={-6} float={4.8} delay={0.5} className="absolute bottom-[16%] left-[8%] hidden w-[86px] lg:block" />
+
+      <div
+        className="relative flex w-full max-w-[430px] -rotate-[0.8deg] flex-col items-center gap-4 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-6 py-8 shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_rgb(0_0_0_/_0.5)]"
+      >
+        <span className="gg-tape absolute -top-3.5 left-4 bg-[var(--gg-yellow)] text-[#141118]">Szybka gra</span>
+
+        <img
+          src={ggArt('cd')}
+          alt=""
+          aria-hidden
+          draggable={false}
+          className="w-[88px]"
+          style={{ animation: 'ggspin 1.7s linear infinite' }}
+        />
+        <span
+          className="text-center font-display text-2xl uppercase tracking-[1px] text-[var(--gg-ink)]"
+          style={{ textShadow: '2px 2px 0 var(--gg-purple)' }}
+        >
+          Szukam rywali…
+        </span>
+        <span className="gg-meta" style={{ animation: 'ggpulse 1.8s infinite' }}>Szybka gra 1v1 · 5 rund</span>
+
+        <div className="flex justify-center gap-3 py-2" aria-hidden>
+          {[0, 0.4, 0.8].map((delay) => (
+            <img
+              key={delay}
+              src={ggArt('pixelHeart')}
+              alt=""
+              draggable={false}
+              className="w-[26px]"
+              style={{ animation: `ggpulse 1.2s steps(1) ${delay}s infinite` }}
+            />
+          ))}
+        </div>
+
+        <span className="inline-flex items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)]">
+          Graczy w kolejce
+          <span className="font-num text-base leading-none">{queueCount}</span>
+        </span>
+
+        <p className="m-0 text-center font-ui text-[13px] text-[var(--gg-muted)]">
+          Kiedy ktoś wskoczy, wrzucimy Was od razu do wspólnego pokoju.
+        </p>
+
+        <button onClick={onCancel} className={`${GHOST_BTN} px-5 py-3`}>
+          Anuluj
+        </button>
+      </div>
+    </div>
+  )
+}

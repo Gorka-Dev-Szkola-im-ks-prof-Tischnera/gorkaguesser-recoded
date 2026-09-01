@@ -67,6 +67,7 @@ interface PublicProfile {
     id: number
     name: string
     icon: string
+    imageUrl: string | null
     price: number
     currency: string
     ownedByViewer: boolean
@@ -483,8 +484,12 @@ export default function PublicProfilePage() {
                   className={`flex flex-col items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-3.5 text-center shadow-[3px_4px_0_var(--gg-shadow)] ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-[0.8deg]'}`}
                   style={innerStyle}
                 >
-                  <span className="gg-graph flex h-[72px] w-[72px] flex-none items-center justify-center border-[3px] border-[var(--gg-edge)] text-[38px] leading-none shadow-[3px_4px_0_var(--gg-shadow)]">
-                    <span aria-hidden>{item.icon}</span>
+                  <span className="gg-graph flex h-[72px] w-[72px] flex-none items-center justify-center overflow-hidden border-[3px] border-[var(--gg-edge)] shadow-[3px_4px_0_var(--gg-shadow)]">
+                    {item.imageUrl ? (
+                      <Image src={item.imageUrl} alt="" width={56} height={56} className="object-contain" unoptimized />
+                    ) : (
+                      <span aria-hidden className="text-[38px] leading-none">{item.icon}</span>
+                    )}
                   </span>
                   <p className="m-0 line-clamp-2 font-ui text-xs font-bold leading-tight text-[var(--gg-ink)]">{item.name}</p>
                   <span className={`flex items-center gap-1 ${item.currency === 'coins' ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`}>

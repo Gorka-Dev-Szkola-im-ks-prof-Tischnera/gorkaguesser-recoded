@@ -1,0 +1,41 @@
+export interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null; frameEffect?: string | null }
+export interface InventoryItem { itemId: number; quantity: number; isEquipped: boolean; item: { id: number; name: string; icon: string; imageUrl: string | null; category: string; itemType: string; frameEffect?: string | null; titleEffect?: string | null } }
+
+export interface Profile {
+  id: number
+  username: string
+  displayName: string
+  email: string
+  bio: string
+  instagram: string
+  discord: string
+  avatarUrl: string | null
+  bannerUrl: string | null
+  coins: number
+  gems: number
+  totalScore: number
+  level: number
+  experience: number
+  xpBoostActiveUntil: string | null
+  xpBoostMultiplier: number
+  coinsBoostActiveUntil: string | null
+  coinsBoostMultiplier: number
+  gamesPlayed: number
+  wins: number
+  versusWins: number
+  /** Bot-ladder rating. Separate from versusWins on purpose. */
+  botElo: number
+  botPeakElo: number
+  botMatchesPlayed: number
+  botMatchesWon: number
+  isAdmin: boolean
+  isModerator: boolean
+  xpProgress: { current: number; needed: number; pct: number }
+  bannerUnlocked: boolean
+  bannerBlurBg: boolean
+  equippedFrame: EquippedItem | null
+  equippedTheme: EquippedItem | null
+  equippedTitle: EquippedItem | null
+  equippedFont: EquippedItem | null
+  inventory: InventoryItem[]
+}

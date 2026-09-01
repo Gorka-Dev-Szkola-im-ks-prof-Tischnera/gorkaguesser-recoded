@@ -10,7 +10,7 @@ export async function GET() {
   const wishlist = await prisma.wishlistItem.findMany({
     where: { userId },
     include: {
-      item: { select: { id: true, name: true, icon: true, price: true, currency: true, isActive: true } },
+      item: { select: { id: true, name: true, icon: true, imageUrl: true, price: true, currency: true, isActive: true } },
     },
     orderBy: { createdAt: 'asc' },
   })

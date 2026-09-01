@@ -25,6 +25,9 @@ export interface Grant {
   xp?: number
 }
 
+/** The one Prisma write `planGrant` produces, typed off the real call so callers can spread it into a `$transaction` array with no cast. */
+type GrantOp = ReturnType<typeof prisma.user.update>
+
 export interface GrantPlan {
   coins: number
   gems: number
@@ -33,7 +36,7 @@ export interface GrantPlan {
   newLevel: number
   newXP: number
   leveledUp: boolean
-  ops: unknown[]
+  ops: GrantOp[]
 }
 
 /**

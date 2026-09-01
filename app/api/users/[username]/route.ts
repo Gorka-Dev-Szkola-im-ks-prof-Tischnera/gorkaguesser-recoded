@@ -44,7 +44,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
       },
       wishlist: {
         include: {
-          item: { select: { id: true, name: true, icon: true, price: true, currency: true, isActive: true } },
+          item: { select: { id: true, name: true, icon: true, imageUrl: true, price: true, currency: true, isActive: true } },
         },
         orderBy: { createdAt: 'asc' },
       },
@@ -91,6 +91,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
       id: w.item.id,
       name: w.item.name,
       icon: w.item.icon,
+      imageUrl: w.item.imageUrl,
       price: w.item.price,
       currency: w.item.currency,
       ownedByViewer: viewerInventory.has(w.item.id),

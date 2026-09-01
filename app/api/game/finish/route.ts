@@ -92,7 +92,7 @@ export async function POST(request: Request) {
     await ensureQuestWindows(userId, now)
 
     // Playing counts as activity for the daily streak.
-    const streakPlan = planStreakTouch(userId, user, 'game', now)
+    const streakPlan = planStreakTouch(user, now)
 
     // Build quest progress updates before the transaction
     const questUpdates = await buildQuestProgressUpdates(userId, {

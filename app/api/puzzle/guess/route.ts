@@ -138,7 +138,7 @@ export async function POST(req: Request) {
 
   // A solved puzzle counts as activity for the one unified streak. There is
   // deliberately no separate puzzle streak — see the migration's header.
-  const streakPlan = solved ? planStreakTouch(userId, user, 'puzzle', now) : null
+  const streakPlan = solved ? planStreakTouch(user, now) : null
 
   try {
     await prisma.$transaction([
@@ -158,7 +158,7 @@ export async function POST(req: Request) {
           xpEarned: reward.xp,
         },
       }),
-      ...(grant.ops as never[]),
+      ...grant.ops,
       ...(solved
         ? [
             prisma.user.update({
