@@ -111,8 +111,39 @@ model User {
   puzzlesSolved     Int       @default(0)
   puzzleAttempts    PuzzleAttempt[]
 
+  /// Verified Discord account, proven through the bot's link flow. Deliberately
+  /// NOT the `discord` field above: that one is a free-text vanity handle the
+  /// player types in, this one is a snowflake nobody can claim twice.
+  discordId         String?   @unique
+  discordTag        String?
+  discordLinkedAt   DateTime?
+  discordLinkRequests DiscordLinkRequest[]
+
   @@index([displayName])
   @@index([botElo])
+  @@index([streakLastDay, dailyStreak])
+}
+
+/// One pending "connect this Discord account" request, minted by the bot and
+/// approved by the player on the website while signed in.
+///
+/// The token itself is never stored — only its SHA-256 — so reading this table
+/// gives an attacker nothing to click. Rows are kept after approval rather than
+/// deleted, which makes a double-submitted consent form a no-op instead of a
+/// second, still-open request.
+model DiscordLinkRequest {
+  id         Int       @id @default(autoincrement())
+  tokenHash  String    @unique
+  discordId  String
+  discordTag String    @default("")
+  userId     Int?
+  user       User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consumedAt DateTime?
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+
+  @@index([expiresAt])
+  @@index([discordId])
 }
 
 model Panorama {
