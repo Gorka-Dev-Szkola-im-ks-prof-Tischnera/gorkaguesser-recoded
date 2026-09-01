@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { LOGIN_HREF } from '@/features/shop/GuestCTAs'
 import { effectivePrice, isConsumable } from '@/features/shop/shopCatalog'
 import { useCountdown } from '@/features/shop/shopUi'
+import type { GiftResult } from '@/features/gifting/types'
 import type { Balance, ShopData, ShopItem, UserStats } from '@/features/shop/types'
 
 /**
@@ -28,10 +29,35 @@ export function useShopData() {
   const [previewItem, setPreviewItem] = useState<ShopItem | null>(null)
   const [modalStartConfirm, setModalStartConfirm] = useState(false)
   const [userStats, setUserStats] = useState<UserStats | null>(null)
+  const [giftItem, setGiftItem] = useState<ShopItem | null>(null)
 
   function openModal(item: ShopItem, confirm = false) {
     setPreviewItem(item)
     setModalStartConfirm(confirm)
+  }
+
+  /**
+   * Start the gift flow for a tile. Deliberately free of any `owned` check —
+   * buying an item for a friend has nothing to do with owning one yourself,
+   * and pretending otherwise was the bug this flow replaces.
+   */
+  function openGift(item: ShopItem) {
+    if (!session) {
+      router.push(LOGIN_HREF)
+      return
+    }
+    // The preview and the gift dialog are both modals; only one at a time.
+    setPreviewItem(null)
+    setGiftItem(item)
+  }
+
+  function closeGift() {
+    setGiftItem(null)
+  }
+
+  /** The gift is already paid for server-side; just settle the local counters. */
+  function handleGifted(gift: GiftResult) {
+    setBalance(gift.balance)
   }
 
   // ESC key closes modal
@@ -194,6 +220,10 @@ export function useShopData() {
     setPreviewItem,
     modalStartConfirm,
     openModal,
+    giftItem,
+    openGift,
+    closeGift,
+    handleGifted,
     userStats,
     resetAt,
     countdown,

@@ -24,6 +24,7 @@ interface Props {
   handleClaim: (item: ShopItem) => void
   handleEquip: (item: ShopItem) => void
   openModal: (item: ShopItem, confirm?: boolean) => void
+  openGift: (item: ShopItem) => void
 }
 
 /**
@@ -31,7 +32,7 @@ interface Props {
  * wishlist heart, price row, and the buy/claim/equip/locked/unavailable
  * action button.
  */
-export default function ShopItemCard({ item, idx, guest, balance, buying, wishlistIds, toggleWishlist, handleClaim, handleEquip, openModal }: Props) {
+export default function ShopItemCard({ item, idx, guest, balance, buying, wishlistIds, toggleWishlist, handleClaim, handleEquip, openModal, openGift }: Props) {
   const price = effectivePrice(item)
   const canAfford = item.currency === 'coins' ? balance.coins >= price : balance.gems >= price
   const unavailable = !item.inRotation
@@ -66,28 +67,40 @@ export default function ShopItemCard({ item, idx, guest, balance, buying, wishli
     >
       {flag && <GGCornerFlag tone={flag.tone}>{flag.text}</GGCornerFlag>}
 
-      {/* Wishlist heart */}
-      {guest && !unavailable && (
-        <span className="absolute right-2 top-2 z-[2]">
+      {/* Corner actions — wishlist heart, then "gift this to a friend".
+          Gifting is deliberately NOT gated on owning the item: buying one for
+          someone else has nothing to do with having one yourself. */}
+      <div className="absolute right-2 top-2 z-[2] flex flex-col items-end gap-1.5">
+        {guest && !unavailable && (
           <GuestHeart className="w-[28px] select-none opacity-30 drop-shadow-[1px_2px_0_var(--gg-shadow)]" />
-        </span>
-      )}
-      {!guest && !item.owned && !unavailable && (
-        <button
-          onClick={(e) => toggleWishlist(e, item)}
-          title={wishlistIds.has(item.id) ? 'Usuń z listy życzeń' : 'Dodaj do listy życzeń'}
-          aria-pressed={wishlistIds.has(item.id)}
-          className="absolute right-2 top-2 z-[2] cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-rotate-6 hover:scale-125"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={ggArt('pixelHeart')}
-            alt="Lista życzeń"
-            draggable={false}
-            className={`w-[28px] select-none drop-shadow-[1px_2px_0_var(--gg-shadow)] ${wishlistIds.has(item.id) ? '' : 'opacity-30'}`}
-          />
-        </button>
-      )}
+        )}
+        {!guest && !item.owned && !unavailable && (
+          <button
+            onClick={(e) => toggleWishlist(e, item)}
+            title={wishlistIds.has(item.id) ? 'Usuń z listy życzeń' : 'Dodaj do listy życzeń'}
+            aria-pressed={wishlistIds.has(item.id)}
+            className="cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-rotate-6 hover:scale-125"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={ggArt('pixelHeart')}
+              alt="Lista życzeń"
+              draggable={false}
+              className={`w-[28px] select-none drop-shadow-[1px_2px_0_var(--gg-shadow)] ${wishlistIds.has(item.id) ? '' : 'opacity-30'}`}
+            />
+          </button>
+        )}
+        {!guest && !item.isDailyFree && (
+          <button
+            onClick={(e) => { e.stopPropagation(); openGift(item) }}
+            title={`Podaruj ${item.name} znajomemu`}
+            aria-label={`Podaruj ${item.name} znajomemu`}
+            className="cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] p-1 leading-none shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 hover:rotate-6"
+          >
+            <GGIcon group="fun" name="gift" size={16} />
+          </button>
+        )}
+      </div>
 
       {/* Art well — graph paper */}
       <div className="gg-graph relative flex h-[150px] items-center justify-center overflow-hidden border-b-[3px] border-[var(--gg-edge)]">

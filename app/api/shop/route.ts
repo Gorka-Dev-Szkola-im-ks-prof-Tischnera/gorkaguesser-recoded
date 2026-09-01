@@ -2,6 +2,12 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { STREAK_SELECT, displayStreak } from '@/lib/streak'
+import {
+  effectiveSalePercent,
+  isItemAvailable,
+  todayString,
+  type DailyShopSnapshot,
+} from '@/lib/shopPricing'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,10 +18,6 @@ function fisherYates<T>(arr: T[]): T[] {
     [a[i], a[j]] = [a[j], a[i]]
   }
   return a
-}
-
-function todayString() {
-  return new Date().toISOString().slice(0, 10)
 }
 
 function nextMidnight() {
@@ -103,20 +105,16 @@ export async function GET() {
     const rotatableItems = allItems.filter((i) => !i.isPermanent && !isSpecial(i)).map((i) => ({ id: i.id, category: i.category }))
 
     const dailyState = await getOrCreateDailyState(permanentIds, rotatableItems)
-    const rotationPoolIds: number[] = (() => { try { return JSON.parse(dailyState.rotatedInIds) } catch { return [] } })()
-    const saleItemIds: number[] = (() => { try { return JSON.parse(dailyState.saleItemIds) } catch { return [] } })()
+    const parseIds = (raw: string): number[] => { try { return JSON.parse(raw) } catch { return [] } }
+    // The same snapshot `/api/shop/buy` and `/api/gifts` read, so the price on
+    // the shelf is the price at the till. See lib/shopPricing.ts.
+    const snapshot: DailyShopSnapshot = {
+      rotationIds: parseIds(dailyState.rotatedInIds),
+      saleItemIds: parseIds(dailyState.saleItemIds),
+    }
 
     const ownedMap = new Map(ownedRows.map((r) => [r.itemId, r]))
     const claimedSet = new Set(claimedToday.map((c) => c.itemId))
-
-    const today = todayString()
-    const dayOfMonth = new Date().getDate()
-    const salePercentMap = new Map(
-      saleItemIds.map((id) => {
-        const hash = ((id * 17 + dayOfMonth) % 26)
-        return [id, 5 + hash] // 5–30%
-      })
-    )
 
     const items = allItems
       .filter((item) => {
@@ -126,17 +124,11 @@ export async function GET() {
       })
       .map((item) => {
         const inv = ownedMap.get(item.id)
-        const isDailySaleItem = saleItemIds.includes(item.id)
-        const dailySalePercent = isDailySaleItem ? (salePercentMap.get(item.id) ?? 15) : 0
-        const adminSaleActive = item.onSale && (!item.saleEndsAt || new Date(item.saleEndsAt) > now)
-        const effectiveSalePercent = Math.max(adminSaleActive ? item.salePercent : 0, dailySalePercent)
+        const salePercent = effectiveSalePercent(item, snapshot, now)
 
         // inRotation: daily-free and active limited-edition are always available;
         // everything else must be in today's rotation pool
-        const inRotation =
-          item.isDailyFree ||
-          (item.isLimitedEdition && (!item.limitedUntil || item.limitedUntil > now)) ||
-          rotationPoolIds.includes(item.id)
+        const inRotation = isItemAvailable(item, snapshot, now)
 
         return {
           id: item.id,
@@ -152,9 +144,9 @@ export async function GET() {
           limitedUntil: item.limitedUntil?.toISOString() ?? null,
           price: item.price,
           currency: item.currency,
-          onSale: effectiveSalePercent > 0,
-          salePercent: effectiveSalePercent,
-          originalPrice: effectiveSalePercent > 0 ? item.price : null,
+          onSale: salePercent > 0,
+          salePercent,
+          originalPrice: salePercent > 0 ? item.price : null,
           saleEndsAt: item.saleEndsAt,
           stock: item.stock,
           isDailyFree: item.isDailyFree,
