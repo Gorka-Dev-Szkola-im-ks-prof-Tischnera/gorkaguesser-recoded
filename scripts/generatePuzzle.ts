@@ -42,7 +42,8 @@ import {
   PUZZLE_COLS,
   PUZZLE_ROWS,
   PUZZLE_SHEET_SIZE,
-  PUZZLE_CROP_SIZE,
+  PUZZLE_MIN_CROP_SIZE,
+  PUZZLE_RECIPE,
   scatterPositions,
   type PuzzlePieceMeta,
 } from '../lib/puzzle'
@@ -60,8 +61,16 @@ const MAX_PANORAMA_TRIES = 8
  * literally "look somewhere else". 20% of the width is roughly 72 degrees —
  * enough that the reroll shows a different wall rather than the same one
  * slightly off-centre, which is the entire point of offering it.
+ *
+ * A floor, not the whole rule: the windows are now about 81 degrees wide, so a
+ * 72 degree turn would leave B overlapping A. `separationFor` widens it to a
+ * full crop, which is the least that guarantees B shows something A did not.
  */
 const MIN_VARIANT_SEPARATION = 0.2
+
+function separationFor(cropSize: number, width: number): number {
+  return Math.max(MIN_VARIANT_SEPARATION, cropSize / width)
+}
 
 /** Days after which a puzzle's image bytes are dead weight. */
 const IMAGE_RETENTION_DAYS = 30
@@ -82,10 +91,11 @@ async function pickSecondCrop(
   const width = meta.width ?? 0
   if (!width) return null
 
+  const separation = width * separationFor(first.size, width)
   const farEnough = (left: number) => {
     // The image wraps, so the distance between two yaws is the shorter way round.
     const raw = Math.abs(left - first.left)
-    return Math.min(raw, width - raw) >= width * MIN_VARIANT_SEPARATION
+    return Math.min(raw, width - raw) >= separation
   }
 
   const other = curated.find((c) => farEnough(c.left))
@@ -155,9 +165,24 @@ function parseArgs(argv: string[]): Args {
 
 async function generateFor(date: string, force: boolean): Promise<void> {
   const existing = await prisma.dailyPuzzle.findUnique({ where: { date } })
+
   if (existing?.generatedAt && !force) {
-    console.log(`${date}  already generated (panorama ${existing.panoramaId}) — skipping`)
-    return
+    /* A day built by an older recipe is rebuilt, so a change to how puzzles are
+       cut reaches the week the scheduler has already generated ahead without
+       anyone remembering to pass --force. The exception is a day somebody has
+       already opened: swapping the atlas under a live attempt would strand every
+       piece they have placed and invalidate the assembly they are working on. */
+    const stale = existing.recipe < PUZZLE_RECIPE
+    if (!stale) {
+      console.log(`${date}  already generated (panorama ${existing.panoramaId}) — skipping`)
+      return
+    }
+    const played = await prisma.puzzleAttempt.count({ where: { puzzleId: existing.id } })
+    if (played > 0) {
+      console.log(`${date}  recipe ${existing.recipe} < ${PUZZLE_RECIPE} but ${played} attempt(s) exist — leaving it`)
+      return
+    }
+    console.log(`${date}  recipe ${existing.recipe} < ${PUZZLE_RECIPE} — rebuilding`)
   }
 
   // Only placed, active panoramas. `x = 0 AND y = 0` is the sentinel for "not
@@ -200,12 +225,18 @@ async function generateFor(date: string, force: boolean): Promise<void> {
           const c = curatedWindows[Math.floor(rnd() * curatedWindows.length) % curatedWindows.length]
           return { ...c, interest: 1 }
         })()
-      : await pickInterestingCrop(image, { size: PUZZLE_CROP_SIZE, random: rnd })
+      // No `size`: take the widest square the safe band allows. See
+      // PUZZLE_MIN_CROP_SIZE for why a fixed 900px window was the wrong shape.
+      : await pickInterestingCrop(image, { minSize: PUZZLE_MIN_CROP_SIZE, random: rnd })
 
     if (!crop) {
       console.warn(`${date}  panorama ${panorama.id} ("${panorama.name}") was flat everywhere — trying another`)
       continue
     }
+
+    // Stored so the reveal can turn the crop window back into a direction on the
+    // sphere without decoding the panorama on a request path.
+    const meta = await image.metadata()
 
     // Independent streams per variant, so B's cut is not correlated with A's.
     const a = await buildVariant(image, crop, dayHash(date, 71))
@@ -219,6 +250,9 @@ async function generateFor(date: string, force: boolean): Promise<void> {
 
     const data = {
       panoramaId: panorama.id,
+      recipe: PUZZLE_RECIPE,
+      panoWidth: meta.width ?? 0,
+      panoHeight: meta.height ?? 0,
       cropLeft: crop.left,
       cropTop: crop.top,
       cropSize: crop.size,

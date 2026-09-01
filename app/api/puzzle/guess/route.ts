@@ -9,6 +9,13 @@ import { planStreakTouch, STREAK_SELECT } from '@/lib/streak'
 import { ensureQuestWindows } from '@/lib/questWindows'
 import { MAP_SIZE_PX } from '@/lib/constants'
 import { PUZZLE_MAX_GUESSES, PUZZLE_SOLVE_THRESHOLD, puzzleReward } from '@/lib/puzzle'
+import {
+  bestGuessOf,
+  buildReveal,
+  parseGuesses,
+  REVEAL_SELECT,
+  type StoredGuess,
+} from '@/lib/puzzleReveal'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,13 +24,6 @@ const schema = z.object({
   y: z.number().min(0).max(MAP_SIZE_PX),
   floor: z.number().int().min(1).max(5),
 })
-
-interface StoredGuess {
-  x: number
-  y: number
-  floor: number
-  score: number
-}
 
 /**
  * One guess at where the puzzle photo was taken.
@@ -49,7 +49,15 @@ export async function POST(req: Request) {
     where: { date: utcDayKey() },
     select: {
       id: true,
-      panorama: { select: { x: true, y: true, floor: true, validFloors: true, name: true } },
+      // The reveal columns ride along: a settling guess is exactly the moment
+      // the panorama and its place on the plan stop being the answer.
+      ...REVEAL_SELECT,
+      panorama: {
+        select: {
+          id: true, x: true, y: true, floor: true, building: true,
+          validFloors: true, name: true,
+        },
+      },
     },
   })
   if (!puzzle) return NextResponse.json({ error: 'PUZZLE_NOT_READY' }, { status: 404 })
@@ -59,6 +67,7 @@ export async function POST(req: Request) {
     select: {
       id: true, startedAt: true, assembledAt: true, settledAt: true,
       guessesUsed: true, bestScore: true, guesses: true, piecesPlaced: true,
+      variant: true,
     },
   })
   if (!attempt) return NextResponse.json({ error: 'NOT_STARTED' }, { status: 409 })
@@ -89,11 +98,7 @@ export async function POST(req: Request) {
     validFloors,
   )
 
-  let guesses: StoredGuess[] = []
-  try {
-    const parsed: unknown = JSON.parse(attempt.guesses || '[]')
-    if (Array.isArray(parsed)) guesses = parsed as StoredGuess[]
-  } catch { /* start a fresh list rather than lose the guess */ }
+  const guesses: StoredGuess[] = parseGuesses(attempt.guesses)
   guesses.push({ x: body.data.x, y: body.data.y, floor: body.data.floor, score: result.score })
 
   const guessesUsed = attempt.guessesUsed + 1
@@ -209,7 +214,13 @@ export async function POST(req: Request) {
       x: puzzle.panorama.x,
       y: puzzle.panorama.y,
       floor: puzzle.panorama.floor,
+      building: puzzle.panorama.building,
       name: puzzle.panorama.name,
     },
+    /* The whole panorama, and the window the pieces were cut from. Withheld for
+       the entire run and handed over the moment it settles, which is the point
+       of a daily: you find out what you were looking at. */
+    reveal: buildReveal(puzzle, attempt.variant),
+    bestGuess: bestGuessOf(guesses),
   })
 }

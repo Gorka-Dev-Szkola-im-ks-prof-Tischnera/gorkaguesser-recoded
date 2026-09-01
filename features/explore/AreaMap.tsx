@@ -74,6 +74,25 @@ export default function AreaMap({
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [size, setSize] = useState({ w: 0, h: 0 })
   const drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null)
+  /** Every finger currently on the plan, for the pinch below. */
+  const pointers = useRef(new Map<number, { x: number; y: number }>())
+  /**
+   * Where the pinch began, so every frame is computed from the START of the
+   * gesture rather than from the frame before it.
+   *
+   * The incremental version reads `scale`/`offset` out of the render closure,
+   * and pointermove is not a discrete event: under load React can hand two
+   * moves the same stale state, and the zoom then quietly loses a step. From a
+   * fixed origin there is nothing to accumulate and nothing to lose.
+   */
+  const pinch = useRef<{
+    dist: number
+    midX: number
+    midY: number
+    scale: number
+    ox: number
+    oy: number
+  } | null>(null)
 
   const src = FLOOR_MAP_IMAGES[building]?.[floor]
 
@@ -100,12 +119,82 @@ export default function AreaMap({
     [base, scale, offset],
   )
 
+  /**
+   * Zoom about a point in the container, keeping what is under it under it.
+   *
+   * The first version simply set `scale`, which zooms about the plan's top-left
+   * corner: on a phone, pressing + walks whatever you were looking at off the
+   * screen and you pan it back every single time.
+   */
+  function zoomAbout(factor: number, lx: number, ly: number) {
+    const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * factor))
+    const ratio = next / scale
+    setScale(next)
+    setOffset({ x: lx - (lx - offset.x) * ratio, y: ly - (ly - offset.y) * ratio })
+  }
+
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    /* A tap that lands on an area or a pin has its pointerup stopped by that
+       button, so this container never sees the finger lift. The first pointer of
+       a fresh gesture clears the table, which is what keeps one such tap from
+       leaving a ghost finger behind and turning the next single-finger pan into
+       a phantom pinch. */
+    if (e.isPrimary) {
+      pointers.current.clear()
+      pinch.current = null
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+
+    if (pointers.current.size >= 2) {
+      // A second finger is a pinch, never a pan and never a tap.
+      if (drag.current) drag.current.moved = true
+      const [a, b] = [...pointers.current.values()]
+      pinch.current = {
+        dist: Math.hypot(b.x - a.x, b.y - a.y),
+        midX: (a.x + b.x) / 2,
+        midY: (a.y + b.y) / 2,
+        scale,
+        ox: offset.x,
+        oy: offset.y,
+      }
+      return
+    }
     drag.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y, moved: false }
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!pointers.current.has(e.pointerId)) return
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+
+    /* Pinch. A phone has no wheel, and this plan is the whole point of the page,
+       so two fingers had to mean something. Zooming about the midpoint and then
+       adding the midpoint's own movement gives a two-finger pan for free. */
+    if (pointers.current.size >= 2) {
+      const start = pinch.current
+      const rect = wrapRef.current?.getBoundingClientRect()
+      if (!start || !rect || start.dist <= 0) return
+
+      const [a, b] = [...pointers.current.values()]
+      const dist = Math.hypot(b.x - a.x, b.y - a.y)
+      if (dist <= 0) return
+      const midX = (a.x + b.x) / 2
+      const midY = (a.y + b.y) / 2
+
+      const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, start.scale * (dist / start.dist)))
+      const ratio = next / start.scale
+      // Zoom about where the fingers started, then follow the midpoint — which
+      // is what makes a two-finger pan fall out of the pinch for free.
+      const lx = start.midX - rect.left
+      const ly = start.midY - rect.top
+      setScale(next)
+      setOffset({
+        x: lx - (lx - start.ox) * ratio + (midX - start.midX),
+        y: ly - (ly - start.oy) * ratio + (midY - start.midY),
+      })
+      return
+    }
+
     const d = drag.current
     if (!d) return
     const dx = e.clientX - d.x
@@ -115,9 +204,13 @@ export default function AreaMap({
   }
 
   function handlePointerUp(e: React.PointerEvent<HTMLDivElement>) {
-    const d = drag.current
-    drag.current = null
+    pointers.current.delete(e.pointerId)
+    if (pointers.current.size < 2) pinch.current = null
     try { e.currentTarget.releasePointerCapture(e.pointerId) } catch { /* already gone */ }
+
+    const d = drag.current
+    if (pointers.current.size > 0) return
+    drag.current = null
 
     // A drag is a pan, not a placement — only a clean tap places an area.
     if (!d || d.moved || !onPlace || base === 0) return
@@ -129,8 +222,8 @@ export default function AreaMap({
   }
 
   function handleWheel(e: React.WheelEvent<HTMLDivElement>) {
-    const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * (e.deltaY < 0 ? 1.12 : 0.89)))
-    setScale(next)
+    const rect = e.currentTarget.getBoundingClientRect()
+    zoomAbout(e.deltaY < 0 ? 1.12 : 0.89, e.clientX - rect.left, e.clientY - rect.top)
   }
 
   const visible = areas.filter((a) => a.building === building && a.floor === floor)
@@ -142,6 +235,7 @@ export default function AreaMap({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
       onWheel={handleWheel}
       className={`relative touch-none overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] ${className}`}
       style={{ cursor: onPlace ? 'crosshair' : 'grab' }}
@@ -252,17 +346,19 @@ export default function AreaMap({
         )
       })}
 
-      {/* Zoom controls — a phone has no wheel. */}
-      <div className="absolute bottom-2 right-2 flex flex-col gap-1">
+      {/* Zoom controls. Two fingers work too now, but a one-handed phone user
+          only has the one — and 40px is the smallest square a thumb hits. */}
+      <div className="absolute bottom-2 right-2 flex flex-col gap-1.5">
         {([['+', 1.25], ['−', 0.8]] as const).map(([label, factor]) => (
           <button
             key={label}
             type="button"
+            aria-label={label === '+' ? 'Przybliż' : 'Oddal'}
             onPointerUp={(e) => {
               e.stopPropagation()
-              setScale((s) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s * factor)))
+              zoomAbout(factor, size.w / 2, size.h / 2)
             }}
-            className="h-8 w-8 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-num text-[15px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]"
+            className="h-10 w-10 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-num text-[17px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-8 sm:w-8 sm:text-[15px]"
           >
             {label}
           </button>
@@ -274,7 +370,7 @@ export default function AreaMap({
             setScale(1)
             setOffset({ x: 0, y: 0 })
           }}
-          className="h-8 w-8 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-mono text-[9px] font-bold text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]"
+          className="h-10 w-10 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-mono text-[9px] font-bold text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-8 sm:w-8"
         >
           RESET
         </button>

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { GGMeta } from '@/components/gg'
+import { PUZZLE_RECIPE } from '@/lib/puzzle'
 
 /**
  * Daily puzzle admin — generate, regenerate, inspect.
@@ -31,6 +32,8 @@ interface Row {
   floor: number
   building: string
   crop: { left: number; top: number; size: number }
+  /** Which generator recipe cut this day. Older than PUZZLE_RECIPE = due a rebuild. */
+  recipe: number
   generated: boolean
   attempts: number
 }
@@ -175,6 +178,14 @@ export default function AdminPuzzlePage() {
                   {r.building} · p{r.floor} · #{r.panoramaId}
                 </span>
               </span>
+              {r.recipe < PUZZLE_RECIPE && (
+                <span
+                  title="Wycięte starszą wersją generatora. Nocny przebieg odbuduje ten dzień, o ile nikt go jeszcze nie grał."
+                  className="flex-none border-2 border-[var(--gg-edge)] bg-[var(--gg-orange)] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118]"
+                >
+                  stary krój
+                </span>
+              )}
               <span className="flex-none font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
                 {r.attempts} podejść
               </span>

@@ -28,6 +28,45 @@ const CHANGELOG_ENTRIES: {
   sections: { title: string; tag: TagKey; items: string[] }[]
 }[] = [
   {
+    version: '2.0.2',
+    date: '1 września 2026',
+    status: 'release',
+    big: true,
+    sections: [
+      {
+        title: 'Puzzle: widzisz w końcu, co układałeś',
+        tag: 'NOWE',
+        items: [
+          'Po zakończeniu rundy otwiera się cała panorama — obracasz ją palcem i widzisz całe miejsce, nie tylko wycinek',
+          'Różowa ramka na panoramie pokazuje dokładnie ten fragment, który był pocięty na kawałki',
+          'Druga zakładka to plan piętra z Twoją pinezką i prawidłowym miejscem obok siebie',
+          'Wracasz na stronę później tego samego dnia? Panorama i odpowiedź nadal tam są',
+        ],
+      },
+      {
+        title: 'Zdjęcie w puzzlach jest trzy razy szersze',
+        tag: 'ZMIANA',
+        items: [
+          'Wycinek panoramy był wąski — jakieś 27 stopni, czyli jedna szafka i zero kontekstu',
+          'Teraz to najszersze ujęcie, jakie się mieści bez zniekształceń: około 81 stopni, czyli widać cały korytarz',
+          'Nowe dni tworzą się od razu w nowym kroju; dni, w które nikt jeszcze nie grał, przebudują się same w nocy',
+        ],
+      },
+      {
+        title: 'Puzzle i Eksploruj pod telefon',
+        tag: 'ZMIANA',
+        items: [
+          'Tablica z kawałkami dopasowuje się teraz do kształtu ekranu — na telefonie zdjęcie jest o jakąś jedną trzecią większe',
+          'Plansza puzzli i plan szkoły są wyższe: zniknął limit, który na wysokich telefonach marnował kawałek ekranu',
+          'Plan w Eksploruj przybliżasz dwoma palcami, a przybliżanie trzyma się miejsca, w które celujesz, zamiast uciekać w róg',
+          'Przy otwartym widoku 360 telefon pokazuje jedną rzecz naraz — plan albo panoramę — z przełącznikiem u góry',
+          'Eksploruj ma wreszcie przycisk powrotu na stronę główną',
+          'Większe przyciski wszędzie tam, gdzie klika się kciukiem: zoom, przełączniki pięter, strzałki przejścia',
+        ],
+      },
+    ],
+  },
+  {
     version: '2.0.1',
     date: '1 września 2026',
     status: 'release',

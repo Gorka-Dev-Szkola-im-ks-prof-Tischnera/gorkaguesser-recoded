@@ -65,6 +65,49 @@ const UNIT_PX = 520
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
+/** How much whiteboard there is, in unit-squares. Fixed; only its shape moves. */
+const BOARD_AREA = PUZZLE_BOARD_W * PUZZLE_BOARD_H
+
+/** Board shapes past these stop reading as a desk and start reading as a corridor. */
+const MIN_BOARD_EDGE = 1.3
+const MAX_BOARD_EDGE = 2.6
+
+/**
+ * A board shaped like the screen it is on.
+ *
+ * The generator lays the scatter out on a fixed 2.1 x 1.6 landscape board,
+ * because it has no idea what it is being opened on. Fitting that into a
+ * portrait phone is decided by the width, and the leftover height — a third of
+ * the viewport — is spent on nothing, while the photo shrinks to about 170px
+ * across. THAT is why the picture reads as tiny on a phone, and no amount of
+ * zooming fixes it, because zooming in is exactly what the player is trying to
+ * avoid doing.
+ *
+ * So the board takes the viewport's aspect and keeps its area: the same amount
+ * of room to scatter into, in the shape of the screen. On a 390px phone that
+ * takes the solved picture from about 169px across to about 226px — a third
+ * bigger for no lost scatter — and on a wide desktop the board stops being
+ * letterboxed top and bottom.
+ */
+function boardFor(viewW: number, viewH: number): { w: number; h: number } {
+  if (viewW <= 0 || viewH <= 0) return { w: PUZZLE_BOARD_W, h: PUZZLE_BOARD_H }
+  const w = clamp(Math.sqrt(BOARD_AREA * (viewW / viewH)), MIN_BOARD_EDGE, MAX_BOARD_EDGE)
+  return { w, h: clamp(BOARD_AREA / w, MIN_BOARD_EDGE, MAX_BOARD_EDGE) }
+}
+
+/**
+ * Move one piece's start position onto a board of a different shape.
+ *
+ * Proportional in the space the piece actually has, so a piece the generator put
+ * hard against the right edge stays against the right edge instead of falling
+ * off it, and the shuffle keeps the spread-out look it was laid out for.
+ */
+function remap(v: number, size: number, from: number, to: number): number {
+  const free = from - size
+  if (free <= 0) return 0
+  return clamp((v / free) * Math.max(0, to - size), 0, Math.max(0, to - size))
+}
+
 export default function ScatterBoard({
   atlasUrl,
   atlasWidth,
@@ -82,6 +125,8 @@ export default function ScatterBoard({
   const [positions, setPositions] = useState<XY[]>(() => pieces.map((p) => ({ x: p.sx, y: p.sy })))
   const [view, setView] = useState({ scale: 1, panX: 0, panY: 0 })
   const [fitted, setFitted] = useState(false)
+  /** The whiteboard's own size. Reshaped to the viewport once, on first measure. */
+  const [board, setBoard] = useState({ w: PUZZLE_BOARD_W, h: PUZZLE_BOARD_H })
 
   /** Live positions during a drag — committed to React state on pointer-up. */
   const live = useRef<XY[]>(positions)
@@ -122,7 +167,7 @@ export default function ScatterBoard({
      result — and a setState in an effect, which this repo lints as an error. */
 
   /**
-   * Open with the whole scatter in view.
+   * Open with the whole scatter in view, on a board shaped like the screen.
    *
    * The first draft framed the solved square instead, on the theory that panning
    * to find the pieces was part of the game. On a 390px phone that showed about
@@ -130,6 +175,11 @@ export default function ScatterBoard({
    * board. Seeing every piece at once is the thing being asked for — it is what
    * a pile of cut-up photo on a desk looks like — and zooming in to work on one
    * corner is a deliberate act the controls already support.
+   *
+   * Reshaping the board (see `boardFor`) happens here too, once, because it
+   * needs a measured viewport. It has to be before the first drag: moving the
+   * board under a player who has already started arranging would take pieces out
+   * from under their finger.
    */
   useEffect(() => {
     if (fitted) return
@@ -137,16 +187,26 @@ export default function ScatterBoard({
     if (!el) return
     const measure = () => {
       const r = el.getBoundingClientRect()
-      if (r.width === 0) return
+      if (r.width === 0 || r.height === 0) return
+
+      const next = boardFor(r.width, r.height)
+      const moved = pieces.map((p, i) => ({
+        x: remap(positions[i].x, p.hw, PUZZLE_BOARD_W, next.w),
+        y: remap(positions[i].y, p.hh, PUZZLE_BOARD_H, next.h),
+      }))
+      live.current = moved.map((p) => ({ ...p }))
+
       const scale = clamp(
-        Math.min(r.width / (PUZZLE_BOARD_W * UNIT_PX), r.height / (PUZZLE_BOARD_H * UNIT_PX)) * 0.97,
+        Math.min(r.width / (next.w * UNIT_PX), r.height / (next.h * UNIT_PX)) * 0.97,
         0.15,
         3,
       )
+      setBoard(next)
+      setPositions(moved)
       setView({
         scale,
-        panX: (r.width - PUZZLE_BOARD_W * UNIT_PX * scale) / 2,
-        panY: (r.height - PUZZLE_BOARD_H * UNIT_PX * scale) / 2,
+        panX: (r.width - next.w * UNIT_PX * scale) / 2,
+        panY: (r.height - next.h * UNIT_PX * scale) / 2,
       })
       setFitted(true)
     }
@@ -154,7 +214,11 @@ export default function ScatterBoard({
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [fitted])
+    // `positions` is read, not tracked: this runs exactly once, off the
+    // generator's layout, and re-running it on every drop would re-scatter the
+    // board under the player.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitted, pieces])
 
   const minScale = 0.25
   const maxScale = 4
@@ -276,8 +340,8 @@ export default function ScatterBoard({
       const b = toBoard(e.clientX, e.clientY)
       // A little slack past the edges, so a piece near the boundary is still
       // grabbable; the board pans, so nothing is ever truly lost.
-      const x = clamp(b.x - d.gx, -0.4, PUZZLE_BOARD_W)
-      const y = clamp(b.y - d.gy, -0.4, PUZZLE_BOARD_H)
+      const x = clamp(b.x - d.gx, -0.4, board.w)
+      const y = clamp(b.y - d.gy, -0.4, board.h)
       live.current[d.id] = { x, y }
       // Written straight to the DOM: nine React re-renders per frame is
       // survivable, this is free, and it keeps a 360px phone at 60Hz.
@@ -337,29 +401,29 @@ export default function ScatterBoard({
     const r = viewportRef.current?.getBoundingClientRect()
     if (!r) return
     const scale = clamp(
-      Math.min(r.width / (PUZZLE_BOARD_W * UNIT_PX), r.height / (PUZZLE_BOARD_H * UNIT_PX)) * 0.95,
+      Math.min(r.width / (board.w * UNIT_PX), r.height / (board.h * UNIT_PX)) * 0.95,
       minScale,
       maxScale,
     )
     setView({
       scale,
-      panX: (r.width - PUZZLE_BOARD_W * UNIT_PX * scale) / 2,
-      panY: (r.height - PUZZLE_BOARD_H * UNIT_PX * scale) / 2,
+      panX: (r.width - board.w * UNIT_PX * scale) / 2,
+      panY: (r.height - board.h * UNIT_PX * scale) / 2,
     })
-  }, [])
+  }, [board])
 
   /** Pull anything dragged off the board back into view. */
   const gatherStrays = useCallback(() => {
     let moved = false
     live.current = live.current.map((p, i) => {
-      const x = clamp(p.x, 0, PUZZLE_BOARD_W - pieces[i].hw)
-      const y = clamp(p.y, 0, PUZZLE_BOARD_H - pieces[i].hh)
+      const x = clamp(p.x, 0, board.w - pieces[i].hw)
+      const y = clamp(p.y, 0, board.h - pieces[i].hh)
       if (x !== p.x || y !== p.y) moved = true
       return { x, y }
     })
     if (moved) commit()
     else setPositions(live.current.map((p) => ({ ...p })))
-  }, [pieces, commit])
+  }, [pieces, commit, board])
 
   const zoomBy = (factor: number) =>
     setView((v) => {
@@ -394,8 +458,11 @@ export default function ScatterBoard({
         style={{
           transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.scale})`,
           transformOrigin: '0 0',
-          width: PUZZLE_BOARD_W * UNIT_PX,
-          height: PUZZLE_BOARD_H * UNIT_PX,
+          width: board.w * UNIT_PX,
+          height: board.h * UNIT_PX,
+          // Hidden for the one frame between mounting on the generator's layout
+          // and reshaping it to this screen, so the board does not visibly jump.
+          opacity: fitted ? 1 : 0,
         }}
       >
         {/* Where the picture goes. A faint frame at the current offset, so the
@@ -434,8 +501,10 @@ export default function ScatterBoard({
         ))}
       </div>
 
-      {/* Controls. OUTSIDE the transformed layer — see the header note. */}
-      <div className="absolute bottom-2 right-2 flex flex-col gap-1">
+      {/* Controls. OUTSIDE the transformed layer — see the header note.
+          40px square on touch, 32 on a pointer: these sit on top of a surface
+          you drag with the same finger, so a near-miss is a dragged board. */}
+      <div className="absolute bottom-2 right-2 flex flex-col gap-1.5">
         {([['+', 1.25], ['−', 0.8]] as const).map(([label, factor]) => (
           <button
             key={label}
@@ -443,7 +512,7 @@ export default function ScatterBoard({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => zoomBy(factor)}
             aria-label={label === '+' ? 'Przybliż' : 'Oddal'}
-            className="h-8 w-8 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-num text-[15px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]"
+            className="h-10 w-10 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-num text-[17px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-8 sm:w-8 sm:text-[15px]"
           >
             {label}
           </button>
@@ -452,22 +521,22 @@ export default function ScatterBoard({
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={fitAll}
-          className="h-8 w-8 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-mono text-[8px] font-bold leading-tight text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]"
+          className="h-10 w-10 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-mono text-[9px] font-bold leading-tight text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-8 sm:w-8 sm:text-[8px]"
         >
           CAŁA
         </button>
       </div>
 
-      <div className="absolute bottom-2 left-2 flex gap-1.5">
+      <div className="absolute bottom-2 left-2 flex items-stretch gap-1.5">
         <button
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={gatherStrays}
-          className="cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-2 py-1.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]"
+          className="cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-2.5 py-2.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:py-1.5"
         >
           Zbierz kawałki
         </button>
-        <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-2 py-1.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+        <span className="flex items-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-2 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
           {state.placed}/{pieces.length}
         </span>
       </div>
