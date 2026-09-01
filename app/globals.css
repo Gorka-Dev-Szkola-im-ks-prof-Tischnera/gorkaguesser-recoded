@@ -390,6 +390,59 @@
   50%, 100% { opacity: 0; }
 }
 
+/* ── Gift ceremony ────────────────────────────────────────────────────────
+   The wrapped box rocks while the request is in flight, then bursts and the
+   real item pops out of it. Split into four small keyframes rather than one
+   timeline so the ceremony can hold on "sending" for as long as the network
+   actually takes. See features/gifting/GiftCeremony.tsx.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* Impatient parcel: a tilt-and-lift loop while the gift is being sent. */
+@keyframes gggiftrock {
+  0%, 100% { transform: rotate(-5deg) translateY(0); }
+  25% { transform: rotate(4deg) translateY(-6px); }
+  50% { transform: rotate(-3deg) translateY(0); }
+  75% { transform: rotate(6deg) translateY(-4px); }
+}
+/* The lid goes. One hard punch up and out, no easing back. */
+@keyframes gggiftburst {
+  0% { transform: scale(1) rotate(0deg); opacity: 1; }
+  55% { transform: scale(1.25) rotate(-8deg); opacity: 1; }
+  100% { transform: scale(1.9) rotate(-22deg) translateY(-46px); opacity: 0; }
+}
+/* What was inside, arriving with an overshoot so it lands like a sticker. */
+@keyframes gggiftpop {
+  0% { transform: scale(0.2) rotate(-16deg); opacity: 0; }
+  60% { transform: scale(1.18) rotate(6deg); opacity: 1; }
+  80% { transform: scale(0.95) rotate(-3deg); }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+/* Confetti sheet and the shockwave ring behind it. */
+@keyframes gggiftconfetti {
+  0% { transform: scale(0.35) rotate(-14deg); opacity: 0; }
+  30% { opacity: 0.95; }
+  100% { transform: scale(1.5) rotate(10deg); opacity: 0; }
+}
+@keyframes gggiftshock {
+  0% { transform: scale(0.4); opacity: 0.85; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+/* A single spark flying outward along its own --gg-spark-x/y vector. */
+@keyframes gggiftspark {
+  0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 0; }
+  20% { opacity: 1; }
+  100% {
+    transform: translate(var(--gg-spark-x, 0px), var(--gg-spark-y, 0px)) scale(1.05) rotate(180deg);
+    opacity: 0;
+  }
+}
+/* The delivery stamp thumping onto the card at the end. */
+@keyframes gggiftstamp {
+  0% { transform: scale(2.4) rotate(-18deg); opacity: 0; }
+  60% { transform: scale(0.92) rotate(-7deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-4deg); opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

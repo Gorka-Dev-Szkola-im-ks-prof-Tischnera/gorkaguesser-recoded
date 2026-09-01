@@ -11,7 +11,8 @@ import { UserAvatar } from '@/components/UserAvatar'
 import { getProfileTheme } from '@/lib/profileThemes'
 import { getFontFamily } from '@/lib/shopFonts'
 import FriendButton from '@/features/profile/FriendButton'
-import GiftModal from '@/features/profile/GiftModal'
+import GiftFlowModal from '@/features/gifting/GiftFlowModal'
+import { ItemArt } from '@/components/ItemArt'
 import TitleBadge from '@/components/TitleBadge'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 import {
@@ -61,7 +62,16 @@ interface PublicProfile {
   equippedTheme: EquippedItem | null
   equippedTitle: EquippedItem | null
   equippedFont: EquippedItem | null
-  ownedCosmetics: Array<{ id: number; name: string; icon: string; imageUrl: string | null; category: string; isEquipped: boolean }>
+  ownedCosmetics: Array<{
+    id: number
+    name: string
+    icon: string
+    imageUrl: string | null
+    category: string
+    frameEffect?: string | null
+    titleEffect?: string | null
+    isEquipped: boolean
+  }>
   friendStatus: 'none' | 'pending_sent' | 'pending_received' | 'friends'
   wishlist: Array<{
     id: number
@@ -70,7 +80,17 @@ interface PublicProfile {
     imageUrl: string | null
     price: number
     currency: string
+    category: string
+    itemType: string
+    rarity: string
+    frameEffect: string | null
+    titleEffect: string | null
+    /** Informational only — see the note in /api/users/[username]. */
     ownedByViewer: boolean
+    /** Whether a gift would actually go through, decided server-side. */
+    giftable: boolean
+    blockReason: string | null
+    blockBadge: string | null
   }>
 }
 
@@ -440,13 +460,7 @@ export default function PublicProfilePage() {
                   className={`inline-flex items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-3.5 py-2 shadow-[0_0_0_2px_var(--gg-halo),4px_4px_0_var(--gg-shadow)] ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-1'}`}
                   style={cardStyle}
                 >
-                  <span className="flex h-10 w-10 flex-none items-center justify-center overflow-hidden border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] text-[22px] leading-none">
-                    {item.imageUrl ? (
-                      <Image src={item.imageUrl} alt="" width={40} height={40} className="object-contain" unoptimized />
-                    ) : (
-                      <span aria-hidden>{item.icon}</span>
-                    )}
-                  </span>
+                  <ItemArt item={item} size={42} />
                   <span className="font-ui text-[13px] font-bold text-[var(--gg-ink)]">{item.name}</span>
                   {item.isEquipped && (
                     <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-1.5 py-0.5 font-mono text-[8px] font-bold tracking-[1px] text-[#141118]">
@@ -484,23 +498,21 @@ export default function PublicProfilePage() {
                   className={`flex flex-col items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-3.5 text-center shadow-[3px_4px_0_var(--gg-shadow)] ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-[0.8deg]'}`}
                   style={innerStyle}
                 >
-                  <span className="gg-graph flex h-[72px] w-[72px] flex-none items-center justify-center overflow-hidden border-[3px] border-[var(--gg-edge)] shadow-[3px_4px_0_var(--gg-shadow)]">
-                    {item.imageUrl ? (
-                      <Image src={item.imageUrl} alt="" width={56} height={56} className="object-contain" unoptimized />
-                    ) : (
-                      <span aria-hidden className="text-[38px] leading-none">{item.icon}</span>
-                    )}
-                  </span>
+                  <ItemArt item={item} size={72} />
                   <p className="m-0 line-clamp-2 font-ui text-xs font-bold leading-tight text-[var(--gg-ink)]">{item.name}</p>
                   <span className={`flex items-center gap-1 ${item.currency === 'coins' ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`}>
                     <GGCurrencyIcon kind={item.currency === 'coins' ? 'coins' : 'gems'} size={13} />
                     <GGNum className="text-[13px]">{item.price.toLocaleString('pl-PL')}</GGNum>
                   </span>
+                  {/* Owning one yourself is a footnote, never a blocker — that
+                      was the bug. What decides the button is `giftable`, which
+                      the API computes from the RECIPIENT and the item. */}
+                  {item.ownedByViewer && !isGuest && <GGMeta>MASZ TO TEŻ</GGMeta>}
                   {isGuest ? (
                     <GGMeta>ZALOGUJ SIĘ, ABY PODAROWAĆ</GGMeta>
-                  ) : item.ownedByViewer ? (
-                    <GGMeta>JUŻ POSIADASZ</GGMeta>
-                  ) : profile.friendStatus === 'friends' ? (
+                  ) : profile.friendStatus !== 'friends' ? (
+                    <GGMeta>TYLKO DLA ZNAJOMYCH</GGMeta>
+                  ) : item.giftable ? (
                     <button
                       type="button"
                       onClick={() => setGiftTarget(item)}
@@ -510,7 +522,7 @@ export default function PublicProfilePage() {
                       Podaruj
                     </button>
                   ) : (
-                    <GGMeta>TYLKO DLA ZNAJOMYCH</GGMeta>
+                    <GGMeta>{item.blockBadge ?? 'NIEDOSTĘPNE'}</GGMeta>
                   )}
                 </div>
               ))}
@@ -574,15 +586,29 @@ export default function PublicProfilePage() {
         </GGModal>
       )}
 
-      {/* Gift modal */}
+      {/* Gift flow — recipient is already known here, so it opens straight on
+          the confirmation and finishes with the ceremony. */}
       {giftTarget && (
-        <GiftModal
+        <GiftFlowModal
           item={giftTarget}
-          receiverId={profile.id}
-          receiverUsername={profile.username}
-          receiverDisplayName={profile.displayName || profile.username}
+          recipient={{
+            id: profile.id,
+            username: profile.username,
+            displayName: profile.displayName || profile.username,
+            avatarUrl: profile.avatarUrl,
+            wishlisted: true,
+            giftable: giftTarget.giftable,
+            blockReason: giftTarget.blockReason,
+            blockBadge: giftTarget.blockBadge,
+          }}
           onClose={() => setGiftTarget(null)}
-          onGifted={() => setGiftTarget(null)}
+          onGifted={(gift) =>
+            // The item left their wishlist server-side; drop it here too so the
+            // page agrees with the database without a full refetch.
+            setProfile((p) =>
+              p ? { ...p, wishlist: p.wishlist.filter((w) => w.id !== gift.item.id) } : p,
+            )
+          }
         />
       )}
     </div>

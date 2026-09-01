@@ -4,7 +4,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { ggIcon } from '@/lib/ggAssets'
 import { GGMeta, GGPanel, ggTabClass } from '@/components/gg'
-import { ItemArt, ITEM_CARD } from './ItemArt'
+import { ItemArt, ITEM_CARD } from '@/components/ItemArt'
 import { BoostCard } from './BoostCard'
 import type { InventoryItem, Profile } from './types'
 
@@ -114,7 +114,7 @@ export function InventoryPanel({
               />
             ) : (
               <div key={inv.itemId} className={`${ITEM_CARD} ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-[0.8deg]'}`} style={innerStyle}>
-                <ItemArt inv={inv} />
+                <ItemArt item={inv.item} />
                 <span className="font-ui text-xs font-bold leading-tight text-[var(--gg-ink)]">{inv.item.name}</span>
                 {inv.isEquipped ? (
                   <button

@@ -3,71 +3,209 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/notifications'
+import { checkRateLimit, createRateLimitStore } from '@/lib/rateLimit'
+import { effectiveItemPrice, effectiveSalePercent, readDailyShopSnapshot } from '@/lib/shopPricing'
+import {
+  GIFT_BLOCK_MESSAGE,
+  giftBlockReason,
+  isConsumableItem,
+  type GiftBlockReason,
+} from '@/lib/gifting'
 
 const schema = z.object({
   receiverId: z.number().int().positive(),
   itemId: z.number().int().positive(),
 })
 
+/** Every refusal reason maps to the status the client branches on. */
+const BLOCK_STATUS: Record<GiftBlockReason, number> = {
+  inactive: 404,
+  daily_free: 409,
+  self: 400,
+  not_friend: 403,
+  banned: 403,
+  owns: 409,
+  unavailable: 422,
+  locked: 403,
+}
+
+// Generous enough that nobody buying presents for their whole friends list ever
+// sees it, tight enough that a script cannot drain an account in a loop.
+const giftLimiter = createRateLimitStore()
+const GIFT_LIMIT = 12
+const GIFT_WINDOW_MS = 5 * 60 * 1000
+
+function refuse(reason: GiftBlockReason, detail?: string) {
+  return NextResponse.json(
+    { error: detail ?? GIFT_BLOCK_MESSAGE[reason], reason },
+    { status: BLOCK_STATUS[reason] },
+  )
+}
+
+/**
+ * Buy an item for a friend.
+ *
+ * The sender pays today's price out of their own balance; the item lands in the
+ * recipient's inventory and comes off their wishlist. `lib/gifting.ts` holds the
+ * eligibility rules — including the one this route used to get backwards, where
+ * the *sender's* inventory decided whether a gift was allowed.
+ */
 export async function POST(req: Request) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const senderId = parseInt(session.user.id)
 
-  const body = schema.safeParse(await req.json())
-  if (!body.success) return NextResponse.json({ error: body.error.issues[0].message }, { status: 400 })
+  const body = schema.safeParse(await req.json().catch(() => null))
+  if (!body.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
   const { receiverId, itemId } = body.data
 
-  if (senderId === receiverId) {
-    return NextResponse.json({ error: 'Nie możesz podarować przedmiotu sobie' }, { status: 400 })
+  if (senderId === receiverId) return refuse('self')
+
+  if (!checkRateLimit(giftLimiter, String(senderId), GIFT_LIMIT, GIFT_WINDOW_MS)) {
+    return NextResponse.json({ error: 'Zwolnij trochę — spróbuj za chwilę' }, { status: 429 })
   }
 
-  const [sender, receiver, item] = await Promise.all([
-    prisma.user.findUnique({ where: { id: senderId }, select: { username: true, isBanned: true } }),
-    prisma.user.findUnique({ where: { id: receiverId }, select: { id: true, username: true } }),
-    prisma.shopItem.findUnique({ where: { id: itemId }, select: { id: true, name: true, price: true, currency: true, isActive: true } }),
+  const now = new Date()
+
+  const [sender, receiver, item, friendship, snapshot] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: senderId },
+      select: { id: true, username: true, displayName: true, isBanned: true, coins: true, gems: true },
+    }),
+    prisma.user.findUnique({
+      where: { id: receiverId },
+      select: {
+        id: true, username: true, displayName: true, avatarUrl: true, isBanned: true,
+        level: true, gamesPlayed: true, totalScore: true, createdAt: true,
+        dailyStreak: true, streakLastDay: true, streakBest: true,
+      },
+    }),
+    prisma.shopItem.findUnique({ where: { id: itemId } }),
+    prisma.friendship.findFirst({
+      where: {
+        status: 'accepted',
+        OR: [
+          { requesterId: senderId, addresseeId: receiverId },
+          { requesterId: receiverId, addresseeId: senderId },
+        ],
+      },
+      select: { id: true },
+    }),
+    readDailyShopSnapshot(now),
   ])
 
-  if (!sender) return NextResponse.json({ error: 'Sender not found' }, { status: 404 })
+  if (!sender) return NextResponse.json({ error: 'Nie znaleziono nadawcy' }, { status: 404 })
   if (sender.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
   if (!receiver) return NextResponse.json({ error: 'Odbiorca nie istnieje' }, { status: 404 })
-  if (!item || !item.isActive) return NextResponse.json({ error: 'Przedmiot nie istnieje' }, { status: 404 })
+  if (!item) return refuse('inactive')
+  if (!friendship) return refuse('not_friend')
 
-  const alreadyOwned = await prisma.userInventory.findUnique({
-    where: { userId_itemId: { userId: receiverId, itemId } },
-  })
-  if (alreadyOwned) {
-    return NextResponse.json({ error: 'Odbiorca już posiada ten przedmiot' }, { status: 409 })
-  }
+  const [receiverInv, wishlistRow] = await Promise.all([
+    prisma.userInventory.findUnique({ where: { userId_itemId: { userId: receiverId, itemId } } }),
+    prisma.wishlistItem.findUnique({ where: { userId_itemId: { userId: receiverId, itemId } } }),
+  ])
 
-  const deductField = item.currency === 'coins' ? 'coins' : 'gems'
+  const blocked = giftBlockReason(
+    item,
+    {
+      isBanned: receiver.isBanned,
+      owns: !!receiverInv,
+      wishlisted: !!wishlistRow,
+      level: receiver.level,
+      gamesPlayed: receiver.gamesPlayed,
+      totalScore: receiver.totalScore,
+      dailyStreak: receiver.dailyStreak,
+      streakLastDay: receiver.streakLastDay,
+      streakBest: receiver.streakBest,
+      createdAt: receiver.createdAt,
+    },
+    snapshot,
+    now,
+  )
+  if (blocked) return refuse(blocked)
+
+  const price = effectiveItemPrice(item, snapshot, now)
+  const salePercent = effectiveSalePercent(item, snapshot, now)
+  const currency = item.currency === 'coins' ? 'coins' : 'gems'
+  const consumable = isConsumableItem(item)
+  // Same courtesy the shop does for the buyer: an `unlock` item switches the
+  // feature on for whoever ends up owning it — here, the recipient.
+  const unlockData = item.itemType === 'unlock' ? { bannerUnlocked: true } : {}
 
   try {
     await prisma.$transaction(async (tx) => {
-      // Atomic balance guard — updateMany only succeeds if balance is sufficient
+      // Atomic balance guard — updateMany only touches the row when the
+      // balance still covers the price, so two gifts racing cannot overdraw.
       const guard = await tx.user.updateMany({
-        where: { id: senderId, [deductField]: { gte: item.price } },
-        data: { [deductField]: { decrement: item.price } },
+        where: { id: senderId, [currency]: { gte: price } },
+        data: { [currency]: { decrement: price } },
       })
       if (guard.count === 0) throw new Error('insufficient_balance')
-      await tx.userInventory.create({ data: { userId: receiverId, itemId } })
+
+      if (consumable && receiverInv) {
+        await tx.userInventory.update({
+          where: { userId_itemId: { userId: receiverId, itemId } },
+          data: { quantity: { increment: 1 } },
+        })
+      } else {
+        await tx.userInventory.create({ data: { userId: receiverId, itemId } })
+      }
+
+      if (Object.keys(unlockData).length > 0) {
+        await tx.user.update({ where: { id: receiverId }, data: unlockData })
+      }
+
       await tx.wishlistItem.deleteMany({ where: { userId: receiverId, itemId } })
     })
   } catch (err) {
     if (err instanceof Error && err.message === 'insufficient_balance') {
-      return NextResponse.json({ error: 'Niewystarczające środki' }, { status: 402 })
+      return NextResponse.json(
+        { error: currency === 'coins' ? 'Za mało monet' : 'Za mało gemów', reason: 'insufficient_balance' },
+        { status: 402 },
+      )
     }
     console.error('[gifts POST]', err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 
+  const senderLabel = sender.displayName || sender.username
+  // Notifications are decoration on a completed transaction — a failure here
+  // must not turn a delivered gift into a 500.
   await createNotification(
     receiverId,
     'gift_received',
-    'Otrzymałeś prezent!',
-    `${sender.username} podarował Ci: ${item.name}`,
+    'Dostałeś prezent!',
+    `${senderLabel} podarował Ci: ${item.name}`,
     '/profile',
-  )
+  ).catch((err) => console.error('[gifts notify]', err))
 
-  return NextResponse.json({ ok: true })
+  return NextResponse.json({
+    ok: true,
+    gift: {
+      item: {
+        id: item.id,
+        name: item.name,
+        icon: item.icon,
+        imageUrl: item.imageUrl,
+        category: item.category,
+        itemType: item.itemType,
+        rarity: item.rarity,
+        frameEffect: item.frameEffect,
+        titleEffect: item.titleEffect,
+      },
+      receiver: {
+        id: receiver.id,
+        username: receiver.username,
+        displayName: receiver.displayName || receiver.username,
+        avatarUrl: receiver.avatarUrl,
+      },
+      spent: { currency, amount: price, salePercent },
+      // The sender's balance after the charge, so the caller can settle its
+      // counters without a second round trip.
+      balance: {
+        coins: currency === 'coins' ? sender.coins - price : sender.coins,
+        gems: currency === 'gems' ? sender.gems - price : sender.gems,
+      },
+    },
+  })
 }
