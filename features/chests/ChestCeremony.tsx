@@ -19,8 +19,8 @@ const CHEST_ART: Record<string, { closed: string; cracked: string; open: string 
 }
 
 const DROP_ART: Record<string, string> = {
-  coins: 'coinPair',
-  gems: 'gemV2',
+  coins: 'coin',
+  gems: 'gem',
   xp: 'xpOrb',
   item: 'chestGem',
 }
@@ -148,16 +148,6 @@ export default function ChestCeremony() {
               animation: opened ? 'ggbob 2.4s ease-in-out infinite' : hits > 0 ? 'ggshake 0.35s ease-out' : undefined,
             }}
           />
-          {opened && (
-            <img
-              src={ggArt('confetti')}
-              alt=""
-              aria-hidden
-              draggable={false}
-              className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
-              style={{ width: 300, height: 'auto', opacity: 0.9 }}
-            />
-          )}
         </button>
 
         {!opened && (

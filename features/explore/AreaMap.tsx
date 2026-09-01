@@ -8,13 +8,14 @@ import {
   type Building,
   type Floor,
 } from '@/lib/constants'
-import { ROOM_TYPE_META, type MapAreaDTO, type RoomType } from '@/lib/mapAreas'
+import { ROOM_TYPE_META, type ExplorePanoramaDTO, type MapAreaDTO, type RoomType } from '@/lib/mapAreas'
+import { ggArt } from '@/lib/ggAssets'
 
 /* eslint-disable @next/next/no-img-element -- the floor plan is a fixed asset
    from /public; next/image would add a request and a layout pass for nothing. */
 
 /**
- * A pan/zoom floor plan that draws named circular areas.
+ * A pan/zoom floor plan that draws named areas and the 360s you can stand in.
  *
  * ── Why not reuse FloorPlanMap ──────────────────────────────────────────────
  * `features/game/FloorPlanMap.tsx` is 575 lines built around one job: place a
@@ -35,10 +36,18 @@ export interface AreaMapProps {
   building: Building
   floor: Floor
   areas: MapAreaDTO[]
+  /**
+   * The 360s on this plan. Drawn as small pins rather than as areas, because a
+   * viewpoint and a room footprint are different things and a reader has to be
+   * able to tell at a glance which one opens a sphere.
+   */
+  panoramas?: ExplorePanoramaDTO[]
   selectedId?: number | null
   /** Highlighted without being selected — used by the tour. */
   focusId?: number | null
+  selectedPanoramaId?: number | null
   onSelect?: (area: MapAreaDTO) => void
+  onSelectPanorama?: (panorama: ExplorePanoramaDTO) => void
   /** Editor only: a tap on empty map, in natural pixels. */
   onPlace?: (x: number, y: number) => void
   className?: string
@@ -51,9 +60,12 @@ export default function AreaMap({
   building,
   floor,
   areas,
+  panoramas = [],
   selectedId = null,
   focusId = null,
+  selectedPanoramaId = null,
   onSelect,
+  onSelectPanorama,
   onPlace,
   className = '',
 }: AreaMapProps) {
@@ -122,6 +134,7 @@ export default function AreaMap({
   }
 
   const visible = areas.filter((a) => a.building === building && a.floor === floor)
+  const visiblePanoramas = panoramas.filter((p) => p.building === building && p.floor === floor)
 
   return (
     <div
@@ -155,10 +168,20 @@ export default function AreaMap({
 
       {visible.map((area) => {
         const { left, top } = toScreen(area.x, area.y)
-        const r = area.radius * base * scale
         const meta = ROOM_TYPE_META[area.roomType as RoomType] ?? ROOM_TYPE_META.other
         const isSelected = area.id === selectedId
         const isFocus = area.id === focusId
+        const isRect = area.shape === 'rect'
+
+        // 22px is the floor for both shapes: zoomed out, a real room can shrink
+        // below the size of a fingertip, and an area nobody can tap is an area
+        // nobody can read.
+        const width = isRect
+          ? Math.max(22, area.width * base * scale)
+          : Math.max(22, area.radius * 2 * base * scale)
+        const height = isRect
+          ? Math.max(22, area.height * base * scale)
+          : Math.max(22, area.radius * 2 * base * scale)
 
         return (
           <button
@@ -170,12 +193,14 @@ export default function AreaMap({
               e.stopPropagation()
               onSelect?.(area)
             }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border-[3px] p-0"
+            className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center border-[3px] p-0 ${
+              isRect ? 'rounded-[3px]' : 'rounded-full'
+            } cursor-pointer`}
             style={{
               left,
               top,
-              width: Math.max(22, r * 2),
-              height: Math.max(22, r * 2),
+              width,
+              height,
               borderColor: isSelected || isFocus ? 'var(--gg-pink)' : 'var(--gg-edge)',
               background: meta.colour,
               opacity: isFocus ? 0.95 : 0.62,
@@ -188,6 +213,41 @@ export default function AreaMap({
             >
               {area.name}
             </span>
+          </button>
+        )
+      })}
+
+      {/* The 360s. Drawn after the areas so a pin standing inside a room is
+          still tappable, and at a fixed size so they stay findable zoomed out. */}
+      {visiblePanoramas.map((p) => {
+        const { left, top } = toScreen(p.x, p.y)
+        const isSelected = p.id === selectedPanoramaId
+        return (
+          <button
+            key={`pano-${p.id}`}
+            type="button"
+            title={p.name}
+            onPointerUp={(e) => {
+              e.stopPropagation()
+              onSelectPanorama?.(p)
+            }}
+            className="absolute grid -translate-x-1/2 -translate-y-full cursor-pointer place-items-center border-0 bg-transparent p-0"
+            style={{ left, top, width: 30, height: 34, zIndex: isSelected ? 3 : 2 }}
+          >
+            <img
+              src={ggArt('explorePin')}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="pointer-events-none w-[30px] select-none"
+              style={{
+                filter: isSelected
+                  ? 'drop-shadow(0 0 0 var(--gg-pink)) drop-shadow(0 3px 3px rgb(0 0 0 / 0.5))'
+                  : 'drop-shadow(0 3px 3px rgb(0 0 0 / 0.45))',
+                transform: isSelected ? 'scale(1.25)' : undefined,
+                transformOrigin: 'bottom center',
+              }}
+            />
           </button>
         )
       })}

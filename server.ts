@@ -2,6 +2,7 @@ import { createServer } from 'http'
 import next from 'next'
 import sharp from 'sharp'
 import { getSocketIO } from './lib/socket'
+import { startPuzzleScheduler } from './lib/puzzleScheduler'
 
 // Tame sharp/libvips native memory. The default 50 MB operation cache lives in
 // off-heap RSS and never shrinks once filled, and default concurrency = CPU
@@ -25,5 +26,8 @@ app.prepare().then(() => {
 
   httpServer.listen(port, '0.0.0.0', () => {
     console.log(`> Ready on http://localhost:${port} [${dev ? 'development' : 'production'}]`)
+    // Builds the daily jigsaw a week ahead, in a child process so the decode
+    // never lands on the single libvips worker pinned above.
+    startPuzzleScheduler()
   })
 })

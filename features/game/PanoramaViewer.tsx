@@ -13,10 +13,21 @@ export interface PanoramaInstance {
   rotate: (position: { yaw: number; pitch: number }) => void
   animate: (options: { yaw?: number; pitch?: number; zoom?: number; speed: number | string }) => unknown
   addEventListener: (
-    type: 'ready' | 'error',
-    handler: () => void,
+    type: string,
+    handler: (event: never) => void,
     options?: { once?: boolean },
   ) => void
+  removeEventListener: (type: string, handler: (event: never) => void) => void
+  getPosition: () => { yaw: number; pitch: number }
+  /**
+   * Plugin lookup, present only when the caller passed `plugins`.
+   *
+   * Typed loosely on purpose: the concrete plugin types live in packages this
+   * component must not import, or the game would pull the markers plugin into
+   * its bundle for a feature it does not use. Eksploruj narrows it at the call
+   * site, where it already imports the real type.
+   */
+  getPlugin?: <T>(ctor: unknown) => T | null
 }
 
 /**
@@ -38,6 +49,12 @@ interface PanoramaConfig {
   mousemove: boolean
   mousewheel: boolean
   keyboard: boolean
+  /**
+   * Plugin constructors, or [constructor, config] pairs, exactly as
+   * photo-sphere-viewer takes them. `unknown[]` rather than the real type for
+   * the reason given on `getPlugin` above.
+   */
+  plugins?: unknown[]
 }
 
 type PanoramaCtor = new (config: PanoramaConfig) => PanoramaInstance
@@ -59,6 +76,14 @@ interface Props {
   onError?: () => void
   /** Fires once the sphere is painted and sized, with the live viewer instance. */
   onReady?: (viewer: PanoramaInstance) => void
+  /**
+   * Extra photo-sphere-viewer plugins. Eksploruj passes the markers plugin to
+   * anchor its labels; the game passes nothing and so never loads it.
+   *
+   * Must be referentially stable — it is a dependency of the init effect, and a
+   * fresh array every render would tear the viewer down on every render.
+   */
+  plugins?: unknown[]
   /** React 19 ref-as-prop — gives the parent `resetView()`. */
   ref?: Ref<PanoramaViewerHandle>
 }
@@ -71,6 +96,7 @@ export default function PanoramaViewer({
   initialYaw,
   onError,
   onReady,
+  plugins,
   ref,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -123,6 +149,7 @@ export default function PanoramaViewer({
           mousemove: !noMove,
           mousewheel: !noZoom,
           keyboard: !noMove,
+          ...(plugins?.length ? { plugins } : {}),
         })
 
         viewer.addEventListener('ready', () => {
@@ -170,7 +197,7 @@ export default function PanoramaViewer({
       viewerRef.current?.destroy()
       viewerRef.current = null
     }
-  }, [panoramaPath, noMove, noZoom, initialYaw, retryCount])
+  }, [panoramaPath, noMove, noZoom, initialYaw, retryCount, plugins])
 
   // Keep the canvas glued to the box we were given — the outer element can be
   // resized by a flex sibling growing or the paper panel below reflowing.

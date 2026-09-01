@@ -1,5 +1,37 @@
 # Changelog
 
+## [2.0.1] — 2026-09-01
+
+### Added
+- **Eksploruj shows the 360s** — every active, placed panorama now appears on the floor plan as a pin. Tapping one opens the sphere beside the map; arrows along its foot walk to the nearest panoramas on that floor, each labelled with its name and distance in metres. Neighbours are computed from map distance rather than an admin-authored graph, so the walk needs no content work.
+- **Labels inside a 360** — an admin can look at a door, tap "+ Etykieta" and describe what is behind it. Stored as a direction (`yaw`/`pitch`) on the new `PanoramaHotspot` table, not as a position: an area is a footprint on a plan, a hotspot is a direction from one viewpoint.
+- **Room search** — one box over both areas and panoramas, matching names and descriptions. Client-side, because everything the map draws is already in memory.
+- **Rectangular map areas** — `MapArea.shape` is now `circle` or `rect`. A classroom is a rectangle; a circle over one either spills into the corridor or misses the corners. An area can also link to a panorama, so its card opens the sphere.
+- **Scattered jigsaw** — the daily puzzle is a crop cut into ragged pieces (`lib/jigsawCut.ts`) and thrown across a whiteboard with drag, pan and pinch. A clock runs at the top.
+- **The guess is open from the first second** — assembling is no longer a gate on it, and pays 20% instead (`PUZZLE_ASSEMBLED_BONUS`).
+- **"Obróć kamerę"** — once per run, swaps to a second pre-generated crop of the same panorama aimed a quarter to three-quarters of a turn away, for the days the crop heuristic lands on blank wall. The clock keeps running.
+- **A second puzzle scoreboard** — friends, and the whole field who played today.
+- **A crate for finishing the daily puzzle** — its own `ChestOpening` source keyed to the day, so it is capped independently of the daily chest by the existing unique index.
+- **Automatic daily generation** — `lib/puzzleScheduler.ts` builds a week ahead shortly before UTC midnight, and catches up on boot if today is missing. Spawned as a child process, because `server.ts` pins libvips to a single worker.
+
+### Changed
+- **A game round no longer names its panorama.** It used to send `{ id, panoramaPath }`, so a player could read `/panoramas/pano_42.jpg` from the network tab, find the Eksploruj pin serving that file, and read the answer off the map. Rounds now carry an opaque `/api/game/panorama/<token>` URL whose payload is AES-256-GCM ciphertext. Covers solo, guest and versus.
+- **The puzzle atlas bakes in the alpha.** A JPEG of bare bounding boxes plus a client-side clip path would put slivers of each neighbour inside every cell, which is an adjacency oracle; masking before packing means the atlas is shuffled cells of disjoint cut-outs.
+- **Currency art** — `coin` and `gem` resolve to the coin-stack and crystal-cluster art, which reskins the header, home, shop and reward rows at once.
+- **The legal pages' back button** is a link to the main screen rather than `history.back()`.
+- **The generator sweeps image bytes** off puzzles older than 30 days; only today's is ever served.
+
+### Fixed
+- **"Zaakceptuj wszystkie" did not dismiss the cookie banner.** `removeNpa()` deletes a property from the live `window.adsbygoogle` object, and deleting a non-configurable property throws in strict mode — which aborted the handler before `setVisible(false)`. "Tylko niezbędne" worked only because its counterpart is a plain assignment. Both paths now dismiss first and talk to gtag last, inside a `try`. The privacy page had the same latent bug in its "✓ Zapisano" path.
+- **The app icon had a black background.** The art was exported flattened onto black, so every icon was fully opaque with pure black over ~73% of its pixels. `scripts/stripIconBackground.mjs` recovers the alpha exactly rather than guessing.
+- **The floor plan opened blank inside a hidden tab.** `FloorPlanMap` retried its fit once on the next frame, which covers a container mid-layout but not one that is `display: none` and measures 0×0 for as long as it stays hidden.
+- **Removed the confetti sheet composited over an opened crate.** The open-chest art carries its own burst.
+
+## [2.0.0] — 2026-09-01
+
+### Changed
+- **Complete visual redesign.** Hard ink outlines, tape labels, paper cards and handwriting in place of smooth cards and gradients; a pink/purple/lime/cyan palette applied consistently; separate typefaces for headings, numbers, body and margin notes; hand-drawn icons and stickers instead of an emoji set; the Blob mascot across results, empty states and errors; light and dark each tuned on their own rather than one derived from the other. Every screen — home, game, results, shop, profile, leaderboard, battle pass, admin and the legal pages — moved onto it.
+
 ## [1.4.0] — 2026-05-08
 
 ### Added

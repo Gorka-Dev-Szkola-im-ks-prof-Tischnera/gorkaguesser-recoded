@@ -22,7 +22,7 @@ import type { ChatMsg, RoomState } from '@/features/versus/versusTypes'
 interface VersusPlayingScreenProps {
   room: RoomState | null
   username: string
-  currentPanorama: { id: number; panoramaPath: string; initialYaw: number } | null
+  currentPanorama: { imageUrl: string; initialYaw: number } | null
   activeModifiers: ModifierKey[]
   restriction: string
   activeBotKey: string | null
@@ -67,7 +67,7 @@ export function VersusPlayingScreen({
 
   return (
     <div className="fixed inset-0 z-[100] overflow-hidden bg-[#1B1524]">
-      {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.panoramaPath} className="h-full w-full" modifiers={activeModifiers} gamemode={restriction as 'standard' | 'no_move' | 'no_zoom' | 'no_move_no_zoom'} initialYaw={currentPanorama.initialYaw} />}
+      {currentPanorama && <PanoramaViewer panoramaPath={currentPanorama.imageUrl} className="h-full w-full" modifiers={activeModifiers} gamemode={restriction as 'standard' | 'no_move' | 'no_zoom' | 'no_move_no_zoom'} initialYaw={currentPanorama.initialYaw} />}
       {activeBotKey && botTaunt && <BotTauntBubble botKey={botTaunt.botKey} text={botTaunt.text} />}
       <span aria-hidden className="gg-dots pointer-events-none absolute inset-0 mix-blend-overlay opacity-40" />
       <span aria-hidden className="pointer-events-none absolute inset-0" style={{ boxShadow: 'inset 0 0 140px rgb(0 0 0 / 0.7)' }} />

@@ -28,7 +28,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Nieprawidłowe żądanie' }, { status: 400 })
   }
 
-  const source = body.source === 'shop' ? 'shop' : 'daily'
+  const source =
+    body.source === 'shop' ? 'shop' : body.source === 'puzzle' ? 'puzzle' : 'daily'
 
   // One uncollected opening at a time. Without this a player could open the
   // daily chest, leave it uncollected, buy one, open that, and hold a growing
@@ -50,7 +51,19 @@ export async function POST(request: Request) {
   let tierKey: string | null = null
   let consumedInventoryId: number | null = null
 
-  if (source === 'daily') {
+  if (source === 'daily' || source === 'puzzle') {
+    // The puzzle crate has to be earned. Re-checked here rather than trusted
+    // from the client: the settle response says a crate is waiting, but the
+    // client is not what decides that.
+    if (source === 'puzzle') {
+      const settled = await prisma.puzzleAttempt.findFirst({
+        where: { userId, settledAt: { not: null }, puzzle: { date: today } },
+        select: { id: true },
+      })
+      if (!settled) return NextResponse.json({ error: 'Najpierw skończ dzisiejsze puzzle' }, { status: 409 })
+    }
+    // Pinned to the lowest-rank tier — see lib/dailyChest.ts for why a free
+    // chest whose tier climbs is serious inflation.
     const first = await prisma.chestTier.findFirst({ where: { isActive: true }, orderBy: { rank: 'asc' } })
     if (!first) return NextResponse.json({ error: 'Brak skrzynek' }, { status: 404 })
     tierKey = first.key
@@ -145,7 +158,11 @@ export async function POST(request: Request) {
           source,
           // Only the daily chest is capped; the unique index treats NULL as
           // distinct, so shop openings stay unlimited.
-          dayKey: source === 'daily' ? today : null,
+          // Set for every once-a-day source. This is what the unique index on
+          // (userId, source, dayKey) uses to cap them — leaving it null for the
+          // puzzle crate would make it farmable, since Postgres treats NULLs as
+          // distinct.
+          dayKey: source === 'daily' || source === 'puzzle' ? today : null,
           loot: JSON.stringify(drops),
           seed,
         },

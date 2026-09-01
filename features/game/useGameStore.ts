@@ -20,8 +20,12 @@ export interface RoundResult {
 }
 
 export interface PanoramaInfo {
-  id: number
-  panoramaPath: string
+  /**
+   * Where to fetch the sphere. An opaque `/api/game/panorama/<token>` URL: the
+   * round deliberately no longer carries the panorama's id or file path, since
+   * either one identifies a pin in Eksploruj. See lib/panoramaToken.ts.
+   */
+  imageUrl: string
   roundNumber: number
 }
 

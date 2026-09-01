@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import type { RoundResult } from './useGameStore'
 
 interface GuestPanoramaInfo {
-  id: number
-  panoramaPath: string
+  /** Opaque `/api/game/panorama/<token>` URL — see lib/panoramaToken.ts. */
+  imageUrl: string
   roundNumber: number
 }
 

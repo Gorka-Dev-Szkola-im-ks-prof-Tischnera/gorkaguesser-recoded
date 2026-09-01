@@ -163,7 +163,7 @@ export default function GuestGamePage() {
         <section aria-label="Panorama rundy" className="relative min-h-[190px] flex-1 overflow-hidden">
           <PanoramaViewer
             ref={resultPanoRef}
-            panoramaPath={store.currentPanorama.panoramaPath}
+            panoramaPath={store.currentPanorama.imageUrl}
             className="h-full w-full"
           />
 
@@ -299,7 +299,7 @@ export default function GuestGamePage() {
 
   return (
     <div className="fixed inset-0 z-[100] overflow-hidden bg-[#1B1524]">
-      <PanoramaViewer panoramaPath={store.currentPanorama.panoramaPath} className="h-full w-full" />
+      <PanoramaViewer panoramaPath={store.currentPanorama.imageUrl} className="h-full w-full" />
 
       {/* TOP LEFT: round tape */}
       <div className="absolute left-3 top-3 z-10 flex flex-col items-start gap-2 sm:left-[18px] sm:top-4">

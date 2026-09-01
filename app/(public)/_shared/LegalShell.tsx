@@ -76,6 +76,8 @@ export function LegalShell({
   sections,
   warning,
   footerLinks,
+  backHref = '/',
+  backLabel = 'Ekran główny',
 }: {
   title: string
   /** Path to the hand-drawn title art. Falls back to a Zupiter headline. */
@@ -85,6 +87,17 @@ export function LegalShell({
   sections: LegalSection[]
   warning?: React.ReactNode
   footerLinks: { href: string; label: string }[]
+  /**
+   * Where the button at the top goes.
+   *
+   * A destination, not `history.back()`. These three pages are in
+   * `PUBLIC_PATHS`, so they are routinely opened cold — from a footer link in a
+   * new tab, from a search result, from a link someone pasted in a chat. In all
+   * of those there is no in-app history entry, and `history.back()` either did
+   * nothing at all or walked the reader off the site entirely.
+   */
+  backHref?: string
+  backLabel?: string
 }) {
   const idKey = sections.map((s) => s.id).join('|')
   const [active, setActive] = useState(sections[0]?.id ?? '')
@@ -111,10 +124,9 @@ export function LegalShell({
 
   return (
     <section className="mx-auto w-full max-w-[960px] px-4 pb-16 pt-8 sm:px-[clamp(1rem,4vw,2.5rem)]">
-      <button
-        type="button"
-        onClick={() => window.history.back()}
-        className="mb-6 inline-flex items-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] bg-transparent px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+      <Link
+        href={backHref}
+        className="mb-6 inline-flex items-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] bg-transparent px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] no-underline transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
       >
         <img
           src={ggIcon('ui', 'arrow-left')}
@@ -125,8 +137,8 @@ export function LegalShell({
           height={14}
           className="w-[14px] select-none"
         />
-        Powrót
-      </button>
+        {backLabel}
+      </Link>
 
       {/* Title art + last-updated tape */}
       <div className="mb-2 flex flex-wrap items-end gap-4">

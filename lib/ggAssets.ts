@@ -29,9 +29,15 @@ export const GG_ART = {
   titleRules: A('/gg/assets/title-rules.png'),
 
   // ── Currency & progression ───────────────────────────────────────────────
-  coin: A('/gg/assets/coin-gg.png'),
+  // `coin` and `gem` are the canonical currency glyphs: the header pills, the
+  // home tiles, the shop, GGCurrencyIcon and the reward pips all resolve
+  // through these two keys, so reskinning the economy is a change here and
+  // nowhere else. The older single-coin and single-gem art stays available
+  // below as `coinG` / `gemV2` for surfaces that want one stone rather than a
+  // pile.
+  coin: A('/gg/assets/coin-stack-v2.png'),
   coinStack: A('/gg/assets/coin-stack.png'),
-  gem: A('/gg/assets/gem-premium.png'),
+  gem: A('/gg/assets/shard-group.png'),
   xpOrb: A('/gg/assets/xp-orb.png'),
 
   // ── Hero & section backgrounds ───────────────────────────────────────────

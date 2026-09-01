@@ -10,6 +10,16 @@ const updateSchema = z.object({
   y: z.number().finite().optional(),
   isActive: z.boolean().optional(),
   validFloors: z.array(z.number().int().min(1).max(5)).optional(),
+  /** Shown under the room name in Eksploruj. */
+  description: z.string().max(600).optional(),
+  /** Whether this 360 appears on the Eksploruj map — see lib/mapAreas.ts. */
+  showInExplore: z.boolean().optional(),
+  /**
+   * Radians of yaw pointing at the top of the floor plan, or null to
+   * un-calibrate. Optional by design: the walk arrows work without it, they
+   * simply stay map-oriented instead of rotating with the camera.
+   */
+  northYaw: z.number().finite().min(-Math.PI * 2).max(Math.PI * 2).nullable().optional(),
 })
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {

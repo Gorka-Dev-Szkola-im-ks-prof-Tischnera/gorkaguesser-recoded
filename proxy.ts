@@ -17,12 +17,17 @@ import type { NextRequest } from 'next/server'
 // isBanned/emailVerified read below, which means nothing for a bot and is pure
 // pressure on a connection pool capped at three.
 //
-// The trailing slash is load-bearing, for the reason spelled out above
+// '/api/game/panorama/' is public because the logged-out guest game renders
+// spheres through it. It is not an open door either: the path IS an encrypted,
+// expiring token naming one panorama, so decrypting it is the authorisation.
+// See lib/panoramaToken.ts.
+//
+// The trailing slash on both is load-bearing, for the reason spelled out above
 // PUBLIC_EXACT: this list matches with startsWith(), so a bare '/api/bot' would
 // also unlock any future '/api/bot-something' the moment somebody adds one. The
 // request path is normalised of its own trailing slash before matching, so
 // '/api/bot/health' still hits.
-const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/bot/', '/api/game/guest', '/api/game/guest-panoramas', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email', '/lern-map', '/api/lern-map']
+const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/bot/', '/api/game/guest', '/api/game/guest-panoramas', '/api/game/panorama/', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email', '/lern-map', '/api/lern-map']
 
 // Browsable-by-guests routes, matched EXACTLY (never by prefix). These sit above
 // protected children — '/api/shop' as a prefix would also unlock /api/shop/buy —

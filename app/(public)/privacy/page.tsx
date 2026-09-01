@@ -59,27 +59,44 @@ export default function PrivacyPage() {
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    const stored = localStorage.getItem('gdpr_consent') as Consent | null
-    setConsent(stored)
+    try {
+      setConsent(localStorage.getItem('gdpr_consent') as Consent | null)
+    } catch {
+      setConsent(null)
+    }
   }, [])
 
-  function handleAccept() {
-    localStorage.setItem('gdpr_consent', 'accepted')
-    grantConsent()
-    removeNpa()
-    setConsent('accepted')
+  /**
+   * Same ordering rule as the banner in components/CookieConsent.tsx: store the
+   * choice and update the UI first, then talk to gtag and adsbygoogle inside a
+   * `try`. Those calls reach into objects owned by third-party scripts and can
+   * throw; when they did, the "✓ Zapisano" confirmation never appeared and the
+   * page looked like it had ignored the click.
+   */
+  function decide(next: Consent) {
+    try {
+      localStorage.setItem('gdpr_consent', next)
+    } catch {
+      /* storage blocked; the session still gets its choice */
+    }
+    setConsent(next)
     setSaved(true)
     setTimeout(() => setSaved(false), 3000)
+    try {
+      if (next === 'accepted') {
+        grantConsent()
+        removeNpa()
+      } else {
+        denyConsent()
+        applyNpa()
+      }
+    } catch {
+      /* the preference is recorded either way */
+    }
   }
 
-  function handleReject() {
-    localStorage.setItem('gdpr_consent', 'rejected')
-    denyConsent()
-    applyNpa()
-    setConsent('rejected')
-    setSaved(true)
-    setTimeout(() => setSaved(false), 3000)
-  }
+  const handleAccept = () => decide('accepted')
+  const handleReject = () => decide('rejected')
 
   const sections: LegalSection[] = [
     {

@@ -58,12 +58,16 @@ export async function POST(req: Request) {
     where: { userId_puzzleId: { userId, puzzleId: puzzle.id } },
     select: {
       id: true, startedAt: true, assembledAt: true, settledAt: true,
-      guessesUsed: true, bestScore: true, guesses: true,
+      guessesUsed: true, bestScore: true, guesses: true, piecesPlaced: true,
     },
   })
   if (!attempt) return NextResponse.json({ error: 'NOT_STARTED' }, { status: 409 })
-  // The jigsaw is the gate on the guess; otherwise the puzzle is just a map quiz.
-  if (!attempt.assembledAt) return NextResponse.json({ error: 'NOT_ASSEMBLED' }, { status: 409 })
+  /* The jigsaw used to gate the guess. It no longer does: a player who
+     recognises the corridor from two pieces has earned the right to say so, and
+     forcing them to finish a puzzle they have already solved in their head is
+     busywork. What keeps this from being a map quiz is the reward — assembling
+     pays PUZZLE_ASSEMBLED_BONUS on top, so the jigsaw is the profitable line
+     rather than the compulsory one. */
   if (attempt.settledAt) return NextResponse.json({ error: 'ALREADY_SETTLED' }, { status: 409 })
   if (attempt.guessesUsed >= PUZZLE_MAX_GUESSES) {
     return NextResponse.json({ error: 'NO_GUESSES_LEFT' }, { status: 409 })
@@ -116,7 +120,8 @@ export async function POST(req: Request) {
 
   const now = new Date()
   const totalMs = Math.max(0, now.getTime() - attempt.startedAt.getTime())
-  const reward = puzzleReward(bestScore, guessesUsed)
+  const assembled = attempt.assembledAt !== null
+  const reward = puzzleReward(bestScore, guessesUsed, assembled)
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -195,6 +200,10 @@ export async function POST(req: Request) {
     guessesLeft: 0,
     totalMs,
     reward,
+    assembled,
+    piecesPlaced: attempt.piecesPlaced,
+    /** A solved day earns a crate; the client opens it through /api/chests. */
+    chestAvailable: true,
     // Only now that the attempt is over.
     answer: {
       x: puzzle.panorama.x,

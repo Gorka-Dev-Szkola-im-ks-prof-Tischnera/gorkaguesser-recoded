@@ -8,12 +8,12 @@ import { PUZZLE_MAX_GUESSES, PUZZLE_SOLVE_THRESHOLD } from '@/lib/puzzle'
 export const dynamic = 'force-dynamic'
 
 /**
- * Today's jigsaw: the board, this player's progress, and how their friends did.
+ * Today's jigsaw: its shape, this player's progress, and two scoreboards.
  *
  * What is deliberately NOT in this payload:
- *  - `permutation`, which is the answer key to the assembly
+ *  - the piece list, which belongs to `/start` and is per-variant
  *  - the panorama's coordinates, which are the answer to the guess
- * The sprite route serves the tiles already scrambled, and guesses are scored
+ * The atlas is served already cut and shuffled, and guesses are scored
  * server-side, so neither ever needs to reach the client.
  */
 export async function GET() {
@@ -26,15 +26,17 @@ export async function GET() {
     where: { date },
     select: {
       id: true, date: true, cols: true, rows: true, sheetSize: true,
-      generatedAt: true,
+      generatedAt: true, mode: true, pieceCount: true, cropSizeB: true,
       panorama: { select: { building: true } },
     },
   })
 
   // No puzzle for today means the generator has not run. Say so plainly rather
-  // than rendering an empty board — `scripts/generatePuzzle.ts` is a cron job,
-  // and a missing day is an operational problem, not a player-facing state.
-  if (!puzzle?.generatedAt) {
+  // than rendering an empty board — `lib/puzzleScheduler.ts` builds a week ahead
+  // every night, so a missing day is an operational problem, not a player-facing
+  // state. A row still in the old swap-board shape reads the same way: it is not
+  // playable by this client and `--force` regenerates it.
+  if (!puzzle?.generatedAt || puzzle.mode !== 'scatter') {
     return NextResponse.json({
       available: false,
       date,
@@ -50,50 +52,70 @@ export async function GET() {
         assembleMs: true, totalMs: true, moveCount: true,
         guessesUsed: true, bestScore: true, solved: true,
         coinsEarned: true, gemsEarned: true, xpEarned: true,
+        variant: true, rerolledAt: true, piecesPlaced: true,
       },
     }),
     getFriendIds(userId),
   ])
 
-  /* The scoreboard is friends plus the player, never the whole playerbase: a
-     global daily leaderboard would be a race won by whoever is awake at 00:01
-     UTC, which is nobody's idea of fun. */
-  const board = await prisma.puzzleAttempt.findMany({
-    where: {
-      puzzleId: puzzle.id,
-      settledAt: { not: null },
-      userId: { in: [...friendIds, userId] },
-    },
-    select: {
-      userId: true, totalMs: true, bestScore: true, solved: true, guessesUsed: true,
-      user: { select: { username: true, displayName: true, avatarUrl: true } },
-    },
-    // Solved first, then by score, then by time — the order the card renders in.
-    orderBy: [{ solved: 'desc' }, { bestScore: 'desc' }, { totalMs: 'asc' }],
-    take: 25,
+  /* Two boards.
+     Friends is the one that matters day to day: it is the small, real audience
+     you actually compete with, and it was for a while the only one, on the
+     argument that a global daily is a race won by whoever is awake at 00:01 UTC.
+     That argument is only half right — it holds for a board sorted by finishing
+     time, but the second board here is the day's field, and seeing where you
+     land among everyone who played is the point of a daily. Both are offered
+     and the player picks; neither is the default the other has to justify. */
+  const rowSelect = {
+    userId: true, totalMs: true, bestScore: true, solved: true, guessesUsed: true,
+    assembledAt: true,
+    user: { select: { username: true, displayName: true, avatarUrl: true } },
+  }
+  // Solved first, then by score, then by time — the order the card renders in.
+  const rowOrder = [{ solved: 'desc' as const }, { bestScore: 'desc' as const }, { totalMs: 'asc' as const }]
+
+  const [board, todayBoard] = await Promise.all([
+    prisma.puzzleAttempt.findMany({
+      where: { puzzleId: puzzle.id, settledAt: { not: null }, userId: { in: [...friendIds, userId] } },
+      select: rowSelect,
+      orderBy: rowOrder,
+      take: 25,
+    }),
+    // Covered by @@index([puzzleId, solved, totalMs]).
+    prisma.puzzleAttempt.findMany({
+      where: { puzzleId: puzzle.id, settledAt: { not: null } },
+      select: rowSelect,
+      orderBy: rowOrder,
+      take: 25,
+    }),
+  ])
+
+  const toRow = (row: (typeof board)[number]) => ({
+    username: row.user.username,
+    displayName: row.user.displayName,
+    avatarUrl: row.user.avatarUrl,
+    isMe: row.userId === userId,
+    totalMs: row.totalMs,
+    bestScore: row.bestScore,
+    solved: row.solved,
+    guessesUsed: row.guessesUsed,
+    assembled: row.assembledAt !== null,
   })
 
   return NextResponse.json({
     available: true,
     date: puzzle.date,
-    cols: puzzle.cols,
-    rows: puzzle.rows,
+    mode: puzzle.mode,
+    pieceCount: puzzle.pieceCount,
     sheetSize: puzzle.sheetSize,
     building: puzzle.panorama.building,
-    spriteUrl: `/api/puzzle/${puzzle.date}/sprite`,
     nextAt: nextUtcMidnight().toISOString(),
     maxGuesses: PUZZLE_MAX_GUESSES,
     solveThreshold: PUZZLE_SOLVE_THRESHOLD,
+    rerollAvailable:
+      puzzle.cropSizeB !== null && attempt?.rerolledAt == null && attempt?.settledAt == null,
     attempt: attempt ?? null,
-    scoreboard: board.map((row) => ({
-      username: row.user.username,
-      displayName: row.user.displayName,
-      avatarUrl: row.user.avatarUrl,
-      isMe: row.userId === userId,
-      totalMs: row.totalMs,
-      bestScore: row.bestScore,
-      solved: row.solved,
-      guessesUsed: row.guessesUsed,
-    })),
+    scoreboard: board.map(toRow),
+    todayBoard: todayBoard.map(toRow),
   })
 }

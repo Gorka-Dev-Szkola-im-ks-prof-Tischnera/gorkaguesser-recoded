@@ -220,7 +220,7 @@ export default function GamePage() {
         <section aria-label="Panorama rundy" className="relative min-h-[190px] flex-1 overflow-hidden">
           <PanoramaViewer
             ref={resultPanoRef}
-            panoramaPath={store.currentPanorama.panoramaPath}
+            panoramaPath={store.currentPanorama.imageUrl}
             className="h-full w-full"
             modifiers={showOriginal ? [] : mods}
             gamemode="standard"
@@ -386,7 +386,7 @@ export default function GamePage() {
       <LeaveWarningModal isOpen={showLeaveModal} onCancel={handleLeaveCancel} onLeave={handleLeaveConfirm} />
 
       <PanoramaViewer
-        panoramaPath={store.currentPanorama.panoramaPath}
+        panoramaPath={store.currentPanorama.imageUrl}
         className="h-full w-full"
         modifiers={mods}
         gamemode={activeSettings?.gamemode ?? 'standard'}

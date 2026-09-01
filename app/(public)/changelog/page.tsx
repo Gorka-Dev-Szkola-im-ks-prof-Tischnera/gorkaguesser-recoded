@@ -28,6 +28,85 @@ const CHANGELOG_ENTRIES: {
   sections: { title: string; tag: TagKey; items: string[] }[]
 }[] = [
   {
+    version: '2.0.1',
+    date: '1 września 2026',
+    status: 'release',
+    big: true,
+    sections: [
+      {
+        title: 'Eksploruj — plan szkoły z widokami 360',
+        tag: 'NOWE',
+        items: [
+          'Wszystkie zapisane lokalizacje są teraz widoczne na planie szkoły jako pinezki',
+          'Kliknij pinezkę, żeby stanąć w tym miejscu w widoku 360 — jak w Mapach Google',
+          'Strzałki pod panoramą prowadzą do sąsiednich zdjęć na tym samym piętrze, z nazwą i odległością w metrach',
+          'Nazwa i opis miejsca zawsze widoczne nad widokiem',
+          'Wyszukiwarka sal — wpisz numer albo nazwę i mapa przeniesie Cię na miejsce',
+          'Admin może dodawać etykiety bezpośrednio w widoku 360: patrzysz na drzwi, klikasz i opisujesz, co za nimi jest',
+          'Obszary na mapie mogą być teraz prostokątami, a nie tylko kołami — sala to prostokąt',
+          'Obszar można powiązać z widokiem 360, więc opis sali otwiera od razu zdjęcie',
+        ],
+      },
+      {
+        title: 'Codzienne puzzle od nowa',
+        tag: 'NOWE',
+        items: [
+          'Zdjęcie jest teraz pocięte na nierówne kawałki — jak nożyczkami — i rozsypane na tablicy',
+          'Kawałki przeciągasz palcem albo myszą, tablicę przybliżasz dwoma palcami lub kółkiem',
+          'Zegar na górze liczy czas od startu',
+          'Nie musisz układać zdjęcia, żeby zgadywać — mapa jest dostępna od pierwszej sekundy',
+          'Ułożenie całego zdjęcia daje +20% monet i XP',
+          '„Obróć kamerę” — raz na rundę zmienia ujęcie panoramy i rozsypuje zdjęcie od nowa, na wypadek gdy trafi się biała ściana',
+          'Dwa rankingi: znajomi oraz wszyscy, którzy dziś rozwiązali puzzle, z czasami',
+          'Za ukończone puzzle dostajesz skrzynkę — osobną od codziennej',
+          'Puzzle tworzą się teraz same, tydzień do przodu, tuż przed północą',
+        ],
+      },
+      {
+        title: 'Poprawki',
+        tag: 'POPRAWKA',
+        items: [
+          '„Zaakceptuj wszystkie” w oknie cookies nie zamykało banera — naprawione',
+          'Ikona strony nie ma już czarnego tła',
+          'Monety i gemy mają nowe ikony w nagłówku, na stronie głównej i wszędzie indziej',
+          'Przycisk powrotu w regulaminie i polityce prywatności prowadzi teraz na ekran główny zamiast donikąd',
+          'Usunięto brzydką nakładkę konfetti ze skrzynek',
+          'Plan piętra nie pojawia się już pusty po przełączeniu zakładki',
+        ],
+      },
+      {
+        title: 'Bezpieczeństwo rozgrywki',
+        tag: 'ZMIANA',
+        items: [
+          'Gra nie wysyła już nazwy ani numeru panoramy do przeglądarki — bez tego dałoby się odczytać odpowiedź z Eksploruj',
+        ],
+      },
+    ],
+  },
+  {
+    version: '2.0.0',
+    date: '1 września 2026',
+    status: 'release',
+    big: true,
+    sections: [
+      {
+        title: 'Nowy wygląd całej gry',
+        tag: 'ZMIANA',
+        items: [
+          'Kompletne przeprojektowanie stylu — twarde kontury, taśmy, papierowe karty i ręczne pismo zamiast gładkich kart',
+          'Nowa paleta: róż, fiolet, limonka i cyjan, spójna na każdym ekranie',
+          'Nowe kroje pisma: nagłówki, liczby, tekst i odręczne dopiski mają teraz osobne role',
+          'Ekran główny, gra, wyniki, sklep, profil, ranking, karnet i panele admina przerobione na nowy styl',
+          'Ręcznie rysowane ikony i naklejki zamiast zestawu emoji',
+          'Maskotka Blob z zestawem min pojawia się w wynikach, pustych stanach i błędach',
+          'Nowe tła, ziarno i tekstury zamiast płaskich gradientów',
+          'Tryb jasny i ciemny dopracowane osobno, a nie jeden wyprowadzony z drugiego',
+          'Strony regulaminu, polityki prywatności i listy zmian dostały wspólny, czytelny układ',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.0.0',
     date: '22 maja 2026',
     status: 'release',

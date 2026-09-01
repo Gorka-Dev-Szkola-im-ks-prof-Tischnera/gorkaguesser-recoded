@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/adminAuth'
 import { prisma } from '@/lib/prisma'
-import { ROOM_TYPES } from '@/lib/mapAreas'
+import { AREA_SHAPES, ROOM_TYPES } from '@/lib/mapAreas'
 import { MAP_SIZE_PX } from '@/lib/constants'
 
 export const dynamic = 'force-dynamic'
@@ -23,6 +23,12 @@ const areaSchema = z.object({
   x: z.number().min(0).max(MAP_SIZE_PX),
   y: z.number().min(0).max(MAP_SIZE_PX),
   radius: z.number().min(15).max(400).default(60),
+  shape: z.enum(AREA_SHAPES).default('circle'),
+  // A box may be long and thin — a corridor is exactly that — so width and
+  // height are independent and range wider than a circle's radius.
+  width: z.number().min(20).max(1200).default(120),
+  height: z.number().min(20).max(1200).default(120),
+  panoramaId: z.number().int().positive().nullable().default(null),
   name: z.string().min(1).max(80),
   description: z.string().max(600).default(''),
   roomType: z.enum(ROOM_TYPES).default('other'),
