@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { hashToken } from '@/lib/botAuth'
+import { findLinkByToken, ownerOfDiscordId } from '@/lib/bot/linkRequests'
 import { GGButton, GGHeading, GGMeta, GGSurface } from '@/components/gg'
 import LinkConsent from './LinkConsent'
 
@@ -62,17 +62,7 @@ export default async function LinkDiscordPage({ searchParams }: Props) {
     )
   }
 
-  const request = await prisma.discordLinkRequest.findUnique({
-    where: { tokenHash: hashToken(token) },
-    select: {
-      discordId: true,
-      discordTag: true,
-      consumedAt: true,
-      expiresAt: true,
-      userId: true,
-    },
-  })
-
+  const request = await findLinkByToken(token)
   const expired = !request || hasExpired(request.expiresAt)
 
   if (request?.consumedAt) {
@@ -106,10 +96,7 @@ export default async function LinkDiscordPage({ searchParams }: Props) {
   }
 
   const [owner, me] = await Promise.all([
-    prisma.user.findUnique({
-      where: { discordId: request.discordId },
-      select: { id: true, username: true },
-    }),
+    ownerOfDiscordId(request.discordId),
     prisma.user.findUnique({
       where: { id: userId },
       select: { username: true, discordId: true, discordTag: true },

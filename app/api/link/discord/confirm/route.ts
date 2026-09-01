@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
-import { prisma } from '@/lib/prisma'
-import { hashToken } from '@/lib/botAuth'
 import { createNotification } from '@/lib/notifications'
+import { requireSameOrigin } from '@/lib/originCheck'
+import { consumeLink, findLinkByToken, ownerOfDiscordId } from '@/lib/bot/linkRequests'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,8 +15,20 @@ const bodySchema = z.object({ token: z.string().min(1).max(200) })
  * Session-gated and deliberately NOT under /api/bot: the bot must not be able
  * to complete a link on someone's behalf. It proves the Discord side by minting
  * the token; this route proves the GorkaGuesser side by requiring the cookie.
+ *
+ * That cookie is also why the origin check comes first. Without it, an attacker
+ * could run `/link` for their OWN Discord account, put the resulting token on a
+ * page, and have any logged-in visitor's browser bind the attacker's Discord to
+ * the visitor's GorkaGuesser account — a silent identity swap the victim would
+ * only notice when their own `/link` started failing. The JSON content type
+ * happens to force a CORS preflight today, but that is a side effect of the
+ * request shape, not a control, and it disappears the moment anything adds a
+ * CORS header.
  */
 export async function POST(request: Request) {
+  const wrongOrigin = requireSameOrigin(request)
+  if (wrongOrigin) return wrongOrigin
+
   const session = await auth()
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const userId = parseInt(session.user.id)
@@ -25,12 +37,7 @@ export async function POST(request: Request) {
     const parsed = bodySchema.safeParse(await request.json())
     if (!parsed.success) return NextResponse.json({ error: 'Nieprawidłowy kod' }, { status: 400 })
 
-    const tokenHash = hashToken(parsed.data.token)
-    const link = await prisma.discordLinkRequest.findUnique({
-      where: { tokenHash },
-      select: { id: true, discordId: true, discordTag: true, consumedAt: true, expiresAt: true, userId: true },
-    })
-
+    const link = await findLinkByToken(parsed.data.token)
     if (!link) return NextResponse.json({ error: 'Kod jest nieprawidłowy' }, { status: 404 })
 
     // Re-submitting the same consent is a no-op rather than an error: a double
@@ -45,10 +52,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Kod wygasł — użyj /link ponownie' }, { status: 410 })
     }
 
-    const owner = await prisma.user.findUnique({
-      where: { discordId: link.discordId },
-      select: { id: true, username: true },
-    })
+    const owner = await ownerOfDiscordId(link.discordId)
     if (owner && owner.id !== userId) {
       return NextResponse.json(
         { error: `To konto Discord należy już do gracza ${owner.username}` },
@@ -56,24 +60,7 @@ export async function POST(request: Request) {
       )
     }
 
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: userId },
-        data: {
-          discordId: link.discordId,
-          discordTag: link.discordTag,
-          discordLinkedAt: new Date(),
-        },
-      }),
-      prisma.discordLinkRequest.update({
-        where: { id: link.id },
-        data: { userId, consumedAt: new Date() },
-      }),
-      // Any other pending request for the same Discord account is now moot.
-      prisma.discordLinkRequest.deleteMany({
-        where: { discordId: link.discordId, consumedAt: null },
-      }),
-    ])
+    await consumeLink(link.id, userId, link.discordId, link.discordTag)
 
     // Outside the transaction on purpose: a notification that fails to write
     // must not roll back a link the player already confirmed.

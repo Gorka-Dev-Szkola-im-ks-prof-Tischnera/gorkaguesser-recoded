@@ -21,6 +21,12 @@ export const dynamic = 'force-dynamic'
  * every few minutes, but `/status` is a public command anyone can hammer, and
  * the Prisma pool is three connections wide. A minute of staleness costs a
  * status card nothing and keeps a bored player from starving the website.
+ *
+ * Shared across callers deliberately, and safe to be: every value in here is a
+ * global aggregate — the live season, a headcount, today's puzzle date. No row
+ * belongs to a particular player, so there is nothing here that could leak from
+ * one to another. That is the only reason a module-level cache is acceptable on
+ * a route handler; the per-player endpoints next door send `no-store` instead.
  */
 let cache: { at: number; payload: unknown } | null = null
 const CACHE_MS = 60_000

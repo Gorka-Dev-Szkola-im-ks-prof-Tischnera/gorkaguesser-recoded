@@ -7,7 +7,7 @@ import type { NextRequest } from 'next/server'
 // not have an account yet and is trying to find their form room. Gating that
 // behind a sign-up is the opposite of what the feature is for.
 //
-// '/api/bot' is here for the opposite reason to everything else on this list:
+// '/api/bot/' is here for the opposite reason to everything else on this list:
 // not because it is open, but because the check below is the wrong shape for it.
 // The Gorek Discord bot is a machine caller with no session cookie, so it would
 // take the 307 to /login and get an HTML page where it expected JSON — a failure
@@ -16,7 +16,13 @@ import type { NextRequest } from 'next/server'
 // when BOT_API_TOKEN is unset. Skipping this branch also spares them the live
 // isBanned/emailVerified read below, which means nothing for a bot and is pure
 // pressure on a connection pool capped at three.
-const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/bot', '/api/game/guest', '/api/game/guest-panoramas', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email', '/lern-map', '/api/lern-map']
+//
+// The trailing slash is load-bearing, for the reason spelled out above
+// PUBLIC_EXACT: this list matches with startsWith(), so a bare '/api/bot' would
+// also unlock any future '/api/bot-something' the moment somebody adds one. The
+// request path is normalised of its own trailing slash before matching, so
+// '/api/bot/health' still hits.
+const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/bot/', '/api/game/guest', '/api/game/guest-panoramas', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email', '/lern-map', '/api/lern-map']
 
 // Browsable-by-guests routes, matched EXACTLY (never by prefix). These sit above
 // protected children — '/api/shop' as a prefix would also unlock /api/shop/buy —

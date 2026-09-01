@@ -19,7 +19,19 @@ export function allowBotRead(): boolean {
   return checkRateLimit(readStore, 'bot:read', 240, 60_000)
 }
 
-/** Per-Discord-account cap on minting link tokens. */
+/**
+ * Cap on minting link tokens.
+ *
+ * Two buckets, because the per-account one alone is keyed on a value the caller
+ * supplies. That is the same shape as Finding 3 in the security report — a
+ * limiter whose key the caller chooses is a limiter the caller can reset, and
+ * rotating `discordId` would mint unbounded DiscordLinkRequest rows. The bearer
+ * token is what stands between a stranger and this endpoint; the global bucket
+ * is what stands between a leaked token, or a looping bot, and the database.
+ */
 export function allowLinkStart(discordId: string): boolean {
-  return checkRateLimit(linkStore, `bot:link:${discordId}`, 5, 10 * 60_000)
+  return (
+    checkRateLimit(linkStore, 'bot:link:all', 60, 10 * 60_000) &&
+    checkRateLimit(linkStore, `bot:link:${discordId}`, 5, 10 * 60_000)
+  )
 }
