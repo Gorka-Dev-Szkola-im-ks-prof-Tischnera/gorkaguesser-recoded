@@ -15,6 +15,7 @@ import {
   GGSticker,
   GGSurface,
 } from '@/components/gg'
+import { ggRewardToast } from '@/components/gg/GGRewardToast'
 
 interface TierStatus {
   tiersClaimed: number
@@ -216,9 +217,12 @@ export default function EarnPageClient() {
         else toast.error('Spróbuj ponownie.')
         return
       }
-      const amount = type === 'coins' ? data.coinsAwarded : data.gemsAwarded
-      const label = type === 'coins' ? 'monet' : 'gemów'
-      toast.success(`+${amount} ${label} odebrano!`)
+      ggRewardToast({
+        tape: `Poziom ${tier}`,
+        title: 'Odebrano!',
+        coins: type === 'coins' ? data.coinsAwarded : undefined,
+        gems: type === 'gems' ? data.gemsAwarded : undefined,
+      })
       fetchStatus()
     } catch {
       toast.error('Błąd połączenia.')
@@ -248,11 +252,13 @@ export default function EarnPageClient() {
       }
       setRedeemResult({ coinsAwarded: data.coinsAwarded, gemsAwarded: data.gemsAwarded })
       setCodeInput('')
-      const parts = [
-        data.coinsAwarded > 0 && `+${data.coinsAwarded} monet`,
-        data.gemsAwarded > 0 && `+${data.gemsAwarded} gemów`,
-      ].filter(Boolean).join(' i ')
-      toast.success(`Kod zrealizowany! ${parts}`)
+      ggRewardToast({
+        tape: 'Kod',
+        title: 'Kod zrealizowany!',
+        coins: data.coinsAwarded,
+        gems: data.gemsAwarded,
+        art: 'ticket',
+      })
       setTimeout(() => setRedeemResult(null), 5000)
     } catch {
       toast.error('Błąd połączenia.')

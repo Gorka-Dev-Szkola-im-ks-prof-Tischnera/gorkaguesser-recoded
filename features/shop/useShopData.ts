@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { ggRewardToast } from '@/components/gg/GGRewardToast'
 import { LOGIN_HREF } from '@/features/shop/GuestCTAs'
 import { effectivePrice, isConsumable } from '@/features/shop/shopCatalog'
 import { useCountdown } from '@/features/shop/shopUi'
@@ -168,7 +169,11 @@ export function useShopData() {
       const res = await fetch(`/api/shop/daily-free/${item.id}`, { method: 'POST' })
       const j = await res.json()
       if (res.ok) {
-        toast.success(`Odebrano: ${item.name}!`)
+        ggRewardToast({
+          tape: 'Darmowy przedmiot',
+          title: 'Odebrane!',
+          item: item.name,
+        })
         setShopData((prev) => prev ? {
           ...prev,
           items: prev.items.map((i) => i.id === item.id ? { ...i, dailyFreeClaimed: true, owned: true } : i),

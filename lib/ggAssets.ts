@@ -23,6 +23,10 @@ const A = (path: string): GGAsset => ({ path })
 export const GG_ART = {
   // ── Brand ────────────────────────────────────────────────────────────────
   logo: A('/gg/assets/logo.png'),
+  // Same wordmark, trimmed to the ink and down to 460px. Transactional mail
+  // has to inline an absolute URL and cannot resize on the client, so it links
+  // this rather than making every recipient pull the 2000px master.
+  logoEmail: A('/gg/assets/logo-email.png'),
   logoMark: A('/gg/assets/gg-mark.jpg'),
   gorkaChrome: A('/gg/assets/gorka-chrome.png'),
   titleAbout: A('/gg/assets/title-about.png'),
