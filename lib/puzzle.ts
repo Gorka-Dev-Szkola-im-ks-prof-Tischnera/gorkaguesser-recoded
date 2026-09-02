@@ -30,8 +30,29 @@ export const PUZZLE_TILES = PUZZLE_COLS * PUZZLE_ROWS
 /** Sheet edge in px. Divisible by 3 so tiles land on whole pixels. */
 export const PUZZLE_SHEET_SIZE = 1008
 
-/** Source crop side, in panorama pixels, before it is resized to the sheet. */
-export const PUZZLE_CROP_SIZE = 900
+/**
+ * Smallest source crop side, in panorama pixels, that is worth cutting up.
+ *
+ * It is a FLOOR, not the size: the generator takes the widest square that still
+ * fits inside the safe band (`lib/panoramaImage.ts`), which on the school's
+ * 11904x5952 spheres is an 81 degree view. The first build took a fixed 900px
+ * window out of that same panorama — 27 degrees, which on a phone is a jigsaw of
+ * one locker door and no way to tell which corridor it is in. Three times wider
+ * is both a better picture and a fairer guess.
+ */
+export const PUZZLE_MIN_CROP_SIZE = 640
+
+/**
+ * The generator's recipe number.
+ *
+ * Bumped whenever a change makes already-generated days worse than a fresh
+ * build — the wide crop above is exactly that. `scripts/generatePuzzle.ts`
+ * rebuilds a stored day whose recipe is older, so the week the scheduler has
+ * already built ahead catches up on its own. A day somebody has already played
+ * is left alone: swapping the board under a live attempt would strand every
+ * piece the player has placed.
+ */
+export const PUZZLE_RECIPE = 2
 
 /** Three attempts, as asked for. */
 export const PUZZLE_MAX_GUESSES = 3

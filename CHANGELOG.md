@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.2] — 2026-09-01
+
+### Added
+- **The daily puzzle reveals its panorama.** A settled attempt now opens the whole 360 the crop came from, aimed at the window the pieces were cut out of and with that window outlined on the sphere, next to a floor plan carrying your pin and the answer. Both ways into the result state carry it — the guess that settles the run and a later reload of a day already played — so closing the tab no longer costs you the answer. The sphere still arrives as an opaque `/api/game/panorama/<token>` URL: a real path would name a pin in Eksploruj.
+- **`DailyPuzzle.recipe`.** The generator rebuilds a stored day whose recipe is older than `PUZZLE_RECIPE`, so a change to how puzzles are cut reaches the week `lib/puzzleScheduler.ts` has already built ahead instead of waiting seven days. A day somebody has already opened is never rebuilt: swapping the atlas under a live attempt would strand every piece the player has placed. The admin list marks the days still on an old recipe.
+
+### Changed
+- **The puzzle crop is three times wider.** It was a fixed 900px window out of an 11904px panorama — 27 degrees, which is one locker door and no way to tell which corridor it is in. It is now the widest square that still clears the stretched poles, about 81 degrees, so the pieces show a place rather than a texture.
+- **The whiteboard takes the shape of the screen.** The generator lays the scatter out on a fixed landscape board; fitting that into a portrait phone was decided entirely by the width and spent a third of the viewport on nothing, which is why the photo read as tiny. The board now takes the viewport's aspect and keeps its area, and the panels lost their 440px ceiling — on a 390px phone the solved picture goes from about 169px across to about 226px, and a desktop gains about as much.
+- **Eksploruj works on a phone.** The plan has pinch-to-zoom, and every zoom — pinch, wheel or button — keeps what is under the pointer under the pointer instead of walking it off screen. With a 360 open, the plan and the sphere are one at a time below `lg` with a tab between them, rather than two half-height panels with the second one under the fold. The page sits outside the app shell and so has no navbar: it now carries its own link back.
+- **Bigger controls where they are used with a thumb.** 40px zoom and reset buttons on both maps and the puzzle board, taller tabs, taller walk arrows, and the floor switcher as one scrolling row rather than three wrapped lines.
+
 ## [2.0.1] — 2026-09-01
 
 ### Added

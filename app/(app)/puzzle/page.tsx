@@ -9,6 +9,7 @@ import { GGGrain, GGMeta, GGNum, GGSticker } from '@/components/gg'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
 import ScatterBoard from '@/features/puzzle/ScatterBoard'
 import PuzzleClock from '@/features/puzzle/PuzzleClock'
+import PuzzleReveal, { type RevealDTO, type RevealGuess } from '@/features/puzzle/PuzzleReveal'
 import { useChestStore } from '@/features/chests/chestStore'
 import { formatPuzzleTime, type PuzzlePieceMeta, type XY } from '@/lib/puzzle'
 import type { Floor } from '@/lib/constants'
@@ -70,6 +71,9 @@ interface PuzzleMeta {
     xpEarned: number
     piecesPlaced: number
   } | null
+  /** The panorama and the answer. Server-side null until the attempt settles. */
+  reveal?: RevealDTO | null
+  bestGuess?: RevealGuess | null
   scoreboard?: ScoreRow[]
   todayBoard?: ScoreRow[]
 }
@@ -98,8 +102,10 @@ const CARD =
 const PRIMARY =
   'cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-2.5 font-display text-[15px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50'
 
+/* py-2.5 rather than py-2: a tab is the control this page is switched with most
+   often, and on a phone it has to be a thumb-sized target. */
 const TAB =
-  'flex-1 cursor-pointer border-[3px] border-[var(--gg-edge)] px-3 py-2 font-display text-[14px] uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150'
+  'flex-1 cursor-pointer border-[3px] border-[var(--gg-edge)] px-3 py-2.5 font-display text-[14px] uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150'
 
 export default function PuzzlePage() {
   const router = useRouter()
@@ -121,6 +127,8 @@ export default function PuzzlePage() {
     assembled: boolean
     reward: { coins: number; gems: number; xp: number }
     answer: { x: number; y: number; floor: number; name: string }
+    reveal: RevealDTO | null
+    bestGuess: RevealGuess | null
   } | null>(null)
 
   const openChest = useChestStore((s) => s.openChest)
@@ -231,6 +239,8 @@ export default function PuzzlePage() {
           assembled: data.assembled,
           reward: data.reward,
           answer: data.answer,
+          reveal: data.reveal ?? null,
+          bestGuess: data.bestGuess ?? null,
         })
         setChestReady(Boolean(data.chestAvailable))
         setPhase('done')
@@ -266,17 +276,22 @@ export default function PuzzlePage() {
   }
 
   const activeBoard = boardTab === 'friends' ? meta?.scoreboard : meta?.todayBoard
+  // The settling guess answers first; `meta` catches the reload of a finished day.
+  const reveal = settled?.reveal ?? meta?.reveal ?? null
+  const revealGuess = settled?.bestGuess ?? meta?.bestGuess ?? null
 
   return (
     <div className="relative min-h-[calc(100dvh-3.5rem)] overflow-hidden">
       <GGGrain className="absolute inset-0" colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" intensity={0.35} />
       <GGSticker art="puzzlePiece" rotate={-10} float={4} className="absolute right-[6%] top-[8%] hidden w-[90px] lg:block" />
 
-      <div className="relative z-10 mx-auto flex max-w-[900px] flex-col items-center gap-4 px-4 py-8">
-        <div className="flex flex-col items-center gap-1.5 text-center">
+      {/* Tighter on a phone, which is where this is played: every row of chrome
+          above the board comes straight off the size of the picture. */}
+      <div className="relative z-10 mx-auto flex max-w-[900px] flex-col items-center gap-3 px-3 py-4 sm:gap-4 sm:px-4 sm:py-8">
+        <div className="flex flex-col items-center gap-1 text-center sm:gap-1.5">
           <span className="gg-tape bg-[var(--gg-lime)] text-[#141118]">Codzienne puzzle</span>
           <h1
-            className="m-0 font-display text-[clamp(1.8rem,4vw,2.6rem)] uppercase leading-none tracking-[1px] text-[var(--gg-ink)]"
+            className="m-0 font-display text-[clamp(1.4rem,5vw,2.6rem)] uppercase leading-none tracking-[1px] text-[var(--gg-ink)]"
             style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
           >
             {meta?.date}
@@ -340,7 +355,9 @@ export default function PuzzlePage() {
             </div>
 
             {/* Both stay mounted: switching tabs must not throw away a
-                half-assembled board or a pin the player has already dropped. */}
+                half-assembled board or a pin the player has already dropped.
+                No 440px ceiling any more either — on a tall phone that cap threw
+                away a fifth of the screen and shrank the photo for nothing. */}
             <div className={tab === 'board' ? 'block' : 'hidden'}>
               <ScatterBoard
                 key={board.atlasUrl}
@@ -350,7 +367,7 @@ export default function PuzzlePage() {
                 sheetSize={board.sheetSize}
                 pieces={board.pieces}
                 onSolved={handleSolved}
-                className="h-[min(56vh,440px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)]"
+                className="h-[min(60vh,560px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)]"
               />
               <GGMeta className="mt-1 block text-center">
                 Przeciągaj kawałki · dwa palce albo kółko myszy, żeby przybliżyć
@@ -363,7 +380,7 @@ export default function PuzzlePage() {
                   {guessResult.wrongFloor ? 'Złe piętro!' : `${guessResult.score} pkt — spróbuj bliżej`}
                 </p>
               )}
-              <div className="h-[min(56vh,440px)] w-full">
+              <div className="h-[min(60vh,560px)] w-full">
                 <FloorPlanMap onGuess={handleGuess} hasGuessed={false} className="h-full w-full" />
               </div>
             </div>
@@ -395,9 +412,11 @@ export default function PuzzlePage() {
               )}
             </div>
 
-            {settled?.answer?.name && (
+            {/* `reveal` is the fallback for a reload: the settling response
+                carries the name, a re-fetched attempt does not. */}
+            {(settled?.answer?.name || reveal?.name) && (
               <p className="m-0 mt-3 text-center font-ui text-[13px] text-[var(--gg-muted)]">
-                To było: <strong className="text-[var(--gg-ink)]">{settled.answer.name}</strong>
+                To było: <strong className="text-[var(--gg-ink)]">{settled?.answer?.name || reveal?.name}</strong>
               </p>
             )}
 
@@ -429,6 +448,13 @@ export default function PuzzlePage() {
               </button>
             )}
           </div>
+        )}
+
+        {/* What it actually was. Shown from either route into `done`: the guess
+            that settled the run carries it, and so does a reload of a day that
+            is already over. */}
+        {phase === 'done' && reveal && (
+          <PuzzleReveal reveal={reveal} bestGuess={revealGuess} className="max-w-[640px]" />
         )}
 
         {/* Scoreboards. Friends is the small, real audience you compete with;
