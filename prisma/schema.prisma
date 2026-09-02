@@ -638,6 +638,24 @@ model DailyPuzzle {
   mode        String   @default("grid")
   pieceCount  Int      @default(0)
 
+  /// Which version of the generator's recipe built this row.
+  ///
+  /// `scripts/generatePuzzle.ts` rebuilds a day whose recipe is older than
+  /// PUZZLE_RECIPE, so a change to how puzzles are cut reaches the week the
+  /// scheduler has already built ahead. A day with attempts on it is never
+  /// rebuilt — see the generator.
+  recipe      Int      @default(0)
+
+  /// The source panorama's pixel dimensions, as the generator measured them.
+  ///
+  /// Kept so the end-of-run reveal can turn cropLeft/cropTop/cropSize into a
+  /// direction on the sphere. Decoding the panorama to re-measure it would mean
+  /// libvips on a request path, which lib/panoramaImage.ts forbids. 0 on rows
+  /// generated before this column existed; the reveal then simply opens the 360
+  /// facing wherever it likes.
+  panoWidth   Int      @default(0)
+  panoHeight  Int      @default(0)
+
   /// Variant A — the crop the day opens on. Its window is cropLeft/Top/Size above.
   atlasA      Bytes?
   atlasAW     Int      @default(0)

@@ -28,6 +28,7 @@ interface VersusBrowserScreenProps {
   createRoom: (opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; restriction: string; rounds: number; timePerRound: number; modifiers: ModifierKey[]; guessStress: boolean; guessStressPercent: number }) => void
   quickMatchQueueCount: number
   handleCancelQuickMatch: () => void
+  handleQuickMatchBot: () => void
   showBotPicker: boolean
   setShowBotPicker: (v: boolean) => void
   playerElo: number
@@ -50,7 +51,7 @@ interface VersusBrowserScreenProps {
 
 export function VersusBrowserScreen({
   phase, session, showCreateModal, setShowCreateModal, createRoom,
-  quickMatchQueueCount, handleCancelQuickMatch,
+  quickMatchQueueCount, handleCancelQuickMatch, handleQuickMatchBot,
   showBotPicker, setShowBotPicker, playerElo, suggestedBotKey, botPickerReason, botBusy, handlePickBot,
   error, setError, roomCodeInputRef, joinRoom, fetchRooms, loadingRooms, availableRooms,
   copied, setCopied, handleQuickMatch, openBotPicker,
@@ -65,7 +66,13 @@ export function VersusBrowserScreen({
           spend those 200 ms painting underneath the z-50 navbar. */}
       <ArenaGridBG />
       {showCreateModal && <CreateRoomModal onClose={() => setShowCreateModal(false)} onCreate={createRoom} />}
-      {phase === 'quick-match' && <QuickMatchPanel queueCount={quickMatchQueueCount} onCancel={handleCancelQuickMatch} />}
+      {phase === 'quick-match' && (
+        <QuickMatchPanel
+          queueCount={quickMatchQueueCount}
+          onCancel={handleCancelQuickMatch}
+          onPlayBot={handleQuickMatchBot}
+        />
+      )}
       {showBotPicker && (
         <BotPicker
           playerElo={playerElo}

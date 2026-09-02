@@ -166,6 +166,10 @@ export default function VersusPage() {
        player into a solo game; this is the real queue. */
     if (searchParams.get('quick') === '1' && sessionStatus === 'authenticated') {
       hasAutoJoinedRef.current = true
+      /* Paint the waiting panel on arrival instead of flashing the room browser
+         for the 400ms the socket needs to come up; handleQuickMatch sets the
+         same phase again when it actually emits. */
+      setPhase('quick-match')
       const timer = setTimeout(() => { handleQuickMatch() }, 400)
       return () => clearTimeout(timer)
     }
@@ -270,6 +274,11 @@ export default function VersusPage() {
 
     on('quickMatch:queueCount', (count) => setQuickMatchQueueCount(count))
     on('quickMatch:found', ({ roomCode: code }) => {
+      /* The sheet can be open here: the server's no-opponent offer leaves you
+         in the queue, so a real player may still turn up while you are reading
+         the roster. A live opponent wins, and the sheet has to go with it or it
+         floats over the lobby. */
+      setShowBotPicker(false)
       setRoomCode(code)
       setPhase('lobby')
       setLobbyCountdownEndsAt(null)
@@ -488,6 +497,14 @@ export default function VersusPage() {
     setPhase('browser')
   }
 
+  /* The bot offer used to be reachable only by sitting through the 25s server
+     timeout. This is the same offer, on demand, from the waiting panel: leave
+     the queue first so nobody gets yanked into a live lobby mid-pick. */
+  function handleQuickMatchBot() {
+    handleCancelQuickMatch()
+    openBotPicker('Nie czekasz na nikogo. Wybierz bota i grasz od razu.')
+  }
+
   function openBotPicker(reason?: string) {
     if (!requireAccount()) return
     setBotPickerReason(reason ?? null)
@@ -535,6 +552,7 @@ export default function VersusPage() {
       createRoom={createRoom}
       quickMatchQueueCount={quickMatchQueueCount}
       handleCancelQuickMatch={handleCancelQuickMatch}
+      handleQuickMatchBot={handleQuickMatchBot}
       showBotPicker={showBotPicker}
       setShowBotPicker={setShowBotPicker}
       playerElo={playerElo}

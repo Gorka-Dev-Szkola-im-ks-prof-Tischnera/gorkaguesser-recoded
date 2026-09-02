@@ -54,6 +54,17 @@ interface PanoramaDetail {
   neighbours: ExploreNeighbourDTO[]
 }
 
+/**
+ * Which of the two panels a phone is showing.
+ *
+ * On a wide screen the plan and the sphere sit side by side and this is ignored.
+ * Stacked on a phone they were 62vh each with the second one entirely below the
+ * fold: you tapped a pin, the sphere opened, and the plan you were reading
+ * vanished under it. One at a time, switched by a tab, is the version that fits
+ * on the device this is used on — standing in a corridor, one-handed.
+ */
+type MobileView = 'map' | 'sphere'
+
 /** One row of the search dropdown — an area or a 360, unified. */
 interface SearchHit {
   key: string
@@ -75,6 +86,7 @@ export default function LernMapPage() {
   const [query, setQuery] = useState('')
   const [detail, setDetail] = useState<PanoramaDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
+  const [mobileView, setMobileView] = useState<MobileView>('map')
 
   /* The page is public, so most visitors have no session at all. An admin
      looking at the empty state should not have to remember where the editor
@@ -111,6 +123,9 @@ export default function LernMapPage() {
       setDetail(d)
       setBuilding(d.panorama.building as Building)
       setFloor(d.panorama.floor as Floor)
+      // Opening a 360 is a request to look at it. Done here rather than in an
+      // effect on `detail`, which this repo lints as an error.
+      setMobileView('sphere')
     } catch {
       /* leave whatever was open — a failed walk should not blank the screen */
     } finally {
@@ -252,16 +267,36 @@ export default function LernMapPage() {
       <GGGrain className="absolute inset-0" colors={['#7B2FF2', '#B18FE0', '#22C9E0']} back="#140B20" intensity={0.35} />
       <GGSticker art="exploreCompass" rotate={-8} float={4} className="absolute right-[5%] top-[6%] hidden w-[92px] lg:block" />
 
-      <div className="relative z-10 mx-auto flex max-w-[1240px] flex-col gap-4 px-4 py-8">
-        <header className="flex flex-col items-center gap-1.5 text-center">
+      <div className="relative z-10 mx-auto flex max-w-[1240px] flex-col gap-3 px-3 py-4 sm:gap-4 sm:px-4 sm:py-8">
+        {/* This page is outside the (app) shell, so it has no navbar and no
+            mobile tab bar — without this row the only way back is the browser's
+            own button, which on a phone is a swipe people do not always know. */}
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] no-underline shadow-[2px_2px_0_var(--gg-shadow)]"
+          >
+            ← GórkaGuesser
+          </Link>
+          {isAdmin && (
+            <Link
+              href="/admin/lern-map"
+              className="border-2 border-dashed border-[var(--gg-sketch)] px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] no-underline hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+            >
+              Edytuj mapę
+            </Link>
+          )}
+        </div>
+
+        <header className="flex flex-col items-center gap-1 text-center sm:gap-1.5">
           <span className="gg-tape bg-[var(--gg-cyan)] text-[#141118]">Eksploruj</span>
           <h1
-            className="m-0 font-display text-[clamp(1.9rem,4.4vw,2.8rem)] uppercase leading-none tracking-[1px] text-[var(--gg-ink)]"
+            className="m-0 font-display text-[clamp(1.5rem,6vw,2.8rem)] uppercase leading-none tracking-[1px] text-[var(--gg-ink)]"
             style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
           >
             Plan szkoły
           </h1>
-          <p className="m-0 max-w-[52ch] font-ui text-[14px] text-[var(--gg-muted)]">
+          <p className="m-0 max-w-[52ch] font-ui text-[13px] text-[var(--gg-muted)] sm:text-[14px]">
             Nowy w Górce? Kliknij dowolne miejsce na planie albo wpisz numer sali, żeby zobaczyć, gdzie to jest.
           </p>
         </header>
@@ -321,14 +356,17 @@ export default function LernMapPage() {
               )}
             </div>
 
+            {/* One scrolling row rather than a wrapping block: on a phone the
+                floor buttons used to reflow onto three lines and push the plan
+                itself off the screen. Targets are 36px tall for a thumb. */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-1.5">
+              <div className="-mx-1 flex max-w-full gap-1.5 overflow-x-auto px-1 py-0.5">
                 {AVAILABLE_BUILDINGS.map((b) => (
                   <button
                     key={b}
                     type="button"
                     onClick={() => setBuilding(b)}
-                    className={`cursor-pointer border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] ${
+                    className={`flex-none cursor-pointer border-2 border-[var(--gg-edge)] px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] ${
                       b === building
                         ? 'bg-[var(--gg-yellow)] text-[#141118]'
                         : 'bg-[var(--gg-card)] text-[var(--gg-ink)]'
@@ -343,7 +381,7 @@ export default function LernMapPage() {
                     type="button"
                     onClick={() => setFloor(f)}
                     disabled={!floorsWithContent.has(f)}
-                    className={`cursor-pointer border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] disabled:cursor-not-allowed disabled:opacity-35 ${
+                    className={`flex-none cursor-pointer border-2 border-[var(--gg-edge)] px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] disabled:cursor-not-allowed disabled:opacity-35 ${
                       f === floor
                         ? 'bg-[var(--gg-lime)] text-[#141118]'
                         : 'bg-[var(--gg-card)] text-[var(--gg-ink)]'
@@ -354,35 +392,46 @@ export default function LernMapPage() {
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {isAdmin && (
-                  <Link
-                    href="/admin/lern-map"
-                    className="border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] no-underline hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
-                  >
-                    Edytuj mapę
-                  </Link>
-                )}
-
-                {tour.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={startTour}
-                    className="cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-2 font-display text-[14px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5"
-                    style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
-                  >
-                    ▸ Zacznij wycieczkę ({tour.length})
-                  </button>
-                )}
-              </div>
+              {tour.length > 0 && (
+                <button
+                  type="button"
+                  onClick={startTour}
+                  className="w-full cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-2.5 font-display text-[14px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5 sm:w-auto"
+                  style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
+                >
+                  ▸ Zacznij wycieczkę ({tour.length})
+                </button>
+              )}
             </div>
 
-            {/* Map and sphere side by side once something is open. Stacked on a
-                phone with the sphere first, because that is the thing you asked
-                for by tapping a pin. */}
+            {/* Which panel a phone is looking at. Only ever offered when there
+                is a second panel to switch to. */}
+            {detail && (
+              <div className="flex gap-2 lg:hidden">
+                {([['map', 'Plan'], ['sphere', 'Widok 360']] as const).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setMobileView(key)}
+                    className={`flex-1 cursor-pointer border-[3px] border-[var(--gg-edge)] px-3 py-2.5 font-display text-[13px] uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] ${
+                      mobileView === key ? 'bg-[var(--gg-lime)]' : 'bg-[var(--gg-paper)] opacity-70'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Map and sphere side by side once something is open — one at a
+                time below `lg`, chosen by the tabs above. */}
             <div className={detail ? 'grid gap-4 lg:grid-cols-2' : ''}>
               {detail && (
-                <div className="order-first lg:order-last">
+                <div
+                  className={`order-first lg:order-last lg:block ${
+                    mobileView === 'sphere' ? 'block' : 'hidden'
+                  }`}
+                >
                   <ExploreViewer
                     panorama={detail.panorama}
                     hotspots={detail.hotspots}
@@ -391,24 +440,26 @@ export default function LernMapPage() {
                     onClose={() => setDetail(null)}
                     onAddHotspot={isAdmin ? addHotspot : undefined}
                     onDeleteHotspot={isAdmin ? deleteHotspot : undefined}
-                    className="h-[min(62vh,560px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)]"
+                    className="h-[min(68vh,620px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)] lg:h-[min(62vh,560px)]"
                   />
                   {detailLoading && <GGMeta className="mt-1 block">Wczytywanie…</GGMeta>}
                 </div>
               )}
 
-              <AreaMap
-                building={building}
-                floor={floor}
-                areas={areas}
-                panoramas={panoramas}
-                selectedId={selected?.id ?? null}
-                focusId={tourArea?.id ?? null}
-                selectedPanoramaId={detail?.panorama.id ?? null}
-                onSelect={selectArea}
-                onSelectPanorama={(p) => void openPanorama(p.id)}
-                className="h-[min(62vh,560px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)]"
-              />
+              <div className={detail && mobileView === 'sphere' ? 'hidden lg:block' : 'block'}>
+                <AreaMap
+                  building={building}
+                  floor={floor}
+                  areas={areas}
+                  panoramas={panoramas}
+                  selectedId={selected?.id ?? null}
+                  focusId={tourArea?.id ?? null}
+                  selectedPanoramaId={detail?.panorama.id ?? null}
+                  onSelect={selectArea}
+                  onSelectPanorama={(p) => void openPanorama(p.id)}
+                  className="h-[min(68vh,620px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)] lg:h-[min(62vh,560px)]"
+                />
+              </div>
             </div>
 
             {selected && (

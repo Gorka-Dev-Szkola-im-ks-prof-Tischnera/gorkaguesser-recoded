@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { utcDayKey, nextUtcMidnight } from '@/lib/dayUtils'
 import { getFriendIds } from '@/lib/friends'
 import { PUZZLE_MAX_GUESSES, PUZZLE_SOLVE_THRESHOLD } from '@/lib/puzzle'
+import { bestGuess, buildReveal, REVEAL_SELECT } from '@/lib/puzzleReveal'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,6 +16,11 @@ export const dynamic = 'force-dynamic'
  *  - the panorama's coordinates, which are the answer to the guess
  * The atlas is served already cut and shuffled, and guesses are scored
  * server-side, so neither ever needs to reach the client.
+ *
+ * The one exception is `reveal`, and only once `settledAt` is set: the run is
+ * over, so the panorama and its place on the plan are no longer the answer to
+ * anything. It is attached here as well as to the settling guess so that a
+ * player who closes the tab and comes back still gets to see where they were.
  */
 export async function GET() {
   const session = await auth()
@@ -26,8 +32,11 @@ export async function GET() {
     where: { date },
     select: {
       id: true, date: true, cols: true, rows: true, sheetSize: true,
-      generatedAt: true, mode: true, pieceCount: true, cropSizeB: true,
-      panorama: { select: { building: true } },
+      generatedAt: true, mode: true, pieceCount: true,
+      // Cheap integers and one already-joined row. Read unconditionally so the
+      // settled branch below needs no second query; `buildReveal` is only ever
+      // called once the attempt is over.
+      ...REVEAL_SELECT,
     },
   })
 
@@ -50,7 +59,7 @@ export async function GET() {
       select: {
         startedAt: true, assembledAt: true, settledAt: true,
         assembleMs: true, totalMs: true, moveCount: true,
-        guessesUsed: true, bestScore: true, solved: true,
+        guessesUsed: true, bestScore: true, solved: true, guesses: true,
         coinsEarned: true, gemsEarned: true, xpEarned: true,
         variant: true, rerolledAt: true, piecesPlaced: true,
       },
@@ -102,6 +111,10 @@ export async function GET() {
     assembled: row.assembledAt !== null,
   })
 
+  // The raw guess list stays server-side; the reveal publishes the one pin the
+  // result card is actually about.
+  const { guesses: storedGuesses, ...attemptRow } = attempt ?? { guesses: '[]' }
+
   return NextResponse.json({
     available: true,
     date: puzzle.date,
@@ -114,7 +127,10 @@ export async function GET() {
     solveThreshold: PUZZLE_SOLVE_THRESHOLD,
     rerollAvailable:
       puzzle.cropSizeB !== null && attempt?.rerolledAt == null && attempt?.settledAt == null,
-    attempt: attempt ?? null,
+    attempt: attempt ? attemptRow : null,
+    // Only once the run is over. Before that this is the answer.
+    reveal: attempt?.settledAt ? buildReveal(puzzle, attempt.variant) : null,
+    bestGuess: attempt?.settledAt ? bestGuess(storedGuesses) : null,
     scoreboard: board.map(toRow),
     todayBoard: todayBoard.map(toRow),
   })

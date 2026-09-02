@@ -225,7 +225,7 @@ export default function ExploreViewer({
             type="button"
             onClick={onClose}
             aria-label="Zamknij podgląd"
-            className="flex-none cursor-pointer border-2 border-[var(--gg-sketch)] bg-transparent px-2 py-0.5 font-mono text-[11px] font-bold text-[#C2B2D8] hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+            className="h-9 w-9 flex-none cursor-pointer border-2 border-[var(--gg-sketch)] bg-transparent font-mono text-[13px] font-bold text-[#C2B2D8] hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)] sm:h-7 sm:w-7 sm:text-[11px]"
           >
             ✕
           </button>
@@ -336,7 +336,10 @@ export default function ExploreViewer({
         )}
       </div>
 
-      {/* The walk. Arrows along the foot of the sphere, like a map app. */}
+      {/* The walk. Arrows along the foot of the sphere, like a map app.
+          `flex-none` plus a scrolling row, and a 44px-tall target: this is the
+          control people actually use to get around the building, and it is used
+          with a thumb while walking. */}
       {neighbours.length > 0 && (
         <div className="flex gap-1.5 overflow-x-auto border-t-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-2 py-2">
           {neighbours.map((n) => (
@@ -345,7 +348,7 @@ export default function ExploreViewer({
               type="button"
               onClick={() => onWalk(n.id)}
               title={n.name}
-              className="flex flex-none cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-sketch)] bg-transparent px-2 py-1.5 text-left transition-colors hover:border-[var(--gg-pink)]"
+              className="flex flex-none cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-sketch)] bg-transparent px-2.5 py-2.5 text-left transition-colors hover:border-[var(--gg-pink)] sm:py-1.5"
             >
               <img
                 src={ggIcon('ui', 'arrow-left')}

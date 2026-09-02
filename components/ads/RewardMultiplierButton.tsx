@@ -6,6 +6,7 @@ import RewardedAdModal from './RewardedAdModal'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 import { adSlot } from '@/lib/adSlots'
 import { GGMeta, GGNum } from '@/components/gg'
+import { ggRewardToast } from '@/components/gg/GGRewardToast'
 
 interface RewardMultiplierButtonProps {
   baseCoins: number
@@ -50,7 +51,13 @@ export default function RewardMultiplierButton({
       }
       setClaimed(true)
       onMultiplied(data.bonusCoins, data.bonusGems)
-      toast.success(`+${data.bonusCoins} monet i +${data.bonusGems} gemów dodane!`)
+      ggRewardToast({
+        tape: 'Mnożnik ×1.5',
+        title: 'Bonus dopisany!',
+        coins: data.bonusCoins,
+        gems: data.bonusGems,
+        art: 'boostPotionCoins',
+      })
     } catch {
       toast.error('Błąd połączenia.')
     }

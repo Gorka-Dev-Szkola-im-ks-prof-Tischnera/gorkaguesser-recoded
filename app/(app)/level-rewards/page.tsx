@@ -12,6 +12,7 @@ import {
   GGButton, GGCurrencyIcon, GGGrain, GGHeading, GGIcon, GGMeta, GGNum, GGQuestBar,
   GGSurface, GGVideoTexture, ggTabClass,
 } from '@/components/gg'
+import { ggRewardToast } from '@/components/gg/GGRewardToast'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 
 // ── Quest types ────────────────────────────────────────────────────
@@ -486,7 +487,14 @@ export default function BattlePassPage() {
       const res = await fetch(`/api/quests/${userQuestId}/claim`, { method: 'POST' })
       const j = await res.json()
       if (res.ok) {
-        toast.success(`✦ Zadanie ukończone! +${j.xpEarned} XP${j.coinsEarned > 0 ? ` +${j.coinsEarned} monet` : ''}${j.gemsEarned > 0 ? ` +${j.gemsEarned} gemów` : ''}`)
+        ggRewardToast({
+          tape: 'Zadanie',
+          title: 'Zadanie ukończone!',
+          xp: j.xpEarned,
+          coins: j.coinsEarned,
+          gems: j.gemsEarned,
+          art: 'sparkleStar',
+        })
         setQuestsData((prev) => prev ? {
           ...prev,
           quests: prev.quests.map((q) => q.id === userQuestId ? { ...q, claimed: true } : q),
@@ -542,11 +550,13 @@ export default function BattlePassPage() {
       })
       const j = await res.json()
       if (res.ok) {
-        const label =
-          j.reward.type === 'coins' ? `${j.reward.value} monet` :
-          j.reward.type === 'gems' ? `${j.reward.value} gemów` :
-          j.reward.name
-        toast.success(`🎁 Odebrano: ${label}!`)
+        ggRewardToast({
+          tape: `Poziom ${reward.requiredLevel}`,
+          title: 'Nagroda odebrana!',
+          coins: j.reward.type === 'coins' ? j.reward.value : undefined,
+          gems: j.reward.type === 'gems' ? j.reward.value : undefined,
+          item: j.reward.type === 'coins' || j.reward.type === 'gems' ? undefined : j.reward.name,
+        })
         setData((prev) => prev ? {
           ...prev,
           rewards: prev.rewards.map((r) =>

@@ -13,6 +13,7 @@ export {
 } from './GGProgress'
 export { GGMarquee, GGDivider, GGEmptyState, GGAdFrame } from './GGMisc'
 export { GGPanel, GGModal } from './GGPanel'
+export { GGShowMore, useCollapsedList, type CollapsedList } from './GGShowMore'
 export { GGTabs, ggTabClass, type GGTabItem, type GGTabTone } from './GGTabs'
 export {
   GGField,

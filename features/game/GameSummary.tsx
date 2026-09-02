@@ -2,7 +2,6 @@
 
 import { motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
-import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { MAX_ROUND_SCORE } from '@/lib/constants'
 import { ggIcon } from '@/lib/ggAssets'
@@ -36,6 +35,17 @@ interface Props {
   rounds: RoundResult[]
   sessionId: number | null
   onPlayAgain: () => void
+  /**
+   * Username behind the "Udostępnij wynik" link, so the share text points at
+   * the player's public profile. Optional on purpose: this component also
+   * renders on the public /guest-game route, which sits outside the
+   * `SessionProvider` mounted by the (app) layout. Reading the session with
+   * `useSession()` here threw there ("must be wrapped in a <SessionProvider />"),
+   * and the thrown error surfaced as the segment's "coś poszło nie tak" screen
+   * the moment a guest finished their last round. The caller that has a session
+   * passes the name in; the guest one leaves it out and shares the site root.
+   */
+  shareUsername?: string | null
   /**
    * The `boost` block straight off the finish response. Optional: when it is
    * missing the summary falls back to the live app state (see below), and when
@@ -79,10 +89,9 @@ function RewardTile({
   )
 }
 
-export default function GameSummary({ totalScore, totalRounds, coinsEarned, gemsEarned, xpEarned, levelsGained, rounds, sessionId, onPlayAgain, boost }: Props) {
+export default function GameSummary({ totalScore, totalRounds, coinsEarned, gemsEarned, xpEarned, levelsGained, rounds, sessionId, onPlayAgain, boost, shareUsername = null }: Props) {
   const maxScore = totalRounds * MAX_ROUND_SCORE
   const pct = Math.round((totalScore / maxScore) * 100)
-  const { data: session } = useSession()
   const [multiplierUsedToday, setMultiplierUsedToday] = useState(3)
   const [bonusCoins, setBonusCoins] = useState(0)
   const [bonusGems, setBonusGems] = useState(0)
@@ -145,12 +154,15 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
 
   const hasLiveBoost = Boolean(app?.xpBoost.active || app?.coinsBoost.active)
 
+  // Guests (sessionId === null) never see the multiplier button below, and the
+  // endpoint is 401 for them anyway, so there is nothing to ask for.
   useEffect(() => {
+    if (sessionId === null) return
     fetch('/api/ads/status')
       .then((r) => r.json())
       .then((d) => setMultiplierUsedToday(d?.multiplier?.usedToday ?? 3))
       .catch(() => {})
-  }, [])
+  }, [sessionId])
 
   /**
    * Share the result as something that actually previews.
@@ -165,7 +177,7 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
 
   async function handleShare() {
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
-    const username = session?.user?.name
+    const username = shareUsername
     const url = username ? `${origin}/profile/${encodeURIComponent(username)}` : origin
     const text = `Zdobyłem ${totalScore}/${maxScore} punktów w GórkaGuesser! 🏫
 ${url}`

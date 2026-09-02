@@ -116,9 +116,32 @@ export async function cropInterest(image: sharp.Sharp, window: CropWindow): Prom
   return Math.sqrt(normalisedEntropy * spread)
 }
 
+/**
+ * How much of the safe band a crop fills when the caller does not name a size.
+ *
+ * 1 would be the widest square that stays out of the stretched poles — on a 2:1
+ * equirectangular sphere that is a 90 degree view, and it is what "as far back
+ * as the camera goes" means here. 0.9 gives up four degrees of that in exchange
+ * for somewhere to move the window vertically, so two days cut from the same
+ * panorama are not the same photograph.
+ */
+export const CROP_BAND_FILL = 0.9
+
+/** The widest square crop worth taking from an image of this shape. */
+export function bandCropSize(width: number, height: number): number {
+  const band = Math.floor(height * (SAFE_BAND_BOTTOM - SAFE_BAND_TOP))
+  return Math.max(0, Math.min(width, Math.floor(band * CROP_BAND_FILL)))
+}
+
 export interface PickCropOptions {
-  /** Square side in source pixels. */
-  size: number
+  /**
+   * Square side in source pixels. Omit for the widest square the safe band
+   * allows, which is what the daily puzzle wants: a whole corridor rather than
+   * a keyhole onto one locker door.
+   */
+  size?: number
+  /** Never return a window narrower than this; below it, try another panorama. */
+  minSize?: number
   /** Candidates to consider before taking the best. */
   candidates?: number
   /** Below this, every candidate was flat — the caller should try another panorama. */
@@ -148,8 +171,8 @@ export async function pickInterestingCrop(
 
   const bandTop = Math.floor(height * SAFE_BAND_TOP)
   const bandBottom = Math.floor(height * SAFE_BAND_BOTTOM)
-  const size = Math.min(opts.size, width, bandBottom - bandTop)
-  if (size < 64) return null
+  const size = Math.min(opts.size ?? bandCropSize(width, height), width, bandBottom - bandTop)
+  if (size < Math.max(64, opts.minSize ?? 0)) return null
 
   const candidates = opts.candidates ?? 32
   // 0.45 is above every flat crop measured and below every good one. Raising it

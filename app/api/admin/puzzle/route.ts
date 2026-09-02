@@ -78,6 +78,7 @@ export async function GET() {
       cropLeft: true,
       cropTop: true,
       cropSize: true,
+      recipe: true,
       panorama: { select: { name: true, floor: true, building: true } },
       _count: { select: { attempts: true } },
     },
@@ -92,6 +93,9 @@ export async function GET() {
       floor: r.panorama.floor,
       building: r.panorama.building,
       crop: { left: r.cropLeft, top: r.cropTop, size: r.cropSize },
+      // Below PUZZLE_RECIPE means the day was cut by an older generator; the
+      // nightly run rebuilds it unless somebody has already played it.
+      recipe: r.recipe,
       generated: r.generatedAt !== null,
       attempts: r._count.attempts,
     })),

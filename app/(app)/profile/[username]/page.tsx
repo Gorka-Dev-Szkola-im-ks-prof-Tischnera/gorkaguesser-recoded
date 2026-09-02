@@ -26,8 +26,10 @@ import {
   GGNum,
   GGPanel,
   GGSectionHeading,
+  GGShowMore,
   GGSticker,
   GGSurface,
+  useCollapsedList,
 } from '@/components/gg'
 import AdBanner from '@/components/ads/AdBanner'
 import BotEloCard from '@/features/versus/BotEloCard'
@@ -102,6 +104,18 @@ const REPORT_REASONS = [
   { value: 'other', label: 'Inne' },
 ]
 
+/**
+ * How many cosmetics and wishlist rows a visitor sees before the "pokaż
+ * więcej" band. A collector with a full backpack used to push the wishlist
+ * and the rest of the page a couple of screens down on a phone.
+ */
+const COSMETICS_PREVIEW = { mobile: 6, desktop: 12 }
+const WISHLIST_PREVIEW = { mobile: 4, desktop: 6 }
+
+/** Stable empty lists, so the collapse hooks can run before the profile loads. */
+const NO_COSMETICS: PublicProfile['ownedCosmetics'] = []
+const NO_WISHLIST: PublicProfile['wishlist'] = []
+
 function joinedLabel(iso: string) {
   const d = new Date(iso)
   return `${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`
@@ -122,6 +136,11 @@ export default function PublicProfilePage() {
   const [reportReason, setReportReason] = useState('spam')
   const [reportDetails, setReportDetails] = useState('')
   const [submittingReport, setSubmittingReport] = useState(false)
+
+  // Called before the loading and 404 branches below, because a hook cannot
+  // sit behind an early return.
+  const cosmetics = useCollapsedList(profile?.ownedCosmetics ?? NO_COSMETICS, COSMETICS_PREVIEW)
+  const wishlist = useCollapsedList(profile?.wishlist ?? NO_WISHLIST, WISHLIST_PREVIEW)
 
   useEffect(() => {
     if (status === 'loading') return
@@ -452,9 +471,9 @@ export default function PublicProfilePage() {
         {/* ── OWNED COSMETICS ─────────────────────────────────────────── */}
         {profile.ownedCosmetics.length > 0 && (
           <section className="mb-7">
-            <GGSectionHeading title="Kosmetyki" />
-            <div className="flex flex-wrap gap-3.5">
-              {profile.ownedCosmetics.map((item, i) => (
+            <GGSectionHeading title="Kosmetyki" hint={`${profile.ownedCosmetics.length} SZT.`} />
+            <div id="gg-owned-cosmetics" className="flex flex-wrap gap-3.5">
+              {cosmetics.visible.map((item, i) => (
                 <span
                   key={item.id}
                   className={`inline-flex items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-3.5 py-2 shadow-[0_0_0_2px_var(--gg-halo),4px_4px_0_var(--gg-shadow)] ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-1'}`}
@@ -470,6 +489,15 @@ export default function PublicProfilePage() {
                 </span>
               ))}
             </div>
+            {cosmetics.hidden > 0 && (
+              <GGShowMore
+                expanded={cosmetics.expanded}
+                hidden={cosmetics.hidden}
+                onToggle={cosmetics.toggle}
+                controls="gg-owned-cosmetics"
+                className="mt-3.5"
+              />
+            )}
           </section>
         )}
 
@@ -491,41 +519,51 @@ export default function PublicProfilePage() {
               <GGMeta>PUSTA LISTA</GGMeta>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3" style={cardStyle}>
-              {profile.wishlist.map((item, i) => (
-                <div
-                  key={item.id}
-                  className={`flex flex-col items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-3.5 text-center shadow-[3px_4px_0_var(--gg-shadow)] ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-[0.8deg]'}`}
-                  style={innerStyle}
-                >
-                  <ItemArt item={item} size={72} />
-                  <p className="m-0 line-clamp-2 font-ui text-xs font-bold leading-tight text-[var(--gg-ink)]">{item.name}</p>
-                  <span className={`flex items-center gap-1 ${item.currency === 'coins' ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`}>
-                    <GGCurrencyIcon kind={item.currency === 'coins' ? 'coins' : 'gems'} size={13} />
-                    <GGNum className="text-[13px]">{item.price.toLocaleString('pl-PL')}</GGNum>
-                  </span>
-                  {/* Owning one yourself is a footnote, never a blocker — that
-                      was the bug. What decides the button is `giftable`, which
-                      the API computes from the RECIPIENT and the item. */}
-                  {item.ownedByViewer && !isGuest && <GGMeta>MASZ TO TEŻ</GGMeta>}
-                  {isGuest ? (
-                    <GGMeta>ZALOGUJ SIĘ, ABY PODAROWAĆ</GGMeta>
-                  ) : profile.friendStatus !== 'friends' ? (
-                    <GGMeta>TYLKO DLA ZNAJOMYCH</GGMeta>
-                  ) : item.giftable ? (
-                    <button
-                      type="button"
-                      onClick={() => setGiftTarget(item)}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-1.5 font-display text-[11px] uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5"
-                    >
-                      <GGIcon group="fun" name="gift" size={14} />
-                      Podaruj
-                    </button>
-                  ) : (
-                    <GGMeta>{item.blockBadge ?? 'NIEDOSTĘPNE'}</GGMeta>
-                  )}
-                </div>
-              ))}
+            <div className="flex flex-col gap-3 p-4" style={cardStyle}>
+              <div id="gg-public-wishlist" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {wishlist.visible.map((item, i) => (
+                  <div
+                    key={item.id}
+                    className={`flex flex-col items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-3.5 text-center shadow-[3px_4px_0_var(--gg-shadow)] ${i % 2 ? 'rotate-[0.8deg]' : '-rotate-[0.8deg]'}`}
+                    style={innerStyle}
+                  >
+                    <ItemArt item={item} size={72} />
+                    <p className="m-0 line-clamp-2 font-ui text-xs font-bold leading-tight text-[var(--gg-ink)]">{item.name}</p>
+                    <span className={`flex items-center gap-1 ${item.currency === 'coins' ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-cyan)]'}`}>
+                      <GGCurrencyIcon kind={item.currency === 'coins' ? 'coins' : 'gems'} size={13} />
+                      <GGNum className="text-[13px]">{item.price.toLocaleString('pl-PL')}</GGNum>
+                    </span>
+                    {/* Owning one yourself is a footnote, never a blocker — that
+                        was the bug. What decides the button is `giftable`, which
+                        the API computes from the RECIPIENT and the item. */}
+                    {item.ownedByViewer && !isGuest && <GGMeta>MASZ TO TEŻ</GGMeta>}
+                    {isGuest ? (
+                      <GGMeta>ZALOGUJ SIĘ, ABY PODAROWAĆ</GGMeta>
+                    ) : profile.friendStatus !== 'friends' ? (
+                      <GGMeta>TYLKO DLA ZNAJOMYCH</GGMeta>
+                    ) : item.giftable ? (
+                      <button
+                        type="button"
+                        onClick={() => setGiftTarget(item)}
+                        className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-1.5 font-display text-[11px] uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5"
+                      >
+                        <GGIcon group="fun" name="gift" size={14} />
+                        Podaruj
+                      </button>
+                    ) : (
+                      <GGMeta>{item.blockBadge ?? 'NIEDOSTĘPNE'}</GGMeta>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {wishlist.hidden > 0 && (
+                <GGShowMore
+                  expanded={wishlist.expanded}
+                  hidden={wishlist.hidden}
+                  onToggle={wishlist.toggle}
+                  controls="gg-public-wishlist"
+                />
+              )}
             </div>
           )}
         </GGPanel>

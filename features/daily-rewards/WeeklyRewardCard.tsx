@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { GGSurface, GGButton, GGNum, GGMeta, GGIcon, GGCurrencyIcon } from '@/components/gg'
+import { ggRewardToast } from '@/components/gg/GGRewardToast'
 
 interface WeeklyData {
   available: boolean
@@ -50,7 +51,14 @@ export default function WeeklyRewardCard() {
       const res = await fetch('/api/rewards/weekly', { method: 'POST' })
       const j = await res.json()
       if (res.ok) {
-        toast.success(`Odebrano tygodniową nagrodę: ${j.coinsAwarded} 🪙 + ${j.gemsAwarded} 💎!`)
+        ggRewardToast({
+          tape: 'Tygodniówka',
+          title: 'Nagroda odebrana!',
+          note: 'Wróć za 7 dni po kolejną',
+          coins: j.coinsAwarded,
+          gems: j.gemsAwarded,
+          art: 'chestGoldBurst',
+        })
         fetchData()
       } else {
         toast.error(j.error)
