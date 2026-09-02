@@ -29,13 +29,19 @@ export default function NotificationBell({ initialUnreadCount }: Props) {
   // Close panel on outside click
   useEffect(() => {
     if (!open) return
-    function handleClick(e: MouseEvent) {
+    function handleClick(e: MouseEvent | TouchEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false)
       }
     }
     document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
+    // Touch too: the panel covers most of a phone screen, and iOS does not
+    // reliably synthesise a mousedown for a tap on inert page chrome.
+    document.addEventListener('touchstart', handleClick, { passive: true })
+    return () => {
+      document.removeEventListener('mousedown', handleClick)
+      document.removeEventListener('touchstart', handleClick)
+    }
   }, [open])
 
   function handleToggle() {
