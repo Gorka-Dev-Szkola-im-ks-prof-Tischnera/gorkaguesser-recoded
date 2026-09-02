@@ -6,7 +6,7 @@ import { ThemePreviewMini } from '@/components/ThemePreviewCard'
 import { getFontFamily } from '@/lib/shopFonts'
 import TitleBadge from '@/components/TitleBadge'
 import { UserAvatar } from '@/components/UserAvatar'
-import { GGCornerFlag, GGIcon, GGMeta, GGNum, GGRarityTape } from '@/components/gg'
+import { GGCornerFlag, GGIcon, GGMeta, GGNum, GGRarityTape, ggStagger } from '@/components/gg'
 import { ggArt } from '@/lib/ggAssets'
 import { GuestHeart, GuestTileCTA } from '@/features/shop/GuestCTAs'
 import { CATEGORY_LABELS, effectivePrice, isConsumable, rarityKey } from '@/features/shop/shopCatalog'
@@ -61,7 +61,8 @@ export default function ShopItemCard({ item, idx, guest, balance, buying, wishli
   return (
     <div
       onClick={() => openModal(item)}
-      className={`gg-surface gg-lift relative flex cursor-pointer flex-col overflow-hidden ${idx % 2 ? 'rotate-[0.4deg]' : '-rotate-[0.5deg]'} ${
+      style={ggStagger(idx)}
+      className={`gg-surface gg-lift gg-stagger relative flex cursor-pointer flex-col overflow-hidden ${idx % 2 ? 'rotate-[0.4deg]' : '-rotate-[0.5deg]'} ${
         unavailable ? 'opacity-70 grayscale' : ''
       }`}
     >

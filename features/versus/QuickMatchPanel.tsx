@@ -35,18 +35,31 @@ export function QuickMatchPanel({
       <GGSticker art="knot" rotate={-6} float={4.8} delay={0.5} className="absolute bottom-[16%] left-[8%] hidden w-[86px] lg:block" />
 
       <div
-        className="relative flex w-full max-w-[430px] -rotate-[0.8deg] flex-col items-center gap-4 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-6 py-8 shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_rgb(0_0_0_/_0.5)]"
+        className="gg-pop-in relative flex w-full max-w-[430px] -rotate-[0.8deg] flex-col items-center gap-4 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-6 py-8 shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_rgb(0_0_0_/_0.5)]"
       >
         <span className="gg-tape absolute -top-3.5 left-4 bg-[var(--gg-yellow)] text-[#141118]">Szybka gra</span>
 
-        <img
-          src={ggArt('cd')}
-          alt=""
-          aria-hidden
-          draggable={false}
-          className="w-[88px]"
-          style={{ animation: 'ggspin 1.7s linear infinite' }}
-        />
+        {/* Sonar rings behind the disc. `ggring` already exists for exactly
+            this and was written for the matchmaking queue; two staggered
+            copies read as "still looking" without adding a single keyframe. */}
+        <div className="relative flex h-[110px] w-[110px] items-center justify-center" aria-hidden>
+          <span
+            className="pointer-events-none absolute h-[88px] w-[88px] rounded-full border-[3px] border-[var(--gg-pink)]"
+            style={{ animation: 'ggring 2s ease-out infinite' }}
+          />
+          <span
+            className="pointer-events-none absolute h-[88px] w-[88px] rounded-full border-[3px] border-[var(--gg-yellow)]"
+            style={{ animation: 'ggring 2s ease-out 0.7s infinite' }}
+          />
+          <img
+            src={ggArt('cd')}
+            alt=""
+            aria-hidden
+            draggable={false}
+            className="relative w-[88px]"
+            style={{ animation: 'ggspin 1.7s linear infinite' }}
+          />
+        </div>
         <span
           className="text-center font-display text-2xl uppercase tracking-[1px] text-[var(--gg-ink)]"
           style={{ textShadow: '2px 2px 0 var(--gg-purple)' }}

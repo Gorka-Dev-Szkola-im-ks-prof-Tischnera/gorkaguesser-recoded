@@ -156,7 +156,7 @@ const CHANGELOG_ENTRIES: {
         tag: 'NOWE',
         items: [
           'GórkaGuesser wychodzi z fazy Otwartej Bety – witaj w oficjalnej wersji!',
-          'Sezon Lato 2026 – nowy karnet sezonowy z 25 nagrodami',
+          'Sezon 2026/2027 – nowy karnet sezonowy z 25 nagrodami',
           '5 nowych ramek profilowych z motywem letnim (Letnia, Srebrna Letnia, Złota, Diamentowa, Energetyczna)',
           '5 nowych motywów tła profilu (Letni, Zachód Słońca, Niebiański, Neonowy Letni, Kosmiczny Letni)',
           'Boostery XP i Coinów są teraz w pełni funkcjonalne – aktywuj je z ekwipunku na profilu',

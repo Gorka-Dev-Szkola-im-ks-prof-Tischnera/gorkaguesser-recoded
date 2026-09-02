@@ -183,7 +183,7 @@ export default function GuestGamePage() {
             onClick={() => resultPanoRef.current?.resetView()}
             aria-label="Wróć do pozycji startowej"
             title="Wróć do pozycji startowej"
-            className="group absolute right-4 top-4 z-10 flex h-12 w-12 cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-y-0.5 hover:-rotate-3 active:translate-y-[2px] active:shadow-[0_0_0_3px_var(--gg-halo),1px_1px_0_rgb(0_0_0_/_0.45)]"
+            className="group absolute right-4 top-4 z-10 flex h-12 w-12 gg-press cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-y-0.5 hover:-rotate-3 active:translate-y-[2px] active:shadow-[0_0_0_3px_var(--gg-halo),1px_1px_0_rgb(0_0_0_/_0.45)]"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -272,7 +272,7 @@ export default function GuestGamePage() {
               <button
                 type="button"
                 onClick={handleNext}
-                className="relative mt-5 w-full cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-5 py-3 font-display text-[16px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-edge)] transition-[transform,box-shadow] duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-[3px] active:shadow-[0_0_0_2px_var(--gg-halo),1px_1px_0_var(--gg-edge)]"
+                className="relative mt-5 w-full gg-press cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-5 py-3 font-display text-[16px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-edge)] transition-[transform,box-shadow] duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-[3px] active:shadow-[0_0_0_2px_var(--gg-halo),1px_1px_0_var(--gg-edge)]"
                 style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
               >
                 {store.currentRound >= store.totalRounds ? 'Koniec gry →' : 'Następna runda →'}

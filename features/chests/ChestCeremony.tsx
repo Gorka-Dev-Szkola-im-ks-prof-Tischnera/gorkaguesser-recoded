@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { ggArt } from '@/lib/ggAssets'
-import { GG_CEREMONY_SCRIM_CLASS } from '@/components/appDocksLayers'
+import { GGCeremony, GGCeremonyDismiss, ggStagger } from '@/components/gg'
 import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
 import { flyToTarget, type FlyKind } from '@/features/rewards/flyToTarget'
+import { burstFromElement } from '@/features/rewards/burstAt'
 import { useChestStore } from './chestStore'
 import type { Drop } from '@/lib/chestRoll'
 
@@ -50,6 +51,7 @@ export default function ChestCeremony() {
   const dismiss = useChestStore((s) => s.dismiss)
   const appState = useAppStateOptional()
   const flewRef = useRef(false)
+  const chestRef = useRef<HTMLImageElement>(null)
 
   /**
    * Fly a pip from the chest into the navbar pill for that currency.
@@ -73,6 +75,10 @@ export default function ChestCeremony() {
   useEffect(() => {
     if (phase !== 'burst' || !pending || flewRef.current) return
     flewRef.current = true
+    // The lid coming off deserves the same fan the gift gets. The ceremony
+    // scrim sits at z-45 and the flight layer at z-60, so the default layer is
+    // above it and the sparks are visible without any extra plumbing.
+    burstFromElement(chestRef.current, { count: 14 })
     void collect().then(() => {
       flyToAvatar(pending.drops)
       // Reflect the new balance immediately rather than waiting for the next
@@ -93,22 +99,6 @@ export default function ChestCeremony() {
     if (phase === 'idle') flewRef.current = false
   }, [phase])
 
-  // Escape closes once the loot is safely banked; not before, or the player
-  // would think they lost it (they have not — it is on the row).
-  useEffect(() => {
-    if (!pending) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && phase === 'collected') dismiss()
-    }
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.body.style.overflow = prev
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [pending, phase, dismiss])
-
   if (!pending) return null
 
   const art = CHEST_ART[pending.tierKey] ?? CHEST_ART.wood
@@ -117,100 +107,92 @@ export default function ChestCeremony() {
   const remaining = Math.max(0, pending.hitsToOpen - hits)
 
   return (
-    <div
-      className={`${GG_CEREMONY_SCRIM_CLASS} pointer-events-auto flex items-center justify-center bg-[rgb(11_7_19_/_0.82)] px-4`}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Otwieranie skrzynki"
+    <GGCeremony
+      label={pending.tierName ?? 'Skrzynka'}
+      tone="yellow"
+      ariaLabel="Otwieranie skrzynki"
+      /* Not until the loot is banked; before that the player would think they
+         lost it, and they have not, it is on the row. */
+      dismissible={phase === 'collected'}
+      onDismiss={dismiss}
     >
-      <div className="relative flex w-[min(420px,92vw)] -rotate-[0.6deg] flex-col items-center gap-3 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-5 shadow-[0_0_0_3px_var(--gg-halo),8px_10px_0_var(--gg-shadow)]">
-        <span className="absolute -top-3 left-4 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
-          {pending.tierName ?? 'Skrzynka'}
-        </span>
+      {/* The chest itself. Clicking cracks it; each hit shakes it harder. */}
+      <button
+        type="button"
+        onClick={strike}
+        disabled={opened}
+        aria-label={opened ? 'Skrzynka otwarta' : `Uderz w skrzynkę — zostało ${remaining}`}
+        className="relative mt-2 cursor-pointer border-0 bg-transparent p-0 disabled:cursor-default"
+      >
+        <img
+          ref={chestRef}
+          src={ggArt(artKey as Parameters<typeof ggArt>[0])}
+          alt=""
+          aria-hidden
+          draggable={false}
+          style={{
+            width: 200,
+            height: 'auto',
+            filter: 'drop-shadow(5px 7px 0 rgb(0 0 0 / 0.35))',
+            animation: opened ? 'ggbob 2.4s ease-in-out infinite' : hits > 0 ? 'ggshake 0.35s ease-out' : undefined,
+          }}
+        />
+      </button>
 
-        {/* The chest itself. Clicking cracks it; each hit shakes it harder. */}
-        <button
-          type="button"
-          onClick={strike}
-          disabled={opened}
-          aria-label={opened ? 'Skrzynka otwarta' : `Uderz w skrzynkę — zostało ${remaining}`}
-          className="relative mt-2 cursor-pointer border-0 bg-transparent p-0 disabled:cursor-default"
-        >
-          <img
-            src={ggArt(artKey as Parameters<typeof ggArt>[0])}
-            alt=""
-            aria-hidden
-            draggable={false}
-            style={{
-              width: 200,
-              height: 'auto',
-              filter: 'drop-shadow(5px 7px 0 rgb(0 0 0 / 0.35))',
-              animation: opened ? 'ggbob 2.4s ease-in-out infinite' : hits > 0 ? 'ggshake 0.35s ease-out' : undefined,
-            }}
-          />
-        </button>
-
-        {!opened && (
-          <>
-            <p className="m-0 font-hand text-[24px] text-[var(--gg-pink)]">walnij w nią!</p>
-            <div className="flex gap-1.5" aria-hidden>
-              {Array.from({ length: pending.hitsToOpen }).map((_, i) => (
-                <span
-                  key={i}
-                  className={`h-2.5 w-2.5 border-2 border-[var(--gg-edge)] ${
-                    i < hits ? 'bg-[var(--gg-pink)]' : 'bg-[var(--gg-track)]'
-                  }`}
-                />
-              ))}
-            </div>
-          </>
-        )}
-
-        {opened && (
-          <div className="flex w-full flex-col items-center gap-2">
-            <span className="font-display text-[19px] uppercase tracking-[1px] text-[var(--gg-ink)]">
-              Zdobyto!
-            </span>
-            <ul className="m-0 flex w-full list-none flex-col gap-1.5 p-0">
-              {pending.drops.map((d, i) => (
-                <li
-                  key={i}
-                  className="flex items-center gap-2.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1.5 shadow-[2px_2px_0_var(--gg-shadow)]"
-                  style={{ animation: `ggslideup 0.3s ease-out ${i * 0.08}s both` }}
-                >
-                  <img
-                    src={ggArt((DROP_ART[d.kind] ?? 'coinG') as Parameters<typeof ggArt>[0])}
-                    alt=""
-                    aria-hidden
-                    draggable={false}
-                    style={{ width: 26, height: 'auto' }}
-                  />
-                  <span className="font-num text-[17px] text-[var(--gg-ink)]">
-                    {d.kind === 'item' ? (d.label ?? 'Przedmiot') : `+${d.amount}`}
-                  </span>
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
-                    {DROP_LABEL[d.kind] ?? ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-
-            <button
-              type="button"
-              onClick={dismiss}
-              disabled={busy}
-              className="mt-1 w-full cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-4 py-2.5 font-display text-[16px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-60"
-              style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
-            >
-              {busy ? 'Odbieram…' : 'Super'}
-            </button>
+      {!opened && (
+        <>
+          <p className="m-0 font-hand text-[24px] text-[var(--gg-pink)]">walnij w nią!</p>
+          <div className="flex gap-1.5" aria-hidden>
+            {Array.from({ length: pending.hitsToOpen }).map((_, i) => (
+              <span
+                key={i}
+                className={`h-2.5 w-2.5 border-2 border-[var(--gg-edge)] ${
+                  i < hits ? 'bg-[var(--gg-pink)]' : 'bg-[var(--gg-track)]'
+                }`}
+              />
+            ))}
           </div>
-        )}
+        </>
+      )}
 
-        {error && (
-          <p className="m-0 font-ui text-[12px] font-bold text-[var(--gg-pink)]">{error}</p>
-        )}
-      </div>
-    </div>
+      {opened && (
+        <div className="flex w-full flex-col items-center gap-2">
+          <span className="font-display text-[19px] uppercase tracking-[1px] text-[var(--gg-ink)]">
+            Zdobyto!
+          </span>
+          <ul className="m-0 flex w-full list-none flex-col gap-1.5 p-0">
+            {pending.drops.map((d, i) => (
+              <li
+                key={i}
+                className="gg-stagger flex items-center gap-2.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1.5 shadow-[2px_2px_0_var(--gg-shadow)]"
+                style={ggStagger(i)}
+              >
+                <img
+                  src={ggArt((DROP_ART[d.kind] ?? 'coinG') as Parameters<typeof ggArt>[0])}
+                  alt=""
+                  aria-hidden
+                  draggable={false}
+                  style={{ width: 26, height: 'auto' }}
+                />
+                <span className="font-num text-[17px] text-[var(--gg-ink)]">
+                  {d.kind === 'item' ? (d.label ?? 'Przedmiot') : `+${d.amount}`}
+                </span>
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                  {DROP_LABEL[d.kind] ?? ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          <GGCeremonyDismiss onClick={dismiss} disabled={busy}>
+            {busy ? 'Odbieram…' : 'Super'}
+          </GGCeremonyDismiss>
+        </div>
+      )}
+
+      {error && (
+        <p className="m-0 font-ui text-[12px] font-bold text-[var(--gg-pink)]">{error}</p>
+      )}
+    </GGCeremony>
   )
 }

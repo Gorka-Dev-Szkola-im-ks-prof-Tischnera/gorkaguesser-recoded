@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
@@ -427,8 +426,10 @@
   0% { transform: scale(0.4); opacity: 0.85; }
   100% { transform: scale(2.2); opacity: 0; }
 }
-/* A single spark flying outward along its own --gg-spark-x/y vector. */
-@keyframes gggiftspark {
+/* A single spark flying outward along its own --gg-spark-x/y vector.
+   Named generically because it is not gift-specific: the podium, the level-up
+   and every future `burstAt()` caller fire the same fan. */
+@keyframes ggspark {
   0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 0; }
   20% { opacity: 1; }
   100% {
@@ -443,15 +444,195 @@
   100% { transform: scale(1) rotate(-4deg); opacity: 1; }
 }
 
+/* ── Shared motion vocabulary ─────────────────────────────────────────────
+   The five keyframes every new surface reaches for. Deliberately small and
+   composable rather than one timeline per feature, for the same reason the
+   gift ceremony is split into seven: a ceremony has to be able to hold on
+   "waiting" for as long as the network actually takes.
+
+   Every overshoot uses cubic-bezier(0.2, 1.4, 0.4, 1), the ceremony's own
+   curve, and the thing that makes something land like a sticker instead of
+   sliding into place.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* Opacity only. The ONLY safe enter for a wrapper that has `position: fixed`
+   children. See the `gg-swap-in` utility for the full reasoning. */
+@keyframes ggfadein {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* A card arriving: undershoot, overshoot, settle. */
+@keyframes ggpop {
+  0% { transform: scale(0.82); opacity: 0; }
+  60% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+/* Something thrown at the page from the front: big, hard, one bounce. */
+@keyframes ggslam {
+  0% { scale: 1.35; opacity: 0; }
+  55% { scale: 0.96; opacity: 1; }
+  100% { scale: 1; opacity: 1; }
+}
+/* Press feedback. Uses the `scale` property, not `transform`, so it composes
+   with the hover/active `translate` every button in the design already has. */
+@keyframes ggpress {
+  0% { scale: 1; }
+  45% { scale: 0.94; }
+  100% { scale: 1; }
+}
+/* The map pin landing. Hoisted from FloorPlanMap's local <style> tag, which
+   re-injected it once per render. */
+@keyframes ggpindrop {
+  0% { transform: translateY(-14px) scale(1.18); opacity: 0.7; }
+  60% { transform: translateY(3px) scale(0.95); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+/* The match-entry curtain lifting off the panorama. clip-path and opacity
+   only: this runs over a live WebGL sphere. */
+@keyframes ggcurtain {
+  0% { clip-path: inset(0 0 0 0); opacity: 1; }
+  100% { clip-path: inset(0 0 100% 0); opacity: 0; }
+}
+
+/* ── Cosmetic keyframes, hoisted out of component <style> tags ────────────
+   These were injected from inside `TitleBadge` and `UserAvatar`, both of which
+   render once PER ROW: a 50-row leaderboard shipped about fifty duplicate
+   <style> elements into the head for the same four rules. Same reason the rest
+   of this file exists.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* TitleBadge, the four cosmetic title effects. */
+@keyframes ggtitleglow {
+  0%, 100% { box-shadow: 0 0 6px 1px var(--glow-a), 0 0 2px var(--glow-a); }
+  50% { box-shadow: 0 0 14px 4px var(--glow-a), 0 0 6px var(--glow-b); }
+}
+@keyframes ggtitleshine {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+@keyframes ggtitlerainbow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes ggtitlesparkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.6); }
+  50% { opacity: 1; transform: scale(1.4); }
+}
+
+/* UserAvatar, the animated frame effects. */
+@keyframes ggframespin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes ggframepulse { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+@keyframes ggfirerise {
+  0% { transform: translateY(0) scale(1); opacity: 0.9; }
+  100% { transform: translateY(-20px) scale(0.05); opacity: 0; }
+}
+@keyframes ggstartwinkle {
+  0%, 100% { transform: scale(0.4); opacity: 0.25; }
+  50% { transform: scale(1); opacity: 1; }
+}
+
+/* GameSummary's rewarded-ad slot: the orange clay button the ad component
+   renders into. Scoped by class, not by file, so it stops being re-injected
+   on every summary. */
+.gg-ad-slot > button {
+  width: 100%;
+  border: 0;
+  border-radius: 18px;
+  background: #ff9e3d;
+  padding: 14px 16px;
+  box-shadow:
+    inset -5px -7px 10px rgb(140 60 0 / 0.35),
+    inset 5px 7px 10px rgb(255 255 255 / 0.55),
+    5px 8px 12px rgb(0 0 0 / 0.35);
+  transition: transform 0.15s;
+}
+.gg-ad-slot > button:hover { background: #ffae55; transform: translateY(-3px); }
+.gg-ad-slot > button:active { background: #ff9e3d; transform: scale(0.97); }
+.gg-ad-slot > button * { color: #4a2600; }
+
+/* The versus settings slider handle. Was injected three times over, once by
+   each screen that renders a slider. */
+.gg-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 20px;
+  background: var(--gg-pink);
+  cursor: pointer;
+  border: 3px solid #141118;
+  box-shadow: 2px 2px 0 rgb(0 0 0 / 0.35);
+}
+.gg-slider::-moz-range-thumb {
+  width: 16px;
+  height: 20px;
+  border-radius: 0;
+  background: var(--gg-pink);
+  cursor: pointer;
+  border: 3px solid #141118;
+}
+
+/* The global motion kill switch.
+   `animation-delay` and `transition-delay` matter as much as the durations:
+   without them a staggered list leaves its twelfth row invisible for 660 ms
+   and the podium sits blank for 1.4 s, because collapsing the *duration* of a
+   `backwards`-filled animation does not bring its start time forward. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: -1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }
+
+/* ── Motion utilities ─────────────────────────────────────────────────────
+   All four use `backwards`, never `both`. The reason is spelled out on
+   `gg-page-in` further down and it applies to every one of them.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* A full-bleed layer arriving: a modal scrim, a ceremony scrim, or one screen
+   of the versus phase machine replacing another.
+   OPACITY ONLY, deliberately, and that is the whole point of it existing
+   separately from `gg-page-in`: a transform here would make the element the
+   containing block for every descendant `position: fixed` box for the length
+   of the animation, and a fullscreen child would visibly jump. Put the
+   movement on the content inside, which is what `gg-pop-in` is for. */
+@utility gg-swap-in {
+  animation: ggfadein 0.2s ease-out backwards;
+}
+
+/* A card, panel or dialog arriving. Safe on anything that is already
+   transformed (a tilted card is already a containing block). */
+@utility gg-pop-in {
+  animation: ggpop 0.34s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+
+/* One row of a staggered list. The parent sets `--gg-i` per child via
+   `ggStagger()` in components/gg/ggStagger.ts, which caps the index so a
+   200-row leaderboard does not make its last row wait eleven seconds. */
+@utility gg-stagger {
+  animation: ggfadeinup 0.3s ease-out backwards;
+  animation-delay: calc(var(--gg-i, 0) * 55ms);
+}
+
+/* Press feedback, on top of whatever hover/active translate the button
+   already carries. `scale` is an independent property in Tailwind v4, so this
+   composes instead of clobbering.
+
+   A plain class, not an `@utility`, and not by accident: the whole recipe
+   lives on `:active` and Tailwind rejects an `@utility` with no declarations
+   of its own. There is nothing sensible to put on the base either. The one
+   thing `@utility` would buy is variant support (`sm:gg-press`), which no
+   button wants, and the obvious filler, `will-change: transform`, is exactly
+   the property that would make every button a containing block for its own
+   `position: fixed` descendants. */
+.gg-press:active {
+  animation: ggpress 0.12s ease-out;
+}
+
 
 /* ── Component recipe ─────────────────────────────────────────────────────
    Hard black edge + cream halo ring + hard offset shadow. Every panel, card
@@ -1153,7 +1334,7 @@
   }
 }
 
-/* ── Season "Lato 2026" animated profile backgrounds ──────────────────────── */
+/* ── Season "2026/2027" animated profile backgrounds ──────────────────────── */
 .gg-bg-nebula {
   background-color: #06040e;
   background-image:

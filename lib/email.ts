@@ -205,7 +205,7 @@ function header(): string {
                 </a>
               </td>
               <td style="padding:15px 18px;" align="right" valign="middle">
-                ${tape('Lato 2026')}
+                ${tape('2026/2027')}
               </td>
             </tr>
           </table>`,

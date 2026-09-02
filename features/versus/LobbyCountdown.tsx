@@ -22,17 +22,26 @@ export function LobbyCountdown({ endsAt }: { endsAt: number }) {
 
   const pct = (secs / 60) * 100
   const color = secs > 20 ? LIME : secs > 10 ? YELLOW : PINK
+  // The last three seconds are the ones anyone actually watches, so the tick
+  // doubles in rate and the number itself starts landing on each beat.
+  const urgent = secs <= 3 && secs > 0
 
   return (
     <div
       className={`flex items-center gap-3 p-3 ${CARD} -rotate-[0.4deg]`}
-      style={{ animation: 'ggtick 1s ease-in-out infinite' }}
+      style={{ animation: `ggtick ${urgent ? '0.5s' : '1s'} ease-in-out infinite` }}
     >
       <img src={ggIcon('fun', 'hourglass')} alt="" aria-hidden draggable={false} className="w-7 flex-none" />
       <div className="min-w-0 flex-1">
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <span className="gg-meta">Start za…</span>
-          <span className="font-num text-lg leading-none" style={{ color }}>{secs}s</span>
+          <span
+            key={secs}
+            className="font-num text-lg leading-none"
+            style={{ color, animation: urgent ? 'ggslam 0.4s cubic-bezier(0.2, 1.4, 0.4, 1)' : undefined }}
+          >
+            {secs}s
+          </span>
         </div>
         <span className="relative block h-3 border-2 border-[var(--gg-edge)] bg-[var(--gg-track)]">
           <span

@@ -3,6 +3,7 @@ import { calculateRoundScore } from '@/lib/scoreUtils'
 import { getBot } from '@/lib/bots/roster'
 import { computeBotGuess, botThinkDelay, pickTaunt, tauntBucketForScore } from '@/lib/bots/botGuess'
 import type { PlayerRoundResult } from '@/lib/versusTypes'
+import { ROUND_GAP_MS, FINISH_GAP_MS } from '@/lib/versusTypes'
 import { panoramaImageUrl } from '@/lib/panoramaToken'
 import { io } from './io'
 import { rooms, roomIsAbandoned, destroyRoom, MAX_ROUNDS } from './roomState'
@@ -302,8 +303,8 @@ export async function resolveRound(room: RoomData, code: string) {
   const gameOver = stillActive.length <= 1 || (!isEliminationMode && room.currentRound >= room.panoramaIds.length)
 
   if (gameOver) {
-    room.resolveTimer = setTimeout(() => { room.resolveTimer = undefined; finishGame(room, code) }, 8000)
+    room.resolveTimer = setTimeout(() => { room.resolveTimer = undefined; finishGame(room, code) }, FINISH_GAP_MS)
   } else {
-    room.resolveTimer = setTimeout(() => { room.resolveTimer = undefined; startRound(room, code) }, 5000)
+    room.resolveTimer = setTimeout(() => { room.resolveTimer = undefined; startRound(room, code) }, ROUND_GAP_MS)
   }
 }
