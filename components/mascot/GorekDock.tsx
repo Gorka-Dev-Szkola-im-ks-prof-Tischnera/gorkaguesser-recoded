@@ -152,8 +152,15 @@ export default function GorekDock() {
                     setMenuOpen(false)
                     if (value === 'off') setOpen(false)
                   }}
-                  className={`cursor-pointer border-2 border-[var(--gg-edge)] px-1.5 py-[1px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118] ${
-                    value === pref ? 'bg-[var(--gg-lime)]' : 'bg-[var(--gg-paper)]'
+                  aria-pressed={value === pref}
+                  /* The ink follows the background rather than being pinned to
+                     #141118: on `--gg-paper`, which is #150f21 in the dark
+                     theme, the unpicked options rendered as flat blocks with no
+                     readable label on them. */
+                  className={`cursor-pointer border-2 border-[var(--gg-edge)] px-1.5 py-[1px] font-mono text-[9px] font-bold uppercase tracking-[1px] ${
+                    value === pref
+                      ? 'bg-[var(--gg-lime)] text-[#141118]'
+                      : 'bg-[var(--gg-card)] text-[var(--gg-ink)]'
                   }`}
                 >
                   {PREF_LABEL[value]}
