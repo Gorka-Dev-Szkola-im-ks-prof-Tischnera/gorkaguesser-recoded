@@ -1,8 +1,66 @@
 'use client'
 
-import { useEffect, useRef, useMemo, useState, useCallback, useImperativeHandle, type Ref } from 'react'
+import { useEffect, useRef, useMemo, useState, useCallback, useId, useImperativeHandle, type Ref } from 'react'
 import { ggArt } from '@/lib/ggAssets'
 import type { ModifierKey } from '@/lib/gameSettings'
+
+/**
+ * How many blocks wide the `pixelated` view is, on every device.
+ *
+ * The old filter used a fixed 16 CSS-px block, so a 1920px desktop saw ~120 blocks
+ * and a 390px phone saw ~24: the same modifier and the same reward, five times
+ * harder on a phone. Fixing the block *count* instead of the block *size* makes the
+ * modifier mean one thing everywhere and takes devicePixelRatio out of difficulty.
+ */
+const PIXELATE_TARGET_COLUMNS = 96
+
+/** Floor for wide, short boxes, where the column target alone would leave a few rows. */
+const PIXELATE_MIN_ROWS = 44
+
+/**
+ * The slice of three.js's `WebGLRenderer` the pixelation effect drives.
+ *
+ * Structural for the same reason `PanoramaInstance` is: three reaches us only as
+ * photo-sphere-viewer's own dependency, not one this app declares, so importing it
+ * here would tie the game to whatever version PSV happens to hoist.
+ */
+interface WebGLRendererLike {
+  getPixelRatio: () => number
+  /**
+   * Resizes the drawing buffer and the viewport, without touching the canvas's CSS
+   * size. That asymmetry is the whole trick: the sphere renders small and the browser
+   * scales it back up, while every pointer coordinate stays in the same CSS box.
+   */
+  setPixelRatio: (ratio: number) => void
+  domElement: HTMLCanvasElement
+}
+
+/** Runtime check, so an upstream rename degrades to the filter instead of throwing. */
+function isWebGLRendererLike(value: unknown): value is WebGLRendererLike {
+  if (typeof value !== 'object' || value === null) return false
+  const candidate = value as Record<string, unknown>
+  return (
+    typeof candidate.getPixelRatio === 'function' &&
+    typeof candidate.setPixelRatio === 'function' &&
+    candidate.domElement instanceof HTMLCanvasElement
+  )
+}
+
+/**
+ * The pixel ratio that turns a `width` x `height` CSS box into a
+ * `PIXELATE_TARGET_COLUMNS`-wide grid, or null when the box has no size yet.
+ *
+ * Null matters: `setPixelRatio(0)` gives a zero-width buffer and a dead context, and
+ * a round's box is genuinely 0x0 for a beat while the flex layout settles.
+ */
+function pixelateRatio(width: number, height: number): number | null {
+  if (!(width > 0) || !(height > 0)) return null
+  const ratio = Math.max(PIXELATE_TARGET_COLUMNS / width, PIXELATE_MIN_ROWS / height)
+  if (!Number.isFinite(ratio) || ratio <= 0) return null
+  // Never above 1: a box narrower than the target cannot show the target's blocks,
+  // and sharpening the sphere is not this modifier's job.
+  return Math.min(ratio, 1)
+}
 
 /** The slice of the photo-sphere-viewer instance this component drives. */
 export interface PanoramaInstance {
@@ -28,6 +86,19 @@ export interface PanoramaInstance {
    * site, where it already imports the real type.
    */
   getPlugin?: <T>(ctor: unknown) => T | null
+  /**
+   * PSV's renderer service. Its `renderer` field is the live `THREE.WebGLRenderer`:
+   * marked `private` in the published types, but a plain runtime property, and the
+   * only route to the drawing buffer that doesn't hijack `setCustomRenderer` — which
+   * Eksploruj's markers plugin needs for hit-testing.
+   */
+  renderer?: { renderer?: unknown }
+  /**
+   * Marks the next frame dirty. Required after any pixel-ratio change: resizing the
+   * drawing buffer clears it, and PSV's render loop only paints when this flag is set,
+   * so without it the sphere goes blank until the player happens to drag.
+   */
+  needsUpdate?: () => void
 }
 
 /**
@@ -58,6 +129,9 @@ interface PanoramaConfig {
 }
 
 type PanoramaCtor = new (config: PanoramaConfig) => PanoramaInstance
+
+/** Stable placeholder, so parking the re-apply callback never re-renders anything. */
+const noop = () => {}
 
 /** Imperative handle — `ref.current.resetView()` flies back to the round's start. */
 export interface PanoramaViewerHandle {
@@ -111,15 +185,35 @@ export default function PanoramaViewer({
   const [hasError, setHasError] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [retryCount, setRetryCount] = useState(0)
+  /**
+   * The live instance, once it has painted. `viewerRef` stays the source of truth for
+   * everything imperative; this is here so the pixelation effect has something to
+   * depend on, since the viewer only exists after an async `ready`.
+   */
+  const [readyViewer, setReadyViewer] = useState<PanoramaInstance | null>(null)
+  /** The ratio PSV picked for this device, captured before we ever lower it. */
+  const nativeRatioRef = useRef<number | null>(null)
+  /** Re-applies the pixel grid. Set by the pixelation effect, called by the resize observer. */
+  const applyPixelateRef = useRef<() => void>(noop)
+  /** True only once we have proof the drawing buffer did not shrink. */
+  const [pixelateFallback, setPixelateFallback] = useState(false)
 
   const noMove = gamemode === 'no_move' || gamemode === 'no_move_no_zoom'
   const noZoom = gamemode === 'no_zoom' || gamemode === 'no_move_no_zoom'
+
+  const showFog = modifiers.includes('fog_of_war')
+  // A boolean, not the array: `modifiers` is rebuilt by its callers on every render,
+  // so depending on it directly would restart the effect constantly.
+  const showPixelate = modifiers.includes('pixelated')
 
   useEffect(() => {
     if (!mountRef.current) return
     let destroyed = false
     setHasError(false)
     setIsLoading(true)
+    setReadyViewer(null)
+    // A fresh renderer means a fresh native ratio to remember.
+    nativeRatioRef.current = null
 
     // Remember the start yaw: the randomised one is captured once per panorama so
     // "wróć do pozycji startowej" can fly back to it later.
@@ -167,6 +261,7 @@ export default function PanoramaViewer({
             const start = startPosRef.current
             if (start && start.zoom === null) start.zoom = viewer.getZoomLevel()
           } catch { /* zoom unavailable — reset falls back to rotate() */ }
+          setReadyViewer(viewer)
           onReadyRef.current?.(viewer)
         }, { once: true })
 
@@ -196,6 +291,7 @@ export default function PanoramaViewer({
       destroyed = true
       viewerRef.current?.destroy()
       viewerRef.current = null
+      setReadyViewer(null)
     }
   }, [panoramaPath, noMove, noZoom, initialYaw, retryCount, plugins])
 
@@ -205,11 +301,84 @@ export default function PanoramaViewer({
     const el = containerRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(() => {
+      // autoSize first: it refreshes the size three renders at, and only then is the
+      // ratio we derive from the new box applied on top of it.
       try { viewerRef.current?.autoSize() } catch { /* not ready yet */ }
+      // The pixel grid is a fixed column count, so a rotated phone or a reflowed panel
+      // needs a new ratio. Goes through a ref so `showPixelate` never rebuilds this observer.
+      applyPixelateRef.current()
     })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+
+  // Pixelation, done by rendering the sphere into a tiny drawing buffer and letting the
+  // browser blow it back up unsmoothed, rather than by filtering the finished image.
+  // The canvas keeps its full CSS size, so drag and pinch stay exactly as sensitive as
+  // before; only the buffer behind it shrinks, which makes this *cheaper* than not
+  // pixelating. It also works wherever WebGL does, which the old `filter: url(data:…)`
+  // never did: WebKit, and so every browser on iOS, refuses external filter references.
+  useEffect(() => {
+    if (!readyViewer || !showPixelate) return
+    let cancelled = false
+
+    const apply = () => {
+      const box = mountRef.current
+      if (cancelled || !box) return
+      const gl = readyViewer.renderer?.renderer
+      if (!isWebGLRendererLike(gl)) return
+      // Capture the device's own ratio once. Re-reading it later would save our own
+      // reduced ratio as "native" and leave the sphere permanently blurry on revert.
+      if (nativeRatioRef.current === null) nativeRatioRef.current = gl.getPixelRatio()
+
+      const target = pixelateRatio(box.clientWidth, box.clientHeight)
+      if (target === null) return // Not laid out yet; the resize observer will retry.
+      const ratio = Math.min(target, nativeRatioRef.current)
+
+      // Every setPixelRatio clears the drawing buffer, so skip the no-ops the resize
+      // observer would otherwise fire on any unrelated box mutation.
+      if (Math.abs(gl.getPixelRatio() - ratio) > 1e-4) gl.setPixelRatio(ratio)
+      gl.domElement.style.imageRendering = 'pixelated'
+      // CSSOM drops a keyword it does not know, which makes this a free feature test.
+      if (!gl.domElement.style.imageRendering) gl.domElement.style.imageRendering = 'crisp-edges'
+      readyViewer.needsUpdate?.()
+    }
+
+    applyPixelateRef.current = apply
+    apply()
+
+    // One frame later the ready handler's own autoSize has settled, so this is the
+    // authoritative read: did the buffer really shrink, or are we handing out the
+    // modifier's XP for an effect nobody can see?
+    const raf = requestAnimationFrame(() => {
+      if (cancelled) return
+      apply()
+      const gl = readyViewer.renderer?.renderer
+      if (!isWebGLRendererLike(gl)) {
+        setPixelateFallback(true)
+        return
+      }
+      const width = mountRef.current?.clientWidth ?? 0
+      const asked = pixelateRatio(width, mountRef.current?.clientHeight ?? 0)
+      // A box too small to hold the grid was deliberately left alone; that is not a failure.
+      if (asked === null || asked > 0.75) return
+      if (gl.domElement.width < 1 || gl.domElement.width > width * 0.75) setPixelateFallback(true)
+    })
+
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(raf)
+      applyPixelateRef.current = noop
+      setPixelateFallback(false)
+      const gl = readyViewer.renderer?.renderer
+      if (!isWebGLRendererLike(gl)) return
+      try {
+        gl.domElement.style.imageRendering = ''
+        if (nativeRatioRef.current !== null) gl.setPixelRatio(nativeRatioRef.current)
+        readyViewer.needsUpdate?.()
+      } catch { /* viewer torn down first */ }
+    }
+  }, [readyViewer, showPixelate])
 
   const resetView = useCallback(() => {
     const viewer = viewerRef.current
@@ -229,8 +398,7 @@ export default function PanoramaViewer({
 
   useImperativeHandle(ref, () => ({ resetView, getViewer: () => viewerRef.current }), [resetView])
 
-  // Build CSS filter string for non-pixelation filters (grayscale/inverted)
-  const cssFilterBasic = useMemo(() => {
+  const cssColorFilter = useMemo(() => {
     const filters: string[] = []
     if (modifiers.includes('grayscale')) filters.push('grayscale(100%)')
     if (modifiers.includes('inverted')) filters.push('invert(100%)')
@@ -247,36 +415,59 @@ export default function PanoramaViewer({
     return undefined
   }, [modifiers])
 
-  const showFog = modifiers.includes('fog_of_war')
-  const showPixelate = modifiers.includes('pixelated')
-
-  // Pixelation filter applied on a wrapper div (not the WebGL container directly)
-  // so it works on mobile Safari where url(#id) filters on WebGL canvases are unreliable.
-  // The inline data-URI SVG filter avoids DOM-reference issues on mobile WebKit.
-  const pixelateUri = showPixelate
-    ? "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p' x='0%25' y='0%25' width='100%25' height='100%25'%3E%3CfeFlood x='4' y='4' height='2' width='2'/%3E%3CfeComposite width='16' height='16'/%3E%3CfeTile result='a'/%3E%3CfeComposite in='SourceGraphic' in2='a' operator='in'/%3E%3CfeMorphology operator='dilate' radius='8'/%3E%3C/filter%3E%3C/svg%3E#p\")"
-    : undefined
-
-  const wrapperFilter = [pixelateUri, cssFilterBasic].filter(Boolean).join(' ') || undefined
+  // Two viewers can share a page (the round and its result screen), so the fallback
+  // filter needs an id of its own. Stripped to word characters to stay a plain
+  // CSS identifier whatever shape React's generated ids take.
+  const pixelateFilterId = `gg-px-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const useFilterFallback = showPixelate && pixelateFallback
+  const pixelateFallbackFilter = useFilterFallback ? `url(#${pixelateFilterId})` : undefined
 
   return (
     <div ref={containerRef} className={`relative h-full w-full overflow-hidden bg-[#1B1524] ${className}`}>
       {/* Dot wall — visible in the gaps while the sphere paints in */}
       <span aria-hidden className="gg-dots pointer-events-none absolute inset-0" />
 
-      {/* Viewer wrapper — filter applied here so it covers the GPU-composited WebGL child */}
-      <div
-        className="absolute inset-0"
-        style={{
-          filter: wrapperFilter,
-          transform: cssTransform,
-          clipPath: cssClip,
-        }}
-      >
-        <div ref={mountRef} className="h-full w-full" />
+      {/*
+        One layer per modifier, and the nesting never changes shape: a layer whose
+        modifier is off simply carries no style, so React never has to move `mountRef`
+        and tear the sphere down. Collapsing these back into a single element is what
+        broke mobile — a filter list with one unresolvable reference is dropped whole,
+        so the dead pixelate filter took grayscale and inverted down with it.
+        Crop outermost, so the window stays screen-fixed rather than flipping with the
+        mirror; the mirror innermost, closest to the canvas it flips.
+      */}
+      <div className="absolute inset-0" style={{ clipPath: cssClip }}>
+        {/* Colour. Never share this element with a url() reference. */}
+        <div className="absolute inset-0" style={{ filter: cssColorFilter }}>
+          {/* Pixelation's last resort, empty unless the drawing buffer refused to shrink. */}
+          <div className="absolute inset-0" style={{ filter: pixelateFallbackFilter }}>
+            <div className="absolute inset-0" style={{ transform: cssTransform }}>
+              <div ref={mountRef} className="h-full w-full" />
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Fog of War overlay — sits outside the filter wrapper so it isn't pixelated */}
+      {/*
+        Same mosaic the old code carried, but referenced from this document instead of a
+        data URI. WebKit resolves same-document filter references and refuses external
+        ones, which is the whole reason the previous version never fired on an iPhone.
+        Zero-sized rather than `display: none`: a hidden subtree makes the filter
+        unresolvable in some engines.
+      */}
+      {useFilterFallback && (
+        <svg aria-hidden focusable="false" className="pointer-events-none absolute h-0 w-0 overflow-hidden">
+          <filter id={pixelateFilterId} x="0%" y="0%" width="100%" height="100%">
+            <feFlood x="4" y="4" height="2" width="2" />
+            <feComposite width="16" height="16" />
+            <feTile result="a" />
+            <feComposite in="SourceGraphic" in2="a" operator="in" />
+            <feMorphology operator="dilate" radius="8" />
+          </filter>
+        </svg>
+      )}
+
+      {/* Fog of War overlay — a sibling of the modifier layers, so it isn't pixelated */}
       {showFog && (
         <div
           className="absolute inset-0 pointer-events-none"
