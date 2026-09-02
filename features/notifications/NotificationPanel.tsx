@@ -66,7 +66,13 @@ export default function NotificationPanel({ notifications, onMarkOne, onClearAll
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -8, scale: 0.97 }}
       transition={{ duration: 0.15 }}
-      className="absolute right-0 top-full z-50 mt-2.5 w-[330px] max-w-[calc(100vw-1.5rem)] -rotate-[0.7deg] overflow-hidden rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),7px_8px_0_var(--gg-shadow)]"
+      /* Below `sm` the bell sits mid-rail (search, theme toggle and avatar are
+         still to its right), so a 330px box anchored to the bell's right edge
+         ran off the LEFT of the screen and the panel was cut in half. On phones
+         it therefore drops out of the bell's flow and pins itself to the
+         viewport instead: 68px is the sticky bar (h-14 + its 4px bottom rule)
+         plus a hair of breathing room. From `sm` up it is the old dropdown. */
+      className="fixed inset-x-3 top-[68px] z-50 -rotate-[0.7deg] overflow-hidden rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),7px_8px_0_var(--gg-shadow)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-[330px] sm:max-w-[calc(100vw-1.5rem)]"
     >
       {/* Title bar */}
       <div className="gg-panel-head py-2.5">
@@ -111,7 +117,10 @@ export default function NotificationPanel({ notifications, onMarkOne, onClearAll
           <GGMeta>Zero nowych powiadomień</GGMeta>
         </div>
       ) : (
-        <div className="max-h-[50dvh] overflow-y-auto sm:max-h-[28rem]">
+        /* Anchored to the top of the screen on mobile, the list can use the
+           whole gap down to the bottom nav (13rem covers the bar above, the
+           panel's own title bar and the dock below). */
+        <div className="max-h-[calc(100dvh-13rem)] overflow-y-auto sm:max-h-[28rem]">
           {notifications.map((n, i) => {
             const art = TYPE_ART[n.type] ?? FALLBACK_ART
             const isExpanded = expanded.has(n.id)
