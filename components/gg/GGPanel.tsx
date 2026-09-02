@@ -50,6 +50,15 @@ export function GGPanel({
  * By default a backdrop click or Escape dismisses it. Pass `dismissible={false}`
  * when losing the dialog would throw work away — an in-progress crop, a
  * half-filled form — so the only way out is the explicit close button.
+ *
+ * Enter-only, and CSS-only, for the reason spelled out in
+ * `app/(app)/template.tsx`: an exit needs a `closing` state that would sit
+ * between the user's click and a mutation the server has often already made.
+ * The scrim gets `gg-swap-in` (opacity, never a transform, or it becomes the
+ * containing block for anything a consumer renders `fixed` inside it) and the
+ * card gets `gg-pop-in`. The card carries a permanent `-rotate-[0.5deg]`, and
+ * because Tailwind v4 compiles that to the independent `rotate` property, the
+ * tilt survives the `transform` keyframe untouched.
  */
 export function GGModal({
   title,
@@ -84,7 +93,7 @@ export function GGModal({
 
   return (
     <div
-      className="fixed inset-0 z-[250] flex items-center justify-center bg-[rgb(11_7_19_/_0.78)] p-5"
+      className="gg-swap-in fixed inset-0 z-[250] flex items-center justify-center bg-[rgb(11_7_19_/_0.78)] p-5"
       onClick={dismissible ? onClose : undefined}
       role="presentation"
     >
@@ -95,7 +104,7 @@ export function GGModal({
         onClick={(e) => e.stopPropagation()}
         style={{ width: `min(${width}px, 94vw)` }}
         className={cn(
-          'max-h-[90vh] overflow-y-auto rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)]',
+          'gg-pop-in max-h-[90vh] overflow-y-auto rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)]',
           'shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_rgb(0_0_0_/_0.55)] -rotate-[0.5deg]',
           className,
         )}

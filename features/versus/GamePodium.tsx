@@ -1,9 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { UserAvatar } from '@/components/UserAvatar'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
-import { GGGrain, GGSticker, GGVideoTexture } from '@/components/gg'
+import { GGGrain, GGSticker, GGVideoTexture, ggStagger } from '@/components/gg'
+import { burstFromElement } from '@/features/rewards/burstAt'
+import { useReducedMotion } from '@/lib/reducedMotion'
 import RewardMultiplierButton from '@/components/ads/RewardMultiplierButton'
 import { CARD, PINK, PINK_TEXT_SHADOW, SOLID_BTN, YELLOW } from '@/features/versus/versusTheme'
 import type { BotSettlement, PodiumEntry } from '@/features/versus/versusTypes'
@@ -24,10 +26,11 @@ export function GamePodium({ results, onPlayAgain, onLeave, username, gameId, bo
   botSettlement?: BotSettlement | null
 }) {
   const sorted = [...results].sort((a, b) => b.totalScore - a.totalScore)
-  const [visible, setVisible] = useState(0)
+  const [staged, setStaged] = useState(0)
   const [multiplierUsedToday, setMultiplierUsedToday] = useState(3)
   const [bonusCoins, setBonusCoins] = useState(0)
   const [bonusGems, setBonusGems] = useState(0)
+  const rootRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     fetch('/api/ads/status')
@@ -36,14 +39,29 @@ export function GamePodium({ results, onPlayAgain, onLeave, username, gameId, bo
       .catch(() => {})
   }, [])
 
+  // The staged reveal, third place first, and the burst that lands on top of
+  // the winner.
+  //
+  // The stagger is `setTimeout`s, not CSS, so the global reduced-motion block
+  // in globals.css cannot reach it. Hence the derived `visible`: a player who
+  // asked for reduced motion gets the whole podium immediately rather than
+  // sitting in front of an empty one for 1.4 s and then being shown all three
+  // at once anyway.
+  const reduced = useReducedMotion()
+  const visible = reduced ? 3 : staged
+  const trophyRef = useRef<HTMLImageElement>(null)
   useEffect(() => {
+    if (reduced) return
     const timers = [
-      setTimeout(() => setVisible(1), 400),
-      setTimeout(() => setVisible(2), 900),
-      setTimeout(() => setVisible(3), 1400),
+      setTimeout(() => setStaged(1), 400),
+      setTimeout(() => setStaged(2), 900),
+      setTimeout(() => setStaged(3), 1400),
+      // Fired into the podium's own root rather than the flight layer: this
+      // screen is `fixed inset-0 z-50` and covers it.
+      setTimeout(() => burstFromElement(trophyRef.current, { count: 14, layer: rootRef.current }), 1500),
     ]
     return () => timers.forEach(clearTimeout)
-  }, [])
+  }, [reduced])
 
   const myEntry = sorted.find((r) => r.username === username)
   const top3 = sorted.slice(0, 3)
@@ -59,7 +77,7 @@ export function GamePodium({ results, onPlayAgain, onLeave, username, gameId, bo
   const xpMultiplier = myEntry?.crowdMultiplier ?? 1
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#140B20]">
+    <div ref={rootRef} className="gg-swap-in fixed inset-0 z-50 overflow-y-auto bg-[#140B20]">
       <GGGrain className="fixed inset-0" colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" intensity={0.5} />
       <GGVideoTexture name="foil" opacity={0.28} className="fixed inset-0" />
 
@@ -100,11 +118,14 @@ export function GamePodium({ results, onPlayAgain, onLeave, username, gameId, bo
             return (
               <div
                 key={pi}
-                className="flex max-w-[190px] flex-1 flex-col items-center gap-2.5 transition-all duration-500"
-                style={{ opacity: rank <= visible ? 1 : 0, transform: rank <= visible ? 'translateY(0)' : 'translateY(20px)' }}
+                /* `gg-pop-in` rather than the old `transition-all duration-500`,
+                   which also transitioned the plinth's expensive inset shadow.
+                   The overshoot is what makes a place land instead of fade. */
+                className="gg-pop-in flex max-w-[190px] flex-1 flex-col items-center gap-2.5"
               >
                 {rank === 1 && (
                   <img
+                    ref={trophyRef}
                     src={ggIcon('fun', 'trophy')}
                     alt=""
                     aria-hidden
@@ -150,7 +171,8 @@ export function GamePodium({ results, onPlayAgain, onLeave, username, gameId, bo
             {sorted.slice(3).map((p, i) => (
               <div
                 key={p.username}
-                className={`flex items-center gap-3 px-4 py-2.5 ${CARD} ${i % 2 === 0 ? '-rotate-[0.3deg]' : 'rotate-[0.3deg]'}`}
+                className={`gg-stagger flex items-center gap-3 px-4 py-2.5 ${CARD} ${i % 2 === 0 ? '-rotate-[0.3deg]' : 'rotate-[0.3deg]'}`}
+                style={ggStagger(i)}
               >
                 <span className="w-6 text-center font-num text-[15px] text-[var(--gg-meta)]">{i + 4}</span>
                 <UserAvatar username={p.username} avatarUrl={p.avatarUrl} frameEffect={p.frameEffect} size={34} />

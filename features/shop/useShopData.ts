@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { ggRewardToast } from '@/components/gg/GGRewardToast'
 import { LOGIN_HREF } from '@/features/shop/GuestCTAs'
+import { burstAt } from '@/features/rewards/burstAt'
 import { effectivePrice, isConsumable } from '@/features/shop/shopCatalog'
 import { useCountdown } from '@/features/shop/shopUi'
 import type { GiftResult } from '@/features/gifting/types'
@@ -145,6 +146,9 @@ export function useShopData() {
       if (res.ok) {
         const cost = effectivePrice(item)
         toast.success(`Zakupiono: ${item.name}!`)
+        // Small on purpose. Buying is a frequent action, so it gets a
+        // fan a third the size of a chest's, not a ceremony.
+        burstAt(window.innerWidth / 2, window.innerHeight / 2, { count: 8, distance: 70 })
         setPreviewItem(null)
         setShopData((prev) => prev ? {
           ...prev,

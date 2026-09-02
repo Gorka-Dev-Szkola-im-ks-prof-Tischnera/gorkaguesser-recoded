@@ -88,7 +88,7 @@ function FireParticles({ size }: { size: number }) {
               height: ps,
               background: 'radial-gradient(circle, #fde68a, #f97316)',
               boxShadow: '0 0 4px 2px rgba(249,115,22,0.6)',
-              animation: `ggFireRise ${(1.2 + (i % 4) * 0.35).toFixed(2)}s ${(i * 0.22).toFixed(2)}s ease-in infinite`,
+              animation: `ggfirerise ${(1.2 + (i % 4) * 0.35).toFixed(2)}s ${(i * 0.22).toFixed(2)}s ease-in infinite`,
               zIndex: 15,
             }}
           />
@@ -118,7 +118,7 @@ function StarParticles({ size }: { size: number }) {
               height: ps,
               background: '#fff',
               boxShadow: '0 0 4px 1px rgba(255,255,255,0.9)',
-              animation: `ggStarTwinkle ${(1.6 + (i % 4) * 0.4).toFixed(2)}s ${(i * 0.27).toFixed(2)}s ease-in-out infinite`,
+              animation: `ggstartwinkle ${(1.6 + (i % 4) * 0.4).toFixed(2)}s ${(i * 0.27).toFixed(2)}s ease-in-out infinite`,
               zIndex: 15,
             }}
           />
@@ -154,13 +154,6 @@ export function UserAvatar({
       className={`relative flex-shrink-0 ${className}`}
     >
       {/* Keyframes — injected once per render (idempotent since CSS text is identical) */}
-      <style>{`
-        @keyframes ggFrameSpin  { from { transform: rotate(0deg)   } to { transform: rotate(360deg) } }
-        @keyframes ggFramePulse { 0%,100% { opacity: 0.7 } 50% { opacity: 1 } }
-        @keyframes ggFireRise   { 0% { transform: translateY(0) scale(1); opacity: 0.9 } 100% { transform: translateY(-20px) scale(0.05); opacity: 0 } }
-        @keyframes ggStarTwinkle { 0%,100% { transform: scale(0.4); opacity: 0.25 } 50% { transform: scale(1); opacity: 1 } }
-      `}</style>
-
       {/* Avatar */}
       <div className="absolute inset-0 rounded-full bg-slate-900 overflow-hidden flex items-center justify-center">
         {avatarUrl ? (
@@ -201,9 +194,9 @@ export function UserAvatar({
             WebkitMaskComposite: 'xor',
             maskComposite: 'exclude',
             animation: isSpin
-              ? `ggFrameSpin ${spinDuration} linear infinite`
+              ? `ggframespin ${spinDuration} linear infinite`
               : isPulse
-              ? `ggFramePulse ${pulseDuration} ease-in-out infinite`
+              ? `ggframepulse ${pulseDuration} ease-in-out infinite`
               : undefined,
             zIndex: 10,
           }}

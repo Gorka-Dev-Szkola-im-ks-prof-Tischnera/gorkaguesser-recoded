@@ -1,10 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { ggArt } from '@/lib/ggAssets'
+import { burstFromElement } from '@/features/rewards/burstAt'
 import { GGGrain, GGMeta, GGNum, GGSticker } from '@/components/gg'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
 import ScatterBoard from '@/features/puzzle/ScatterBoard'
@@ -111,8 +112,10 @@ export default function PuzzlePage() {
   const router = useRouter()
   const [meta, setMeta] = useState<PuzzleMeta | null>(null)
   const [phase, setPhase] = useState<Phase>('loading')
+  const solvedArtRef = useRef<HTMLImageElement>(null)
   const [tab, setTab] = useState<Tab>('board')
   const [boardTab, setBoardTab] = useState<BoardTab>('friends')
+
   const [board, setBoard] = useState<Board | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -130,6 +133,16 @@ export default function PuzzlePage() {
     reveal: RevealDTO | null
     bestGuess: RevealGuess | null
   } | null>(null)
+
+  // Solving the daily puzzle is a once-a-day event, so it earns the same fan
+  // the gift and the chest get. Missing it does not.
+  useEffect(() => {
+    if (phase !== 'done') return
+    const solved = settled?.solved ?? meta?.attempt?.solved
+    if (!solved) return
+    const id = setTimeout(() => burstFromElement(solvedArtRef.current, { count: 14 }), 260)
+    return () => clearTimeout(id)
+  }, [phase, settled, meta])
 
   const openChest = useChestStore((s) => s.openChest)
 
@@ -388,8 +401,9 @@ export default function PuzzlePage() {
         )}
 
         {phase === 'done' && (
-          <div className={`${CARD} w-full max-w-[520px] -rotate-[0.4deg]`}>
+          <div className={`gg-pop-in ${CARD} w-full max-w-[520px] -rotate-[0.4deg]`}>
             <img
+              ref={solvedArtRef}
               src={ggArt((settled?.solved ?? meta?.attempt?.solved) ? 'puzzleGrid' : 'blobThinking')}
               alt=""
               aria-hidden

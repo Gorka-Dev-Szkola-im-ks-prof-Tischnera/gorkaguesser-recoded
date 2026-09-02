@@ -2,6 +2,7 @@
 
 import { ggIcon } from '@/lib/ggAssets'
 import { UserAvatar } from '@/components/UserAvatar'
+import { ggStagger } from '@/components/gg'
 import { CARD, TAPE, YELLOW, LIME, CYAN } from '@/features/versus/versusTheme'
 import { GAMEMODE_META } from '@/features/versus/versusMeta'
 import type { RoomInfo } from '@/features/versus/versusTypes'
@@ -20,7 +21,7 @@ export function RoomCard({ room, onJoin, index = 0 }: { room: RoomInfo; onJoin: 
   const tilt = index % 2 === 0 ? '-rotate-[0.4deg]' : 'rotate-[0.4deg]'
 
   return (
-    <div className={`mb-4 flex flex-wrap items-center gap-4 px-4 py-3.5 ${CARD} ${tilt}`}>
+    <div className={`gg-stagger mb-4 flex flex-wrap items-center gap-4 px-4 py-3.5 ${CARD} ${tilt}`} style={ggStagger(index)}>
       <img
         src={meta.icon}
         alt=""

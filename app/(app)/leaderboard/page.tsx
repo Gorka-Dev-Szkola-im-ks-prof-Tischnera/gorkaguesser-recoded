@@ -20,6 +20,7 @@ import {
   GGSticker,
   GGSurface,
   ggTabClass,
+  ggStagger,
 } from '@/components/gg'
 
 type SortField = 'level' | 'totalScore' | 'coins' | 'gamesPlayed'
@@ -369,16 +370,17 @@ export default function LeaderboardPage() {
                 return (
                   <GGSurface
                     key={user.id}
-                    className={`flex items-center gap-3 overflow-hidden px-3 py-2.5 sm:px-4 ${
+                    className={`gg-stagger flex items-center gap-3 overflow-hidden px-3 py-2.5 sm:px-4 ${
                       isMe
                         ? 'border-[var(--gg-pink)] shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]'
                         : 'shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]'
                     } ${i % 2 ? 'rotate-[0.3deg]' : '-rotate-[0.3deg]'}`}
-                    style={
-                      isMe
+                    style={{
+                      ...ggStagger(i),
+                      ...(isMe
                         ? { background: 'linear-gradient(90deg, rgb(123 47 242 / 0.25), rgb(255 61 154 / 0.18)), var(--gg-card)' }
-                        : undefined
-                    }
+                        : {}),
+                    }}
                   >
                     {/* Theme row wash — full pattern fades from right to left */}
                     {theme && (

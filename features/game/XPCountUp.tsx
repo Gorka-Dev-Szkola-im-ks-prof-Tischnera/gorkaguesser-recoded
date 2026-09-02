@@ -16,6 +16,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
+import { prefersReducedMotion } from '@/lib/reducedMotion'
 
 export interface XPCountUpProps {
   /** XP actually granted — boost included. The count-up lands here. */
@@ -33,10 +34,6 @@ export interface XPCountUpProps {
 }
 
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3)
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-}
 
 function formatMultiplier(value: number): string {
   return `×${Number.isInteger(value) ? String(value) : value.toFixed(1).replace('.', ',')}`

@@ -29,7 +29,7 @@ export function SettingSlider({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="slider-thumb h-3.5 w-full cursor-pointer appearance-none border-2 border-[var(--gg-edge)] outline-none"
+        className="gg-slider h-3.5 w-full cursor-pointer appearance-none border-2 border-[var(--gg-edge)] outline-none"
         style={{
           background: `linear-gradient(to right, ${PINK} ${pct}%, var(--gg-track) ${pct}%)`,
         }}

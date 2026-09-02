@@ -8,6 +8,9 @@
  *
  * ─── Z-INDEX LADDER (keep this in sync with reality) ────────────────────────
  *
+ *   z-[260]  CEREMONY-OVER-MODAL — a ceremony opened from inside a dialog, so
+ *            it has to clear z-250 too (the gift flow's modal is still mounted
+ *            behind the parcel). GG_CEREMONY_OVER_MODAL_CLASS.
  *   z-[250]  page modals — GGModal, and the admin panorama viewer. Above
  *            everything here on purpose: a dialog must cover the docks.
  *   z-[60]   FLIGHT layer — reward pips flying into the navbar currency pills.
@@ -89,4 +92,10 @@ export default function AppDocks() {
   )
 }
 
-export { GG_DOCK_LAYER_ID, GG_FLIGHT_LAYER_ID, GG_CEREMONY_SCRIM_CLASS, GG_Z } from '@/components/appDocksLayers'
+export {
+  GG_DOCK_LAYER_ID,
+  GG_FLIGHT_LAYER_ID,
+  GG_CEREMONY_SCRIM_CLASS,
+  GG_CEREMONY_OVER_MODAL_CLASS,
+  GG_Z,
+} from '@/components/appDocksLayers'

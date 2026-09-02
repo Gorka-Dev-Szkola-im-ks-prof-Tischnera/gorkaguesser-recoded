@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { ggIcon } from '@/lib/ggAssets'
-import { GGMeta } from '@/components/gg'
+import { GGMeta, ggStagger } from '@/components/gg'
 import type { NotificationItem } from './useNotifications'
 
 /**
@@ -112,7 +112,7 @@ export default function NotificationPanel({ notifications, onMarkOne, onClearAll
         </div>
       ) : (
         <div className="max-h-[50dvh] overflow-y-auto sm:max-h-[28rem]">
-          {notifications.map((n) => {
+          {notifications.map((n, i) => {
             const art = TYPE_ART[n.type] ?? FALLBACK_ART
             const isExpanded = expanded.has(n.id)
             const isLong = n.body.length > 100
@@ -128,9 +128,10 @@ export default function NotificationPanel({ notifications, onMarkOne, onClearAll
                     toggleExpand(n.id)
                   }
                 }}
-                className={`relative flex w-full cursor-pointer gap-3 border-b-2 border-dashed border-[var(--gg-rule)] px-3.5 py-3 text-left transition-colors last:border-b-0 hover:bg-[var(--gg-track)] ${
+                className={`gg-stagger relative flex w-full cursor-pointer gap-3 border-b-2 border-dashed border-[var(--gg-rule)] px-3.5 py-3 text-left transition-colors last:border-b-0 hover:bg-[var(--gg-track)] ${
                   !n.read ? 'bg-[rgb(255_61_154_/_0.07)]' : ''
                 }`}
+                style={ggStagger(i, 6)}
               >
                 {!n.read && (
                   <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-[var(--gg-pink)]" />
