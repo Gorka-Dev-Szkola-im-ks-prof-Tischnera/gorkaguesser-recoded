@@ -23,7 +23,7 @@ const RING_BG: Record<string, string> = {
   cosmic:  'conic-gradient(from 0deg, #1e1b4b, #6366f1, #a78bfa, #c7d2fe, #6366f1, #1e1b4b)',
   neon:    'linear-gradient(135deg, #14532d 0%, #22c55e 40%, #86efac 60%, #4ade80 100%)',
 
-  // ── Season "Lato 2026" frames ────────────────────────────────────────────
+  // ── Season "2026/2027" frames ────────────────────────────────────────────
   aurora:        'conic-gradient(from 0deg, #042f2e, #14b8a6, #34d399, #a7f3d0, #818cf8, #14b8a6, #042f2e)',
   nebula:        'conic-gradient(from 0deg, #2e1065, #7c3aed, #db2777, #6366f1, #a78bfa, #2e1065)',
   starfield:     'conic-gradient(from 0deg, #020617, #1e293b, #475569, #cbd5e1, #1e293b, #020617)',

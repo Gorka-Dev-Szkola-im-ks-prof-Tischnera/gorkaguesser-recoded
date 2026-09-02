@@ -1,5 +1,5 @@
 /**
- * Season "Lato 2026" battle-pass seed.
+ * Season "2026/2027" battle-pass seed.
  * SAFE TO RE-RUN: this script is idempotent and non-destructive. It never
  * touches ClaimedReward, and it matches existing LevelReward rows by
  * requiredLevel so their ids — and therefore every player's claim history —
@@ -12,7 +12,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! })
 const prisma = new PrismaClient({ adapter })
 
-// ── Season "Lato 2026" — battle pass track, capped at level 50 ──────────────
+// ── Season "2026/2027" — battle pass track, capped at level 50 ──────────────
 // Exactly ONE reward per level (the battle-pass UI maps rewards by requiredLevel).
 
 // 10 avatar frames. frameEffect must match a key in components/UserAvatar.tsx RING_BG.
@@ -61,8 +61,8 @@ async function upsertCosmetic(data: {
 }) {
   const description =
     data.category === 'avatar_frame'
-      ? `Ekskluzywna ramka awatara — Sezon Lato 2026.`
-      : `Animowany motyw profilu — Sezon Lato 2026.`
+      ? `Ekskluzywna ramka awatara — Sezon 2026/2027.`
+      : `Animowany motyw profilu — Sezon 2026/2027.`
   const existing = await prisma.shopItem.findFirst({ where: { name: data.name } })
   if (existing) {
     return prisma.shopItem.update({
@@ -98,20 +98,20 @@ async function retireReward(id: number): Promise<'deleted' | 'deactivated'> {
 }
 
 async function main() {
-  console.log('🌱 Seeding Season "Lato 2026" battle pass (1–50)...')
+  console.log('🌱 Seeding Season "2026/2027" battle pass (1–50)...')
 
   const rewardsByLevel = new Map<number, Reward>()
 
   // Frames → buyable shop items + level rewards
   for (const f of FRAMES) {
     const item = await upsertCosmetic({ name: f.name, icon: f.icon, category: 'avatar_frame', rarity: f.rarity, price: f.price, currency: f.currency, frameEffect: f.frameEffect })
-    rewardsByLevel.set(f.level, { level: f.level, kind: 'item', name: f.name, description: `Ramka awatara „${f.name}” — Sezon Lato 2026.`, icon: f.icon, itemId: item.id })
+    rewardsByLevel.set(f.level, { level: f.level, kind: 'item', name: f.name, description: `Ramka awatara „${f.name}” — Sezon 2026/2027.`, icon: f.icon, itemId: item.id })
   }
 
   // Backgrounds → buyable shop items + level rewards
   for (const b of BACKGROUNDS) {
     const item = await upsertCosmetic({ name: b.name, icon: b.icon, category: 'profile_theme', rarity: b.rarity, price: b.price, currency: b.currency })
-    rewardsByLevel.set(b.level, { level: b.level, kind: 'item', name: b.name, description: `Motyw profilu „${b.name}” — Sezon Lato 2026.`, icon: b.icon, itemId: item.id })
+    rewardsByLevel.set(b.level, { level: b.level, kind: 'item', name: b.name, description: `Motyw profilu „${b.name}” — Sezon 2026/2027.`, icon: b.icon, itemId: item.id })
   }
 
   // Boosters → level rewards pointing at existing shop boost items
@@ -129,10 +129,10 @@ async function main() {
     if (rewardsByLevel.has(level)) continue
     if (level % 5 === 0) {
       const value = 15 + (level / 5) * 5 // 20 → 60
-      rewardsByLevel.set(level, { level, kind: 'gems', name: `Gemy — Poziom ${level}`, description: `Za osiągnięcie poziomu ${level} w Sezonie Lato 2026.`, icon: '💎', value })
+      rewardsByLevel.set(level, { level, kind: 'gems', name: `Gemy — Poziom ${level}`, description: `Za osiągnięcie poziomu ${level} w Sezonie 2026/2027.`, icon: '💎', value })
     } else {
       const value = Math.round((100 + level * 30) / 10) * 10 // ~130 → ~1570
-      rewardsByLevel.set(level, { level, kind: 'coins', name: `Monety — Poziom ${level}`, description: `Za osiągnięcie poziomu ${level} w Sezonie Lato 2026.`, icon: '💰', value })
+      rewardsByLevel.set(level, { level, kind: 'coins', name: `Monety — Poziom ${level}`, description: `Za osiągnięcie poziomu ${level} w Sezonie 2026/2027.`, icon: '💰', value })
     }
   }
 

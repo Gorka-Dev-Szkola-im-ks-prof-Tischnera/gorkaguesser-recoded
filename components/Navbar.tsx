@@ -122,7 +122,7 @@ export default function Navbar({
             style={{ filter: 'drop-shadow(2px 2px 0 rgb(0 0 0 / 0.4))' }}
           />
           <GGChip tone="yellow" className="hidden rotate-2 px-2 py-0.5 text-[9px] sm:inline-flex">
-            LATO 2026
+            2026/2027
           </GGChip>
         </Link>
 

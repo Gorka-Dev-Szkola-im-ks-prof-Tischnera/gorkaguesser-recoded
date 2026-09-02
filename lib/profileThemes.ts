@@ -222,7 +222,7 @@ const THEMES: Record<string, ProfileThemeConfig> = {
     accentText: '#fecdd3',
   },
 
-  // ── Season "Lato 2026" animated backgrounds ──────────────────────────────
+  // ── Season "2026/2027" animated backgrounds ──────────────────────────────
   'Kosmiczna Mgławica': {
     backgroundStyle: {
       backgroundColor: '#06040e',

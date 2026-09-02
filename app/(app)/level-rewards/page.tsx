@@ -180,9 +180,9 @@ type TierState = 'empty' | 'locked' | 'claimable' | 'claimed'
 const TIERS = Array.from({ length: 50 }, (_, i) => i + 1)
 const MAX_TIER = 50
 
-// Season dates — half school year
-const SEASON_START = 'Maj 2026'
-const SEASON_END = 'Sierpień 2026'
+// Season dates — the whole 2026/2027 school year
+const SEASON_START = 'Wrzesień 2026'
+const SEASON_END = 'Czerwiec 2027'
 
 function getTierState(reward: BattlePassReward | undefined): TierState {
   if (!reward) return 'empty'
@@ -606,7 +606,7 @@ export default function BattlePassPage() {
             {/* Left: season info */}
             <div className="min-w-0 flex-1">
               <span className="inline-block -rotate-2 border-2 border-[#141118] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
-                Sezon: Lato 2026 · {MAX_TIER} poziomów
+                Sezon: 2026/2027 · {MAX_TIER} poziomów
               </span>
               <h1 className="mt-3 font-display text-[clamp(1.75rem,3.6vw,2.625rem)] uppercase leading-none tracking-[1px] text-white" style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}>
                 Karnet
