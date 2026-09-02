@@ -448,7 +448,7 @@ export default function EarnPageClient() {
           <GuideRow icon={ggIcon('fun', 'trophy')} title="Karnet Sezonowy (Battle Pass)">
             Grając regularnie zdobywasz XP i przechodzisz przez poziomy karnetu.
             Na każdym poziomie czeka nagroda: monety, gemy, ramka profilu, motyw tła lub booster.
-            Sezon Lato 2026 oferuje 25 nagród na poziomach 5–50.
+            Sezon 2026/2027 oferuje 25 nagród na poziomach 5–50.
           </GuideRow>
           <GuideRow icon={ggIcon('emoji', 'fist-bump')} title="System poleceń">
             Zaproś znajomych do GórkaGuesser używając swojego unikalnego linku polecającego.

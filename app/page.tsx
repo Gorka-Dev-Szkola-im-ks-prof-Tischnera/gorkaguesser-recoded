@@ -90,7 +90,7 @@ const REWARDS = [
     icon: ggIcon('fun', 'gift'),
     title: 'Karnet sezonowy',
     tone: 'var(--gg-lime)',
-    body: 'Sezon Lato 2026 to 25 nagród rozłożonych na poziomach od 5 do 50: monety, gemy, ramki awatara, motywy profilu i boostery. Odbierasz je za granie, nie za pieniądze.',
+    body: 'Sezon 2026/2027 to 25 nagród rozłożonych na poziomach od 5 do 50: monety, gemy, ramki awatara, motywy profilu i boostery. Odbierasz je za granie, nie za pieniądze.',
     tilt: 'rotate-[0.7deg]',
   },
   {
@@ -165,7 +165,7 @@ export default async function RootPage() {
             style={{ filter: 'drop-shadow(3px 3px 0 rgb(0 0 0 / 0.45))' }}
           />
           <GGChip tone="yellow" className="hidden rotate-2 px-2 py-0.5 text-[9px] sm:inline-flex">
-            Lato 2026
+            2026/2027
           </GGChip>
         </Link>
 
