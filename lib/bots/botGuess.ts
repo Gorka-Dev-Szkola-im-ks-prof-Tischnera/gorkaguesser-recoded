@@ -7,6 +7,13 @@
  * coordinates by a fudge factor, say — produces a bot whose difficulty drifts
  * with the map and cannot be reasoned about.
  *
+ * Which score it picks is a weighted coin flip. With probability
+ * `bot.closeChance` the round is a *close* one and the score is drawn from
+ * `bot.closeScore`; otherwise it is a *far* one drawn from `bot.farScore`. A
+ * strong bot flips close nearly every time, a weak one almost never — there is
+ * no "average" guess, which is what makes a match against a weak bot feel like
+ * a weak opponent rather than a consistently mediocre one.
+ *
  * From `calculateRoundScore` (lib/scoreUtils.ts):
  *
  *   distance = max(0, raw - perfectRadius)
@@ -38,16 +45,17 @@ export interface BotGuess {
   floor: number
   /** The score this guess is aiming for, before the scorer rounds it. */
   targetScore: number
+  /** True when the round's close-chance roll succeeded. */
+  close: boolean
   /** True when the bot deliberately picked the wrong floor. */
   deliberateMiss: boolean
 }
 
-/** Box–Muller: one normal sample from two uniforms on the given stream. */
-function normal(rnd: () => number): number {
-  // u must be > 0 or log() blows up; mulberry32 can return exactly 0.
-  const u = Math.max(rnd(), Number.EPSILON)
-  const v = rnd()
-  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v)
+/** One integer drawn uniformly from an inclusive [min, max] band. */
+function uniformInt(rnd: () => number, band: [number, number]): number {
+  const lo = Math.min(band[0], band[1])
+  const hi = Math.max(band[0], band[1])
+  return lo + Math.floor(rnd() * (hi - lo + 1))
 }
 
 function clamp(value: number, lo: number, hi: number): number {
@@ -108,9 +116,11 @@ export function computeBotGuess(input: BotGuessInput): BotGuess {
     floor = accepted[Math.floor(rnd() * accepted.length) % accepted.length]
   }
 
-  // 2. The score it is aiming for this round.
+  // 2. Close or far? One weighted roll decides which band this round's score
+  //    comes from; the band then decides how close the pin actually lands.
+  const close = rnd() < bot.closeChance
   const targetScore = clamp(
-    Math.round(bot.meanScore + normal(rnd) * bot.sigma),
+    uniformInt(rnd, close ? bot.closeScore : bot.farScore),
     0,
     MAX_ROUND_SCORE,
   )
@@ -128,7 +138,7 @@ export function computeBotGuess(input: BotGuessInput): BotGuess {
     const cx = correctX + Math.cos(bearing) * raw
     const cy = correctY + Math.sin(bearing) * raw
     if (cx >= 0 && cx <= MAP_SIZE_PX && cy >= 0 && cy <= MAP_SIZE_PX) {
-      return { x: Math.round(cx), y: Math.round(cy), floor, targetScore, deliberateMiss }
+      return { x: Math.round(cx), y: Math.round(cy), floor, targetScore, close, deliberateMiss }
     }
     x = cx
     y = cy
@@ -139,6 +149,7 @@ export function computeBotGuess(input: BotGuessInput): BotGuess {
     y: Math.round(clamp(y, 0, MAP_SIZE_PX)),
     floor,
     targetScore,
+    close,
     deliberateMiss,
   }
 }

@@ -13,27 +13,37 @@
  *   bekier 100 · mierzwa 500 · wąchała 1500 · węglarz 2500
  *
  * ── Tuning ──────────────────────────────────────────────────────────────────
- * `meanScore` / `sigma` / `wrongFloorChance` are a table, not a formula, on
- * purpose: this is the part that gets adjusted after watching real matches, and
- * a table is legible at a glance where a curve is not.
+ * `closeChance` / `closeScore` / `farScore` / `wrongFloorChance` are a table,
+ * not a formula, on purpose: this is the part that gets adjusted after watching
+ * real matches, and a table is legible at a glance where a curve is not.
  *
- *   meanScore        target points per round out of MAX_ROUND_SCORE (500)
- *   sigma            standard deviation — high means streaky, low means metronomic
- *   wrongFloorChance probability of picking the wrong floor outright (scores 0)
+ * Every round is a coin flip weighted by the bot's strength. It either *knows*
+ * the spot or it does not, and there is no in-between:
+ *
+ *   closeChance      probability the bot lands close this round
+ *   closeScore       [min, max] points out of 500 when it does
+ *   farScore         [min, max] points when it does not
+ *   wrongFloorChance probability of picking the wrong floor outright (scores 0),
+ *                    rolled on top of the above
  *   thinkMs          how long it waits before guessing, so it does not feel instant
  *
- * `meanScore` is the *placement* target. Realised averages come out lower,
- * because a wrong-floor roll zeroes the round regardless of how close the pin
- * was — at 100 ELO that is a quarter of all rounds.
+ * So a weak bot almost never lands close and, when it does, only somewhat;
+ * a strong bot almost always lands close and, when it whiffs, still lands in
+ * the right area. That is what makes a low-tier bot beatable by a player who
+ * has a bad round, and a top-tier bot occasionally beatable at all.
+ *
+ * Realised averages come out lower than the bands suggest, because a
+ * wrong-floor roll zeroes the round regardless of how close the pin was — at
+ * 100 ELO that is a quarter of all rounds.
  *
  * Measured over 4,000 simulated 5-round matches against a decent human
  * (330 ± 90 per round), which is the shape the owner asked for:
  *
- *   bekier              100   realised  70/500   human wins 100%
- *   mierzwa             500   realised 180/500   human wins  99%
- *   wachala-dyzur      1150   realised 293/500   human wins  72%
- *   wachala            1500   realised 351/500   human wins  34%
- *   weglarz            2500   realised 459/500   human wins   1%
+ *   bekier              100   realised  67/500   human wins 100%
+ *   mierzwa             500   realised 173/500   human wins  98%
+ *   wachala-dyzur      1150   realised 297/500   human wins  65%
+ *   wachala            1500   realised 355/500   human wins  33%
+ *   weglarz            2500   realised 463/500   human wins   1%
  *   weglarz-7          3000   realised 488/500   human wins   0%
  *
  * Re-run that check after any tuning change — the ladder only means something
@@ -65,10 +75,12 @@ export interface BotDefinition {
   /** Which of the four portraits to draw. */
   avatar: GGBot
   elo: number
-  /** Mean points per round, out of 500. */
-  meanScore: number
-  /** Spread around the mean. */
-  sigma: number
+  /** Probability, per round, that the pin lands close. */
+  closeChance: number
+  /** Points out of 500 the round is worth when it lands close — [min, max]. */
+  closeScore: [number, number]
+  /** Points out of 500 the round is worth when it does not — [min, max]. */
+  farScore: [number, number]
   /** Chance of choosing the wrong floor, which scores 0 regardless of distance. */
   wrongFloorChance: number
   /** Delay before it submits, in ms — [min, max]. */
@@ -176,8 +188,9 @@ export const BOT_ROSTER: BotDefinition[] = [
     premise: 'Wolałby zwykły HTML. Bez CSS.',
     avatar: 'bekier',
     elo: 100,
-    meanScore: 90,
-    sigma: 70,
+    closeChance: 0.05,
+    closeScore: [300, 450],
+    farScore: [0, 150],
     wrongFloorChance: 0.25,
     thinkMs: [4000, 11000],
     taunts: BEKIER_TAUNTS,
@@ -188,8 +201,9 @@ export const BOT_ROSTER: BotDefinition[] = [
     premise: 'Ten sam człowiek, lepszy sprzęt.',
     avatar: 'bekier',
     elo: 250,
-    meanScore: 140,
-    sigma: 75,
+    closeChance: 0.1,
+    closeScore: [320, 460],
+    farScore: [20, 200],
     wrongFloorChance: 0.2,
     thinkMs: [4000, 10000],
     taunts: {
@@ -203,8 +217,9 @@ export const BOT_ROSTER: BotDefinition[] = [
     premise: '„A ma to backend w C++?”',
     avatar: 'mierzwa',
     elo: 500,
-    meanScore: 210,
-    sigma: 80,
+    closeChance: 0.2,
+    closeScore: [340, 470],
+    farScore: [40, 260],
     wrongFloorChance: 0.14,
     thinkMs: [3500, 9000],
     taunts: MIERZWA_TAUNTS,
@@ -215,8 +230,9 @@ export const BOT_ROSTER: BotDefinition[] = [
     premise: 'Druga kawa. Więcej pytań.',
     avatar: 'mierzwa',
     elo: 800,
-    meanScore: 270,
-    sigma: 75,
+    closeChance: 0.3,
+    closeScore: [360, 480],
+    farScore: [100, 320],
     wrongFloorChance: 0.1,
     thinkMs: [3000, 8000],
     taunts: {
@@ -230,8 +246,9 @@ export const BOT_ROSTER: BotDefinition[] = [
     premise: 'Gra jednym okiem, drugim pilnuje korytarza.',
     avatar: 'wachala',
     elo: 1150,
-    meanScore: 320,
-    sigma: 70,
+    closeChance: 0.45,
+    closeScore: [380, 490],
+    farScore: [120, 340],
     wrongFloorChance: 0.08,
     thinkMs: [3000, 8000],
     taunts: {
@@ -245,8 +262,9 @@ export const BOT_ROSTER: BotDefinition[] = [
     premise: '„Postawimy to na moich serwerach?”',
     avatar: 'wachala',
     elo: 1500,
-    meanScore: 370,
-    sigma: 62,
+    closeChance: 0.6,
+    closeScore: [400, 495],
+    farScore: [160, 360],
     wrongFloorChance: 0.05,
     thinkMs: [2500, 7000],
     taunts: WACHALA_TAUNTS,
@@ -257,8 +275,9 @@ export const BOT_ROSTER: BotDefinition[] = [
     premise: 'Wrócił z serwerowni. Zły.',
     avatar: 'wachala',
     elo: 1850,
-    meanScore: 410,
-    sigma: 52,
+    closeChance: 0.72,
+    closeScore: [420, 500],
+    farScore: [200, 380],
     wrongFloorChance: 0.035,
     thinkMs: [2500, 6500],
     taunts: {
@@ -272,8 +291,9 @@ export const BOT_ROSTER: BotDefinition[] = [
     premise: 'Zastępstwo. Nadal wygrywa.',
     avatar: 'weglarz',
     elo: 2150,
-    meanScore: 440,
-    sigma: 42,
+    closeChance: 0.82,
+    closeScore: [440, 500],
+    farScore: [240, 400],
     wrongFloorChance: 0.02,
     thinkMs: [2000, 6000],
     taunts: {
@@ -287,8 +307,9 @@ export const BOT_ROSTER: BotDefinition[] = [
     premise: 'Mówi mało.',
     avatar: 'weglarz',
     elo: 2500,
-    meanScore: 466,
-    sigma: 30,
+    closeChance: 0.92,
+    closeScore: [455, 500],
+    farScore: [280, 430],
     wrongFloorChance: 0.01,
     thinkMs: [2000, 5500],
     taunts: WEGLARZ_TAUNTS,
@@ -299,8 +320,9 @@ export const BOT_ROSTER: BotDefinition[] = [
     premise: 'Lekcja o siódmej. Nie przegrywa.',
     avatar: 'weglarz',
     elo: 3000,
-    meanScore: 492,
-    sigma: 14,
+    closeChance: 0.985,
+    closeScore: [480, 500],
+    farScore: [340, 460],
     wrongFloorChance: 0.002,
     thinkMs: [1800, 4500],
     taunts: {
