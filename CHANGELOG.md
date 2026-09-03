@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.3] — 2026-09-03
+
+### Added
+- **Pins on the school map.** `MapArea.shape` gains `pin`: a single point drawn with the same answer pin the puzzle reveal drops on the plan, with the name hanging under it, for a door, a locker row, or anything that has a spot rather than a footprint. No migration: the column is a bare `TEXT` and the vocabulary in `lib/mapAreas.ts` is what validates it.
+- **Marking rooms by drawing them.** The editor has a toolbar: Wskaż, Pinezka, Prostokąt, Koło. A box is dragged out over the classroom rather than dialled in with two sliders; the selected marker can be dragged to move it, and its corner handles (or the circle's edge handle) resize it. The draft is drawn on the plan in place of the saved marker, so what you see while dragging is what "Zapisz" writes. New markers are visible by default; the checkbox still hides one.
+
+### Fixed
+- **Nothing on the Eksploruj plan could be clicked with a mouse.** The map called `setPointerCapture` on its container at every pointerdown. Capture retargets every later event for that pointer at the capturing element, so the `pointerup` a room's button was listening for never reached it. The zoom buttons used the same event and had the same problem, and in the editor a press on one silently placed a new area under it. The container now takes the capture only once a press has moved past a drag threshold; a clean click reaches the element that was clicked and the markers are ordinary buttons with `onClick`.
+- **The plan was cropped on a wide screen.** The view was fitted to the container's width and pinned to its top-left corner, so a wide desktop container showed the top half of the plan and the reset button put it back that way. It is now fitted to the smaller side and centred, and stays centred through resizes.
+- **The wheel scrolled the page as well as zooming the plan.** React's `onWheel` is passive; the zoom is now a native non-passive listener that prevents the default.
+- **Searching for a room or opening a 360 now scrolls the plan to it**, rather than highlighting something that may be off the edge of the view.
+
 ## [2.0.2] — 2026-09-01
 
 ### Added

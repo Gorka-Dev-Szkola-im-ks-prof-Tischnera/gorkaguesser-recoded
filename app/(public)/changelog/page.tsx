@@ -28,6 +28,33 @@ const CHANGELOG_ENTRIES: {
   sections: { title: string; tag: TagKey; items: string[] }[]
 }[] = [
   {
+    version: '2.0.3',
+    date: '3 września 2026',
+    status: 'release',
+    sections: [
+      {
+        title: 'Eksploruj: klikanie na planie działa na komputerze',
+        tag: 'POPRAWKA',
+        items: [
+          'Sale, pinezki i przyciski zoomu na planie nie reagowały na kliknięcie myszą. Teraz reagują, a przeciąganie dalej przesuwa plan',
+          'Na szerokim ekranie plan był ucięty do górnej połowy. Teraz mieści się cały i jest wyśrodkowany, także po zmianie rozmiaru okna',
+          'Kółko myszy przybliża plan i nie przewija już przy okazji całej strony',
+          'Wyszukana sala i otwarty widok 360 są dosuwane na środek planu, zamiast podświetlać coś poza ekranem',
+        ],
+      },
+      {
+        title: 'Zaznaczanie miejsc w edytorze planu',
+        tag: 'NOWE',
+        items: [
+          'Pinezka jak ta z wyniku puzzli: jeden punkt z podpisem, dla drzwi, szafek albo miejsca, które nie ma obrysu',
+          'Prostokąt sali rysujesz przeciągnięciem po planie, a rogi zaznaczonego znacznika łapiesz i zmieniasz jego rozmiar',
+          'Zaznaczony znacznik przeciągasz palcem lub myszą, żeby poprawić miejsce. Zapis dopiero po „Zapisz”',
+          'Nowe znaczniki są od razu widoczne dla wszystkich; nadal można je ukryć',
+        ],
+      },
+    ],
+  },
+  {
     version: '2.0.2',
     date: '1 września 2026',
     status: 'release',

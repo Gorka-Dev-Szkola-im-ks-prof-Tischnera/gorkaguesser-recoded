@@ -82,6 +82,10 @@ export default function LernMapPage() {
   const [building, setBuilding] = useState<Building>(AVAILABLE_BUILDINGS[0])
   const [floor, setFloor] = useState<Floor>(1)
   const [selected, setSelected] = useState<MapAreaDTO | null>(null)
+  /* An area asked for by name, which the map then scrolls into view. Cleared
+     by a click on the map itself: something you clicked is already in view,
+     and yanking it into the middle would move the plan under the cursor. */
+  const [jumpId, setJumpId] = useState<number | null>(null)
   const [tourStep, setTourStep] = useState<number | null>(null)
   const [query, setQuery] = useState('')
   const [detail, setDetail] = useState<PanoramaDetail | null>(null)
@@ -159,8 +163,9 @@ export default function LernMapPage() {
     goToStep(0)
   }, [tour.length, goToStep])
 
-  const selectArea = useCallback((a: MapAreaDTO) => {
+  const selectArea = useCallback((a: MapAreaDTO, jump = false) => {
     setSelected(a)
+    setJumpId(jump ? a.id : null)
     setTourStep(null)
     if (a.panoramaId) void openPanorama(a.panoramaId)
   }, [openPanorama])
@@ -224,7 +229,7 @@ export default function LernMapPage() {
       return
     }
     const area = (areas ?? []).find((a) => a.id === hit.id)
-    if (area) selectArea(area)
+    if (area) selectArea(area, true)
   }, [areas, openPanorama, selectArea])
 
   /* ── Admin: authoring labels from inside the sphere ──────────────────────── */
@@ -297,7 +302,7 @@ export default function LernMapPage() {
             Plan szkoły
           </h1>
           <p className="m-0 max-w-[52ch] font-ui text-[13px] text-[var(--gg-muted)] sm:text-[14px]">
-            Nowy w Górce? Kliknij dowolne miejsce na planie albo wpisz numer sali, żeby zobaczyć, gdzie to jest.
+            Nowy w Górce? Kliknij salę lub pinezkę na planie albo wpisz numer sali, żeby zobaczyć, gdzie to jest.
           </p>
         </header>
 
@@ -453,10 +458,12 @@ export default function LernMapPage() {
                   areas={areas}
                   panoramas={panoramas}
                   selectedId={selected?.id ?? null}
-                  focusId={tourArea?.id ?? null}
+                  focusId={tourArea?.id ?? jumpId}
                   selectedPanoramaId={detail?.panorama.id ?? null}
-                  onSelect={selectArea}
+                  onSelect={(a) => selectArea(a)}
                   onSelectPanorama={(p) => void openPanorama(p.id)}
+                  hint="Przeciągnij plan · kółko lub dwa palce: zoom"
+
                   className="h-[min(68vh,620px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)] lg:h-[min(62vh,560px)]"
                 />
               </div>
