@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { sendEmailChangeEmail } from '@/lib/email'
 import { generateVerificationCode } from '@/lib/verificationCode'
+import { findUserIdByEmail, normalizeEmail } from '@/lib/emailLookup'
 
 // Request email change — sends a 6-digit code to the new address
 export async function PATCH(req: NextRequest) {
@@ -15,14 +16,16 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Podaj adres e-mail' }, { status: 400 })
     }
 
-    const newEmail = email.toLowerCase().trim()
+    const newEmail = normalizeEmail(email)
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(newEmail)) {
       return NextResponse.json({ error: 'Nieprawidłowy adres e-mail' }, { status: 400 })
     }
 
-    const existing = await prisma.user.findUnique({ where: { email: newEmail } })
-    if (existing) {
+    // Case-insensitive, Gmail-folded: `J.Kowalski@gmail.com` is not a free
+    // address just because `jkowalski@gmail.com` is the one already stored.
+    const existing = await findUserIdByEmail(newEmail)
+    if (existing !== null) {
       return NextResponse.json({ error: 'Ten adres e-mail jest już zajęty' }, { status: 409 })
     }
 

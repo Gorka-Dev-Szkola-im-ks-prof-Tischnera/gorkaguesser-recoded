@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createHash } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { sendEmailVerificationEmail } from '@/lib/email'
+import { findUserByEmail, normalizeEmail } from '@/lib/emailLookup'
 import { createRateLimitStore, checkRateLimit } from '@/lib/rateLimit'
 import { generateVerificationCode } from '@/lib/verificationCode'
 
@@ -17,10 +18,12 @@ function checkAttemptLimit(key: string): boolean {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const email = (body.email as string)?.toLowerCase().trim()
+    const email = typeof body.email === 'string' ? normalizeEmail(body.email) : ''
     if (!email) return NextResponse.json({ error: 'Brak adresu e-mail' }, { status: 400 })
 
-    const user = await prisma.user.findUnique({ where: { email } })
+    // Case-insensitive, and forgiving of Gmail dots / +tags: older rows keep
+    // the address exactly as it was typed (see lib/emailLookup.ts).
+    const user = await findUserByEmail(email)
     if (!user) return NextResponse.json({ error: 'Nie znaleziono konta' }, { status: 404 })
     if (user.emailVerified) return NextResponse.json({ ok: true, alreadyVerified: true })
 
@@ -36,7 +39,7 @@ export async function POST(req: NextRequest) {
         where: { id: user.id },
         data: { emailVerifyCode: newCodeHash, emailVerifyExpires: newExpires },
       })
-      await sendEmailVerificationEmail(email, newCode)
+      await sendEmailVerificationEmail(user.email, newCode)
       return NextResponse.json({ ok: true })
     }
 

@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { containsProfanity } from '@/lib/profanity'
 import { sendEmailVerificationEmail } from '@/lib/email'
 import { generateVerificationCode } from '@/lib/verificationCode'
+import { findUserIdByEmail, normalizeEmail } from '@/lib/emailLookup'
 
 const schema = z.object({
   username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/, 'Tylko litery, cyfry i _'),
@@ -15,16 +16,46 @@ const schema = z.object({
   captchaToken: z.string().min(1, 'Wymagana weryfikacja CAPTCHA'),
 })
 
-async function verifyCaptcha(token: string): Promise<boolean> {
+type CaptchaResult = { ok: true } | { ok: false; error: string }
+
+/**
+ * Cloudflare Turnstile siteverify. A token is single-use and lives five
+ * minutes, so the two failures a real player hits are not "you are a bot":
+ * they are "that token was already spent" (the previous submit was rejected
+ * for an unrelated reason and the form re-sent the same token) and "it
+ * expired while you were typing". Both get a message that says what to do,
+ * and the register page resets the widget on any failed submit so the next
+ * attempt carries a fresh token.
+ */
+async function verifyCaptcha(token: string, ip: string | null): Promise<CaptchaResult> {
   const secret = process.env.TURNSTILE_SECRET_KEY
-  if (!secret) return true // skip in dev if not configured
-  const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ secret, response: token }).toString(),
-  })
-  const data = await res.json()
-  return data.success === true
+  if (!secret) return { ok: true } // skip in dev if not configured
+
+  const body = new URLSearchParams({ secret, response: token })
+  if (ip) body.set('remoteip', ip)
+
+  let data: { success?: boolean; 'error-codes'?: string[] }
+  try {
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+      signal: AbortSignal.timeout(10_000),
+    })
+    data = await res.json()
+  } catch (err) {
+    console.error('register: turnstile siteverify unreachable', err)
+    return { ok: false, error: 'Nie udało się sprawdzić weryfikacji CAPTCHA. Spróbuj ponownie za chwilę.' }
+  }
+
+  if (data.success === true) return { ok: true }
+
+  const codes = data['error-codes'] ?? []
+  console.warn('register: turnstile rejected token', codes)
+  if (codes.includes('timeout-or-duplicate') || codes.includes('invalid-input-response')) {
+    return { ok: false, error: 'Weryfikacja CAPTCHA wygasła. Kliknij "Zakładam konto" jeszcze raz.' }
+  }
+  return { ok: false, error: 'Weryfikacja CAPTCHA nie powiodła się' }
 }
 
 export async function POST(request: Request) {
@@ -35,11 +66,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
     }
 
-    const { username, displayName, email, password, referralCode, captchaToken } = parsed.data
+    const { username, displayName, password, referralCode, captchaToken } = parsed.data
+    // Stored lowercased, so the case-sensitive unique index means what every
+    // lookup assumes it means. See lib/emailLookup.ts for the history.
+    const email = normalizeEmail(parsed.data.email)
 
-    const captchaOk = await verifyCaptcha(captchaToken)
-    if (!captchaOk) {
-      return NextResponse.json({ error: 'Weryfikacja CAPTCHA nie powiodła się' }, { status: 400 })
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? request.headers.get('x-real-ip')
+    const captcha = await verifyCaptcha(captchaToken, ip)
+    if (!captcha.ok) {
+      return NextResponse.json({ error: captcha.error }, { status: 400 })
     }
 
     if (containsProfanity(username)) {
@@ -50,14 +85,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Niedozwolona nazwa wyświetlana' }, { status: 400 })
     }
 
-    const exists = await prisma.user.findFirst({
-      where: { OR: [{ username }, { email }] },
-    })
-    if (exists) {
-      return NextResponse.json(
-        { error: exists.username === username ? 'Nazwa użytkownika zajęta' : 'Email już używany' },
-        { status: 409 },
-      )
+    const usernameTaken = await prisma.user.findUnique({ where: { username }, select: { id: true } })
+    if (usernameTaken) {
+      return NextResponse.json({ error: 'Nazwa użytkownika zajęta' }, { status: 409 })
+    }
+
+    // Case-insensitive and Gmail-folded, so an old account stored as
+    // `Jan.Kowalski@gmail.com` is found and the player is told to recover it
+    // rather than handed a second one on the same inbox.
+    const emailTaken = await findUserIdByEmail(email)
+    if (emailTaken !== null) {
+      return NextResponse.json({ error: 'Email już używany. Masz już konto? Użyj "Zapomniałem hasła".' }, { status: 409 })
     }
 
     // Resolve referral code to referrer ID
@@ -88,10 +126,20 @@ export async function POST(request: Request) {
       select: { id: true, username: true, displayName: true, email: true },
     })
 
-    await sendEmailVerificationEmail(email, verifyCode)
+    // The account exists from here on. If the mail provider is down, a 500
+    // would send the player back to a form that now answers "email already
+    // used" and a captcha that has to be solved again, with no way forward.
+    // The verify-email page has a "send again" button, so land them there.
+    try {
+      await sendEmailVerificationEmail(email, verifyCode)
+    } catch (err) {
+      console.error('register: verification mail failed for user', user.id, err)
+      return NextResponse.json({ user, pendingVerification: true, mailFailed: true }, { status: 201 })
+    }
 
     return NextResponse.json({ user, pendingVerification: true }, { status: 201 })
-  } catch {
+  } catch (err) {
+    console.error('register error', err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }

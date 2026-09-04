@@ -1,11 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
-import { Turnstile } from '@marsidev/react-turnstile'
+import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
 import { GGField, GGIcon, GGStrengthMeter } from '@/components/gg'
 import { cn } from '@/lib/utils'
 import {
@@ -36,6 +36,12 @@ export default function RegisterPage() {
   const [username, setUsername] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  // Handle on the widget, so a failed submit can ask for a fresh token. A
+  // Turnstile token is single-use: once the server has checked it, the
+  // widget still shows its green tick but the token is spent, and re-sending
+  // it fails siteverify. Clearing the state alone left exactly that: a tick
+  // on screen and "confirm you are not a robot" on the next click.
+  const turnstileRef = useRef<TurnstileInstance | undefined>(undefined)
 
   const strength = getPasswordStrength(password)
   const confirmMatch = confirmTouched && confirmValue.length > 0
@@ -49,8 +55,12 @@ export default function RegisterPage() {
       toast.error('Hasła nie są identyczne')
       return
     }
-    if (!captchaToken) {
+    // The widget may hold a token the state missed (it refreshes itself when
+    // one expires); otherwise start it over so the player gets a fresh one.
+    const token = captchaToken ?? turnstileRef.current?.getResponse() ?? null
+    if (!token) {
       toast.error('Potwierdź, że nie jesteś robotem')
+      turnstileRef.current?.reset()
       return
     }
     setLoading(true)
@@ -63,14 +73,19 @@ export default function RegisterPage() {
           displayName: data.get('displayName'),
           email: data.get('email'),
           password: data.get('password'),
-          captchaToken,
+          captchaToken: token,
         }),
       })
       const json = await res.json()
       if (!res.ok) {
         toast.error(json.error ?? 'Błąd rejestracji')
+        // Whatever the reason, that token is spent now: get a new one.
         setCaptchaToken(null)
+        turnstileRef.current?.reset()
       } else {
+        if (json.mailFailed) {
+          toast.error('Konto założone, ale kod nie wyszedł. Za chwilę kliknij "Wyślij kod ponownie".')
+        }
         const email = data.get('email') as string
         router.push(`/verify-email?email=${encodeURIComponent(email)}`)
       }
@@ -236,6 +251,7 @@ export default function RegisterPage() {
         {/* Cloudflare Turnstile — free, no usage caps */}
         <div className="flex justify-center">
           <Turnstile
+            ref={turnstileRef}
             siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
             onSuccess={(token) => setCaptchaToken(token)}
             onExpire={() => setCaptchaToken(null)}

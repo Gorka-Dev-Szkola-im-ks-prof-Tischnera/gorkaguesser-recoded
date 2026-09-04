@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes, createHash } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { sendPasswordResetEmail } from '@/lib/email'
+import { findUserByEmail } from '@/lib/emailLookup'
 import { createRateLimitStore, checkRateLimit } from '@/lib/rateLimit'
 
 // Max 3 requests per IP per 10 minutes.
@@ -21,7 +22,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Podaj adres e-mail' }, { status: 400 })
     }
 
-    const user = await prisma.user.findUnique({ where: { email: email.toLowerCase().trim() } })
+    // Case-insensitive, and forgiving of Gmail dots / +tags: older rows keep
+    // the address exactly as it was typed years ago (see lib/emailLookup.ts).
+    const user = await findUserByEmail(email)
 
     // Always return success to prevent user enumeration
     if (!user) {
@@ -37,6 +40,8 @@ export async function POST(req: NextRequest) {
       data: { passwordResetToken: tokenHash, passwordResetExpires: expires },
     })
 
+    // Sent to the stored address, not the one typed: they name the same inbox,
+    // and the stored one is the address the player actually verified.
     await sendPasswordResetEmail(user.email, token)
 
     return NextResponse.json({ ok: true })
