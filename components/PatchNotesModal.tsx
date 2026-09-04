@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { ggArt, ggIcon, type GGArtKey } from '@/lib/ggAssets'
-import { GGButton } from '@/components/gg'
+import { GGButton, GGCheckbox } from '@/components/gg'
 import { cn } from '@/lib/utils'
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -15,11 +15,17 @@ import { cn } from '@/lib/utils'
    Fakt obejrzenia zapisujemy w localStorage pod dzisiejszą LOKALNĄ datą, więc
    „pierwszy raz dzisiaj" liczy się według zegara gracza, nie według UTC.
 
+   Strzałki, klikalne kropki i klawisze ←/→ pozwalają skakać między kartami.
+   Przełącznik „Nie pokazuj do następnej aktualizacji" zapisuje skrót treści
+   ogłoszeń; stos wraca dopiero, gdy któraś karta się zmieni.
+
    Plik zostaje pod starą nazwą — `app/(app)/home/page.tsx` montuje go jako
    `<PatchNotesModal />` i nie wolno go tu ruszać.
    ══════════════════════════════════════════════════════════════════════════ */
 
 const SEEN_KEY = 'gg_daily_seen'
+/** Skrót treści ogłoszeń, dla których gracz wyciszył stos. */
+const MUTED_KEY = 'gg_daily_muted_for'
 
 /** Dzisiejsza data w strefie gracza, `YYYY-MM-DD`. */
 function localDayKey(d: Date = new Date()): string {
@@ -107,6 +113,15 @@ const ANNOUNCEMENTS: readonly Announcement[] = [
   },
 ]
 
+/** djb2 — krótki, stabilny skrót treści; zmiana dowolnej karty go unieważnia. */
+function contentHash(input: string): string {
+  let h = 5381
+  for (let i = 0; i < input.length; i++) h = ((h << 5) + h + input.charCodeAt(i)) | 0
+  return (h >>> 0).toString(36)
+}
+
+const ANNOUNCEMENTS_VERSION = contentHash(JSON.stringify(ANNOUNCEMENTS))
+
 /** Biała die-cut obwódka + twardy cień — tak samo jak w projekcie. */
 const DIE_CUT =
   'drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(6px 8px 0 rgb(0 0 0 / 0.35))'
@@ -117,10 +132,20 @@ const FOCUS_RING =
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+const ARROW_CLASS = cn(
+  'flex h-8 w-8 flex-none cursor-pointer items-center justify-center',
+  'border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[2px_2px_0_var(--gg-shadow)]',
+  'font-mono text-lg font-bold leading-none text-[var(--gg-ink)]',
+  'transition-transform duration-100 hover:-translate-y-[2px] active:translate-y-[1px]',
+  'disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:translate-y-0',
+  FOCUS_RING,
+)
+
 export default function PatchNotesModal() {
   const { status } = useSession()
   const [cards, setCards] = useState<Announcement[] | null>(null)
   const [step, setStep] = useState(0)
+  const [mute, setMute] = useState(false)
 
   const dialogRef = useRef<HTMLDivElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
@@ -129,27 +154,34 @@ export default function PatchNotesModal() {
   const markSeen = useCallback(() => {
     try {
       localStorage.setItem(SEEN_KEY, localDayKey())
+      if (mute) localStorage.setItem(MUTED_KEY, ANNOUNCEMENTS_VERSION)
     } catch {
       /* prywatne okno / zablokowany storage — trudno, pokażemy jeszcze raz */
     }
-  }, [])
+  }, [mute])
 
   const close = useCallback(() => {
     markSeen()
     setCards(null)
   }, [markSeen])
 
-  /* Otwieramy tylko zalogowanym i tylko przy pierwszej wizycie danego dnia. */
+  /* Otwieramy tylko zalogowanym, tylko przy pierwszej wizycie danego dnia
+     i tylko jeśli gracz nie wyciszył dokładnie tego zestawu ogłoszeń. */
   useEffect(() => {
     if (status !== 'authenticated') return
     let seen: string | null = null
+    let muted: string | null = null
     try {
       seen = localStorage.getItem(SEEN_KEY)
+      muted = localStorage.getItem(MUTED_KEY)
     } catch {
       seen = null
+      muted = null
     }
+    if (muted === ANNOUNCEMENTS_VERSION) return
     if (seen === localDayKey()) return
     setStep(0)
+    setMute(false)
     setCards(shuffle(ANNOUNCEMENTS))
   }, [status])
 
@@ -162,10 +194,15 @@ export default function PatchNotesModal() {
     returnFocusRef.current = document.activeElement as HTMLElement | null
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    const count = cards?.length ?? 0
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
         close()
+      } else if (e.key === 'ArrowRight') {
+        setStep((s) => Math.min(s + 1, count - 1))
+      } else if (e.key === 'ArrowLeft') {
+        setStep((s) => Math.max(s - 1, 0))
       }
     }
     window.addEventListener('keydown', onKey)
@@ -174,7 +211,7 @@ export default function PatchNotesModal() {
       window.removeEventListener('keydown', onKey)
       returnFocusRef.current?.focus?.()
     }
-  }, [open, close])
+  }, [open, close, cards])
 
   /* Każda kolejna karta przejmuje fokus, żeby czytnik ekranu ją przeczytał. */
   useEffect(() => {
@@ -187,6 +224,7 @@ export default function PatchNotesModal() {
   const total = cards.length
   const card = cards[step]
   const last = step === total - 1
+  const first = step === 0
 
   /* Pułapka na Tab — kółko zamknięte wewnątrz dialogu. */
   function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
@@ -357,31 +395,71 @@ export default function PatchNotesModal() {
             </div>
           </div>
 
-          {/* ── Stopka: postęp + akcje ─────────────────────────────────── */}
-          <div className="gg-graph flex flex-none flex-wrap items-center justify-between gap-3 border-t-[3px] border-[var(--gg-edge)] px-5 py-4">
-            <div className="flex items-center gap-2" aria-hidden>
-              {cards.map((c, i) => (
-                <span
-                  key={c.id}
-                  className={cn(
-                    'h-3 w-3 rotate-45 border-2 border-[var(--gg-edge)] transition-colors',
-                    i > step && 'bg-[var(--gg-track)]',
-                    i < step && 'bg-[var(--gg-rule)]',
-                  )}
-                  style={i === step ? { background: card.accent } : undefined}
-                />
-              ))}
+          {/* ── Stopka: nawigacja + akcje + wyciszenie ────────────────── */}
+          <div className="gg-graph flex flex-none flex-col gap-3 border-t-[3px] border-[var(--gg-edge)] px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <nav className="flex items-center gap-2" aria-label="Nawigacja ogłoszeń">
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => Math.max(s - 1, 0))}
+                  disabled={first}
+                  aria-label="Poprzednie ogłoszenie"
+                  className={ARROW_CLASS}
+                >
+                  ‹
+                </button>
+                <div className="flex items-center gap-1">
+                  {cards.map((c, i) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setStep(i)}
+                      aria-label={`Ogłoszenie ${i + 1} z ${total}: ${c.title}`}
+                      aria-current={i === step ? 'step' : undefined}
+                      className={cn(
+                        'flex h-6 w-6 cursor-pointer items-center justify-center border-0 bg-transparent p-0',
+                        FOCUS_RING,
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          'block h-3 w-3 rotate-45 border-2 border-[var(--gg-edge)] transition-[background-color,transform] duration-100',
+                          i > step && 'bg-[var(--gg-track)]',
+                          i < step && 'bg-[var(--gg-rule)]',
+                          i !== step && 'hover:scale-125',
+                        )}
+                        style={i === step ? { background: card.accent } : undefined}
+                      />
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => Math.min(s + 1, total - 1))}
+                  disabled={last}
+                  aria-label="Następne ogłoszenie"
+                  className={ARROW_CLASS}
+                >
+                  ›
+                </button>
+              </nav>
+              <div className="flex flex-wrap items-center gap-3">
+                {cta}
+                <GGButton
+                  size="sm"
+                  onClick={() => (last ? close() : setStep((s) => s + 1))}
+                  className={FOCUS_RING}
+                >
+                  {last ? 'Zamknij' : 'Dalej'}
+                </GGButton>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              {cta}
-              <GGButton
-                size="sm"
-                onClick={() => (last ? close() : setStep((s) => s + 1))}
-                className={FOCUS_RING}
-              >
-                {last ? 'Zamknij' : 'Dalej'}
-              </GGButton>
-            </div>
+            <GGCheckbox
+              checked={mute}
+              onChange={setMute}
+              label="Nie pokazuj do następnej aktualizacji"
+            />
           </div>
         </div>
       </div>
