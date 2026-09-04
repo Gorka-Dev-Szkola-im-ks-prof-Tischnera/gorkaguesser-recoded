@@ -169,7 +169,7 @@ function GuideRow({ icon, title, children }: { icon: string; title: string; chil
   return (
     <div className="flex gap-3.5">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={icon} alt="" aria-hidden draggable={false} className="mt-0.5 w-12 flex-none select-none object-contain" />
+      <img src={icon} alt="" aria-hidden draggable={false} className="mt-0.5 w-12 flex-none self-start select-none object-contain" />
       <div className="min-w-0">
         <p className="m-0 font-ui text-[14px] font-bold text-[var(--gg-ink)]">{title}</p>
         <p className="m-0 mt-1 font-ui text-[13px] leading-relaxed text-[var(--gg-muted)]">{children}</p>
@@ -463,7 +463,7 @@ export default function EarnPageClient() {
 
           <div className="gg-sketch flex gap-3.5 p-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ggIcon('object', 'shopping-cart')} alt="" aria-hidden draggable={false} className="mt-0.5 w-10 flex-none" />
+            <img src={ggIcon('object', 'shopping-cart')} alt="" aria-hidden draggable={false} className="mt-0.5 w-10 flex-none self-start" />
             <p className="m-0 font-ui text-[13px] leading-relaxed text-[var(--gg-muted)]">
               <span className="font-bold text-[var(--gg-ink)]">Na co wydać walutę?</span>{' '}
               W sklepie GórkaGuesser znajdziesz ramki avatara, motywy profilu, tytuły, czcionki

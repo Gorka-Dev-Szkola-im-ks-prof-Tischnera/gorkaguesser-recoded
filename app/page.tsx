@@ -595,7 +595,7 @@ export default async function RootPage() {
                   alt=""
                   aria-hidden
                   draggable={false}
-                  className="mt-0.5 w-10 flex-none"
+                  className="mt-0.5 w-10 flex-none self-start"
                 />
                 <div className="min-w-0">
                   <h3 className="m-0 font-ui text-[15px] font-bold text-[var(--gg-ink)]">{q}</h3>
