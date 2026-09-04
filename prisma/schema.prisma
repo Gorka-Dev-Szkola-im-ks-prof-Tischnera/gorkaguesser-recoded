@@ -757,7 +757,10 @@ model MapArea {
   x           Float
   y           Float
   radius      Float    @default(60)
-  /// "circle" | "rect".
+  /// "circle" | "rect" | "pin".
+  ///
+  /// A pin is a single point with no footprint: the same marker the puzzle
+  /// reveal drops on the answer. `radius`, `width` and `height` are ignored.
   ///
   /// The circle came first and the reasoning above still holds for a pin dropped
   /// with a thumb. But a classroom is a rectangle, and drawing one as a circle

@@ -59,14 +59,16 @@ export function roomTypeArt(): 'explorePin' {
 }
 
 /**
- * Circle or box.
+ * Circle, box or pin.
  *
  * A circle is one tap and one drag, which is what an admin standing in a room
  * with a phone can actually do. A box is what a classroom is, and drawing one as
- * a circle either spills into the corridor or misses the corners. Two shapes
- * cover this building; a polygon editor would not earn its vertex handles.
+ * a circle either spills into the corridor or misses the corners. A pin is a
+ * single point: the same marker the puzzle reveal drops on the answer, for a
+ * door, a locker row, or anything that has a spot rather than a footprint.
+ * Still no polygons; a polygon editor would not earn its vertex handles.
  */
-export const AREA_SHAPES = ['circle', 'rect'] as const
+export const AREA_SHAPES = ['circle', 'rect', 'pin'] as const
 export type AreaShape = (typeof AREA_SHAPES)[number]
 
 export function isAreaShape(value: unknown): value is AreaShape {
@@ -82,7 +84,7 @@ export interface MapAreaDTO {
   /** Used when `shape` is "circle". */
   radius: number
   shape: AreaShape
-  /** Used when `shape` is "rect", in floor-plan pixels. */
+  /** Used when `shape` is "rect", in floor-plan pixels. A pin uses neither. */
   width: number
   height: number
   name: string
