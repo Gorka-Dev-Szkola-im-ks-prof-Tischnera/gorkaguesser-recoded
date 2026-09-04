@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { coinsFromScore, xpFromCoins } from '@/lib/scoreUtils'
 import { handleLevelUp } from '@/lib/levelUtils'
@@ -182,6 +183,20 @@ export async function finishGame(room: RoomData, code: string) {
     })
     room.currentRound = 0
     room.status = 'lobby'
+
+    /* A rematch is a new match, not a replay of the old one.
+
+       Every bot guess is seeded from `(matchRef, round)`, and the panoramas
+       were picked once at `bot_match:start`. Keeping both across play-again
+       meant a rematch served the same five panoramas with the bot clicking
+       the same five spots, which a player could memorise in two runs. The
+       stale `settled` flag also made every rematch silently unrated. */
+    room.botMatch.matchRef = randomBytes(16).toString('hex')
+    room.botMatch.settled = false
+    try {
+      room.panoramaIds = await pickRandomPanoramaIds(room.settings.rounds)
+    } catch {}
+    io!.to(code).emit('room_updated', getRoomState(room))
     return
   }
 
