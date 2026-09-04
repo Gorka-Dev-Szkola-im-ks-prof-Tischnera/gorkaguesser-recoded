@@ -367,7 +367,12 @@ export default function GuestGamePage() {
           </div>
 
           <div className="min-h-0 flex-1 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <FloorPlanMap onGuess={handleGuess} hasGuessed={false} className="h-full" />
+            <FloorPlanMap
+              onGuess={handleGuess}
+              hasGuessed={false}
+              className="h-full"
+              persistKey={`guest-${store.sessionId}-${store.currentRound}`}
+            />
           </div>
         </aside>
       )}
