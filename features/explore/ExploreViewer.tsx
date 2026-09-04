@@ -72,8 +72,14 @@ interface HotspotDraft {
 
 const FIELD =
   'w-full border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1.5 font-ui text-[13px] text-[var(--gg-ink)] outline-none focus:border-[var(--gg-pink)]'
+/**
+ * No colour here on purpose. This used to pin the label to `#141118`, which is
+ * unreadable on the one button that sits on `--gg-paper` — in the dark theme
+ * that token is #150f21, so the button was a flat block with no visible text.
+ * Every caller now states its own background and the ink that goes with it.
+ */
 const BTN =
-  'cursor-pointer border-2 border-[var(--gg-edge)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] disabled:cursor-not-allowed disabled:opacity-50'
+  'cursor-pointer border-2 border-[var(--gg-edge)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] disabled:cursor-not-allowed disabled:opacity-50'
 
 /** The marker bubble, as an HTML string — this is what the plugin renders. */
 function markerHtml(spot: PanoramaHotspotDTO): string {
@@ -202,7 +208,7 @@ export default function ExploreViewer({
     <div className={`relative flex flex-col overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[#1B1524] ${className}`}>
       {/* Header — which room this is. Above the sphere rather than floating on
           it, so a long description never covers the view. */}
-      <div className="flex items-start gap-2 border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-3 py-2">
+      <div className="flex flex-none items-start gap-2 border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-3 py-2">
         <div className="min-w-0 flex-1">
           <p className="m-0 truncate font-display text-[16px] uppercase tracking-[1px] text-white">
             {panorama.name}
@@ -252,7 +258,7 @@ export default function ExploreViewer({
           <button
             type="button"
             onClick={() => setPlacing((v) => !v)}
-            className={`absolute right-2 top-2 z-10 ${BTN} ${placing ? 'bg-[var(--gg-yellow)]' : 'bg-[var(--gg-lime)]'}`}
+            className={`absolute right-2 top-2 z-10 ${BTN} text-[#141118] ${placing ? 'bg-[var(--gg-yellow)]' : 'bg-[var(--gg-lime)]'}`}
           >
             {placing ? 'Anuluj' : '+ Etykieta'}
           </button>
@@ -324,11 +330,15 @@ export default function ExploreViewer({
                 type="button"
                 disabled={saving || !draft.name.trim()}
                 onClick={saveDraft}
-                className={`${BTN} bg-[var(--gg-lime)]`}
+                className={`${BTN} bg-[var(--gg-lime)] text-[#141118]`}
               >
                 {saving ? '…' : 'Zapisz'}
               </button>
-              <button type="button" onClick={() => setDraft(null)} className={`${BTN} bg-[var(--gg-paper)]`}>
+              <button
+                type="button"
+                onClick={() => setDraft(null)}
+                className={`${BTN} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}
+              >
                 Anuluj
               </button>
             </div>
@@ -341,7 +351,7 @@ export default function ExploreViewer({
           control people actually use to get around the building, and it is used
           with a thumb while walking. */}
       {neighbours.length > 0 && (
-        <div className="flex gap-1.5 overflow-x-auto border-t-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-2 py-2">
+        <div className="flex flex-none gap-1.5 overflow-x-auto border-t-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-2 py-2">
           {neighbours.map((n) => (
             <button
               key={n.id}

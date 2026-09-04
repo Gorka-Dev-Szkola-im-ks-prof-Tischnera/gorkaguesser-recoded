@@ -62,6 +62,14 @@ interface PanoramaDetail {
  * fold: you tapped a pin, the sphere opened, and the plan you were reading
  * vanished under it. One at a time, switched by a tab, is the version that fits
  * on the device this is used on — standing in a corridor, one-handed.
+ *
+ * The sphere half is a sheet over the whole viewport rather than a box in the
+ * page flow. In the flow it began below the back row, the title, the search box,
+ * the floor chips and the tabs — about 380px on a 390px-wide phone — so a 68vh
+ * sphere hung off the bottom of the screen, and the walk arrows along its foot,
+ * which are how you get to the next room, were never on it. `fixed` also takes
+ * the mobile URL bar out of the sum: `vh` counts the space behind it, `fixed`
+ * does not.
  */
 type MobileView = 'map' | 'sphere'
 
@@ -262,6 +270,37 @@ export default function LernMapPage() {
 
   const isEmpty = areas.length === 0 && panoramas.length === 0
 
+  /**
+   * The Plan / Widok 360 switch, rendered in whichever of the two places is on
+   * screen: under the controls while the plan is showing, and at the top of the
+   * sphere sheet, which covers the page entirely.
+   *
+   * The unselected half used to be `bg-[var(--gg-paper)] opacity-70` with the
+   * label pinned to `#141118` — in the dark theme paper *is* #150f21, so the
+   * button rendered as one flat block with no readable text on it. The two
+   * states now follow the same rule as the floor chips above: an accent with
+   * dark ink when it is on, card with the theme's own ink when it is not.
+   */
+  const mobileTabs = (
+    <div className="flex gap-2">
+      {([['map', 'Plan'], ['sphere', 'Widok 360']] as const).map(([key, label]) => (
+        <button
+          key={key}
+          type="button"
+          onClick={() => setMobileView(key)}
+          aria-pressed={mobileView === key}
+          className={`flex-1 cursor-pointer border-[3px] border-[var(--gg-edge)] px-3 py-2.5 font-display text-[13px] uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] ${
+            mobileView === key
+              ? 'bg-[var(--gg-lime)] text-[#141118]'
+              : 'bg-[var(--gg-card)] text-[var(--gg-ink)]'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+
   return (
     <div className="relative min-h-screen overflow-hidden">
       <GGGrain className="absolute inset-0" colors={['#7B2FF2', '#B18FE0', '#22C9E0']} back="#140B20" intensity={0.35} />
@@ -404,34 +443,31 @@ export default function LernMapPage() {
               )}
             </div>
 
-            {/* Which panel a phone is looking at. Only ever offered when there
-                is a second panel to switch to. */}
-            {detail && (
-              <div className="flex gap-2 lg:hidden">
-                {([['map', 'Plan'], ['sphere', 'Widok 360']] as const).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setMobileView(key)}
-                    className={`flex-1 cursor-pointer border-[3px] border-[var(--gg-edge)] px-3 py-2.5 font-display text-[13px] uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] ${
-                      mobileView === key ? 'bg-[var(--gg-lime)]' : 'bg-[var(--gg-paper)] opacity-70'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
+            {/* Which panel a phone is looking at. Only rendered while the plan
+                is showing: the sphere is a sheet over the whole viewport, and
+                it carries its own copy of this row as the way back. */}
+            {detail && mobileView === 'map' && <div className="lg:hidden">{mobileTabs}</div>}
 
             {/* Map and sphere side by side once something is open — one at a
                 time below `lg`, chosen by the tabs above. */}
             <div className={detail ? 'grid gap-4 lg:grid-cols-2' : ''}>
               {detail && (
                 <div
-                  className={`order-first lg:order-last lg:block ${
-                    mobileView === 'sphere' ? 'block' : 'hidden'
-                  }`}
+                  className={
+                    mobileView === 'sphere'
+                      ? /* On a phone the sphere takes the whole viewport.
+                           Wedged into the page flow it started roughly 380px
+                           down — under the back row, the title, the search box,
+                           the floor chips and the tabs — so 68vh of sphere ran
+                           off the bottom of the screen and the walk arrows along
+                           its foot were never visible. `fixed inset-0` measures
+                           against the visible viewport, which is also what makes
+                           the mobile URL bar stop counting against it. */
+                        'fixed inset-0 z-50 flex flex-col gap-2 bg-[var(--gg-deep)] p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:order-last lg:block lg:bg-transparent lg:p-0 lg:pb-0'
+                      : 'hidden lg:order-last lg:block'
+                  }
                 >
+                  <div className="flex-none lg:hidden">{mobileTabs}</div>
                   <ExploreViewer
                     panorama={detail.panorama}
                     hotspots={detail.hotspots}
@@ -440,9 +476,9 @@ export default function LernMapPage() {
                     onClose={() => setDetail(null)}
                     onAddHotspot={isAdmin ? addHotspot : undefined}
                     onDeleteHotspot={isAdmin ? deleteHotspot : undefined}
-                    className="h-[min(68vh,620px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)] lg:h-[min(62vh,560px)]"
+                    className="min-h-0 w-full flex-1 shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)] lg:h-[min(62vh,560px)] lg:flex-none"
                   />
-                  {detailLoading && <GGMeta className="mt-1 block">Wczytywanie…</GGMeta>}
+                  {detailLoading && <GGMeta className="mt-1 flex-none">Wczytywanie…</GGMeta>}
                 </div>
               )}
 
