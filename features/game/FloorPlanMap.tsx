@@ -13,6 +13,7 @@ import {
   type Floor,
   type Building,
 } from '@/lib/constants'
+import { readMapView, writeMapView, type PlacedPin } from './mapViewMemory'
 import type { RoundResult } from './useGameStore'
 
 interface Props {
@@ -20,6 +21,13 @@ interface Props {
   hasGuessed: boolean
   result?: RoundResult | null
   className?: string
+  /**
+   * Scopes the remembered view (floor, pin, framing) to one round, so closing
+   * and reopening the drawer mid-round lands the player exactly where they
+   * left off while a new round still starts on a clean plan. Leave it out and
+   * the map keeps nothing — which is what the answer maps want.
+   */
+  persistKey?: string
 }
 
 // ── Die-cut map pins ──────────────────────────────────────────────────────────
@@ -126,15 +134,19 @@ const TAB_ON_YELLOW =
 
 // ── Main map component ────────────────────────────────────────────────────────
 
-export default function FloorPlanMap({ onGuess, hasGuessed, result, className = '' }: Props) {
+export default function FloorPlanMap({ onGuess, hasGuessed, result, className = '', persistKey }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
 
-  const [selectedFloor, setSelectedFloor] = useState<Floor>(1)
-  const [selectedBuilding, setSelectedBuilding] = useState<Building>('WF-1')
-  const [guessPin, setGuessPin] = useState<{ x: number; y: number; seq: number } | null>(null)
-  const [zoom, setZoom] = useState(1)
-  const [pan, setPan] = useState({ x: 0, y: 0 })
+  // Read once, on mount: the drawer that owns this map unmounts when it is
+  // closed, so this is everything the player had set up before that happened.
+  const [restored] = useState(() => readMapView(persistKey))
+
+  const [selectedFloor, setSelectedFloor] = useState<Floor>(restored?.floor ?? 1)
+  const [selectedBuilding, setSelectedBuilding] = useState<Building>(restored?.building ?? 'WF-1')
+  const [guessPin, setGuessPin] = useState<PlacedPin | null>(restored?.pin ?? null)
+  const [zoom, setZoom] = useState(restored?.fitted ? restored.zoom : 1)
+  const [pan, setPan] = useState(restored?.fitted ? restored.pan : { x: 0, y: 0 })
   const [loadedFloors, setLoadedFloors] = useState<Set<string>>(new Set())
   const [errorFloors, setErrorFloors] = useState<Set<string>>(new Set())
 
@@ -143,7 +155,14 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
   const movedRef = useRef(false)
 
   // Whether the plan has been fitted to a container that had a real size.
-  const fittedRef = useRef(false)
+  const fittedRef = useRef(restored?.fitted ?? false)
+
+  /**
+   * A restored view already carries the player's own framing, and the floor
+   * image still fires `load` when it comes back from cache. Without this the
+   * fit that runs on load would immediately throw that framing away.
+   */
+  const skipFitRef = useRef(restored?.fitted ?? false)
 
   // Multi-pointer tracking for pinch-to-zoom
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
@@ -151,6 +170,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
 
   // Fit image inside container, centered; retries via RAF if container not yet laid out
   const initView = useCallback(() => {
+    if (skipFitRef.current) { skipFitRef.current = false; return }
     const c = containerRef.current
     const img = imgRef.current
     if (!c || !img || !img.naturalWidth) return
@@ -261,8 +281,11 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
     const nh = img.naturalHeight || 600
     if (naturalX < 0 || naturalX > nw || naturalY < 0 || naturalY > nh) return
 
-    setGuessPin({ x: naturalX, y: naturalY, seq: Date.now() })
-  }, [hasGuessed, pan, zoom])
+    // The pin belongs to the sheet it was dropped on, not to whichever sheet
+    // is on screen later — that is what keeps it on P1 when the player flicks
+    // up to P2 to check something.
+    setGuessPin({ x: naturalX, y: naturalY, floor: selectedFloor, building: selectedBuilding, seq: Date.now() })
+  }, [hasGuessed, pan, zoom, selectedFloor, selectedBuilding])
 
   // ── Wheel zoom (zoom toward cursor) ───────────────────────────────────────
 
@@ -326,11 +349,11 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
       const tag = (document.activeElement as HTMLElement)?.tagName?.toLowerCase()
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return
       e.preventDefault()
-      onGuess(guessPin.x, guessPin.y, selectedFloor, selectedBuilding)
+      onGuess(guessPin.x, guessPin.y, guessPin.floor, guessPin.building)
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [guessPin, hasGuessed, onGuess, selectedFloor, selectedBuilding])
+  }, [guessPin, hasGuessed, onGuess])
 
   // ── Zoom buttons ───────────────────────────────────────────────────────────
 
@@ -348,7 +371,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
     setZoom(newZoom)
   }
 
-  function resetView() { initView() }
+  function resetView() { skipFitRef.current = false; initView() }
 
   // ── Pin screen coords (natural px → screen px relative to container) ───────
 
@@ -376,6 +399,23 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
     setSelectedFloor(result.correctFloor as Floor)
   }, [result])
 
+  /**
+   * Park the view so the next mount can pick it up. Answer maps are skipped on
+   * purpose: they jump to the correct floor by themselves, and remembering
+   * that would hand the next round its own answer.
+   */
+  useEffect(() => {
+    if (!persistKey || result) return
+    writeMapView(persistKey, {
+      building: selectedBuilding,
+      floor: selectedFloor,
+      pin: guessPin,
+      zoom,
+      pan,
+      fitted: fittedRef.current,
+    })
+  }, [persistKey, result, selectedBuilding, selectedFloor, guessPin, zoom, pan])
+
   const guessPinScreen = guessPin ? pinToScreen(guessPin.x, guessPin.y) : null
   const correctPinScreen = result && result.correctFloor === selectedFloor && (result.correctBuilding ?? 'WF-1') === selectedBuilding
     ? pinToScreen(result.correctX, result.correctY)
@@ -386,7 +426,8 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
     ? pinToScreen(result.guessedX, result.guessedY)
     : null
 
-  const showGuessPin = !result && guessPin
+  const pinOnThisSheet = !!guessPin && guessPin.floor === selectedFloor && guessPin.building === selectedBuilding
+  const showGuessPin = !result && pinOnThisSheet
 
   return (
     <div className={`flex select-none flex-col overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] ${className}`}>
@@ -491,13 +532,13 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
           )}
 
           {/* Interactive guess pin (playing mode) */}
-          {showGuessPin && guessPinScreen && (
+          {showGuessPin && guessPinScreen && guessPin && (
             <div
               className="absolute pointer-events-none"
               style={{ left: guessPinScreen.x, top: guessPinScreen.y, transform: 'translate(-50%, -100%)', zIndex: 20 }}
             >
               <PulseRing />
-              <GuessPin key={guessPin!.seq} drop />
+              <GuessPin key={guessPin.seq} drop />
             </div>
           )}
 
@@ -565,6 +606,15 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
             </span>
           )}
 
+          {/* The pin stays on its own sheet, so say where it went — otherwise a
+              player browsing another floor just sees it vanish. */}
+          {!result && !hasGuessed && guessPin && !pinOnThisSheet && (
+            <span className="pointer-events-none absolute bottom-2 left-2 z-30 border-2 border-[var(--gg-edge)] bg-[rgb(11_7_19_/_0.78)] px-2 py-[3px] font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-yellow)]">
+              Twoja pinezka: {guessPin.building !== selectedBuilding ? `${BUILDING_LABELS[guessPin.building]} · ` : ''}
+              {floorLabel(guessPin.building, guessPin.floor)}
+            </span>
+          )}
+
           {/* Zoom controls — larger tap targets on mobile */}
           <div className="pointer-events-auto absolute bottom-2 right-2 z-30 flex flex-col gap-1.5">
             <button
@@ -597,7 +647,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
             <button
               disabled={!guessPin}
               onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => guessPin && onGuess(guessPin.x, guessPin.y, selectedFloor, selectedBuilding)}
+              onClick={() => guessPin && onGuess(guessPin.x, guessPin.y, guessPin.floor, guessPin.building)}
               className="gg-submit py-3 text-base"
             >
               {guessPin ? 'Zgadnij' : 'Kliknij na mapie'}

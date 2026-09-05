@@ -520,7 +520,12 @@ export default function GamePage() {
           </div>
 
           <div className="min-h-0 flex-1 p-3">
-            <FloorPlanMap onGuess={handleGuess} hasGuessed={false} className="h-full" />
+            <FloorPlanMap
+              onGuess={handleGuess}
+              hasGuessed={false}
+              className="h-full"
+              persistKey={`solo-${store.sessionId}-${store.currentRound}`}
+            />
           </div>
 
           <p className="mb-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">

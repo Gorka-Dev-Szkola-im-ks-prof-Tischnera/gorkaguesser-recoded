@@ -291,7 +291,12 @@ export function VersusPlayingScreen({
               ×
             </button>
           </div>
-          <FloorPlanMap onGuess={handleGuess} hasGuessed={hasGuessed} className="min-h-0 flex-1" />
+          <FloorPlanMap
+            onGuess={handleGuess}
+            hasGuessed={hasGuessed}
+            className="min-h-0 flex-1"
+            persistKey={`versus-${room?.code ?? '?'}-${roundNumber}`}
+          />
         </div>
       )}
 
