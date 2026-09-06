@@ -155,7 +155,7 @@ export default function ProfilePage() {
 
             <AboutMeCard profile={profile} setProfile={setProfile} cardStyle={cardStyle} />
 
-            <AccountSecuritySection setProfile={setProfile} cardStyle={cardStyle} />
+            <AccountSecuritySection profile={profile} setProfile={setProfile} cardStyle={cardStyle} />
           </div>
 
           {/* ── ASIDE ─────────────────────────────────────────────────── */}

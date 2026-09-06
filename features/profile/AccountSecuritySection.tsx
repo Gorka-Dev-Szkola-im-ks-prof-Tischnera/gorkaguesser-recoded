@@ -6,18 +6,25 @@ import { Loader2 } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { ggSvg } from '@/lib/ggAssets'
 import { GGButton, GGIcon, GGMeta, GGSurface } from '@/components/gg'
+import { GorkaApiSection } from './GorkaApiSection'
 import type { Profile } from './types'
 
 const DISCLOSURE =
   'flex w-full cursor-pointer items-center gap-3 border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-card)] px-4 py-3.5 text-left transition-colors duration-150 hover:border-[var(--gg-pink)]'
 
 export function AccountSecuritySection({
+  profile,
   setProfile,
   cardStyle,
 }: {
+  profile: Profile
   setProfile: Dispatch<SetStateAction<Profile | null>>
   cardStyle: React.CSSProperties | undefined
 }) {
+  // An account that arrived through GorkaAPI has a random unusable hash behind
+  // it, so there is no current password to ask for and nothing to confirm
+  // against. The same form sets the first one.
+  const hasPassword = profile.hasPassword
   const [changingPw, setChangingPw] = useState(false)
   const [pwOpen, setPwOpen] = useState(false)
   const [emailOpen, setEmailOpen] = useState(false)
@@ -40,15 +47,18 @@ export function AccountSecuritySection({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          currentPassword: data.get('currentPw'),
+          ...(hasPassword ? { currentPassword: data.get('currentPw') } : null),
           newPassword: data.get('newPw'),
         }),
       })
       const j = await res.json()
       if (res.ok) {
-        toast.success('Hasło zmienione')
+        toast.success(hasPassword ? 'Hasło zmienione' : 'Hasło ustawione')
         setPwOpen(false)
         ;(e.target as HTMLFormElement).reset()
+        // Unlocks the GorkaAPI unlink button next door, which refuses to leave
+        // an account with no way back in.
+        setProfile((p) => (p ? { ...p, hasPassword: true } : p))
       } else {
         toast.error(j.error)
       }
@@ -106,22 +116,28 @@ export function AccountSecuritySection({
     }
   }
 
+  const passwordFields = [
+    ...(hasPassword ? [{ name: 'currentPw', label: 'OBECNE HASŁO', minLength: undefined }] : []),
+    { name: 'newPw', label: 'NOWE HASŁO', minLength: 6 },
+    { name: 'confirmPw', label: 'POTWIERDŹ NOWE HASŁO', minLength: undefined },
+  ]
+
   return (
     <div className="flex flex-col gap-2.5">
+      <GorkaApiSection profile={profile} setProfile={setProfile} cardStyle={cardStyle} />
+
       <button type="button" onClick={() => setPwOpen(!pwOpen)} aria-expanded={pwOpen} className={DISCLOSURE} style={cardStyle}>
         <GGIcon group="object" name="key" size={24} />
-        <span className="flex-1 font-ui text-sm font-bold text-[var(--gg-ink)]">Zmień hasło</span>
+        <span className="flex-1 font-ui text-sm font-bold text-[var(--gg-ink)]">
+          {hasPassword ? 'Zmień hasło' : 'Ustaw hasło'}
+        </span>
         <span className="font-mono text-[13px] text-[var(--gg-meta)]">{pwOpen ? '▴' : '▾'}</span>
       </button>
 
       {pwOpen && (
         <GGSurface style={cardStyle} className="p-4">
           <form onSubmit={handleChangePassword} className="flex flex-col gap-3">
-            {[
-              { name: 'currentPw', label: 'OBECNE HASŁO', minLength: undefined },
-              { name: 'newPw', label: 'NOWE HASŁO', minLength: 6 },
-              { name: 'confirmPw', label: 'POTWIERDŹ NOWE HASŁO', minLength: undefined },
-            ].map(({ name, label, minLength }) => (
+            {passwordFields.map(({ name, label, minLength }) => (
               <label key={name} className="flex flex-col gap-1.5">
                 <GGMeta>{label}</GGMeta>
                 <input name={name} type="password" required minLength={minLength} className="gg-field px-3.5 py-2.5 font-mono text-sm" />
@@ -129,7 +145,7 @@ export function AccountSecuritySection({
             ))}
             <GGButton type="submit" disabled={changingPw} size="sm" className="self-start text-sm">
               {changingPw && <Loader2 className="h-4 w-4 animate-spin" />}
-              Zmień hasło
+              {hasPassword ? 'Zmień hasło' : 'Ustaw hasło'}
             </GGButton>
           </form>
         </GGSurface>

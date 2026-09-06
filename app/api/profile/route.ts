@@ -4,6 +4,8 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { xpProgress } from '@/lib/levelUtils'
 import { containsProfanity } from '@/lib/profanity'
+import { toLinkView } from '@/lib/gorkaapi/accounts'
+import { isGorkaApiConfigured } from '@/lib/gorkaapi/config'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,6 +25,10 @@ export async function GET() {
         avatarUrl: true, bannerUrl: true, coins: true, gems: true, totalScore: true, level: true,
         experience: true, gamesPlayed: true, wins: true, versusWins: true,
         isAdmin: true, isModerator: true, createdAt: true,
+        // Whether the account can be signed into with a password at all. An
+        // account created by the GorkaAPI flow cannot, which is what stops the
+        // profile page from offering to unlink the only way in.
+        hasPassword: true,
         equippedFrameId: true, equippedThemeId: true, equippedTitleId: true, equippedFontId: true, bannerUnlocked: true, bannerBlurBg: true,
         xpBoostActiveUntil: true, xpBoostMultiplier: true,
         coinsBoostActiveUntil: true, coinsBoostMultiplier: true,
@@ -32,6 +38,9 @@ export async function GET() {
         inventory: {
           include: { item: { select: { id: true, name: true, icon: true, imageUrl: true, category: true, itemType: true, frameEffect: true, titleEffect: true } } },
           orderBy: { purchasedAt: 'desc' },
+        },
+        gorkaApiLink: {
+          select: { username: true, displayName: true, class: true, role: true, linkedAt: true, lastLoginAt: true },
         },
       },
     })
@@ -44,8 +53,16 @@ export async function GET() {
       : []
     const equippedMap = new Map(equippedItems.map((i) => [i.id, i]))
 
+    // The raw relation row never reaches the client: it is reshaped into the
+    // view the profile page reads, so the two cannot drift apart.
+    const { gorkaApiLink, ...rest } = user
+
     return NextResponse.json({
-      ...user,
+      ...rest,
+      gorkaApi: {
+        enabled: isGorkaApiConfigured(),
+        link: gorkaApiLink ? toLinkView(gorkaApiLink) : null,
+      },
       xpProgress: xpProgress(user.level, user.experience),
       equippedFrame: user.equippedFrameId ? equippedMap.get(user.equippedFrameId) ?? null : null,
       equippedTheme: user.equippedThemeId ? equippedMap.get(user.equippedThemeId) ?? null : null,

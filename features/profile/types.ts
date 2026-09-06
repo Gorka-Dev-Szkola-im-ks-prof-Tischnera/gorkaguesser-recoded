@@ -1,3 +1,5 @@
+import type { GorkaApiLinkView } from '@/lib/gorkaapi/types'
+
 export interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null; frameEffect?: string | null }
 export interface InventoryItem { itemId: number; quantity: number; isEquipped: boolean; item: { id: number; name: string; icon: string; imageUrl: string | null; category: string; itemType: string; frameEffect?: string | null; titleEffect?: string | null } }
 
@@ -6,6 +8,14 @@ export interface Profile {
   username: string
   displayName: string
   email: string
+  /**
+   * False for an account created through GorkaAPI that has never set one. The
+   * profile page uses it to offer "Ustaw hasło" instead of "Zmień hasło", and
+   * to refuse an unlink that would leave the player with no way back in.
+   */
+  hasPassword: boolean
+  /** `enabled` is false on a deploy with no GorkaAPI configured at all. */
+  gorkaApi: { enabled: boolean; link: GorkaApiLinkView | null }
   bio: string
   instagram: string
   discord: string

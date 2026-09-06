@@ -30,6 +30,10 @@ export async function POST(req: NextRequest) {
       where: { id: user.id },
       data: {
         passwordHash: hash,
+        // A reset proves control of the mailbox, and the account now has a
+        // password somebody knows. For an account created by the GorkaAPI
+        // login this is the moment it stops depending on that link alone.
+        hasPassword: true,
         passwordResetToken: null,
         passwordResetExpires: null,
       },

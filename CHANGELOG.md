@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.0.4] — 2026-09-06
+
+### Added
+- **"Zaloguj przez GorkaAPI" on the login screen.** A second way in, under the existing "albo" rule: the school's own OpenID Connect provider. It opens in a popup, the student signs in on GorkaAPI, and the popup closes itself. Nothing changes for a player who never touches it, and the button is simply absent when `GORKAAPI_ISSUER`, `GORKAAPI_CLIENT_ID` and `GORKAAPI_CLIENT_SECRET` are unset, which is also how every existing deploy behaves until those are filled in.
+- **A GorkaAPI sign-in with no linked account creates one.** The username, display name, class and address come from the verified claims, so the first sign-in is also the registration. The generated username is sanitised, checked for profanity and walked past collisions with both `User.username` and `User.referralCode`, since register sets the second from the first and it carries its own unique index. The account is created with `hasPassword = false` and a random bcrypt hash, so the column stays NOT NULL and nothing downstream has to learn about a nullable password.
+- **"Migruj do GorkaAPI" in the profile.** The deliberate, signed-in half of the link, for a player who already has a password account. It has to be deliberate: a matching e-mail address is not proof. GorkaAPI can prove somebody controls their school address today, but the GorkaGuesser account registered under that address years ago was typed into our own form by whoever was at the keyboard. So a GorkaAPI sign-in whose address already belongs to an unlinked local account is refused with a message telling the player to sign in with their password and link the two on purpose. Auto-merging on an e-mail claim is how an OIDC integration turns into account takeover, and it is the one thing this feature will not do.
+- **`GorkaApiLink` and `GorkaApiLoginTicket`, and `User.hasPassword`.** The link stores `sub` behind a unique index, because `sub` is the identity and the address is only a snapshot. The snapshot columns (username, class, role, graduated) are refreshed on every sign-in, so a change of form room reaches the profile without anybody re-linking, and the player's own local username is never touched.
+
+### Fixed
+- **An open redirect on the login screen.** `?callbackUrl=` was checked with `startsWith('/') && !startsWith('//')`, which lets `/\evil.example` through: a browser resolves a leading slash-backslash to another origin exactly as it resolves a double slash, so a crafted link plus a genuine, successful login sent the player off the site. The check now lives in one place, `lib/gorkaapi/returnTo.ts`, and the login form, the done page and both routes all call it. That module is deliberately free of node imports so the browser can have the same copy the server uses, because two hand-written copies of a rule like this are how they come to disagree.
+
+### Changed
+- **An account with no usable password cannot lock itself out.** Password sign-in refuses a passwordless account with the same generic failure as a wrong password, so nothing is enumerable. "Zmień hasło" becomes "Ustaw hasło" and drops the current-password field for those accounts, and both it and the reset-password link flip `hasPassword` back to true. "Odłącz" stays disabled, with the reason on screen, until there is a password to fall back on.
+- **The login page is now a server component wrapping the form.** It reads whether GorkaAPI is configured on the server and passes it down, so no `NEXT_PUBLIC_` variable exists for a value that is not a secret but is also nobody's business, and the client bundle carries no provider configuration at all.
+- **`/api/profile` reports `hasPassword` and `gorkaApi`**, which is where the profile learns whether to offer the link, the unlink or the set-password path.
+
+### Notes on how it is built
+- **The popup talks to its opener over a BroadcastChannel, not `window.opener`.** GorkaAPI sends `Cross-Origin-Opener-Policy: same-origin`, so the moment the popup navigates there the browsing context group is swapped: `opener` becomes null inside the popup and the opener's own handle reports `closed === true` while the window is very much open. Polling `popup.closed` would report a close that never happened. A channel between two pages of our own origin needs no opener and no origin check, and a `localStorage` write covers anything without it.
+- **The callback never hands the browser a token.** It finishes the exchange server side and writes a single-use, two-minute, hashed ticket bound to one user id, then spends it immediately through a second Credentials provider so NextAuth mints the session. Nothing but an opaque status code reaches the URL bar.
+- **Every failure ends on a page, never on JSON.** The start and callback routes are opened as a popup, so a 503 with a JSON body would leave a window showing raw text with nothing to close it. Both redirect to `/gorkaapi/done` with an error code that the opener turns into one line of Polish, and the flow cookie is cleared on every exit.
+
 ## [2.0.3] — 2026-09-03
 
 ### Added
