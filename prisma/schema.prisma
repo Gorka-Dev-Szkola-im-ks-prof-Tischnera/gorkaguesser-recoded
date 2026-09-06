@@ -119,6 +119,16 @@ model User {
   discordLinkedAt   DateTime?
   discordLinkRequests DiscordLinkRequest[]
 
+  /// False for accounts created by the GorkaAPI login, which never chose a
+  /// password: `passwordHash` still holds a bcrypt of random bytes so the column
+  /// stays NOT NULL and nothing has to special-case it, but that hash is a
+  /// secret nobody knows. Everything that offers a password path (the password
+  /// provider, unlinking GorkaAPI) reads this flag rather than sniffing the
+  /// hash, so a player cannot be locked out of the only way into their account.
+  hasPassword       Boolean   @default(true)
+  gorkaApiLink         GorkaApiLink?
+  gorkaApiLoginTickets GorkaApiLoginTicket[]
+
   @@index([displayName])
   @@index([botElo])
   @@index([streakLastDay, dailyStreak])
@@ -144,6 +154,54 @@ model DiscordLinkRequest {
 
   @@index([expiresAt])
   @@index([discordId])
+}
+
+/// The school identity behind an account, proven through GorkaAPI's OIDC flow.
+///
+/// `sub` is the only field that identifies anything: it is the provider's
+/// opaque subject and it is what every login looks the account up by. The rest
+/// is a snapshot refreshed on each login, kept locally so the profile page and
+/// the admin views can render a name and a class without a round-trip to the
+/// provider, and so the account still reads sensibly when GorkaAPI is down.
+/// Nothing authorises off the snapshot; it is display data.
+///
+/// One row per user and one row per `sub`, so neither side can be claimed
+/// twice. Deliberately a separate table rather than columns on `User`: an
+/// unlinked account is the common case, and this keeps six always-null columns
+/// off every user query.
+model GorkaApiLink {
+  id          Int       @id @default(autoincrement())
+  userId      Int       @unique
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sub         String    @unique
+  username    String    @default("")
+  displayName String    @default("")
+  email       String    @default("")
+  class       String?
+  role        String    @default("STUDENT")
+  graduated   Boolean   @default(false)
+  linkedAt    DateTime  @default(now())
+  lastLoginAt DateTime?
+}
+
+/// A one-shot handoff from the OIDC callback to NextAuth's credentials sign-in.
+///
+/// The callback route has already proven who the player is, but it cannot mint
+/// a session directly: only a provider's `authorize` can. So it writes a ticket,
+/// hands the plaintext to `signIn('gorkaapi', ...)`, and `authorize` trades it
+/// back for a user id. The ticket lives two minutes and is stored only as a
+/// SHA-256, exactly like the Discord link tokens, because a readable ticket in
+/// this table would be a session for the taking.
+model GorkaApiLoginTicket {
+  id         Int       @id @default(autoincrement())
+  tokenHash  String    @unique
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([expiresAt])
 }
 
 model Panorama {

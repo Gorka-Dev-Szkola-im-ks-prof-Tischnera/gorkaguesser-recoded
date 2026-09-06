@@ -32,7 +32,14 @@ const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/guest-game'
 // Browsable-by-guests routes, matched EXACTLY (never by prefix). These sit above
 // protected children — '/api/shop' as a prefix would also unlock /api/shop/buy —
 // so they must not join PUBLIC_PATHS, which matches with startsWith().
-const PUBLIC_EXACT = ['/shop', '/leaderboard', '/search', '/api/shop', '/api/leaderboard', '/api/seasons', '/api/search']
+//
+// '/gorkaapi/done' is the landing page of the GorkaAPI popup, and it has to be
+// public because the case it exists for is the one where there is no session:
+// a login that failed, or one whose cookie the browser has not yet been handed.
+// Redirecting it to /login would leave the popup showing a login form and the
+// opener waiting forever for a result nobody sent. The page carries no data of
+// its own, only the query string the callback put there.
+const PUBLIC_EXACT = ['/shop', '/leaderboard', '/search', '/api/shop', '/api/leaderboard', '/api/seasons', '/api/search', '/gorkaapi/done']
 
 // Public read-only *sub*-trees. The trailing slash matters: '/profile/' opens
 // '/profile/someone' (another player's public card) while leaving '/profile'

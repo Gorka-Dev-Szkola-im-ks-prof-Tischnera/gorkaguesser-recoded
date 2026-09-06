@@ -28,6 +28,39 @@ const CHANGELOG_ENTRIES: {
   sections: { title: string; tag: TagKey; items: string[] }[]
 }[] = [
   {
+    version: '2.0.4',
+    date: '6 września 2026',
+    status: 'release',
+    sections: [
+      {
+        title: 'Logowanie przez GorkaAPI',
+        tag: 'NOWE',
+        items: [
+          'Na ekranie logowania jest drugi sposób: „Zaloguj przez GorkaAPI”. Otwiera się okienko, logujesz się swoim szkolnym kontem i okienko samo się zamyka',
+          'Nie masz jeszcze konta w Górka Guesser? Pierwsze logowanie przez GorkaAPI od razu je zakłada, z Twoją nazwą, klasą i adresem ze szkoły',
+          'Masz już konto na hasło? W Profilu wybierz „Migruj do GorkaAPI” i połącz je ze szkolnym kontem',
+          'Nie musisz nic robić, jeśli nie chcesz. Logowanie hasłem działa dokładnie tak jak wcześniej',
+        ],
+      },
+      {
+        title: 'Przekierowanie po zalogowaniu',
+        tag: 'POPRAWKA',
+        items: [
+          'Spreparowany link do ekranu logowania mógł po poprawnym zalogowaniu wyrzucić Cię na obcą stronę. Teraz po zalogowaniu trafiasz wyłącznie pod adres w Górka Guesser',
+        ],
+      },
+      {
+        title: 'Bezpieczeństwo połączonych kont',
+        tag: 'UWAGA',
+        items: [
+          'Sam adres e-mail nigdy nie łączy kont automatycznie. Jeśli Twój szkolny adres należy już do konta na hasło, zobaczysz prośbę o zalogowanie się hasłem i połączenie kont świadomie w Profilu',
+          'Konto założone przez GorkaAPI nie ma jeszcze hasła, więc „Odłącz” jest wyłączone, dopóki go nie ustawisz. Inaczej można by stracić dostęp do własnego konta',
+          'W Profilu takie konto widzi „Ustaw hasło” zamiast „Zmień hasło”, bez pola na stare hasło',
+        ],
+      },
+    ],
+  },
+  {
     version: '2.0.3',
     date: '3 września 2026',
     status: 'release',

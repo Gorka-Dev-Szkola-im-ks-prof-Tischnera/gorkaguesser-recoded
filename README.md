@@ -59,6 +59,27 @@ Generate a secret:
 openssl rand -base64 48
 ```
 
+#### GorkaAPI login (optional)
+
+Signing in with a school GorkaAPI account is configured entirely through the
+environment. Leave these unset and the feature is simply off: no button on
+`/login`, no section in the profile, and `/api/auth/gorkaapi/*` answers as
+disabled. Accounts already linked keep their link and can still unlink it.
+
+```env
+GORKAAPI_ISSUER="https://gorkaapi.example.pl"
+GORKAAPI_CLIENT_ID="<client id issued by GorkaAPI>"
+GORKAAPI_CLIENT_SECRET="<client secret issued by GorkaAPI>"
+# Optional. Defaults to ${SITE_URL}/api/auth/gorkaapi/callback.
+GORKAAPI_REDIRECT_URI="http://localhost:3000/api/auth/gorkaapi/callback"
+```
+
+`GORKAAPI_ISSUER` is the provider's origin with no trailing slash; the callback
+compares it against the `iss` the provider returns. `GORKAAPI_REDIRECT_URI` only
+needs setting when the value registered with GorkaAPI differs from the default,
+which it does whenever `NEXT_PUBLIC_SITE_URL` does not name the origin the
+browser actually reaches.
+
 ### Database Setup
 
 ```bash
