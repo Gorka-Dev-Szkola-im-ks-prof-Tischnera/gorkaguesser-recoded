@@ -29,6 +29,10 @@ export const GG_ART = {
   logoEmail: A('/gg/assets/logo-email.png'),
   logoMark: A('/gg/assets/gg-mark.jpg'),
   gorkaChrome: A('/gg/assets/gorka-chrome.png'),
+  // Not ours: GorkaAPI's own mark, worn by the school-login button. Copied in
+  // rather than hotlinked from gorkaapi.pl so the button still draws when the
+  // provider is down — which is exactly when someone stares at it wondering why.
+  gorkaApiMark: A('/gg/assets/gorkaapi-mark.png'),
   titleAbout: A('/gg/assets/title-about.png'),
   titleRules: A('/gg/assets/title-rules.png'),
 

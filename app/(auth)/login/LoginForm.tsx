@@ -9,8 +9,9 @@ import { Loader2, ChevronDown, ChevronUp } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { GGButton, GGField, GGIcon, GGModal, GGSticker } from '@/components/gg'
 import { ggArt, ggSvg } from '@/lib/ggAssets'
+import { GorkaApiButton } from '@/features/auth/gorkaapi/GorkaApiButton'
 import { gorkaApiErrorMessage } from '@/features/auth/gorkaapi/messages'
-import { useGorkaApiPopup } from '@/features/auth/gorkaapi/useGorkaApiPopup'
+import type { GorkaApiPopupResult } from '@/features/auth/gorkaapi/openGorkaApiPopup'
 import { safeReturnTo } from '@/lib/gorkaapi/returnTo'
 import {
   AuthBanner,
@@ -53,10 +54,8 @@ export function LoginForm({ gorkaApiEnabled }: { gorkaApiEnabled: boolean }) {
     [searchParams],
   )
 
-  const gorkaApi = useGorkaApiPopup({
-    intent: 'login',
-    returnTo: destination(),
-    onResult: (result) => {
+  const onGorkaApiResult = useCallback(
+    (result: GorkaApiPopupResult) => {
       if (result.status === 'ok') {
         router.push(destination())
         router.refresh()
@@ -64,7 +63,8 @@ export function LoginForm({ gorkaApiEnabled }: { gorkaApiEnabled: boolean }) {
       }
       setLoginError(gorkaApiErrorMessage(result.code))
     },
-  })
+    [router, destination],
+  )
 
   useEffect(() => {
     if (searchParams.get('verified') === '1') {
@@ -204,43 +204,18 @@ export function LoginForm({ gorkaApiEnabled }: { gorkaApiEnabled: boolean }) {
 
         <AuthDivider label="albo" />
 
-        {gorkaApiEnabled &&
-          (gorkaApi.pending ? (
-            <div className="flex flex-col gap-2">
-              <GGButton
-                type="button"
-                variant="chrome"
-                size="sm"
-                disabled
-                className="w-full py-3 font-ui text-[14px] font-bold tracking-[0.5px] normal-case"
-              >
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                Czekam na GorkaAPI…
-              </GGButton>
-              <GGButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={gorkaApi.cancel}
-                className="self-center font-mono tracking-[1px]"
-              >
-                Anuluj
-              </GGButton>
-            </div>
-          ) : (
-            /* `gorkaApi.start` goes straight on the handler: it opens the popup
-               synchronously, and anything awaited first would get it blocked. */
-            <GGButton
-              type="button"
-              variant="chrome"
-              size="sm"
-              onClick={gorkaApi.start}
-              className="w-full py-3 font-ui text-[14px] font-bold tracking-[0.5px] normal-case"
-            >
-              <GGIcon group="object" name="backpack" size={19} />
-              Zaloguj przez GorkaAPI
-            </GGButton>
-          ))}
+        {gorkaApiEnabled && (
+          <GorkaApiButton
+            intent="login"
+            returnTo={destination()}
+            onResult={onGorkaApiResult}
+            label="Zaloguj przez GorkaAPI"
+            confirmTitle="Zaloguj przez GorkaAPI?"
+            confirmLead="Otworzy się okienko GorkaAPI, gdzie potwierdzisz logowanie swoim kontem szkolnym. Nie masz jeszcze konta w Górka Guesser? Założymy je za Ciebie."
+            confirmCta="Tak, loguję się"
+            block
+          />
+        )}
 
         <GGButton
           type="button"

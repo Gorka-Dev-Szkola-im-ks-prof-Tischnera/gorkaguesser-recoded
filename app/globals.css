@@ -733,6 +733,43 @@
   transform: translateY(-2px);
 }
 
+/* GorkaAPI's own button, worn by the school-login button and nothing else.
+   Not one of the design's voices: these are the provider's brand colours,
+   copied from `.btn--ink` on gorkaapi.pl so a player recognises the same
+   button they see over there. Hard-coded on purpose — they must not drift
+   with our tokens, and the ink fill is the one variant that reads on both
+   the cream card and the aubergine one.
+
+   The button travels toward its own shadow on hover and lands on it when
+   pressed, which is the provider's signature. `box-shadow` takes no space,
+   so the 6px/7px offset needs room from the parent's padding, not margin. */
+@utility gg-gorkaapi {
+  color: #f7f7f4;
+  background: #111111;
+  border: 3px solid #111111;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 0 0 6px #111111,
+    6px 7px 0 6px #ff2ec4;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.gg-gorkaapi:hover:not(:disabled),
+.gg-gorkaapi:focus-visible:not(:disabled) {
+  transform: translate(3px, 4px);
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 0 0 6px #111111,
+    3px 3px 0 6px #ff2ec4;
+}
+.gg-gorkaapi:active:not(:disabled) {
+  transform: translate(6px, 7px);
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 0 0 6px #111111,
+    0 0 0 6px #ff2ec4;
+}
+
 /* ── Forms ────────────────────────────────────────────────────────────────
    Inputs are die-cut too: hard edge, hard offset shadow, pink focus.
    ─────────────────────────────────────────────────────────────────────────── */

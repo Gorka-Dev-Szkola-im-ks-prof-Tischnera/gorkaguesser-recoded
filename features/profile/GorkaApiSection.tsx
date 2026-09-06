@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
 import { GGButton, GGIcon, GGMeta, GGSurface } from '@/components/gg'
+import { GorkaApiButton } from '@/features/auth/gorkaapi/GorkaApiButton'
 import { gorkaApiErrorMessage } from '@/features/auth/gorkaapi/messages'
-import { useGorkaApiPopup } from '@/features/auth/gorkaapi/useGorkaApiPopup'
+import type { GorkaApiPopupResult } from '@/features/auth/gorkaapi/openGorkaApiPopup'
 import type { GorkaApiLinkView } from '@/lib/gorkaapi/types'
 import type { Profile } from './types'
 
@@ -36,10 +37,17 @@ export function GorkaApiSection({
   const [open, setOpen] = useState(false)
   const [unlinking, setUnlinking] = useState(false)
 
-  const gorkaApi = useGorkaApiPopup({
-    intent: 'link',
-    returnTo: '/profile',
-    onResult: (result) => {
+  // The profile page fetches everything once on mount, so the freshly linked
+  // identity has to be pulled in on its own rather than waiting for a reload.
+  const refreshLink = useCallback(async () => {
+    const res = await fetch('/api/profile/gorkaapi')
+    if (!res.ok) return
+    const view = (await res.json()) as { enabled: boolean; link: GorkaApiLinkView | null }
+    setProfile((p) => (p ? { ...p, gorkaApi: view } : p))
+  }, [setProfile])
+
+  const onGorkaApiResult = useCallback(
+    (result: GorkaApiPopupResult) => {
       if (result.status !== 'ok') {
         toast.error(gorkaApiErrorMessage(result.code))
         return
@@ -47,16 +55,8 @@ export function GorkaApiSection({
       toast.success('Konto GorkaAPI połączone!')
       void refreshLink()
     },
-  })
-
-  // The profile page fetches everything once on mount, so the freshly linked
-  // identity has to be pulled in on its own rather than waiting for a reload.
-  async function refreshLink() {
-    const res = await fetch('/api/profile/gorkaapi')
-    if (!res.ok) return
-    const view = (await res.json()) as { enabled: boolean; link: GorkaApiLinkView | null }
-    setProfile((p) => (p ? { ...p, gorkaApi: view } : p))
-  }
+    [refreshLink],
+  )
 
   // The full-page fallback (a blocked popup) drops the failure in the query
   // string. `useSearchParams` would need a Suspense boundary this page does not
@@ -154,34 +154,17 @@ export function GorkaApiSection({
                 Twoje postępy, monety i przedmioty zostają tam, gdzie są. Zawsze możesz odłączyć
                 konto z powrotem.
               </p>
-              {gorkaApi.pending ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <GGButton type="button" variant="quiet" size="sm" disabled className="text-sm">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Czekam na GorkaAPI…
-                  </GGButton>
-                  <GGButton
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={gorkaApi.cancel}
-                    className="font-mono tracking-[1px]"
-                  >
-                    Anuluj
-                  </GGButton>
-                </div>
-              ) : (
-                /* Straight on the handler: the popup is opened synchronously,
-                   and an await before it would get the window blocked. */
-                <GGButton
-                  type="button"
-                  size="sm"
-                  onClick={gorkaApi.start}
-                  className="self-start text-sm"
-                >
-                  Połącz z GorkaAPI
-                </GGButton>
-              )}
+              <div className="self-start">
+                <GorkaApiButton
+                  intent="link"
+                  returnTo="/profile"
+                  onResult={onGorkaApiResult}
+                  label="Połącz z GorkaAPI"
+                  confirmTitle="Połączyć z GorkaAPI?"
+                  confirmLead="Otworzy się okienko GorkaAPI, gdzie potwierdzisz to swoim kontem szkolnym. To konto zostaje Twoje — dokładamy tylko drugi sposób logowania."
+                  confirmCta="Tak, łączę konta"
+                />
+              </div>
             </div>
           )}
         </GGSurface>
