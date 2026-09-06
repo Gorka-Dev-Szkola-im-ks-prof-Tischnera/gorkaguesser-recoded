@@ -67,15 +67,18 @@ environment. Leave these unset and the feature is simply off: no button on
 disabled. Accounts already linked keep their link and can still unlink it.
 
 ```env
-GORKAAPI_ISSUER="https://gorkaapi.example.pl"
+GORKAAPI_ISSUER="https://gorkaapi.pl"
 GORKAAPI_CLIENT_ID="<client id issued by GorkaAPI>"
 GORKAAPI_CLIENT_SECRET="<client secret issued by GorkaAPI>"
 # Optional. Defaults to ${SITE_URL}/api/auth/gorkaapi/callback.
 GORKAAPI_REDIRECT_URI="http://localhost:3000/api/auth/gorkaapi/callback"
 ```
 
-`GORKAAPI_ISSUER` is the provider's origin with no trailing slash; the callback
-compares it against the `iss` the provider returns. `GORKAAPI_REDIRECT_URI` only
+`GORKAAPI_ISSUER` is the provider's origin with no trailing slash, and in
+production that is `https://gorkaapi.pl`. It has to match GorkaAPI's own
+`ISSUER_URL` byte for byte: the callback compares it against the `iss` the
+provider returns, so a different spelling of the same server is rejected rather
+than tolerated. `GORKAAPI_REDIRECT_URI` only
 needs setting when the value registered with GorkaAPI differs from the default,
 which it does whenever `NEXT_PUBLIC_SITE_URL` does not name the origin the
 browser actually reaches.
