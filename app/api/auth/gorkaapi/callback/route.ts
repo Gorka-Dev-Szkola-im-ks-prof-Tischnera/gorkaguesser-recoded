@@ -14,6 +14,7 @@ import { FLOW_COOKIE_NAME, flowCookieOptions, readFlow } from '@/lib/gorkaapi/fl
 import type { GorkaApiFlow } from '@/lib/gorkaapi/flowCookie'
 import { createLoginTicket } from '@/lib/gorkaapi/tickets'
 import { DONE_PATH } from '@/lib/gorkaapi/types'
+import { absoluteUrl } from '@/lib/siteUrl'
 import type { GorkaApiErrorCode } from '@/lib/gorkaapi/types'
 
 export const runtime = 'nodejs'
@@ -154,7 +155,11 @@ function doneRedirect(
   status: 'ok' | 'error',
   code?: GorkaApiErrorCode,
 ): NextResponse {
-  const url = new URL(DONE_PATH, request.url)
+  // `absoluteUrl`, not `new URL(DONE_PATH, request.url)`: inside a route
+  // handler behind this app's custom server, `request.url` names the origin
+  // Next is listening on rather than the one the browser asked for. See the
+  // longer note in the start route.
+  const url = new URL(absoluteUrl(DONE_PATH))
   url.searchParams.set('intent', flow?.intent ?? 'login')
   url.searchParams.set('status', status)
   if (code) url.searchParams.set('code', code)

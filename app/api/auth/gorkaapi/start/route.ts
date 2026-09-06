@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { checkRateLimit, createRateLimitStore } from '@/lib/rateLimit'
-import { SITE_URL } from '@/lib/siteUrl'
+import { SITE_URL, absoluteUrl } from '@/lib/siteUrl'
 import { buildAuthorizeUrl } from '@/lib/gorkaapi/client'
 import { getGorkaApiConfig } from '@/lib/gorkaapi/config'
 import { getDiscovery } from '@/lib/gorkaapi/discovery'
@@ -86,7 +86,15 @@ export async function GET(request: NextRequest) {
   const returnTo = safeReturnTo(params.get('returnTo'))
 
   const done = (code: GorkaApiErrorCode) => {
-    const url = new URL(DONE_PATH, request.url)
+    // `absoluteUrl`, not `new URL(DONE_PATH, request.url)`. This app runs
+    // behind a custom server (server.ts) with a proxy in front, and inside a
+    // route handler `request.url` is the origin Next itself is listening on,
+    // `https://localhost:3000`, not the one the browser asked for. Middleware
+    // resolves it correctly, which is why proxy.ts can use it and this cannot.
+    // Building the redirect from it sent the popup to localhost and dead-ended
+    // the whole flow in production, while looking perfectly correct in
+    // development, where the two origins happen to be the same string.
+    const url = new URL(absoluteUrl(DONE_PATH))
     url.searchParams.set('intent', query.intent)
     url.searchParams.set('status', 'error')
     url.searchParams.set('code', code)

@@ -83,6 +83,30 @@ needs setting when the value registered with GorkaAPI differs from the default,
 which it does whenever `NEXT_PUBLIC_SITE_URL` does not name the origin the
 browser actually reaches.
 
+Register the client on the GorkaAPI side with both callbacks, so one row serves
+development and production:
+
+```bash
+tsx scripts/seed-test-client.ts gorkaguesser "Górka Guesser" \
+  http://localhost:3000/api/auth/gorkaapi/callback \
+  https://gorkaguesser.pl/api/auth/gorkaapi/callback
+```
+
+**The button is missing and there is no section in the profile.** That is what
+an unconfigured deploy looks like, and it is deliberate, but it means a
+half-finished setup is silent. The three variables above have to be present in
+the environment the server actually runs with, not only in the build. Ask the
+running app rather than guessing:
+
+```bash
+curl -si "https://gorkaguesser.pl/api/auth/gorkaapi/start?intent=login&run=probe0001&returnTo=%2F&display=popup" | grep -i location
+```
+
+A `location` carrying `code=disabled` means the variables are not reaching the
+server. A `location` pointing at `GORKAAPI_ISSUER`'s `/authorize` means the
+feature is on, and anything still wrong is further down the flow. The probe
+needs no session, so it works from anywhere.
+
 ### Database Setup
 
 ```bash
