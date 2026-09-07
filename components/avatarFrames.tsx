@@ -1,0 +1,1113 @@
+'use client'
+
+import { useId } from 'react'
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Avatar frames: the ring, its glow, and the thing that happens around it.
+
+   Every frame used to be the same object — a spinning gradient ring, and on
+   four of them a scatter of identical round white dots. A solar frame and a
+   void frame differed by hue and nothing else. Here each effect draws its own
+   subject instead: the sun throws tapered rays, frost grows crystal shards,
+   the void pulls tendrils inward, a prism fans light out, a phoenix beats
+   wings. The ring is the setting, the decor is the character.
+
+   Geometry is one 150×150 viewBox with the avatar as the circle at (75, 75)
+   r = 50, so the same numbers work at 28 px in a leaderboard row and at 160 px
+   on a profile page — everything scales with the box instead of being
+   recomputed per size like the old pixel-space particles were.
+
+   Motion is CSS only (`gg-fx-*`, defined in app/globals.css). That is
+   deliberate: the global `prefers-reduced-motion` block and the in-app
+   "mniej ruchu" switch both collapse CSS animations, so neither needs to know
+   this file exists.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+// ── Geometry ────────────────────────────────────────────────────────────────
+
+/** viewBox side. The avatar owns the middle 100; decor lives in the margin. */
+export const FRAME_VIEWBOX = 150
+const C = FRAME_VIEWBOX / 2
+/** Avatar radius in viewBox units. Decor works between R and R + 25. */
+const R = 50
+
+/** Rotation about the avatar's centre. */
+const ORIGIN: React.CSSProperties = { transformOrigin: '75px 75px', transformBox: 'view-box' }
+/** Rotation/scale about a shape's own centre. */
+const SELF: React.CSSProperties = { transformOrigin: 'center', transformBox: 'fill-box' }
+
+/** Polar → cartesian, with 0° at twelve o'clock. */
+function xy(deg: number, r: number): [number, number] {
+  const a = (deg - 90) * (Math.PI / 180)
+  return [C + r * Math.cos(a), C + r * Math.sin(a)]
+}
+const at = (deg: number, r: number) => xy(deg, r).map((n) => n.toFixed(2)).join(' ')
+
+/** A triangle standing on the ring, tip pointing outward. */
+const spoke = (deg: number, from: number, to: number, spread: number) =>
+  `M ${at(deg - spread, from)} L ${at(deg, to)} L ${at(deg + spread, from)} Z`
+
+/** An arc of the circle at radius `r`, `sweep` degrees wide, centred on `deg`. */
+function arc(deg: number, r: number, sweep: number) {
+  return `M ${at(deg - sweep / 2, r)} A ${r} ${r} 0 ${sweep > 180 ? 1 : 0} 1 ${at(deg + sweep / 2, r)}`
+}
+
+/** The four-point sparkle: a star with concave sides, not a dot. */
+function sparkle(cx: number, cy: number, r: number, waist = 0.2) {
+  const w = (r * waist).toFixed(2)
+  const [x, y] = [cx.toFixed(2), cy.toFixed(2)]
+  const n = (v: number) => v.toFixed(2)
+  return (
+    `M ${x} ${n(cy - r)} Q ${n(cx + +w)} ${n(cy - +w)} ${n(cx + r)} ${y} ` +
+    `Q ${n(cx + +w)} ${n(cy + +w)} ${x} ${n(cy + r)} ` +
+    `Q ${n(cx - +w)} ${n(cy + +w)} ${n(cx - r)} ${y} ` +
+    `Q ${n(cx - +w)} ${n(cy - +w)} ${x} ${n(cy - r)} Z`
+  )
+}
+
+/** A tapered leaf/flame body standing on the ring. */
+function tongue(deg: number, from: number, height: number, spread: number) {
+  return (
+    `M ${at(deg, from)} Q ${at(deg - spread, from + height * 0.45)} ${at(deg, from + height)} ` +
+    `Q ${at(deg + spread * 0.85, from + height * 0.4)} ${at(deg, from)} Z`
+  )
+}
+
+/** A jagged polyline running outward from the ring — lightning, a crack. */
+function jag(deg: number, from: number, to: number, steps: number, wobble: number) {
+  const pts: string[] = []
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const off = i === 0 || i === steps ? 0 : (i % 2 ? wobble : -wobble)
+    pts.push(at(deg + off, from + (to - from) * t))
+  }
+  return `M ${pts.join(' L ')}`
+}
+
+// ── The registry ────────────────────────────────────────────────────────────
+
+export type DecorKind =
+  | 'sheen' | 'glints' | 'facets' | 'beams' | 'flames' | 'crystals' | 'bolts'
+  | 'orbit' | 'tube' | 'ribbons' | 'dust' | 'sparks' | 'leaves' | 'embers'
+  | 'tendrils' | 'rays' | 'petals' | 'cracks' | 'waves' | 'runes' | 'quantum'
+  | 'wings' | 'crown'
+
+export interface FrameSpec {
+  /** Paint of the ring band itself. */
+  ring: string
+  /** Outer bloom, as a `box-shadow` value on the avatar box. */
+  glow: string
+  /** The decor's two colours: bright first, deep second. */
+  tint: readonly [string, string]
+  /** Seconds for one full ring rotation. Omit for a still ring. */
+  spin?: number
+  /** Seconds for one opacity breath of the ring. Omit for none. */
+  pulse?: number
+  /** Ring thickness as a fraction of the avatar's diameter. */
+  weight?: number
+  /** What is drawn around the ring. */
+  decor?: DecorKind
+}
+
+export const FRAMES: Record<string, FrameSpec> = {
+  // ── Shop frames ───────────────────────────────────────────────────────────
+  plain: {
+    ring: 'linear-gradient(135deg, #334155 0%, #64748b 50%, #334155 100%)',
+    glow: '0 0 5px 1px rgba(100,116,139,0.45)',
+    tint: ['#cbd5e1', '#475569'],
+    pulse: 3.2,
+  },
+  silver: {
+    ring: 'linear-gradient(135deg, #475569 0%, #e2e8f0 38%, #94a3b8 58%, #f1f5f9 78%, #64748b 100%)',
+    glow: '0 0 9px 2px rgba(203,213,225,0.45)',
+    tint: ['#f8fafc', '#94a3b8'],
+    pulse: 3,
+    decor: 'sheen',
+  },
+  gold: {
+    ring: 'linear-gradient(135deg, #78350f 0%, #fbbf24 38%, #fef3c7 56%, #f59e0b 100%)',
+    glow: '0 0 13px 4px rgba(251,191,36,0.5)',
+    tint: ['#fef3c7', '#d97706'],
+    pulse: 2.6,
+    decor: 'glints',
+  },
+  diamond: {
+    ring: 'conic-gradient(from 0deg, #0891b2, #67e8f9, #f0fdff, #38bdf8, #a5f3fc, #0891b2)',
+    glow: '0 0 14px 4px rgba(103,232,249,0.6)',
+    tint: ['#f0fdff', '#22d3ee'],
+    spin: 7,
+    decor: 'facets',
+  },
+  rainbow: {
+    ring: 'conic-gradient(from 0deg, #ff0000, #ff8c00, #ffff00, #00ff80, #0088ff, #8800ff, #ff0000)',
+    glow: '0 0 15px 5px rgba(167,139,250,0.4)',
+    tint: ['#ffffff', '#a855f7'],
+    spin: 4,
+    decor: 'beams',
+  },
+  fire: {
+    ring: 'conic-gradient(from -50deg, #431407, #ea580c, #fbbf24, #fde68a, #ea580c, #431407)',
+    glow: '0 0 16px 5px rgba(234,88,12,0.6)',
+    tint: ['#fde68a', '#ea580c'],
+    spin: 9,
+    decor: 'flames',
+  },
+  ice: {
+    ring: 'linear-gradient(135deg, #1d4ed8 0%, #bfdbfe 36%, #f0f9ff 56%, #93c5fd 100%)',
+    glow: '0 0 12px 3px rgba(147,197,253,0.55)',
+    tint: ['#f0f9ff', '#60a5fa'],
+    pulse: 3.4,
+    decor: 'crystals',
+  },
+  energy: {
+    ring: 'conic-gradient(from 0deg, #4c1d95, #c084fc, #f0abfc, #ede9fe, #c084fc, #4c1d95)',
+    glow: '0 0 15px 5px rgba(192,132,252,0.6)',
+    tint: ['#f5d0fe', '#a855f7'],
+    spin: 5,
+    decor: 'bolts',
+  },
+  cosmic: {
+    ring: 'conic-gradient(from 0deg, #1e1b4b, #6366f1, #a78bfa, #c7d2fe, #6366f1, #1e1b4b)',
+    glow: '0 0 15px 5px rgba(129,140,248,0.55)',
+    tint: ['#c7d2fe', '#6366f1'],
+    spin: 8,
+    decor: 'orbit',
+  },
+  neon: {
+    ring: 'linear-gradient(135deg, #14532d 0%, #22c55e 38%, #bbf7d0 58%, #4ade80 100%)',
+    glow: '0 0 18px 6px rgba(74,222,128,0.7)',
+    tint: ['#bbf7d0', '#22c55e'],
+    pulse: 1.5,
+    decor: 'tube',
+  },
+
+  // ── Season "2026/2027", levels 1–50 ───────────────────────────────────────
+  aurora: {
+    ring: 'conic-gradient(from 0deg, #042f2e, #14b8a6, #34d399, #a7f3d0, #818cf8, #14b8a6, #042f2e)',
+    glow: '0 0 15px 5px rgba(45,212,191,0.5)',
+    tint: ['#a7f3d0', '#14b8a6'],
+    spin: 11,
+    decor: 'ribbons',
+  },
+  emerald_glow: {
+    ring: 'linear-gradient(135deg, #064e3b 0%, #10b981 38%, #a7f3d0 58%, #34d399 100%)',
+    glow: '0 0 16px 5px rgba(16,185,129,0.6)',
+    tint: ['#bbf7d0', '#059669'],
+    pulse: 3,
+    decor: 'leaves',
+  },
+  frost: {
+    ring: 'linear-gradient(135deg, #172554 0%, #60a5fa 36%, #eff6ff 56%, #93c5fd 100%)',
+    glow: '0 0 16px 5px rgba(96,165,250,0.6)',
+    tint: ['#eff6ff', '#3b82f6'],
+    pulse: 3.6,
+    weight: 0.046,
+    decor: 'crystals',
+  },
+  starfield: {
+    ring: 'conic-gradient(from 0deg, #020617, #1e293b, #64748b, #e2e8f0, #475569, #020617)',
+    glow: '0 0 15px 4px rgba(148,163,184,0.5)',
+    tint: ['#ffffff', '#94a3b8'],
+    spin: 14,
+    decor: 'sparks',
+  },
+  gold_lux: {
+    ring: 'linear-gradient(135deg, #451a03 0%, #f59e0b 32%, #fffbeb 54%, #fbbf24 76%, #78350f 100%)',
+    glow: '0 0 17px 5px rgba(245,158,11,0.6)',
+    tint: ['#fffbeb', '#f59e0b'],
+    pulse: 2.4,
+    weight: 0.05,
+    decor: 'glints',
+  },
+  crimson_flare: {
+    ring: 'conic-gradient(from -40deg, #450a0a, #dc2626, #f97316, #fbbf24, #dc2626, #450a0a)',
+    glow: '0 0 17px 6px rgba(249,115,22,0.6)',
+    tint: ['#fbbf24', '#dc2626'],
+    spin: 6,
+    decor: 'embers',
+  },
+  nebula: {
+    ring: 'conic-gradient(from 0deg, #2e1065, #7c3aed, #db2777, #6366f1, #a78bfa, #2e1065)',
+    glow: '0 0 17px 5px rgba(168,85,247,0.6)',
+    tint: ['#f0abfc', '#7c3aed'],
+    spin: 12,
+    decor: 'dust',
+  },
+  void: {
+    ring: 'conic-gradient(from 0deg, #020617, #1e1b4b, #4c1d95, #7c3aed, #1e1b4b, #020617)',
+    glow: '0 0 18px 6px rgba(124,58,237,0.6)',
+    tint: ['#c4b5fd', '#4c1d95'],
+    spin: 10,
+    weight: 0.048,
+    decor: 'tendrils',
+  },
+  prism: {
+    ring: 'conic-gradient(from 0deg, #f43f5e, #f59e0b, #facc15, #22c55e, #06b6d4, #6366f1, #a855f7, #f43f5e)',
+    glow: '0 0 18px 6px rgba(168,85,247,0.5)',
+    tint: ['#ffffff', '#a855f7'],
+    spin: 5.5,
+    weight: 0.05,
+    decor: 'beams',
+  },
+  solar: {
+    ring: 'conic-gradient(from 0deg, #7c2d12, #ea580c, #f59e0b, #fde047, #fffbeb, #f59e0b, #7c2d12)',
+    glow: '0 0 20px 7px rgba(245,158,11,0.65)',
+    tint: ['#fde047', '#f97316'],
+    spin: 16,
+    weight: 0.05,
+    decor: 'rays',
+  },
+
+  // ── Season "2026/2027", levels 51–100 ─────────────────────────────────────
+  tide: {
+    ring: 'conic-gradient(from 0deg, #082f49, #0ea5e9, #7dd3fc, #e0f2fe, #38bdf8, #082f49)',
+    glow: '0 0 16px 5px rgba(56,189,248,0.55)',
+    tint: ['#e0f2fe', '#0284c7'],
+    spin: 13,
+    decor: 'waves',
+  },
+  storm: {
+    ring: 'conic-gradient(from 0deg, #0f172a, #334155, #64748b, #facc15, #475569, #0f172a)',
+    glow: '0 0 18px 6px rgba(250,204,21,0.5)',
+    tint: ['#fef08a', '#38bdf8'],
+    spin: 9,
+    decor: 'bolts',
+  },
+  bloom: {
+    ring: 'conic-gradient(from 0deg, #500724, #db2777, #f9a8d4, #fce7f3, #f472b6, #500724)',
+    glow: '0 0 16px 5px rgba(244,114,182,0.55)',
+    tint: ['#fce7f3', '#ec4899'],
+    spin: 15,
+    decor: 'petals',
+  },
+  magma: {
+    ring: 'conic-gradient(from 0deg, #0c0a09, #7c2d12, #ea580c, #fb923c, #431407, #0c0a09)',
+    glow: '0 0 19px 6px rgba(234,88,12,0.65)',
+    tint: ['#fdba74', '#dc2626'],
+    spin: 18,
+    weight: 0.05,
+    decor: 'cracks',
+  },
+  runic: {
+    ring: 'conic-gradient(from 0deg, #1c1917, #57534e, #a8a29e, #22d3ee, #78716c, #1c1917)',
+    glow: '0 0 18px 6px rgba(34,211,238,0.55)',
+    tint: ['#a5f3fc', '#0891b2'],
+    spin: 20,
+    weight: 0.048,
+    decor: 'runes',
+  },
+  quantum: {
+    ring: 'conic-gradient(from 0deg, #042f2e, #06b6d4, #a5f3fc, #34d399, #22d3ee, #042f2e)',
+    glow: '0 0 19px 6px rgba(45,212,191,0.6)',
+    tint: ['#ccfbf1', '#06b6d4'],
+    spin: 7,
+    weight: 0.048,
+    decor: 'quantum',
+  },
+  phoenix: {
+    ring: 'conic-gradient(from -30deg, #450a0a, #b91c1c, #f97316, #fde047, #fffbeb, #ea580c, #450a0a)',
+    glow: '0 0 22px 7px rgba(249,115,22,0.7)',
+    tint: ['#fde047', '#dc2626'],
+    spin: 8,
+    weight: 0.052,
+    decor: 'wings',
+  },
+  mythic: {
+    ring: 'conic-gradient(from 0deg, #78350f, #fbbf24, #fffbeb, #a855f7, #fde047, #fffbeb, #f59e0b, #78350f)',
+    glow: '0 0 26px 9px rgba(251,191,36,0.7)',
+    tint: ['#fffbeb', '#f59e0b'],
+    spin: 6,
+    weight: 0.058,
+    decor: 'crown',
+  },
+}
+
+/** Every frame key the app knows, for seeds and admin tooling. */
+export const FRAME_KEYS = Object.keys(FRAMES)
+
+export function getFrame(effect?: string | null): FrameSpec | null {
+  if (!effect) return null
+  return FRAMES[effect] ?? null
+}
+
+// ── Decor ───────────────────────────────────────────────────────────────────
+
+interface DecorProps {
+  /** Unique prefix for gradient ids — one avatar's defs must not steal another's. */
+  id: string
+  /** False on small avatars: fewer, chunkier elements so the art still reads. */
+  dense: boolean
+  /** Bright colour. */
+  a: string
+  /** Deep colour. */
+  b: string
+}
+
+/** Fades a decor outward, from the ring edge to the outer margin. */
+function OutwardFade({ id, a, b, hard = 0.66 }: { id: string; a: string; b: string; hard?: number }) {
+  return (
+    <radialGradient id={id} gradientUnits="userSpaceOnUse" cx={C} cy={C} r={R + 25}>
+      <stop offset={hard} stopColor={a} stopOpacity={0.95} />
+      <stop offset="0.88" stopColor={b} stopOpacity={0.45} />
+      <stop offset="1" stopColor={b} stopOpacity={0} />
+    </radialGradient>
+  )
+}
+
+/** A soft round falloff, for dust and bloom — a gradient, never a blur filter. */
+function SoftBlob({ id, color }: { id: string; color: string }) {
+  return (
+    <radialGradient id={id}>
+      <stop offset="0%" stopColor={color} stopOpacity={0.75} />
+      <stop offset="55%" stopColor={color} stopOpacity={0.3} />
+      <stop offset="100%" stopColor={color} stopOpacity={0} />
+    </radialGradient>
+  )
+}
+
+/* Sun. Long and short tapered spokes, breathing out of phase, under a
+   slowly counter-rotating corona of dashes. */
+function Rays({ id, dense, a, b }: DecorProps) {
+  const n = dense ? 16 : 8
+  return (
+    <>
+      <defs><OutwardFade id={`${id}f`} a={a} b={b} /></defs>
+      <g className="gg-fx-turn-slow" style={ORIGIN}>
+        {Array.from({ length: n }, (_, i) => {
+          const long = i % 2 === 0
+          return (
+            <path
+              key={i}
+              d={spoke((i / n) * 360, R - 1, R + (long ? 23 : 12), long ? 2.6 : 1.6)}
+              fill={`url(#${id}f)`}
+              className="gg-fx-breathe"
+              style={{ animationDelay: `${(i * 0.19).toFixed(2)}s` }}
+            />
+          )
+        })}
+      </g>
+      <circle
+        cx={C} cy={C} r={R + 6.5} fill="none" stroke={a} strokeOpacity={0.5}
+        strokeWidth={1.4} strokeDasharray="2 8" strokeLinecap="round"
+        className="gg-fx-turn-back" style={ORIGIN}
+      />
+    </>
+  )
+}
+
+/* Frost. Hexagonal shards standing on the ring, each with a pair of barbs,
+   growing and receding — the ice is building, not orbiting. */
+function Crystals({ id, dense, a, b }: DecorProps) {
+  const n = dense ? 8 : 5
+  return (
+    <>
+      <defs><OutwardFade id={`${id}f`} a={a} b={b} hard={0.6} /></defs>
+      <g style={ORIGIN} className="gg-fx-turn-vslow">
+        {Array.from({ length: n }, (_, i) => {
+          const deg = (i / n) * 360 + (i % 2 ? 8 : 0)
+          const h = i % 2 ? 13 : 19
+          const w = i % 2 ? 3.2 : 4.2
+          /* Straight edges and a hard point: a curved taper reads as a leaf,
+             which is exactly what this looked like before the shoulders went in. */
+          return (
+            <g key={i} className="gg-fx-grow" style={{ ...SELF, animationDelay: `${(i * 0.42).toFixed(2)}s` }}>
+              <path
+                d={
+                  `M ${at(deg, R - 1)} L ${at(deg - w * 0.42, R + h * 0.14)} L ${at(deg - w, R + h * 0.4)} ` +
+                  `L ${at(deg, R + h)} L ${at(deg + w, R + h * 0.4)} L ${at(deg + w * 0.42, R + h * 0.14)} Z`
+                }
+                fill={`url(#${id}f)`}
+                stroke={a}
+                strokeOpacity={0.8}
+                strokeWidth={0.7}
+                strokeLinejoin="miter"
+              />
+              {/* Centre ridge — the facet that makes it read as cut ice. */}
+              <path
+                d={`M ${at(deg, R + h * 0.12)} L ${at(deg, R + h * 0.9)}`}
+                stroke="#fff" strokeOpacity={0.55} strokeWidth={0.6} fill="none"
+              />
+              {/* Barbs, low and swept back off the shoulders. */}
+              <path
+                d={`M ${at(deg - w * 0.8, R + h * 0.3)} L ${at(deg - w * 2.4, R + h * 0.62)}`}
+                stroke={a} strokeOpacity={0.7} strokeWidth={0.8} strokeLinecap="round" fill="none"
+              />
+              <path
+                d={`M ${at(deg + w * 0.8, R + h * 0.3)} L ${at(deg + w * 2.4, R + h * 0.62)}`}
+                stroke={a} strokeOpacity={0.7} strokeWidth={0.8} strokeLinecap="round" fill="none"
+              />
+            </g>
+          )
+        })}
+      </g>
+    </>
+  )
+}
+
+/* Fire. Tongues licking off the ring, tallest at the top, each one scaling on
+   its own beat so the crown of flame never repeats. */
+function Flames({ id, dense, a, b }: DecorProps) {
+  const n = dense ? 11 : 6
+  return (
+    <>
+      <defs><OutwardFade id={`${id}f`} a={a} b={b} hard={0.58} /></defs>
+      <g style={ORIGIN} className="gg-fx-turn-vslow">
+        {Array.from({ length: n }, (_, i) => {
+          const deg = (i / n) * 360
+          const lift = 1 - Math.abs(((deg + 180) % 360) - 180) / 260
+          const h = 9 + lift * 13 + (i % 3) * 2
+          return (
+            <path
+              key={i}
+              d={tongue(deg, R - 2, h, 5.5 + (i % 2) * 1.6)}
+              fill={`url(#${id}f)`}
+              className="gg-fx-lick"
+              style={{ ...SELF, animationDelay: `${(i * 0.21).toFixed(2)}s`, animationDuration: `${(1.1 + (i % 4) * 0.22).toFixed(2)}s` }}
+            />
+          )
+        })}
+      </g>
+    </>
+  )
+}
+
+/* Crimson flare. Angular ember flakes peeling off and rising, plus two long
+   flare licks — sparks with edges, not soft dots. */
+function Embers({ id, dense, a, b }: DecorProps) {
+  const n = dense ? 10 : 5
+  return (
+    <>
+      <defs><OutwardFade id={`${id}f`} a={a} b={b} hard={0.55} /></defs>
+      {[24, 210].map((deg, i) => (
+        <path
+          key={`lick${i}`}
+          d={tongue(deg, R - 2, 22, 4)}
+          fill={`url(#${id}f)`}
+          className="gg-fx-lick"
+          style={{ ...SELF, animationDelay: `${i * 0.7}s`, animationDuration: '1.8s' }}
+        />
+      ))}
+      {Array.from({ length: n }, (_, i) => {
+        const deg = (i / n) * 360 + 17
+        const [x, y] = xy(deg, R + 5)
+        const s = 2.2 + (i % 3) * 1.1
+        /* The tilt lives on a wrapper, not on the flake: a CSS animation that
+           drives `transform` replaces the element's own transform outright. */
+        return (
+          <g key={i} transform={`rotate(35 ${x.toFixed(2)} ${y.toFixed(2)})`}>
+            <rect
+              x={x - s / 2} y={y - s / 2} width={s} height={s}
+              fill={i % 2 ? a : b}
+              className="gg-fx-rise"
+              style={{ ...SELF, animationDelay: `${(i * 0.29).toFixed(2)}s`, animationDuration: `${(1.6 + (i % 4) * 0.4).toFixed(2)}s` }}
+            />
+          </g>
+        )
+      })}
+    </>
+  )
+}
+
+/* Aurora. Three ribbons at different radii, sweeping out of step, with the
+   soft vertical falloff a real curtain has. */
+function Ribbons({ id, dense, a, b }: DecorProps) {
+  const bands = dense ? [0, 1, 2] : [0, 2]
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${id}r`} gradientUnits="userSpaceOnUse" x1={C - R} y1={C} x2={C + R} y2={C}>
+          <stop offset="0%" stopColor={b} stopOpacity={0} />
+          <stop offset="35%" stopColor={a} stopOpacity={0.85} />
+          <stop offset="65%" stopColor={b} stopOpacity={0.85} />
+          <stop offset="100%" stopColor={a} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      {bands.map((i) => (
+        <path
+          key={i}
+          d={arc(i * 120, R + 5 + i * 5.5, 150 - i * 22)}
+          fill="none"
+          stroke={`url(#${id}r)`}
+          strokeWidth={4.5 - i * 1.1}
+          strokeLinecap="round"
+          className={i % 2 ? 'gg-fx-wave-back' : 'gg-fx-wave'}
+          style={{ ...ORIGIN, animationDelay: `${(i * 1.3).toFixed(2)}s` }}
+        />
+      ))}
+    </>
+  )
+}
+
+/* Nebula. Drifting clouds of dust, with a few real stars caught in them. */
+function Dust({ id, dense, a, b }: DecorProps) {
+  const clouds = dense
+    ? [[20, 19, 0], [140, 15, 1.6], [255, 18, 3.1], [320, 13, 4.4]]
+    : [[30, 19, 0], [200, 16, 2.2]]
+  return (
+    <>
+      <defs>
+        <SoftBlob id={`${id}c1`} color={a} />
+        <SoftBlob id={`${id}c2`} color={b} />
+      </defs>
+      <g style={ORIGIN} className="gg-fx-turn-vslow">
+        {clouds.map(([deg, r, delay], i) => {
+          const [x, y] = xy(deg, R + 9)
+          return (
+            <circle
+              key={i}
+              cx={x} cy={y} r={r}
+              fill={`url(#${id}c${(i % 2) + 1})`}
+              className="gg-fx-drift"
+              style={{ ...SELF, animationDelay: `${delay}s` }}
+            />
+          )
+        })}
+      </g>
+      {(dense ? [45, 165, 285] : [90, 270]).map((deg, i) => {
+        const [x, y] = xy(deg, R + 11)
+        return (
+          <path
+            key={`s${i}`}
+            d={sparkle(x, y, 4.2 - i * 0.6)}
+            fill="#fff"
+            className="gg-fx-twinkle"
+            style={{ ...SELF, animationDelay: `${(i * 0.8).toFixed(2)}s` }}
+          />
+        )
+      })}
+    </>
+  )
+}
+
+/* Starfield. Four-point stars, the shape everyone actually draws when they
+   draw a star — this is the effect the round white dots were pretending to be. */
+function Sparks({ dense }: DecorProps) {
+  const n = dense ? 9 : 5
+  return (
+    <g style={ORIGIN} className="gg-fx-turn-vslow">
+      {Array.from({ length: n }, (_, i) => {
+        const deg = (i / n) * 360 + (i % 3) * 11
+        const [x, y] = xy(deg, R + 5 + (i % 3) * 3.5)
+        return (
+          <path
+            key={i}
+            d={sparkle(x, y, 2.2 + (i % 4) * 1.3)}
+            fill="#fff"
+            className="gg-fx-twinkle"
+            style={{ ...SELF, animationDelay: `${(i * 0.34).toFixed(2)}s`, animationDuration: `${(1.7 + (i % 3) * 0.5).toFixed(2)}s` }}
+          />
+        )
+      })}
+    </g>
+  )
+}
+
+/* Void. Tendrils curling inward and dying at the rim — everything falls in. */
+function Tendrils({ id, dense, a, b }: DecorProps) {
+  const n = dense ? 7 : 4
+  return (
+    <>
+      <defs>
+        <radialGradient id={`${id}v`} gradientUnits="userSpaceOnUse" cx={C} cy={C} r={R + 25}>
+          <stop offset="0.64" stopColor={a} stopOpacity={0.9} />
+          <stop offset="1" stopColor={b} stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      {/* The event horizon: dark enough to swallow, thin enough to leave the
+          band's violet visible under it. */}
+      <circle cx={C} cy={C} r={R + 4.5} fill="none" stroke="#020617" strokeOpacity={0.8} strokeWidth={2.2} />
+      <g style={ORIGIN} className="gg-fx-turn-back">
+        {Array.from({ length: n }, (_, i) => {
+          const deg = (i / n) * 360
+          return (
+            <path
+              key={i}
+              d={`M ${at(deg + 34, R + 21)} Q ${at(deg + 16, R + 15)} ${at(deg, R + 1)}`}
+              fill="none"
+              stroke={`url(#${id}v)`}
+              strokeWidth={2.4}
+              strokeLinecap="round"
+              className="gg-fx-suck"
+              style={{ animationDelay: `${(i * 0.36).toFixed(2)}s` }}
+            />
+          )
+        })}
+      </g>
+    </>
+  )
+}
+
+/* Prism / rainbow. Light entering as one beam and leaving as many. */
+const PRISM_HUES = ['#f43f5e', '#f59e0b', '#facc15', '#22c55e', '#06b6d4', '#6366f1', '#a855f7']
+function Beams({ id, dense }: DecorProps) {
+  const hues = dense ? PRISM_HUES : PRISM_HUES.filter((_, i) => i % 2 === 0)
+  return (
+    <>
+      <defs>
+        {hues.map((h, i) => (
+          <radialGradient key={i} id={`${id}b${i}`} gradientUnits="userSpaceOnUse" cx={C} cy={C} r={R + 25}>
+            <stop offset="0.64" stopColor={h} stopOpacity={0.9} />
+            <stop offset="1" stopColor={h} stopOpacity={0} />
+          </radialGradient>
+        ))}
+      </defs>
+      <g style={ORIGIN} className="gg-fx-turn">
+        {hues.map((_, i) => {
+          const deg = (i / hues.length) * 360
+          return (
+            <g key={i}>
+              <path d={spoke(deg, R - 1, R + 24, 3.4)} fill={`url(#${id}b${i})`} />
+              <path
+                d={spoke(deg + 180 / hues.length, R - 1, R + 14, 1.6)}
+                fill={`url(#${id}b${(i + 3) % hues.length})`}
+                className="gg-fx-breathe"
+                style={{ animationDelay: `${(i * 0.23).toFixed(2)}s` }}
+              />
+            </g>
+          )
+        })}
+      </g>
+    </>
+  )
+}
+
+/* Gold. Big four-point glints that flash and pass, the way light comes off
+   polished metal — not a ring of permanent bulbs. */
+function Glints({ dense, a }: DecorProps) {
+  const spots = dense ? [30, 150, 270] : [60, 240]
+  return (
+    <g style={ORIGIN} className="gg-fx-turn-slow">
+      {spots.map((deg, i) => {
+        const [x, y] = xy(deg, R + 4)
+        return (
+          <g key={i} className="gg-fx-flash" style={{ ...SELF, animationDelay: `${(i * 1.1).toFixed(2)}s` }}>
+            <path d={sparkle(x, y, 8, 0.13)} fill={a} fillOpacity={0.95} />
+            <path d={sparkle(x, y, 3.4, 0.3)} fill="#fff" />
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+/* Silver. One highlight travelling the band. The whole effect. */
+function Sheen({ id, a }: DecorProps) {
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${id}s`} gradientUnits="userSpaceOnUse" x1={C - R} y1={C - R} x2={C + R} y2={C + R}>
+          <stop offset="0%" stopColor={a} stopOpacity={0} />
+          <stop offset="50%" stopColor="#fff" stopOpacity={0.95} />
+          <stop offset="100%" stopColor={a} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <path
+        d={arc(0, R + 2, 70)}
+        fill="none"
+        stroke={`url(#${id}s)`}
+        strokeWidth={3}
+        strokeLinecap="round"
+        className="gg-fx-turn"
+        style={ORIGIN}
+      />
+    </>
+  )
+}
+
+/* Diamond. Facet flashes: hard little triangles catching the light in turn. */
+function Facets({ dense, a, b }: DecorProps) {
+  const n = dense ? 10 : 6
+  return (
+    <g style={ORIGIN} className="gg-fx-turn-slow">
+      {Array.from({ length: n }, (_, i) => (
+        <path
+          key={i}
+          d={spoke((i / n) * 360, R + 1, R + (i % 2 ? 7 : 11), i % 2 ? 4 : 6)}
+          fill={i % 2 ? b : a}
+          fillOpacity={0.8}
+          className="gg-fx-flash"
+          style={{ ...SELF, animationDelay: `${(i * 0.26).toFixed(2)}s` }}
+        />
+      ))}
+    </g>
+  )
+}
+
+/* Energy / storm. Forked bolts striking outward and gone. */
+function Bolts({ dense, a, b }: DecorProps) {
+  const n = dense ? 6 : 3
+  return (
+    <g style={ORIGIN} className="gg-fx-turn-slow">
+      {Array.from({ length: n }, (_, i) => {
+        const deg = (i / n) * 360 + 12
+        return (
+          <g key={i} className="gg-fx-strike" style={{ animationDelay: `${(i * 0.53).toFixed(2)}s` }}>
+            <path d={jag(deg, R - 1, R + 20, 5, 5.5)} fill="none" stroke={b} strokeOpacity={0.55} strokeWidth={3.4} strokeLinejoin="round" strokeLinecap="round" />
+            <path d={jag(deg, R - 1, R + 20, 5, 5.5)} fill="none" stroke={a} strokeWidth={1.4} strokeLinejoin="round" strokeLinecap="round" />
+            <path d={jag(deg + 7, R + 9, R + 16, 3, 4)} fill="none" stroke={a} strokeOpacity={0.8} strokeWidth={0.9} strokeLinejoin="round" />
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+/* Cosmic. A tilted orbit with a body actually running along it. */
+function Orbit({ dense, a, b }: DecorProps) {
+  return (
+    <>
+      {/* The tilt is a transform attribute with its own centre, so these
+          wrappers must NOT also carry `transform-origin` — the two would
+          compose and throw the orbit off-axis. Only the animated children get it. */}
+      <g transform={`rotate(-22 ${C} ${C})`}>
+        <ellipse cx={C} cy={C} rx={R + 17} ry={R + 3} fill="none" stroke={b} strokeOpacity={0.55} strokeWidth={1.2} strokeDasharray="4 4" />
+        <g className="gg-fx-turn" style={ORIGIN}>
+          <circle cx={C + R + 17} cy={C} r={3.4} fill={a} />
+          <circle cx={C + R + 17} cy={C} r={6} fill={a} fillOpacity={0.25} />
+        </g>
+      </g>
+      {dense && (
+        <g transform={`rotate(48 ${C} ${C})`}>
+          <ellipse cx={C} cy={C} rx={R + 10} ry={R - 4} fill="none" stroke={a} strokeOpacity={0.35} strokeWidth={1} />
+          <g className="gg-fx-turn-back" style={ORIGIN}>
+            <circle cx={C + R + 10} cy={C} r={2.2} fill="#fff" />
+          </g>
+        </g>
+      )}
+    </>
+  )
+}
+
+/* Neon. A glass tube: bright core, halo, and the flicker of a bad ballast. */
+function Tube({ dense, a, b }: DecorProps) {
+  return (
+    <g className="gg-fx-flicker">
+      <circle cx={C} cy={C} r={R + 5} fill="none" stroke={b} strokeOpacity={0.4} strokeWidth={5} />
+      <circle cx={C} cy={C} r={R + 5} fill="none" stroke={a} strokeWidth={1.6} />
+      {dense && (
+        <circle
+          cx={C} cy={C} r={R + 5} fill="none" stroke="#fff" strokeWidth={1.6}
+          strokeDasharray="12 300" strokeLinecap="round"
+          className="gg-fx-turn" style={ORIGIN}
+        />
+      )}
+    </g>
+  )
+}
+
+/* Emerald. Leaves on a vine, swaying — growth, not glow. */
+function Leaves({ id, dense, a, b }: DecorProps) {
+  const n = dense ? 7 : 4
+  return (
+    <>
+      <defs><OutwardFade id={`${id}l`} a={a} b={b} hard={0.6} /></defs>
+      <circle cx={C} cy={C} r={R + 4} fill="none" stroke={b} strokeOpacity={0.5} strokeWidth={1.4} strokeDasharray="9 5" />
+      <g style={ORIGIN} className="gg-fx-turn-vslow">
+        {Array.from({ length: n }, (_, i) => {
+          const deg = (i / n) * 360
+          return (
+            <g key={i} className="gg-fx-sway" style={{ ...SELF, animationDelay: `${(i * 0.37).toFixed(2)}s` }}>
+              <path d={tongue(deg + 12, R + 2, 13, 9)} fill={`url(#${id}l)`} stroke={b} strokeOpacity={0.6} strokeWidth={0.6} />
+              <path d={`M ${at(deg + 12, R + 2)} L ${at(deg + 12, R + 14)}`} stroke={b} strokeOpacity={0.7} strokeWidth={0.7} fill="none" />
+            </g>
+          )
+        })}
+      </g>
+    </>
+  )
+}
+
+/* Tide. Crests running round the rim, each one overtaking the last. */
+function Waves({ id, dense, a, b }: DecorProps) {
+  const bands = dense ? [0, 1, 2] : [0, 2]
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${id}w`} gradientUnits="userSpaceOnUse" x1={C - R} y1={C} x2={C + R} y2={C}>
+          <stop offset="0%" stopColor={b} stopOpacity={0} />
+          <stop offset="50%" stopColor={a} stopOpacity={0.9} />
+          <stop offset="100%" stopColor={b} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      {bands.map((i) => (
+        <path
+          key={i}
+          d={arc(0, R + 2.5 + i * 4, 120 - i * 20)}
+          fill="none"
+          stroke={`url(#${id}w)`}
+          strokeWidth={3.4 - i * 0.7}
+          strokeLinecap="round"
+          className="gg-fx-turn"
+          style={{ ...ORIGIN, animationDuration: `${7 + i * 3}s`, animationDelay: `${-i * 1.6}s` }}
+        />
+      ))}
+      {dense &&
+        [70, 190, 310].map((deg, i) => (
+          <path
+            key={`d${i}`}
+            d={arc(deg, R + 11, 18)}
+            fill="none"
+            stroke={a}
+            strokeOpacity={0.85}
+            strokeWidth={2}
+            strokeLinecap="round"
+            className="gg-fx-bob"
+            style={{ ...SELF, animationDelay: `${(i * 0.6).toFixed(2)}s` }}
+          />
+        ))}
+    </>
+  )
+}
+
+/* Bloom. Petals shed from the ring and drifting down past it. */
+function Petals({ id, dense, a, b }: DecorProps) {
+  const n = dense ? 8 : 4
+  return (
+    <>
+      <defs><SoftBlob id={`${id}p`} color={a} /></defs>
+      <g style={ORIGIN} className="gg-fx-turn-vslow">
+        {Array.from({ length: n }, (_, i) => {
+          const deg = (i / n) * 360 + 9
+          return (
+            <path
+              key={i}
+              d={tongue(deg, R + 1, 10 + (i % 3) * 3, 7)}
+              fill={i % 2 ? a : b}
+              fillOpacity={0.9}
+              className="gg-fx-fall"
+              style={{ ...SELF, animationDelay: `${(i * 0.47).toFixed(2)}s`, animationDuration: `${(2.6 + (i % 3) * 0.7).toFixed(2)}s` }}
+            />
+          )
+        })}
+      </g>
+    </>
+  )
+}
+
+/* Magma. Cracks in a cooled crust, glowing when the rock shifts. */
+function Cracks({ id, dense, a, b }: DecorProps) {
+  const n = dense ? 8 : 5
+  return (
+    <>
+      <defs><OutwardFade id={`${id}m`} a={a} b={b} hard={0.6} /></defs>
+      {/* The cooled crust sits OUTSIDE the band, not over it: a thick dark ring
+          on top of the frame's own paint just made the whole thing look muddy. */}
+      <circle cx={C} cy={C} r={R + 7} fill="none" stroke="#1c1917" strokeOpacity={0.75} strokeWidth={2.4} />
+      {Array.from({ length: n }, (_, i) => {
+        const deg = (i / n) * 360 + 21
+        return (
+          <path
+            key={i}
+            d={jag(deg, R + 1, R + 12 + (i % 3) * 4, 4, 4.5)}
+            fill="none"
+            stroke={`url(#${id}m)`}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="gg-fx-ember-glow"
+            style={{ animationDelay: `${(i * 0.4).toFixed(2)}s` }}
+          />
+        )
+      })}
+      {dense &&
+        [50, 170, 290].map((deg, i) => {
+          const [x, y] = xy(deg, R + 6)
+          return (
+            <circle
+              key={`d${i}`}
+              cx={x} cy={y} r={1.7} fill={a}
+              className="gg-fx-drip"
+              style={{ ...SELF, animationDelay: `${(i * 0.9).toFixed(2)}s` }}
+            />
+          )
+        })}
+    </>
+  )
+}
+
+/* Runic. Glyphs riding a ring that turns while they stay upright. */
+const RUNES = [
+  'M -3 -4 L -3 4 M -3 -4 L 3 -1 L -3 2',          // ᚦ-ish
+  'M -3 4 L -3 -4 L 3 4 M -3 0 L 3 0',              // ᚨ-ish
+  'M -3 -4 L 3 -4 M 0 -4 L 0 4',                    // ᛏ-ish
+  'M -3 4 L 0 -4 L 3 4 M -1.6 0.6 L 1.6 0.6',       // ᛚ-ish
+  'M -3 -4 L 3 -4 L -3 4 L 3 4',                    // ᛉ-ish
+  'M -3 -4 L -3 4 M 3 -4 L 3 4 M -3 -1 L 3 1',      // ᚺ-ish
+]
+function Runes({ dense, a, b }: DecorProps) {
+  const n = dense ? 6 : 3
+  return (
+    <>
+      <circle cx={C} cy={C} r={R + 12} fill="none" stroke={b} strokeOpacity={0.35} strokeWidth={0.9} strokeDasharray="3 5" />
+      <g className="gg-fx-turn-slow" style={ORIGIN}>
+        {Array.from({ length: n }, (_, i) => {
+          const deg = (i / n) * 360
+          const [x, y] = xy(deg, R + 12)
+          return (
+            <g key={i} className="gg-fx-turn-back" style={{ transformOrigin: `${x.toFixed(2)}px ${y.toFixed(2)}px`, transformBox: 'view-box' }}>
+              <path
+                d={RUNES[i % RUNES.length]}
+                transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}
+                fill="none"
+                stroke={a}
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="gg-fx-breathe"
+                style={{ animationDelay: `${(i * 0.5).toFixed(2)}s` }}
+              />
+            </g>
+          )
+        })}
+      </g>
+    </>
+  )
+}
+
+/* Quantum. Three shells at different tilts, each with a particle on it. */
+function Quantum({ dense, a, b }: DecorProps) {
+  const tilts = dense ? [0, 60, 120] : [0, 90]
+  return (
+    <g>
+      {tilts.map((t, i) => (
+        <g key={i} transform={`rotate(${t} ${C} ${C})`}>
+          <ellipse cx={C} cy={C} rx={R + 18} ry={R - 12} fill="none" stroke={i % 2 ? a : b} strokeOpacity={0.5} strokeWidth={1.1} />
+          <g className={i % 2 ? 'gg-fx-turn-back' : 'gg-fx-turn'} style={{ ...ORIGIN, animationDuration: `${4 + i * 1.4}s` }}>
+            <circle cx={C + R + 18} cy={C} r={2.6} fill={a} />
+          </g>
+        </g>
+      ))}
+      <circle cx={C} cy={C} r={R + 2} fill="none" stroke={a} strokeOpacity={0.3} strokeWidth={0.8} className="gg-fx-breathe" />
+    </g>
+  )
+}
+
+/* Phoenix. Two wings of fire, beating. */
+function wing(dir: 1 | -1) {
+  const s = dir
+  return (
+    `M ${C + s * (R - 8)} ${C + 18} ` +
+    `C ${C + s * (R + 26)} ${C + 12}, ${C + s * (R + 30)} ${C - 20}, ${C + s * (R + 6)} ${C - 38} ` +
+    `C ${C + s * (R + 22)} ${C - 14}, ${C + s * (R + 10)} ${C + 2}, ${C + s * (R - 8)} ${C + 18} Z`
+  )
+}
+function Wings({ id, dense, a, b }: DecorProps) {
+  return (
+    <>
+      <defs><OutwardFade id={`${id}w`} a={a} b={b} hard={0.42} /></defs>
+      {([1, -1] as const).map((dir, i) => (
+        <g key={i} className={dir === 1 ? 'gg-fx-flap' : 'gg-fx-flap-back'} style={ORIGIN}>
+          <path d={wing(dir)} fill={`url(#${id}w)`} stroke={a} strokeOpacity={0.7} strokeWidth={1} strokeLinejoin="round" />
+          {dense &&
+            [0, 1, 2].map((f) => (
+              <path
+                key={f}
+                d={`M ${C + dir * (R - 3 + f * 5)} ${C + 10 - f * 9} L ${C + dir * (R + 15 + f * 4)} ${C - 2 - f * 12}`}
+                stroke={a}
+                strokeOpacity={0.7}
+                strokeWidth={0.9}
+                strokeLinecap="round"
+                fill="none"
+              />
+            ))}
+        </g>
+      ))}
+      <path d={tongue(180, R - 2, 16, 6)} fill={`url(#${id}w)`} className="gg-fx-lick" style={SELF} />
+    </>
+  )
+}
+
+/* Mythic, level 100. Rays, a crown, and stars orbiting the lot — the one
+   frame allowed to do more than one thing at a time. */
+function Crown({ id, dense, a, b }: DecorProps) {
+  const n = dense ? 12 : 6
+  return (
+    <>
+      <defs><OutwardFade id={`${id}k`} a={a} b={b} /></defs>
+      <g className="gg-fx-turn-slow" style={ORIGIN}>
+        {Array.from({ length: n }, (_, i) => (
+          <path
+            key={i}
+            d={spoke((i / n) * 360, R - 1, R + (i % 2 ? 11 : 20), i % 2 ? 1.4 : 2.4)}
+            fill={`url(#${id}k)`}
+            className="gg-fx-breathe"
+            style={{ animationDelay: `${(i * 0.2).toFixed(2)}s` }}
+          />
+        ))}
+      </g>
+      {/* the crown itself, sitting on twelve o'clock */}
+      <g className="gg-fx-bob" style={SELF}>
+        <path
+          d={
+            `M ${C - 15} ${C - R - 4} L ${C - 11} ${C - R - 15} L ${C - 5.5} ${C - R - 7} ` +
+            `L ${C} ${C - R - 19} L ${C + 5.5} ${C - R - 7} L ${C + 11} ${C - R - 15} ` +
+            `L ${C + 15} ${C - R - 4} Z`
+          }
+          fill={a}
+          stroke="#78350f"
+          strokeWidth={1.1}
+          strokeLinejoin="round"
+        />
+        <circle cx={C} cy={C - R - 20} r={1.9} fill="#fff" />
+      </g>
+      <g className="gg-fx-turn-back" style={ORIGIN}>
+        {(dense ? [40, 160, 280] : [90, 270]).map((deg, i) => {
+          const [x, y] = xy(deg, R + 16)
+          return (
+            <path
+              key={i}
+              d={sparkle(x, y, 4 - i * 0.6)}
+              fill="#fff"
+              className="gg-fx-twinkle"
+              style={{ ...SELF, animationDelay: `${(i * 0.7).toFixed(2)}s` }}
+            />
+          )
+        })}
+      </g>
+    </>
+  )
+}
+
+const DECOR: Record<DecorKind, (p: DecorProps) => React.ReactElement> = {
+  sheen: Sheen, glints: Glints, facets: Facets, beams: Beams, flames: Flames,
+  crystals: Crystals, bolts: Bolts, orbit: Orbit, tube: Tube, ribbons: Ribbons,
+  dust: Dust, sparks: Sparks, leaves: Leaves, embers: Embers, tendrils: Tendrils,
+  rays: Rays, petals: Petals, cracks: Cracks, waves: Waves, runes: Runes,
+  quantum: Quantum, wings: Wings, crown: Crown,
+}
+
+/**
+ * The decor layer for one frame, drawn over the avatar box.
+ *
+ * `size` is the avatar's own diameter in px; the SVG is 1.5× that and centred
+ * on it, so the decor has room to leave the ring. Below `DETAIL_PX` the extra
+ * elements are just noise at that scale (and there can be twenty avatars in a
+ * leaderboard), so a sparser variant is drawn instead.
+ */
+const DETAIL_PX = 52
+/** Under this the decor is illegible at any density; only the ring is drawn. */
+const MIN_DECOR_PX = 22
+
+export function FrameDecor({ effect, size }: { effect: string; size: number }) {
+  const id = useId().replace(/:/g, '')
+  const spec = FRAMES[effect]
+  if (!spec?.decor || size < MIN_DECOR_PX) return null
+
+  const Draw = DECOR[spec.decor]
+  const box = size * 1.5
+  const [a, b] = spec.tint
+
+  return (
+    <svg
+      viewBox={`0 0 ${FRAME_VIEWBOX} ${FRAME_VIEWBOX}`}
+      width={box}
+      height={box}
+      aria-hidden
+      focusable="false"
+      className="pointer-events-none absolute"
+      style={{ left: '50%', top: '50%', marginLeft: -box / 2, marginTop: -box / 2, zIndex: 14, overflow: 'visible' }}
+    >
+      <Draw id={id} dense={size >= DETAIL_PX} a={a} b={b} />
+    </svg>
+  )
+}

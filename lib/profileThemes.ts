@@ -344,6 +344,156 @@ const THEMES: Record<string, ProfileThemeConfig> = {
     accentBg: '#c026d3',
     accentText: '#ffffff',
   },
+
+  // ── Season "2026/2027", the second half of the track (levels 51–100) ──────
+  // Each of these is paired with a frame of the same element further along the
+  // track, so a player who takes the whole run ends up with matching sets
+  // rather than a random pile.
+  'Wulkaniczna Otchłań': {
+    backgroundStyle: {
+      backgroundColor: '#0c0503',
+      backgroundImage: [
+        'radial-gradient(70% 50% at 50% 100%, rgba(234,88,12,0.5), transparent)',
+        'radial-gradient(40% 30% at 20% 90%, rgba(220,38,38,0.4), transparent)',
+        'repeating-linear-gradient(115deg, rgba(251,146,60,0.08) 0 2px, transparent 2px 26px)',
+      ].join(','),
+      backgroundSize: '100% 100%, 100% 100%, 100% 100%',
+    },
+    animatedBgClass: 'gg-bg-magma',
+    cardBg: 'rgba(12,5,3,0.94)',
+    cardBorder: 'rgba(234,88,12,0.42)',
+    innerBg: 'rgba(28,12,6,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(124,45,18,0.95),#0c0503,rgba(234,88,12,0.4))',
+    badgeBg: '#9a3412',
+    badgeText: '#fed7aa',
+    avatarRingColor: 'rgba(249,115,22,0.65)',
+    avatarOutlineRing: '#0c0503',
+    xpColor: '#f97316',
+    accentBg: '#c2410c',
+    accentText: '#ffedd5',
+  },
+
+  'Cyfrowy Deszcz': {
+    backgroundStyle: {
+      backgroundColor: '#01130a',
+      backgroundImage: [
+        'repeating-linear-gradient(180deg, rgba(34,197,94,0.22) 0 12px, transparent 12px 34px)',
+        'repeating-linear-gradient(90deg, rgba(34,197,94,0.09) 0 1px, transparent 1px 14px)',
+        'radial-gradient(80% 60% at 50% 0%, rgba(22,163,74,0.28), transparent)',
+      ].join(','),
+      backgroundSize: '14px 200px, 14px 100%, 100% 100%',
+    },
+    animatedBgClass: 'gg-bg-datarain',
+    cardBg: 'rgba(1,19,10,0.94)',
+    cardBorder: 'rgba(34,197,94,0.4)',
+    innerBg: 'rgba(4,32,18,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(5,46,22,0.95),#01130a,rgba(34,197,94,0.32))',
+    badgeBg: '#166534',
+    badgeText: '#bbf7d0',
+    avatarRingColor: 'rgba(34,197,94,0.6)',
+    avatarOutlineRing: '#01130a',
+    xpColor: '#22c55e',
+    accentBg: '#15803d',
+    accentText: '#dcfce7',
+  },
+
+  'Burzowy Front': {
+    backgroundStyle: {
+      backgroundColor: '#070a12',
+      backgroundImage: [
+        'radial-gradient(90% 60% at 50% 0%, rgba(148,163,184,0.22), transparent)',
+        'radial-gradient(60% 40% at 20% 30%, rgba(56,189,248,0.18), transparent)',
+        'repeating-linear-gradient(75deg, rgba(226,232,240,0.05) 0 1px, transparent 1px 9px)',
+      ].join(','),
+      backgroundSize: '100% 100%, 100% 100%, 100% 100%',
+    },
+    animatedBgClass: 'gg-bg-storm',
+    cardBg: 'rgba(7,10,18,0.94)',
+    cardBorder: 'rgba(148,163,184,0.35)',
+    innerBg: 'rgba(18,24,38,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(30,41,59,0.95),#070a12,rgba(56,189,248,0.28))',
+    badgeBg: '#334155',
+    badgeText: '#e2e8f0',
+    avatarRingColor: 'rgba(250,204,21,0.55)',
+    avatarOutlineRing: '#070a12',
+    xpColor: '#facc15',
+    accentBg: '#475569',
+    accentText: '#f8fafc',
+  },
+
+  'Runiczna Komnata': {
+    backgroundStyle: {
+      backgroundColor: '#0b0a09',
+      backgroundImage: [
+        'repeating-linear-gradient(0deg, rgba(120,113,108,0.16) 0 2px, transparent 2px 64px)',
+        'repeating-linear-gradient(90deg, rgba(120,113,108,0.16) 0 2px, transparent 2px 64px)',
+        'radial-gradient(45% 45% at 50% 50%, rgba(34,211,238,0.22), transparent)',
+      ].join(','),
+      backgroundSize: '64px 64px, 64px 64px, 60% 60%',
+      backgroundPosition: '0 0, 0 0, 50% 50%',
+    },
+    animatedBgClass: 'gg-bg-runic',
+    cardBg: 'rgba(11,10,9,0.94)',
+    cardBorder: 'rgba(34,211,238,0.32)',
+    innerBg: 'rgba(28,25,23,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(41,37,36,0.95),#0b0a09,rgba(34,211,238,0.28))',
+    badgeBg: '#155e75',
+    badgeText: '#a5f3fc',
+    avatarRingColor: 'rgba(34,211,238,0.55)',
+    avatarOutlineRing: '#0b0a09',
+    xpColor: '#22d3ee',
+    accentBg: '#0e7490',
+    accentText: '#ecfeff',
+  },
+
+  'Złoty Świt': {
+    backgroundStyle: {
+      backgroundColor: '#140c02',
+      backgroundImage: [
+        'radial-gradient(80% 55% at 50% 100%, rgba(251,191,36,0.4), transparent)',
+        'radial-gradient(50% 35% at 15% 15%, rgba(253,224,71,0.22), transparent)',
+        'repeating-linear-gradient(102deg, rgba(253,224,71,0.1) 0 3px, transparent 3px 46px)',
+      ].join(','),
+      backgroundSize: '100% 100%, 100% 100%, 240px 100%',
+    },
+    animatedBgClass: 'gg-bg-dawn',
+    cardBg: 'rgba(20,12,2,0.94)',
+    cardBorder: 'rgba(245,158,11,0.42)',
+    innerBg: 'rgba(41,25,4,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(120,53,15,0.95),#140c02,rgba(253,224,71,0.35))',
+    badgeBg: '#b45309',
+    badgeText: '#fef3c7',
+    avatarRingColor: 'rgba(251,191,36,0.65)',
+    avatarOutlineRing: '#140c02',
+    xpColor: '#fbbf24',
+    accentBg: '#d97706',
+    accentText: '#fffbeb',
+  },
+
+  'Mityczny Panteon': {
+    backgroundStyle: {
+      backgroundColor: '#0a0616',
+      backgroundImage: [
+        'radial-gradient(60% 45% at 50% 0%, rgba(251,191,36,0.3), transparent)',
+        'radial-gradient(55% 45% at 15% 85%, rgba(168,85,247,0.32), transparent)',
+        'radial-gradient(55% 45% at 85% 85%, rgba(56,189,248,0.24), transparent)',
+        'radial-gradient(1.5px 1.5px at 30% 40%, #fffbeb, transparent)',
+      ].join(','),
+      backgroundSize: '100% 100%, 100% 100%, 100% 100%, 130px 130px',
+    },
+    animatedBgClass: 'gg-bg-pantheon',
+    cardBg: 'rgba(10,6,22,0.94)',
+    cardBorder: 'rgba(251,191,36,0.4)',
+    innerBg: 'rgba(24,14,44,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(76,29,149,0.95),#0a0616,rgba(251,191,36,0.4))',
+    badgeBg: '#7c3aed',
+    badgeText: '#fef3c7',
+    avatarRingColor: 'rgba(251,191,36,0.7)',
+    avatarOutlineRing: '#0a0616',
+    xpColor: '#fbbf24',
+    accentBg: '#a16207',
+    accentText: '#fffbeb',
+  },
 }
 
 export function getProfileTheme(themeName?: string | null): ProfileThemeConfig {

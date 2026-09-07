@@ -28,6 +28,47 @@ const CHANGELOG_ENTRIES: {
   sections: { title: string; tag: TagKey; items: string[] }[]
 }[] = [
   {
+    version: '2.1.0',
+    date: '7 września 2026',
+    status: 'release',
+    big: true,
+    sections: [
+      {
+        title: 'Karnet ma teraz 100 poziomów',
+        tag: 'NOWE',
+        items: [
+          'Tor nagród nie kończy się już na 50. Sezon to pełne 100 poziomów, a druga połowa jest tą mocniejszą: najlepsze ramki, motywy i tytuły czekają właśnie tam',
+          'Poziom 50 to teraz Półmetek, a poziom 100 — Finał sezonu z Ramką Mityczną',
+          'Nowe ramki na drugą połowę: Przypływu, Burzy, Kwitnąca, Magmowa, Runiczna, Kwantowa, Feniksa i Mityczna',
+          'Nowe motywy profilu: Wulkaniczna Otchłań, Cyfrowy Deszcz, Burzowy Front, Runiczna Komnata, Złoty Świt i Mityczny Panteon',
+          'Nowe tytuły z toru: Kartograf, Bywalec, Tropiciel, Weteran Sezonu, Nawigator, Łowca Poziomów, Arcymistrz i Legenda Sezonu',
+          'Na torze pojawiły się też czcionki, skrzynki oraz odblokowania animowanego avatara i animowanego banera, więc druga połowa to nie same monety',
+          'Każda ramka ma swój motyw z tego samego żywiołu gdzieś dalej na torze — przejście całego sezonu daje pasujące komplety, a nie zbieraninę',
+        ],
+      },
+      {
+        title: 'Ramki wyglądają wreszcie jak to, czym są',
+        tag: 'ZMIANA',
+        items: [
+          'Wcześniej każda ramka to był ten sam obracający się pierścień, a na kilku dodatkowo te same świecące kulki. Słoneczna i Otchłani różniły się tylko kolorem',
+          'Teraz każdy efekt ma własny motyw: Słoneczna wyrzuca promienie, Lodowa i Mrozu narastają kryształami lodu, Otchłani wciąga macki do środka, Pryzmatu rozszczepia światło na wiązki, Feniksa bije skrzydłami, Magmowa świeci przez pęknięcia skorupy',
+          'Gwiezdna ma wreszcie prawdziwe czterobelkowe gwiazdy zamiast okrągłych kropek',
+          'Ramki są rysowane jako grafika wektorowa, więc wyglądają tak samo ostro na małym awatarze w rankingu i na dużym na profilu',
+          'Wszystko to nadal wyłącza się razem z „Mniej ruchu” w Ustawieniach dostępności',
+        ],
+      },
+      {
+        title: 'Poruszanie się po torze',
+        tag: 'ZMIANA',
+        items: [
+          'Nad torem jest pasek skoków po dziesiątkach — klikasz „71–80” i tor przewija się od razu tam, zamiast przeciągania przez siedemdziesiąt kart',
+          'Tor jest podzielony na rozdziały co dziesięć poziomów, a pasek postępu ma podziałki, więc widać gdzie jesteś bez liczenia',
+          'Kafelek nagrody pokazuje teraz prawdziwy przedmiot: czcionka jest napisana swoim krojem, a tytuł ma swoją plakietkę zamiast emotki',
+        ],
+      },
+    ],
+  },
+  {
     version: '2.0.4',
     date: '6 września 2026',
     status: 'release',

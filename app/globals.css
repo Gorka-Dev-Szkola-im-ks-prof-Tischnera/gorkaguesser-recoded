@@ -520,17 +520,160 @@
   50% { opacity: 1; transform: scale(1.4); }
 }
 
-/* UserAvatar, the animated frame effects. */
+/* ── UserAvatar: the ring, and the effects drawn around it ─────────────────
+   `ggframespin` / `ggframepulse` drive the band itself; every `gg-fx-*` below
+   drives one part of a frame's decor (components/avatarFrames.tsx).
+
+   These are the whole motion layer for frames — nothing animates a frame from
+   JavaScript. That is what makes `prefers-reduced-motion` and the in-app
+   "mniej ruchu" switch enough on their own: both already collapse every CSS
+   animation on the page, so a frame goes still without either of them
+   knowing a single effect by name.
+
+   Each class carries only a default duration; the components override
+   `animation-delay` and `animation-duration` inline to stagger a ring of
+   twelve shards out of phase, which is the difference between an effect and a
+   strobe.
+   ─────────────────────────────────────────────────────────────────────────── */
 @keyframes ggframespin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @keyframes ggframepulse { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
-@keyframes ggfirerise {
-  0% { transform: translateY(0) scale(1); opacity: 0.9; }
-  100% { transform: translateY(-20px) scale(0.05); opacity: 0; }
+
+/* Rotation about the avatar's centre, at four speeds and in both directions. */
+@keyframes gg-fx-turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes gg-fx-turn-back { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+.gg-fx-turn       { animation: gg-fx-turn 6s linear infinite; }
+.gg-fx-turn-slow  { animation: gg-fx-turn 15s linear infinite; }
+.gg-fx-turn-vslow { animation: gg-fx-turn 28s linear infinite; }
+.gg-fx-turn-back  { animation: gg-fx-turn-back 19s linear infinite; }
+
+/* Solar rays, prism beams, runes: intensity coming and going, never position. */
+@keyframes gg-fx-breathe { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.gg-fx-breathe { animation: gg-fx-breathe 2.6s ease-in-out infinite; }
+
+/* Frost crystals forming and thawing back into the ring. */
+@keyframes gg-fx-grow {
+  0%, 100% { transform: scale(0.35); opacity: 0.3; }
+  45%, 65% { transform: scale(1); opacity: 1; }
 }
-@keyframes ggstartwinkle {
-  0%, 100% { transform: scale(0.4); opacity: 0.25; }
-  50% { transform: scale(1); opacity: 1; }
+.gg-fx-grow { animation: gg-fx-grow 3.4s ease-in-out infinite; }
+
+/* A flame tongue: taller and thinner, then back, with a lean either way. */
+@keyframes gg-fx-lick {
+  0%, 100% { transform: scale(0.82, 0.7) rotate(-3deg); opacity: 0.75; }
+  50%      { transform: scale(1.05, 1.25) rotate(3deg); opacity: 1; }
 }
+.gg-fx-lick { animation: gg-fx-lick 1.3s ease-in-out infinite; }
+
+/* An ember peeling off the ring and burning out above it. */
+@keyframes gg-fx-rise {
+  0%   { transform: translateY(2px) scale(1); opacity: 0; }
+  15%  { opacity: 1; }
+  100% { transform: translateY(-17px) scale(0.2); opacity: 0; }
+}
+.gg-fx-rise { animation: gg-fx-rise 1.9s ease-out infinite; }
+
+/* A four-point star catching the light. */
+@keyframes gg-fx-twinkle {
+  0%, 100% { transform: scale(0.25) rotate(0deg); opacity: 0.2; }
+  50%      { transform: scale(1) rotate(45deg); opacity: 1; }
+}
+.gg-fx-twinkle { animation: gg-fx-twinkle 2s ease-in-out infinite; }
+
+/* A glint on metal: dark most of the cycle, one hard flash. */
+@keyframes gg-fx-flash {
+  0%, 68%, 100% { transform: scale(0.4); opacity: 0; }
+  78%           { transform: scale(1); opacity: 1; }
+  88%           { transform: scale(0.7); opacity: 0.35; }
+}
+.gg-fx-flash { animation: gg-fx-flash 3.2s ease-in-out infinite; }
+
+/* Nebula dust: a slow wander, not an orbit. */
+@keyframes gg-fx-drift {
+  0%, 100% { transform: translate(0, 0) scale(0.85); opacity: 0.45; }
+  50%      { transform: translate(4px, -5px) scale(1.15); opacity: 0.9; }
+}
+.gg-fx-drift { animation: gg-fx-drift 7s ease-in-out infinite; }
+
+/* An aurora curtain swaying across a sector rather than circling it. */
+@keyframes gg-fx-wave {
+  0%   { transform: rotate(-16deg); opacity: 0.4; }
+  100% { transform: rotate(22deg); opacity: 1; }
+}
+.gg-fx-wave      { animation: gg-fx-wave 6.5s ease-in-out infinite alternate; }
+.gg-fx-wave-back { animation: gg-fx-wave 8.5s ease-in-out infinite alternate-reverse; }
+
+/* The void: a tendril drawn in and swallowed at the rim. */
+@keyframes gg-fx-suck {
+  0%   { transform: scale(1.16); opacity: 0; }
+  30%  { opacity: 0.95; }
+  100% { transform: scale(0.94); opacity: 0; }
+}
+.gg-fx-suck { animation: gg-fx-suck 2.6s ease-in infinite; }
+
+/* Neon, wired badly on purpose. */
+@keyframes gg-fx-flicker {
+  0%, 100%        { opacity: 1; }
+  42%, 46%        { opacity: 0.45; }
+  44%             { opacity: 0.9; }
+  70%             { opacity: 0.75; }
+}
+.gg-fx-flicker { animation: gg-fx-flicker 3.6s steps(1, end) infinite; }
+
+/* A leaf on a stem in a light wind. */
+@keyframes gg-fx-sway {
+  0%, 100% { transform: rotate(-7deg); }
+  50%      { transform: rotate(7deg); }
+}
+.gg-fx-sway { animation: gg-fx-sway 3.8s ease-in-out infinite; }
+
+/* Lightning: absent, then there, then gone. Anything smoother is a lamp. */
+@keyframes gg-fx-strike {
+  0%, 88%, 100% { opacity: 0; }
+  89%, 92%      { opacity: 1; }
+  90.5%         { opacity: 0.15; }
+}
+.gg-fx-strike { animation: gg-fx-strike 4.4s steps(1, end) infinite; }
+
+/* A crest riding, a crown settling: a small vertical float. */
+@keyframes gg-fx-bob {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-2.5px); }
+}
+.gg-fx-bob { animation: gg-fx-bob 2.8s ease-in-out infinite; }
+
+/* A petal letting go of the ring. */
+@keyframes gg-fx-fall {
+  0%   { transform: translateY(-3px) rotate(-12deg); opacity: 0; }
+  20%  { opacity: 1; }
+  100% { transform: translateY(13px) rotate(38deg); opacity: 0; }
+}
+.gg-fx-fall { animation: gg-fx-fall 3.2s ease-in infinite; }
+
+/* Magma showing through a crack as the crust shifts. */
+@keyframes gg-fx-ember-glow { 0%, 100% { opacity: 0.28; } 50% { opacity: 1; } }
+.gg-fx-ember-glow { animation: gg-fx-ember-glow 2.2s ease-in-out infinite; }
+
+/* A bead of lava running off the rim. */
+@keyframes gg-fx-drip {
+  0%   { transform: translateY(-2px) scale(0.6); opacity: 0; }
+  25%  { opacity: 1; }
+  100% { transform: translateY(11px) scale(0.35); opacity: 0; }
+}
+.gg-fx-drip { animation: gg-fx-drip 2.4s ease-in infinite; }
+
+/* Wings. The two mirror each other — turning both the same way tilts the whole
+   bird instead of beating, which is why this is two keyframe sets and not one
+   played `alternate-reverse` (a symmetric cycle played backwards is itself). */
+@keyframes gg-fx-flap {
+  0%, 100% { transform: rotate(-5deg) scale(0.94, 1); }
+  50%      { transform: rotate(4deg) scale(1.06, 1); }
+}
+@keyframes gg-fx-flap-back {
+  0%, 100% { transform: rotate(5deg) scale(0.94, 1); }
+  50%      { transform: rotate(-4deg) scale(1.06, 1); }
+}
+.gg-fx-flap      { animation: gg-fx-flap 2.4s ease-in-out infinite; }
+.gg-fx-flap-back { animation: gg-fx-flap-back 2.4s ease-in-out infinite; }
 
 /* GameSummary's rewarded-ad slot: the orange clay button the ad component
    renders into. Scoped by class, not by file, so it stops being re-injected
@@ -1442,6 +1585,103 @@
 @keyframes gg-neongrid-scroll {
   0% { background-position: 0 0, 0 0, 50% 0%; }
   100% { background-position: 0 40px, 40px 0, 50% 0%; }
+}
+
+/* ── Season "2026/2027", the second half of the track (levels 51–100) ────────
+   Same contract as the five above: `backgroundStyle` in lib/profileThemes.ts
+   is the still version used for swatches, and the class here is what the
+   profile page actually mounts. Keep the two in step — a theme whose class
+   paints something different from its swatch sells the player the wrong
+   thing. */
+.gg-bg-magma {
+  background-color: #0c0503;
+  background-image:
+    radial-gradient(70% 50% at 50% 100%, rgba(234, 88, 12, 0.5), transparent),
+    radial-gradient(40% 30% at 20% 90%, rgba(220, 38, 38, 0.4), transparent),
+    repeating-linear-gradient(115deg, rgba(251, 146, 60, 0.08) 0 2px, transparent 2px 26px);
+  background-size: 160% 160%, 160% 160%, 100% 100%;
+  animation: gg-magma-churn 22s ease-in-out infinite alternate;
+}
+@keyframes gg-magma-churn {
+  0% { background-position: 50% 100%, 0% 100%, 0 0; }
+  100% { background-position: 30% 80%, 60% 90%, 0 0; }
+}
+
+.gg-bg-datarain {
+  background-color: #01130a;
+  background-image:
+    repeating-linear-gradient(180deg, rgba(34, 197, 94, 0.22) 0 12px, transparent 12px 34px),
+    repeating-linear-gradient(90deg, rgba(34, 197, 94, 0.09) 0 1px, transparent 1px 14px),
+    radial-gradient(80% 60% at 50% 0%, rgba(22, 163, 74, 0.28), transparent);
+  background-size: 14px 200px, 14px 100%, 100% 100%;
+  animation: gg-datarain-fall 4.5s linear infinite;
+}
+@keyframes gg-datarain-fall {
+  0% { background-position: 0 0, 0 0, 50% 0%; }
+  100% { background-position: 0 200px, 0 0, 50% 0%; }
+}
+
+.gg-bg-storm {
+  background-color: #070a12;
+  background-image:
+    radial-gradient(90% 60% at 50% 0%, rgba(148, 163, 184, 0.22), transparent),
+    radial-gradient(60% 40% at 20% 30%, rgba(56, 189, 248, 0.18), transparent),
+    repeating-linear-gradient(75deg, rgba(226, 232, 240, 0.05) 0 1px, transparent 1px 9px);
+  background-size: 180% 180%, 180% 180%, 100% 100%;
+  animation: gg-storm-roll 16s ease-in-out infinite alternate;
+}
+@keyframes gg-storm-roll {
+  0% { background-position: 0% 0%, 100% 40%, 0 0; }
+  100% { background-position: 100% 20%, 0% 60%, 60px 0; }
+}
+
+.gg-bg-runic {
+  background-color: #0b0a09;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(120, 113, 108, 0.16) 0 2px, transparent 2px 64px),
+    repeating-linear-gradient(90deg, rgba(120, 113, 108, 0.16) 0 2px, transparent 2px 64px),
+    radial-gradient(45% 45% at 50% 50%, rgba(34, 211, 238, 0.22), transparent);
+  background-size: 64px 64px, 64px 64px, 60% 60%;
+  background-position: 0 0, 0 0, 50% 50%;
+  animation: gg-runic-pulse 7s ease-in-out infinite;
+}
+/* The glow in the middle breathes by growing, not by fading: this layer is
+   `fixed inset-0` behind the whole page, so animating its opacity would show
+   the app's own background through it every few seconds. */
+@keyframes gg-runic-pulse {
+  0%, 100% { background-size: 64px 64px, 64px 64px, 55% 55%; }
+  50% { background-size: 64px 64px, 64px 64px, 78% 78%; }
+}
+
+.gg-bg-dawn {
+  background-color: #140c02;
+  background-image:
+    radial-gradient(80% 55% at 50% 100%, rgba(251, 191, 36, 0.4), transparent),
+    radial-gradient(50% 35% at 15% 15%, rgba(253, 224, 71, 0.22), transparent),
+    repeating-linear-gradient(102deg, rgba(253, 224, 71, 0.1) 0 3px, transparent 3px 46px);
+  background-size: 100% 100%, 100% 100%, 240px 100%;
+  animation: gg-dawn-rise 24s linear infinite;
+}
+/* Sun shafts sweeping past, one band width per cycle. Beams that slide read as
+   light; the same gradients sliding as a block read as a broken background. */
+@keyframes gg-dawn-rise {
+  0% { background-position: 50% 100%, 15% 15%, 0 0; }
+  100% { background-position: 50% 100%, 15% 15%, 240px 0; }
+}
+
+.gg-bg-pantheon {
+  background-color: #0a0616;
+  background-image:
+    radial-gradient(60% 45% at 50% 0%, rgba(251, 191, 36, 0.3), transparent),
+    radial-gradient(55% 45% at 15% 85%, rgba(168, 85, 247, 0.32), transparent),
+    radial-gradient(55% 45% at 85% 85%, rgba(56, 189, 248, 0.24), transparent),
+    radial-gradient(1.5px 1.5px at 30% 40%, #fffbeb, transparent);
+  background-size: 140% 140%, 140% 140%, 140% 140%, 130px 130px;
+  animation: gg-pantheon-shift 20s ease-in-out infinite alternate;
+}
+@keyframes gg-pantheon-shift {
+  0% { background-position: 50% 0%, 0% 100%, 100% 100%, 0 0; }
+  100% { background-position: 50% 20%, 20% 80%, 80% 90%, 65px 65px; }
 }
 
 /* ── Ustawienia dostępności ───────────────────────────────────────────────

@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.1.0] — 2026-09-07
+
+### Added
+- **The Karnet runs to level 100.** The track was designed for a hundred levels and shipped stopping at fifty, which put the last frame in September's reach and left the rest of the school year with nothing to climb towards. Levels 51–100 are the escalating half: eight more frames, six more profile themes, the two animation unlocks, the gold chests and the season's legendary titles. Nothing about levelling changed — `handleLevelUp` already ran to 10 000 and `LevelReward` never had a cap; the track was short because the seed was short.
+- **Eight avatar frames for the back half.** Przypływu, Burzy, Kwitnąca, Magmowa, Runiczna, Kwantowa, Feniksa, and Mityczna at level 100. Each is paired with a profile theme of the same element further along the track, so finishing the run leaves you with sets rather than a pile of unrelated cosmetics.
+- **Six profile themes**: Wulkaniczna Otchłań, Cyfrowy Deszcz, Burzowy Front, Runiczna Komnata, Złoty Świt and Mityczny Panteon, each with its own animated background class.
+- **Eight season titles on the track** — Kartograf, Bywalec, Tropiciel, Weteran Sezonu, Nawigator, Łowca Poziomów, Arcymistrz and Legenda Sezonu — plus three shop fonts and two chests, so the second half is not fifty levels of currency.
+- **Chapter markers and a jump bar on the track.** A hundred cards is roughly eight screens of horizontal scroll; the decade buttons above the track scroll straight to a chapter, and the progress bar gained ticks every ten levels with the halfway post picked out. Level 50 keeps a plate of its own now that it is the midpoint rather than the end.
+
+### Changed
+- **Every frame effect draws its own subject.** The frames were one object in twenty hues — a spinning gradient ring, plus a scatter of identical round white dots on four of them — so the solar frame and the void frame were the same picture twice. They are now twenty-three distinct decorations: the sun throws tapered rays under a counter-rotating corona, frost grows faceted crystal shards, the void pulls tendrils inward past an event horizon, a prism fans coloured beams, a phoenix beats wings, magma glows through cracks in a cooled crust, and the starfield finally uses the four-point star its dots were pretending to be.
+- **`components/avatarFrames.tsx` is the one place a frame is defined.** Ring paint, glow, spin or pulse, band weight and decor all come from one `FRAMES` record; `UserAvatar` only assembles them. Adding a frame used to mean editing four hand-kept `Set`s and two colour maps spread across that component.
+- **Battle-pass tiers draw the real item.** The tier card now renders `<ItemArt>` for anything that is not a frame, theme or currency, so a font reward shows its letterforms and a title shows its badge instead of a placeholder emoji. `/api/level-rewards` returns the granted item's own name and art for it — a reward row called "Font Cinzel" points at an item called "Cinzel", and rendering the reward's name in that typeface would print the wrong word.
+
+### Notes on how it is built
+- **Frame decor is SVG on a fixed 150×150 viewBox**, with the avatar as the circle at (75, 75) r = 50. One set of numbers works at 28 px in a leaderboard row and at 160 px on a profile, where the old particles recomputed pixel offsets per size. Below 52 px a sparser variant is drawn — the extra elements are noise at that scale and there can be twenty avatars in a leaderboard.
+- **The motion is CSS and only CSS.** `prefers-reduced-motion` and the in-app "mniej ruchu" switch both work by collapsing CSS animations, so an effect driven from a rAF loop would silently ignore both. Neither has to learn a single effect's name.
+- **Gradient ids come from `useId`.** Several avatars on one page each carry their own `<defs>`; a fixed id would mean every frost frame on the leaderboard picked up the first fire frame's amber gradient.
+- **The seed is still idempotent and still matches rows by `requiredLevel`.** Extending the track to 100 is a seed change and nothing else — no migration — and rows that drop off it are deactivated by `retireReward` rather than deleted, so no `ClaimedReward` is ever orphaned.
+
 ## [2.0.5] — 2026-09-07
 
 ### Fixed

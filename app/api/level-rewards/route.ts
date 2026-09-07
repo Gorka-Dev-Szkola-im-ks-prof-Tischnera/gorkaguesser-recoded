@@ -21,13 +21,14 @@ export async function GET() {
 
     const claimedIds = new Set(claimed.map((c) => c.rewardId))
 
-    // Pull cosmetic metadata for item rewards so the battle pass can render a
-    // real preview (frame ring / theme swatch) instead of just an emoji.
+    // Pull cosmetic metadata for item rewards so the battle pass can render the
+    // real thing instead of an emoji — the same <ItemArt> the shop shelf uses,
+    // which needs the item's own name, art, frame effect and title effect.
     const itemIds = rewards.map((r) => r.rewardItemId).filter((id): id is number => id != null)
     const items = itemIds.length
       ? await prisma.shopItem.findMany({
           where: { id: { in: itemIds } },
-          select: { id: true, category: true, frameEffect: true, name: true },
+          select: { id: true, category: true, frameEffect: true, titleEffect: true, name: true, icon: true, imageUrl: true },
         })
       : []
     const itemById = new Map(items.map((it) => [it.id, it]))
@@ -48,6 +49,14 @@ export async function GET() {
           rewardItemId: r.rewardItemId ?? null,
           itemCategory: item?.category ?? null,
           frameEffect: item?.frameEffect ?? null,
+          titleEffect: item?.titleEffect ?? null,
+          /* The item's OWN name and art, not the reward row's. A reward is
+             called "Font Cinzel" while the item is "Cinzel", and <ItemArt>
+             renders a font by setting its name in that typeface — so handing it
+             the reward's name would print the wrong word in the right font. */
+          itemName: item?.name ?? null,
+          itemIcon: item?.icon ?? null,
+          itemImageUrl: item?.imageUrl ?? null,
           themeName: item?.category === 'profile_theme' ? (item?.name ?? null) : null,
           isMilestone: r.requiredLevel % 5 === 0,
           isMajor: r.requiredLevel % 10 === 0,

@@ -143,7 +143,7 @@ export const TIPS: readonly Tip[] = [
     id: 'karnet',
     category: 'progression',
     icon: { group: 'fun', name: 'treasure-chest' },
-    text: 'Karnet to 50 poziomów nagród na sezon. Każde XP z gry przesuwa cię wyżej.',
+    text: 'Karnet to 100 poziomów nagród na sezon. Każde XP z gry przesuwa cię wyżej.',
   },
   {
     id: 'quests',

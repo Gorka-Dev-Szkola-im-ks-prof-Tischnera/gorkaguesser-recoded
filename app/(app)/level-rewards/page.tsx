@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Loader2 } from 'lucide-react'
 import DailyChestCard from '@/features/chests/DailyChestCard'
 import { UserAvatar } from '@/components/UserAvatar'
+import { ItemArt } from '@/components/ItemArt'
 import { getProfileTheme } from '@/lib/profileThemes'
 import {
   GGButton, GGCurrencyIcon, GGGrain, GGHeading, GGIcon, GGMeta, GGNum, GGQuestBar,
@@ -162,6 +163,11 @@ interface BattlePassReward {
   rewardItemId: number | null
   itemCategory: string | null
   frameEffect: string | null
+  titleEffect: string | null
+  /** The granted item's own name/art — see the comment in the API route. */
+  itemName: string | null
+  itemIcon: string | null
+  itemImageUrl: string | null
   themeName: string | null
   isMilestone: boolean
   isMajor: boolean
@@ -177,8 +183,14 @@ interface PageData {
 
 type TierState = 'empty' | 'locked' | 'claimable' | 'claimed'
 
-const TIERS = Array.from({ length: 50 }, (_, i) => i + 1)
-const MAX_TIER = 50
+/** Keep in step with TRACK_LENGTH in prisma/seedSummerRewards.ts. */
+const MAX_TIER = 100
+/** The season's midpoint gets its own plate: it is a long way to 100. */
+const HALF_TIER = MAX_TIER / 2
+const TIERS = Array.from({ length: MAX_TIER }, (_, i) => i + 1)
+/** The track is cut into chapters of ten so a hundred cards read as a route. */
+const CHAPTER = 10
+const CHAPTERS = Array.from({ length: MAX_TIER / CHAPTER }, (_, i) => i * CHAPTER + 1)
 
 // Season dates — the whole 2026/2027 school year
 const SEASON_START = 'Wrzesień 2026'
@@ -191,21 +203,38 @@ function getTierState(reward: BattlePassReward | undefined): TierState {
   return 'locked'
 }
 
-/** The design's four tier-card recipes: claimed, claimable, max and locked. */
+/**
+ * The tier-card recipes. Over a hundred cards the eye needs anchors, so a
+ * card's weight goes up with what it is worth: an ordinary locked tier is a
+ * dashed sketch, every tenth is inked, the midpoint and the finale are solid
+ * plates. Claimed and claimable states still override all of it — what you can
+ * take now must win over what is merely important.
+ */
 function tierCardClass(tier: number, state: TierState) {
-  const base = 'relative flex w-[150px] min-h-[190px] flex-none flex-col items-center justify-center gap-[9px] rounded-[4px] p-[14px_10px] px-2.5 py-3.5 text-center'
+  const base = 'relative flex w-[150px] min-h-[190px] flex-none flex-col items-center justify-center gap-[9px] rounded-[4px] px-2.5 py-3.5 text-center'
   if (state === 'claimed')
     return `${base} border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] text-[var(--gg-muted)] opacity-75 shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]`
   if (state === 'claimable')
     return `${base} gg-claimable border-[3px] border-[var(--gg-yellow)] bg-[var(--gg-card)] text-[var(--gg-ink)]`
   if (tier === MAX_TIER)
     return `${base} border-[3px] border-[var(--gg-yellow)] bg-[var(--gg-deep)] text-white shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]`
+  if (tier === HALF_TIER)
+    return `${base} border-[3px] border-[var(--gg-pink)] bg-[var(--gg-deep)] text-white shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]`
+  if (tier % CHAPTER === 0)
+    return `${base} border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] text-[var(--gg-ink)] shadow-[3px_4px_0_var(--gg-shadow)]`
   return `${base} border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] text-[var(--gg-muted)] opacity-80`
+}
+
+/** The two tiers that carry their own plate on the card. */
+function tierBanner(tier: number): string | null {
+  if (tier === MAX_TIER) return '★ MAX'
+  if (tier === HALF_TIER) return '½ PÓŁMETEK'
+  return null
 }
 
 function RewardIcon({ reward, tier, dim, size }: { reward: BattlePassReward; tier: number; dim: boolean; size?: number }) {
   // The reward art is the subject of the tier card — it has to read at a glance.
-  const px = size ?? (tier === MAX_TIER ? 68 : 56)
+  const px = size ?? (tier === MAX_TIER || tier === HALF_TIER ? 68 : 56)
   if (reward.rewardType === 'coins' || reward.rewardType === 'gems') {
     return (
       /* eslint-disable-next-line @next/next/no-img-element */
@@ -222,7 +251,7 @@ function RewardIcon({ reward, tier, dim, size }: { reward: BattlePassReward; tie
     )
   }
 
-  // Cosmetic frame → render the actual avatar ring preview.
+  // Cosmetic frame → the live avatar ring, decor and all.
   if (reward.frameEffect) {
     return (
       <div className={dim ? 'opacity-45' : ''}>
@@ -230,7 +259,7 @@ function RewardIcon({ reward, tier, dim, size }: { reward: BattlePassReward; tie
       </div>
     )
   }
-  // Cosmetic background → render a swatch of the theme.
+  // Cosmetic background → a swatch of the theme.
   if (reward.itemCategory === 'profile_theme' && reward.themeName) {
     const theme = getProfileTheme(reward.themeName)
     return (
@@ -240,12 +269,36 @@ function RewardIcon({ reward, tier, dim, size }: { reward: BattlePassReward; tie
       />
     )
   }
+  /* Everything else the track can grant — a title, a font, a chest, a boost —
+     draws with the same <ItemArt> the shop and the backpack use, so a font
+     reward shows its letterforms and a title shows its badge instead of the
+     row's placeholder emoji. */
+  if (reward.itemCategory && reward.itemName) {
+    return (
+      <div className={dim ? 'opacity-45' : ''}>
+        <ItemArt
+          item={{
+            name: reward.itemName,
+            icon: reward.itemIcon ?? reward.icon,
+            imageUrl: reward.itemImageUrl,
+            category: reward.itemCategory,
+            frameEffect: reward.frameEffect,
+            titleEffect: reward.titleEffect,
+          }}
+          size={px}
+          /* A title is the one item that needs the width: its badge is a word,
+             not a glyph, and the tier card has room for it. */
+          wide={reward.itemCategory === 'title'}
+        />
+      </div>
+    )
+  }
 
   return <span className={`leading-none ${dim ? 'opacity-45' : ''}`} style={{ fontSize: Math.round(px * 0.92) }}>{reward.icon}</span>
 }
 
 function TierNode({
-  tier, reward, userLevel, claiming, onClaim, onPreview, isScrollTarget, nodeRef,
+  tier, reward, userLevel, claiming, onClaim, onPreview, nodeRef,
 }: {
   tier: number
   reward: BattlePassReward | undefined
@@ -253,19 +306,23 @@ function TierNode({
   claiming: number | null
   onClaim: (r: BattlePassReward) => void
   onPreview: (tier: number, reward: BattlePassReward | undefined) => void
-  isScrollTarget: boolean
+  /** Set on the one tier the page scrolls to on load — the next claimable. */
   nodeRef?: React.RefObject<HTMLDivElement | null>
 }) {
   const state = getTierState(reward)
   const isMax = tier === MAX_TIER
+  const banner = tierBanner(tier)
   const isCurrentLevel = tier === userLevel
-  const tierHighlighted = state === 'claimable' || isMax
+  const tierHighlighted = state === 'claimable' || banner !== null
 
   const valueLabel =
     !reward ? 'Wkrótce' :
     reward.rewardType === 'coins' ? `+${reward.rewardValue} monet` :
     reward.rewardType === 'gems' ? `+${reward.rewardValue} gemów` :
     reward.name
+
+  const captionSuffix =
+    isMax ? ' · Finał sezonu' : tier === HALF_TIER ? ' · Półmetek sezonu' : ''
 
   return (
     <div
@@ -280,7 +337,7 @@ function TierNode({
           tierHighlighted ? 'bg-[var(--gg-purple)] text-white' : 'bg-[var(--gg-card)] text-[var(--gg-muted)]'
         }`}
       >
-        {isMax ? '★ MAX' : `Poziom ${tier}`}
+        {banner ?? `Poziom ${tier}`}
       </span>
 
       {/* Art + name — the whole block opens the tier preview */}
@@ -294,7 +351,7 @@ function TierNode({
             : <GGIcon group="object" name="lock" size={46} className="opacity-45" />}
         </span>
         <span className="font-ui text-xs font-bold leading-[1.25] text-inherit">
-          {isMax ? `${valueLabel} · Finał sezonu` : valueLabel}
+          {valueLabel}{captionSuffix}
         </span>
       </button>
 
@@ -315,6 +372,10 @@ function TierNode({
       ) : isMax ? (
         <span className="border-2 border-dashed border-[var(--gg-yellow)] px-[7px] py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] text-[var(--gg-yellow)]">
           ★ Finał
+        </span>
+      ) : tier === HALF_TIER ? (
+        <span className="border-2 border-dashed border-[var(--gg-pink)] px-[7px] py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)]">
+          ½ Półmetek
         </span>
       ) : (
         <span className="border-2 border-dashed border-[var(--gg-sketch)] px-[7px] py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
@@ -365,6 +426,11 @@ function PreviewModal({
             {tier === MAX_TIER && (
               <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118] -rotate-2">
                 ★ Max — finał sezonu
+              </span>
+            )}
+            {tier === HALF_TIER && (
+              <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-white -rotate-2">
+                ½ Półmetek sezonu
               </span>
             )}
           </span>
@@ -461,6 +527,10 @@ export default function BattlePassPage() {
   const [preview, setPreview] = useState<{ tier: number; reward: BattlePassReward | undefined } | null>(null)
   const scrollTargetRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
+  /* One ref per chapter head, so the jump bar can bring a decade into view.
+     A hundred cards is roughly eight screens of horizontal scroll: without
+     this, looking at what level 90 holds means dragging past eighty cards. */
+  const chapterRefs = useRef<Record<number, HTMLDivElement | null>>({})
 
   // Quest state
   const [questsData, setQuestsData] = useState<QuestsResponse | null>(null)
@@ -630,6 +700,20 @@ export default function BattlePassPage() {
                       background: 'repeating-linear-gradient(45deg,#7B2FF2 0 12px,#FF3D9A 12px 24px)',
                     }}
                   />
+                  {/* Ticks every ten levels, with the halfway post picked out.
+                      On a fifty-level bar the number alone told you where you
+                      were; on a hundred it needs something to measure against. */}
+                  {CHAPTERS.slice(1).map((start) => {
+                    const level = start - 1
+                    return (
+                      <span
+                        key={level}
+                        aria-hidden
+                        className={`absolute inset-y-[3px] w-px ${level === HALF_TIER ? 'bg-white/70' : 'bg-white/25'}`}
+                        style={{ left: `${(level / MAX_TIER) * 100}%` }}
+                      />
+                    )
+                  })}
                 </div>
               </div>
             </div>
@@ -663,6 +747,35 @@ export default function BattlePassPage() {
           <GGMeta className="inline">Scrolluj w bok →</GGMeta>
           <span className="gg-rule min-w-10 flex-1" />
         </div>
+
+        {/* Chapter jump bar. Ten buttons beat eight screens of dragging, and it
+            doubles as the map: you can see at a glance how far in you are. */}
+        {!loading && (
+          <div className="mb-1 flex flex-wrap items-center gap-1.5">
+            <GGMeta className="mr-1 inline">Skocz do</GGMeta>
+            {CHAPTERS.map((start) => {
+              const end = start + CHAPTER - 1
+              const reached = userLevel >= start
+              const isHere = userLevel >= start && userLevel <= end
+              return (
+                <button
+                  key={start}
+                  onClick={() => chapterRefs.current[start]?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' })}
+                  title={`Poziomy ${start}–${end}`}
+                  className={`cursor-pointer border-2 px-2 py-[3px] font-num text-[11px] tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 ${
+                    isHere
+                      ? 'border-[var(--gg-edge)] bg-[var(--gg-pink)] text-white'
+                      : reached
+                      ? 'border-[var(--gg-edge)] bg-[var(--gg-card)] text-[var(--gg-ink)]'
+                      : 'border-dashed border-[var(--gg-sketch)] bg-transparent text-[var(--gg-meta)]'
+                  }`}
+                >
+                  {start}–{end}
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
       {loading ? (
         <div className="flex-1 flex items-center justify-center py-16">
@@ -681,8 +794,9 @@ export default function BattlePassPage() {
               {TIERS.map((tier) => {
                 const reward = rewardMap[tier]
                 const isTarget = tier === scrollTargetTier
+                const chapterStart = tier % CHAPTER === 1
 
-                return (
+                const node = (
                   <TierNode
                     key={tier}
                     tier={tier}
@@ -691,9 +805,27 @@ export default function BattlePassPage() {
                     claiming={claiming}
                     onClaim={handleClaim}
                     onPreview={(t, r) => setPreview({ tier: t, reward: r })}
-                    isScrollTarget={isTarget}
                     nodeRef={isTarget ? scrollTargetRef : undefined}
                   />
+                )
+
+                // Every tenth level opens a chapter: a marked post in the track,
+                // and the anchor the jump bar above scrolls to.
+                if (!chapterStart) return node
+                return (
+                  <div key={`ch${tier}`} className="flex items-stretch gap-3.5">
+                    <div
+                      ref={(el) => { chapterRefs.current[tier] = el }}
+                      className="flex w-9 flex-none flex-col items-center justify-center gap-2 self-stretch"
+                    >
+                      <span className="h-full w-[3px] flex-1 bg-[var(--gg-sketch)]" />
+                      <span className="whitespace-nowrap font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)] [writing-mode:vertical-rl]">
+                        {tier}–{tier + CHAPTER - 1}
+                      </span>
+                      <span className="h-full w-[3px] flex-1 bg-[var(--gg-sketch)]" />
+                    </div>
+                    {node}
+                  </div>
                 )
               })}
             </div>
