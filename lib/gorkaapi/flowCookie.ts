@@ -27,8 +27,19 @@ import type { GorkaApiDisplay, GorkaApiIntent } from './types'
 
 export const FLOW_COOKIE_NAME = 'gg_gorkaapi_oidc'
 
-/** Ten minutes, matched by the cookie's own `maxAge`. */
-const FLOW_MAX_AGE_MS = 10 * 60_000
+/**
+ * Thirty minutes, matched by the cookie's own `maxAge`, and taken from
+ * GorkaAPI: an authorization request there stays resumable for exactly that
+ * long, so nothing this cookie is waiting for can outlive it either.
+ *
+ * It was ten, which was enough for a student who already had a school account
+ * and only had to type a password. A student who does not have one creates it
+ * inside the popup, and that means waiting on a verification mail and finding
+ * a six digit code in the school webmail. The flow that came back after all
+ * that then died on our own doorstep, with a "session expired" for a sign-in
+ * that had in fact just succeeded.
+ */
+const FLOW_MAX_AGE_MS = 30 * 60_000
 
 export interface GorkaApiFlow {
   v: 1
@@ -87,7 +98,7 @@ function isFlow(value: unknown): value is GorkaApiFlow {
 
 /**
  * The payload inside a cookie value, or null when it is missing, forged,
- * malformed or older than ten minutes.
+ * malformed or older than the half hour above.
  *
  * The age check duplicates the cookie's `maxAge` on purpose. `maxAge` is a
  * request the browser is trusted to honour, and a caller that is not a browser

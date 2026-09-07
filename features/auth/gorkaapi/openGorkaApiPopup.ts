@@ -40,8 +40,20 @@ import {
  * asleep for the one message that mattered still finishes.
  */
 
-/** Six minutes: long enough for a first login with a password reset in it. */
-const TIMEOUT_MS = 6 * 60 * 1000
+/**
+ * Half an hour: the same life as the flow cookie, which is in turn the life of
+ * an authorization request on GorkaAPI. Past that the popup cannot succeed at
+ * all, and before it the popup can, so giving up any earlier only means
+ * telling the player the attempt failed while the popup is showing them
+ * "Gotowe".
+ *
+ * It was six minutes, which covered a login with a password reset in it. What
+ * it did not cover is a student with no school account yet, who creates one in
+ * the popup: a verification mail, a six digit code out of the school webmail,
+ * then a username and a password. Nobody sits watching a spinner for half an
+ * hour either way, because Anuluj is on screen next to it the whole time.
+ */
+const TIMEOUT_MS = 30 * 60 * 1000
 
 const POPUP_WIDTH = 520
 const POPUP_HEIGHT = 680
@@ -62,7 +74,7 @@ export interface GorkaApiPopupHandle {
   run: string
   /**
    * Settles exactly once: with a result when the popup reports back, with
-   * `{ status: 'error', code: 'timeout' }` after six minutes, or with null when
+   * `{ status: 'error', code: 'timeout' }` after half an hour, or with null when
    * the caller cancels or unmounts.
    */
   result: Promise<GorkaApiPopupResult | null>
@@ -131,10 +143,10 @@ function popupFeatures(): string {
  *
  * The run id normally does the matching, but there is one verdict that cannot
  * carry it. When the callback finds no readable flow cookie, which is what a
- * student who leaves the GorkaAPI login page open past the cookie's ten minute
- * life produces, the run id died with the cookie and the done page can only
+ * student who leaves the GorkaAPI login page open past the cookie's half hour
+ * produces, the run id died with the cookie and the done page can only
  * report an empty one. Discarding that message would leave the button spinning
- * for the full six minute timeout after a failure we already know about, so an
+ * for the full half hour timeout after a failure we already know about, so an
  * empty run is accepted, but only ever for a failure. A success has to name its
  * run, because acting on the wrong one would navigate the player somewhere they
  * did not ask to go. The message can only come from a page on this origin, so

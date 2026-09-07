@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
   // `readFlow` collapses "forged" and "too old" into the same null, so the two
   // codes are told apart by whether the browser sent a cookie at all. A cookie
   // that arrived and was rejected is almost always one the player left sitting
-  // on the provider's login screen for more than ten minutes.
+  // on the provider's login screen past the flow's half hour.
   if (!raw) return done('error', 'no_flow')
   if (!flow) return done('error', 'expired')
 
