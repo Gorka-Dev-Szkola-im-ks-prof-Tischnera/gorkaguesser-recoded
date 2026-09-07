@@ -36,8 +36,11 @@ export async function POST(request: Request) {
       currentSeason = await prisma.season.create({ data: { number: 1 } })
     }
 
-    // Get top users for snapshot
+    // Get top users for snapshot. Only players who actually played the season
+    // being closed, so the archived board matches the live one it replaces
+    // rather than trailing off into accounts that never opened the game.
     const topUsers = await prisma.user.findMany({
+      where: { gamesPlayed: { gt: 0 } },
       orderBy: [{ level: 'desc' }, { totalScore: 'desc' }],
       take: snapshotTop,
       select: { id: true, username: true, avatarUrl: true, level: true, totalScore: true, gamesPlayed: true, wins: true },

@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.0.5] — 2026-09-07
+
+### Fixed
+- **Signing in with GorkaAPI on a phone never came back.** There are no popups on a phone: `window.open` makes a tab, the tab that opened it goes to the background, and a backgrounded tab is frozen and often discarded, so the message carrying the verdict was delivered to nobody. The player returned from GorkaAPI to a page still saying "czekam na GorkaAPI" and nothing ever happened. A device that reports itself as mobile (or, failing that, one driven by a coarse pointer) now gives the whole tab to the flow and comes back through a redirect, which is the path that already covered a blocked popup. No second window, nothing to deliver.
+- **A popup verdict is now read as well as heard.** The done page leaves its result in `localStorage` with a timestamp instead of clearing it a line later, and the opener re-reads it whenever that tab is looked at again. A `storage` event or a channel message only reaches a tab that was awake for it, and the opener spends the whole flow in the background. The value is consumed on read and anything older than one attempt is dropped, so a result can never outlive the run it belongs to.
+
+### Changed
+- **"Czy na pewno chcesz się zalogować" now happens on GorkaAPI, not here.** The button used to open a modal of ours before starting the flow, which proves nothing: an app vouching for itself is still the app, and an app that skips the question breaks no rule. GorkaAPI shows its own screen now, naming the app and the account it would sign in with, and nothing is handed over until the player presses the button on that page. One click here starts the flow, and the decision is made where the account lives.
+- **The leaderboard only lists players who have played this season.** A season reset puts every account back to level 1 with no games and no score, so accounts nobody has touched since season one were indistinguishable from ones registered this morning, and there were enough of them to fill page after page. One game is what puts a player on the board, which is the rule the bot's ELO ladder has always applied to its own matches. The website board, the bot's global board, the rank on a player card and the end-of-season snapshot all draw the line in the same place, so none of them can disagree. A signed-in player who is not on the board yet is told why, with the way onto it.
+
 ## [2.0.4] — 2026-09-06
 
 ### Added

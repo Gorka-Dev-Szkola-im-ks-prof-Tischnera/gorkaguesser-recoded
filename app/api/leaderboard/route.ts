@@ -15,6 +15,22 @@ const SORT_LABELS: Record<SortField, string> = {
   gamesPlayed: 'Gry',
 }
 
+/**
+ * Who is on the live board at all.
+ *
+ * A season reset puts every account back to level 1 with no games and no score,
+ * so an account whose owner last played two seasons ago is indistinguishable
+ * from one that registered this morning: both sit at the reset values and both
+ * used to fill page after page of the ranking. Playing one game is what puts a
+ * player in this season's ranking, which is also the rule the bot's ELO ladder
+ * already applies to `botMatchesPlayed` for the same reason.
+ *
+ * Coins survive a reset, so the coins sort would otherwise be the one place
+ * those accounts still outranked everybody. The filter is on the board, not on
+ * the sort, so every column shows the same set of players.
+ */
+const RANKED = { isBanned: false, gamesPlayed: { gt: 0 } } as const
+
 export async function GET(request: Request) {
   const session = await auth()
   const { searchParams } = new URL(request.url)
@@ -80,9 +96,9 @@ export async function GET(request: Request) {
 
     // Fetch caller's sort value in parallel with main queries to avoid a nested await
     const [total, users, callerUser] = await Promise.all([
-      prisma.user.count({ where: { isBanned: false } }),
+      prisma.user.count({ where: RANKED }),
       prisma.user.findMany({
-        where: { isBanned: false },
+        where: RANKED,
         orderBy: { [sort]: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
@@ -104,16 +120,21 @@ export async function GET(request: Request) {
         },
       }),
       callerId
-        ? prisma.user.findUnique({ where: { id: callerId }, select: { [sort]: true } })
+        ? prisma.user.findUnique({
+            where: { id: callerId },
+            select: { [sort]: true, gamesPlayed: true },
+          })
         : Promise.resolve(null),
     ])
 
-    // Caller rank
+    // Caller rank. Counted among the same players the board lists, and left
+    // null for a caller who has not played this season: they are not on the
+    // board, so there is no position of theirs to report.
     let callerRank: number | null = null
     let callerEntry: (typeof users)[0] | null = null
-    if (callerId && callerUser) {
+    if (callerId && callerUser && (getSelectedField<number>(callerUser, 'gamesPlayed') ?? 0) > 0) {
       const allAbove = await prisma.user.count({
-        where: { isBanned: false, [sort]: { gt: getSelectedField<number>(callerUser, sort) } },
+        where: { ...RANKED, [sort]: { gt: getSelectedField<number>(callerUser, sort) } },
       })
       callerRank = allAbove + 1
       callerEntry = users.find((u) => u.id === callerId) ?? null

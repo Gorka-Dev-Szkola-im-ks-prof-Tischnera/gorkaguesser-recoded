@@ -515,6 +515,23 @@ export default function LeaderboardPage() {
               </GGButton>
             </div>
           )}
+
+          {/* ── NOT RANKED YET: the board only lists this season's players ───── */}
+          {!isHistorical && status === 'authenticated' && data.users.length > 0 && data.callerRank === null && (
+            <div className="sticky bottom-20 z-10 mt-5 flex rotate-[0.3deg] flex-wrap items-center gap-3 border-[3px] border-[var(--gg-yellow)] bg-[var(--gg-deep)] px-4 py-3 shadow-[0_0_0_3px_var(--gg-halo),6px_7px_0_rgb(0_0_0_/_0.5)] lg:bottom-5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ggIcon('fun', 'trophy')} alt="" aria-hidden draggable={false} className="w-9 flex-none" />
+              <span className="min-w-0 flex-1 font-ui text-sm font-bold text-white">
+                Nie ma Cię jeszcze w tym sezonie
+                <span className="mt-0.5 block font-mono text-[10px] font-bold tracking-[1px] text-[#9587AE]">
+                  ZAGRAJ JEDNĄ GRĘ, ŻEBY WEJŚĆ NA LISTĘ
+                </span>
+              </span>
+              <GGButton as={Link} href="/game" size="sm" className="flex-none text-sm">
+                Gram
+              </GGButton>
+            </div>
+          )}
         </>
       )}
     </div>

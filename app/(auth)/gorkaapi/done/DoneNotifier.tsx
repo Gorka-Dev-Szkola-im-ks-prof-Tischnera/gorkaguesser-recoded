@@ -6,17 +6,22 @@ import {
   GORKAAPI_CHANNEL,
   GORKAAPI_STORAGE_KEY,
   type GorkaApiPopupMessage,
+  type GorkaApiStoredResult,
 } from '@/lib/gorkaapi/types'
 import { AuthText } from '../../_components/AuthKit'
 
 /**
  * Hands the verdict to the tab that opened this popup, then gets out of the way.
  *
- * The message goes out twice on purpose. The BroadcastChannel is the real
- * path; the localStorage write is there for browsers without one, and it is
- * removed in the same breath because the opener only needs the `storage` event,
- * never the stored value. Leaving it behind would let a much later reload of
- * the profile page replay an ancient result.
+ * The message goes out twice on purpose. The BroadcastChannel is the real path;
+ * the localStorage write covers browsers without one and, just as often, an
+ * opener that had one but was asleep when it arrived. A tab in the background
+ * can be frozen for the whole flow, and neither a channel message nor a storage
+ * event reaches a frozen tab, so the value is left in place rather than removed
+ * a line later: the opener reads it when the player looks at that tab again.
+ * `at` is what keeps it from being replayed. The opener drops anything older
+ * than one attempt and clears it as it reads, so a result cannot outlive the
+ * run it belongs to.
  *
  * Both APIs throw outright in some privacy modes rather than being absent, so
  * each one is wrapped: a browser that refuses to deliver the message must still
@@ -41,8 +46,8 @@ export function DoneNotifier({
     }
 
     try {
-      window.localStorage.setItem(GORKAAPI_STORAGE_KEY, JSON.stringify(message))
-      window.localStorage.removeItem(GORKAAPI_STORAGE_KEY)
+      const stored: GorkaApiStoredResult = { ...message, at: Date.now() }
+      window.localStorage.setItem(GORKAAPI_STORAGE_KEY, JSON.stringify(stored))
     } catch {
       /* Storage disabled. Nothing left to try; the player closes the window. */
     }

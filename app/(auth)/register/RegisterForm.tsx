@@ -305,9 +305,6 @@ export function RegisterForm({ gorkaApiEnabled }: { gorkaApiEnabled: boolean }) 
             returnTo="/"
             onResult={onGorkaApiResult}
             label="Zarejestruj się przez GorkaAPI"
-            confirmTitle="Załóż konto przez GorkaAPI?"
-            confirmLead="Otworzy się okienko GorkaAPI, gdzie potwierdzisz to swoim kontem szkolnym. Konto w Górka Guesser założymy za Ciebie — bez formularza i bez drugiego hasła."
-            confirmCta="Tak, zakładam konto"
             block
           />
         </>

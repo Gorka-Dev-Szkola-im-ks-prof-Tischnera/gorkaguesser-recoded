@@ -59,6 +59,18 @@ export interface GorkaApiPopupMessage {
   run: string
 }
 
+/**
+ * The same message, left in localStorage for an opener that was not awake to
+ * hear it. A backgrounded tab, which is every opener on a phone, can be frozen
+ * for the whole flow and miss both the channel message and the storage event,
+ * so the value stays put until that tab reads it or `at` makes it too old to
+ * act on.
+ */
+export interface GorkaApiStoredResult extends GorkaApiPopupMessage {
+  /** `Date.now()` on the done page, written by the browser that will read it. */
+  at: number
+}
+
 /** The linked identity as the profile page is allowed to see it. */
 export interface GorkaApiLinkView {
   username: string

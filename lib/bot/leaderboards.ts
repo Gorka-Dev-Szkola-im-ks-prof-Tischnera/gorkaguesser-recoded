@@ -64,6 +64,18 @@ const CARD = {
 /** Banned players are excluded from every public ranking in this app. */
 const VISIBLE = { isBanned: false } as const
 
+/**
+ * The global board's own population: played at least once this season.
+ *
+ * A season reset zeroes level, score and games for everybody, so an account
+ * nobody has touched since season one looks exactly like one that registered
+ * today, and there were enough of them to fill the ranking. The ELO board below
+ * has always drawn this line on `botMatchesPlayed`; this is the same line on
+ * the same reasoning. The website's own leaderboard applies it too, so the two
+ * still cannot disagree.
+ */
+const RANKED = { ...VISIBLE, gamesPlayed: { gt: 0 } } as const
+
 function pages(total: number, limit: number): number {
   return Math.max(1, Math.ceil(total / limit))
 }
@@ -97,9 +109,9 @@ async function globalBoard({ sort, page, limit }: BoardQuery, season: Season): P
   const skip = (page - 1) * limit
 
   const [total, rows] = await Promise.all([
-    prisma.user.count({ where: VISIBLE }),
+    prisma.user.count({ where: RANKED }),
     prisma.user.findMany({
-      where: VISIBLE,
+      where: RANKED,
       orderBy: { [sort]: 'desc' },
       skip,
       take: limit,

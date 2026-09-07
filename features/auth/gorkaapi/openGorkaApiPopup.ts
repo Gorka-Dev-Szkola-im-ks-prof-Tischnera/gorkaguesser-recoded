@@ -9,7 +9,7 @@ import {
 /**
  * Opening the GorkaAPI flow in a popup and waiting for its verdict.
  *
- * Two rules shape everything below.
+ * Three rules shape everything below.
  *
  * First, `window.open` has to run synchronously inside the click handler.
  * Browsers only honour a popup while the user gesture is still on the stack, so
@@ -24,6 +24,20 @@ import {
  * on screen, which is why `popup.closed` is never consulted as a failure
  * signal. The result comes back over a BroadcastChannel, with a localStorage
  * write as the fallback for browsers that have no BroadcastChannel.
+ *
+ * Third, none of that holds on a phone. A phone has no popups: `window.open`
+ * makes a tab, this one goes to the background, and a backgrounded tab is
+ * frozen and often discarded outright, so the message it was waiting for is
+ * delivered to nobody. The player came back from the provider to a page still
+ * saying "czekam na GorkaAPI" and nothing ever happened. So on a phone the flow
+ * takes over the tab it was started from and comes back through a redirect,
+ * with no second window and nothing to deliver: `display=redirect` was already
+ * the fallback for a blocked popup, and it is now the normal path there.
+ *
+ * The popup path is also read back rather than only listened for. The done page
+ * leaves its verdict in localStorage, and a live listener plus a re-read every
+ * time this tab is looked at again both settle the attempt, so a tab that was
+ * asleep for the one message that mattered still finishes.
  */
 
 /** Six minutes: long enough for a first login with a password reset in it. */
@@ -83,6 +97,28 @@ function startUrl(args: {
   return `/api/auth/gorkaapi/start?${params.toString()}`
 }
 
+/**
+ * Whether this device should give the whole tab to the flow.
+ *
+ * `userAgentData.mobile` is the browser answering the question outright, but it
+ * only answers it on Chromium and only on a secure origin, and it says no on a
+ * tablet, where `window.open` still makes a tab and still puts this one to
+ * sleep. So a coarse pointer counts as a yes on its own: a device driven by a
+ * finger has no popups, and its background tabs are frozen or discarded rather
+ * than left listening. A touchscreen laptop answering coarse gets the redirect
+ * flow too, which costs it nothing: the full-page path works everywhere, it is
+ * only less pretty.
+ */
+function prefersFullPage(): boolean {
+  const data = (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData
+  if (data?.mobile === true) return true
+  try {
+    return window.matchMedia('(pointer: coarse)').matches
+  } catch {
+    return false
+  }
+}
+
 /** Centred on the window the player is actually looking at, not on screen 0. */
 function popupFeatures(): string {
   const left = Math.max(0, window.screenX + (window.outerWidth - POPUP_WIDTH) / 2)
@@ -104,13 +140,19 @@ function popupFeatures(): string {
  * did not ask to go. The message can only come from a page on this origin, so
  * the worst an empty run can do is end another tab's pending attempt early with
  * an accurate error.
+ *
+ * That allowance is for a message arriving live, during an attempt. A verdict
+ * read back out of storage has to name its run exactly (`exact`), because it
+ * may have been sitting there since a run this tab knows nothing about.
  */
-function resultFor(run: string, data: unknown): GorkaApiPopupResult | null {
+function resultFor(run: string, data: unknown, exact = false): GorkaApiPopupResult | null {
   if (typeof data !== 'object' || data === null) return null
   const message = data as Record<string, unknown>
   if (message.type !== 'gorkaapi:result') return null
   if (message.status !== 'ok' && message.status !== 'error') return null
-  if (message.run !== run && !(message.status === 'error' && message.run === '')) return null
+  if (message.run !== run && (exact || !(message.status === 'error' && message.run === ''))) {
+    return null
+  }
   return {
     status: message.status,
     code: typeof message.code === 'string' ? (message.code as GorkaApiErrorCode) : undefined,
@@ -126,18 +168,25 @@ function resultFor(run: string, data: unknown): GorkaApiPopupResult | null {
 export function openGorkaApiPopup(options: GorkaApiPopupOptions): GorkaApiPopupHandle | null {
   const run = createRunId()
 
+  const fullPage = (): null => {
+    // Nothing to listen for: this document is on its way out, and the done page
+    // brings the browser back where the player was going.
+    window.location.assign(startUrl({ ...options, display: 'redirect', run }))
+    return null
+  }
+
+  // On a phone there is no second window to talk to, only a second tab that
+  // sends this one to sleep, so the flow takes this tab from the start.
+  if (prefersFullPage()) return fullPage()
+
   const popup = window.open(
     startUrl({ ...options, display: 'popup', run }),
     'gorkaapi-login',
     popupFeatures(),
   )
 
-  if (!popup) {
-    // No popup means no channel to listen on, so the flow takes over this tab
-    // and comes back through the done page's redirect branch.
-    window.location.assign(startUrl({ ...options, display: 'redirect', run }))
-    return null
-  }
+  // A blocked popup is the same story with a different cause.
+  if (!popup) return fullPage()
 
   // Declared up front so `finish` can tear all three down from one place; they
   // are filled in a few lines below, before any listener can fire.
@@ -158,6 +207,8 @@ export function openGorkaApiPopup(options: GorkaApiPopupOptions): GorkaApiPopupH
 
     window.clearTimeout(timer)
     window.removeEventListener('storage', onStorage)
+    window.removeEventListener('pageshow', onWake)
+    document.removeEventListener('visibilitychange', onWake)
     try {
       channel?.close()
     } catch {
@@ -171,10 +222,8 @@ export function openGorkaApiPopup(options: GorkaApiPopupOptions): GorkaApiPopupH
     if (value) finish(value)
   }
 
-  // The fallback for browsers without BroadcastChannel. The done page writes
-  // the key and removes it immediately, and a removal arrives with a null
-  // `newValue`, which is why an empty value is ignored rather than treated as a
-  // malformed message.
+  // The fallback for browsers without BroadcastChannel, and for one that had it
+  // but was not awake to hear it.
   function onStorage(event: StorageEvent) {
     if (event.key !== GORKAAPI_STORAGE_KEY || !event.newValue) return
     try {
@@ -183,6 +232,42 @@ export function openGorkaApiPopup(options: GorkaApiPopupOptions): GorkaApiPopupH
     } catch {
       /* Someone else's key collision, or a half-written value. Ignore it. */
     }
+  }
+
+  /**
+   * The same verdict, read rather than heard.
+   *
+   * A `storage` event only reaches a tab that was awake for it, and the tab
+   * that started this attempt spends the whole flow in the background, where a
+   * browser is free to freeze it. So the done page leaves its verdict behind
+   * instead of clearing it, and this reads it the moment the player looks at
+   * this tab again. Consumed on the way out, so the next attempt starts clean,
+   * and anything stale is dropped rather than acted on.
+   */
+  function storedResult(): GorkaApiPopupResult | null {
+    try {
+      const raw = window.localStorage.getItem(GORKAAPI_STORAGE_KEY)
+      if (!raw) return null
+
+      const parsed = JSON.parse(raw) as { at?: unknown }
+      const at = typeof parsed.at === 'number' ? parsed.at : 0
+      if (Date.now() - at > TIMEOUT_MS) {
+        window.localStorage.removeItem(GORKAAPI_STORAGE_KEY)
+        return null
+      }
+
+      const value = resultFor(run, parsed, true)
+      if (value) window.localStorage.removeItem(GORKAAPI_STORAGE_KEY)
+      return value
+    } catch {
+      return null
+    }
+  }
+
+  function onWake() {
+    if (document.visibilityState === 'hidden') return
+    const value = storedResult()
+    if (value) finish(value)
   }
 
   try {
@@ -194,6 +279,8 @@ export function openGorkaApiPopup(options: GorkaApiPopupOptions): GorkaApiPopupH
   }
 
   window.addEventListener('storage', onStorage)
+  window.addEventListener('pageshow', onWake)
+  document.addEventListener('visibilitychange', onWake)
   timer = window.setTimeout(() => finish({ status: 'error', code: 'timeout' }), TIMEOUT_MS)
 
   return {

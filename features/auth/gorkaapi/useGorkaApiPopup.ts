@@ -60,9 +60,10 @@ export function useGorkaApiPopup(options: UseGorkaApiPopupOptions): GorkaApiPopu
     const handle = openGorkaApiPopup({ intent, returnTo })
     setPending(true)
 
-    // A null handle means the popup was blocked and this tab is already
-    // navigating to the provider. Staying pending is right: the button must not
-    // spring back to life during the unload.
+    // A null handle means there is no popup to wait for and this tab is already
+    // navigating to the provider: either a phone, where the flow always takes
+    // the tab, or a blocked popup. Staying pending is right either way, because
+    // the button must not spring back to life during the unload.
     if (!handle) return
 
     handleRef.current = handle

@@ -83,6 +83,18 @@ needs setting when the value registered with GorkaAPI differs from the default,
 which it does whenever `NEXT_PUBLIC_SITE_URL` does not name the origin the
 browser actually reaches.
 
+On a desktop the flow runs in a popup and reports back to the page that opened
+it. On a phone it takes over the tab instead: `window.open` there makes a tab,
+not a window, and the tab left behind is frozen or discarded before the verdict
+reaches it, so the flow comes back through a redirect and the page it lands on
+is the one the player was going to anyway. Both paths end on `/gorkaapi/done`,
+which is also where a blocked popup lands.
+
+The "are you sure" step belongs to GorkaAPI, not to this app. It names the app
+asking and the account it would use, and nothing is handed over until the player
+presses the button on that page, so there is deliberately no confirmation of our
+own in front of it.
+
 Register the client on the GorkaAPI side with both callbacks, so one row serves
 development and production:
 

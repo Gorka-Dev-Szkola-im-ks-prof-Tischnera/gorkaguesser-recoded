@@ -1,8 +1,7 @@
 'use client'
 
-import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { GGButton, GGModal } from '@/components/gg'
+import { GGButton } from '@/components/gg'
 import { ggArt } from '@/lib/ggAssets'
 import { cn } from '@/lib/utils'
 import type { GorkaApiIntent } from '@/lib/gorkaapi/types'
@@ -22,12 +21,15 @@ import type { GorkaApiPopupResult } from './openGorkaApiPopup'
  * Those rings read on both themes, which is why the ink variant was the one
  * worth copying — Górka Guesser's card is cream in light mode and aubergine in
  * dark, and a lime or paper button would have vanished into one of them.
+ *
+ * The button used to open a modal first, asking the player to confirm before
+ * the flow started. That question has moved to GorkaAPI, which is the only
+ * place it means anything: an app asking permission on its own behalf proves
+ * nothing, and a page that does not ask is not breaking any rule. GorkaAPI now
+ * shows the player which app is asking and which account it would use, and
+ * nothing is handed over until they press the button on that page. So one click
+ * here starts the flow, and the decision is made where the account lives.
  */
-
-/* The shape and the hover/press choreography live in `gg-gorkaapi` in
-   globals.css, next to the design's other button utilities. Only the bullet
-   glyph needs the accent in JS. */
-const BRAND_MAGENTA = '#ff2ec4'
 
 export interface GorkaApiButtonProps {
   intent: GorkaApiIntent
@@ -36,51 +38,22 @@ export interface GorkaApiButtonProps {
   onResult: (result: GorkaApiPopupResult) => void
   /** Resting label, e.g. "Zaloguj przez GorkaAPI". */
   label: string
-  /** Modal heading. */
-  confirmTitle: string
-  /** One line above the bullet list, saying what the click is about to do. */
-  confirmLead: string
-  /** The modal's affirmative button. */
-  confirmCta: string
   disabled?: boolean
   className?: string
   /** Full width on the auth screens, hugging its text in the profile. */
   block?: boolean
 }
 
-/**
- * What GorkaAPI is asked for, in the player's words rather than in scopes.
- * `openid profile email class` is the request; this is what it means.
- */
-const SHARED = [
-  'Twoje imię i nazwisko ze szkolnego konta',
-  'Twój szkolny adres e-mail',
-  'Twoją klasę',
-]
-
 export function GorkaApiButton({
   intent,
   returnTo,
   onResult,
   label,
-  confirmTitle,
-  confirmLead,
-  confirmCta,
   disabled,
   className,
   block,
 }: GorkaApiButtonProps) {
-  const [confirming, setConfirming] = useState(false)
-
   const gorkaApi = useGorkaApiPopup({ intent, returnTo, onResult })
-
-  /* The modal's own button is the user gesture that opens the popup, so
-     `window.open` still runs inside a real click and the browser does not
-     block it. Nothing may be awaited between this line and that one. */
-  function confirmAndStart() {
-    gorkaApi.start()
-    setConfirming(false)
-  }
 
   if (gorkaApi.pending) {
     return (
@@ -102,71 +75,14 @@ export function GorkaApiButton({
     )
   }
 
+  /* `start` is handed straight to onClick rather than wrapped: `window.open`
+     has to run while the user gesture is still on the stack, and anything
+     awaited in between turns this into a blocked popup. */
   return (
-    <>
-      <BrandButton
-        onClick={() => setConfirming(true)}
-        disabled={disabled}
-        block={block}
-        className={className}
-      >
-        <GorkaApiMark />
-        {label}
-      </BrandButton>
-
-      {confirming && (
-        <GGModal
-          title={confirmTitle}
-          onClose={() => setConfirming(false)}
-          width={420}
-          footer={
-            <div className="flex w-full flex-col gap-2">
-              <BrandButton onClick={confirmAndStart} block>
-                <GorkaApiMark />
-                {confirmCta}
-              </BrandButton>
-              <GGButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setConfirming(false)}
-                className="self-center font-mono tracking-[1px]"
-              >
-                ← Nie teraz
-              </GGButton>
-            </div>
-          }
-        >
-          <div className="flex flex-col gap-4 p-5">
-            <p className="m-0 font-ui text-[14px] leading-[1.5] text-[var(--gg-ink)]">
-              {confirmLead}
-            </p>
-            <div className="flex flex-col gap-2">
-              <p className="m-0 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
-                GorkaAPI przekaże nam
-              </p>
-              <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                {SHARED.map((item) => (
-                  <li
-                    key={item}
-                    className="flex items-start gap-2 font-ui text-[13px] text-[var(--gg-ink)]"
-                  >
-                    <span aria-hidden style={{ color: BRAND_MAGENTA }}>
-                      ✱
-                    </span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <p className="m-0 font-ui text-[12px] leading-[1.5] text-[var(--gg-muted)]">
-              Hasła do szkolnego konta nigdy nie widzimy — wpisujesz je na gorkaapi.pl, w osobnym
-              okienku.
-            </p>
-          </div>
-        </GGModal>
-      )}
-    </>
+    <BrandButton onClick={gorkaApi.start} disabled={disabled} block={block} className={className}>
+      <GorkaApiMark />
+      {label}
+    </BrandButton>
   )
 }
 
@@ -187,9 +103,9 @@ function GorkaApiMark() {
 }
 
 /**
- * GorkaAPI's button shape. Split out because the resting button and the
- * modal's confirm button have to be visibly the same object: the second one is
- * the first one, moved, and a player mid-decision should see that.
+ * GorkaAPI's button shape, in its resting and its waiting state. The shape and
+ * the hover/press choreography live in `gg-gorkaapi` in globals.css, next to
+ * the design's other button utilities.
  */
 function BrandButton({
   onClick,

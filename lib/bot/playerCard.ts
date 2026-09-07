@@ -87,10 +87,14 @@ export async function loadPlayerCard(
 
   if (!user || user.isBanned) return null
 
-  // Ranked by level, matching the leaderboard's default view. Same
-  // count-those-above idiom the website's own leaderboard uses.
+  // Ranked by level, matching the leaderboard's default view: the same
+  // count-those-above idiom, over the same players. The board only lists people
+  // who have played this season, so counting anyone else here would print a
+  // position that does not exist on it.
   const [above, title] = await Promise.all([
-    prisma.user.count({ where: { isBanned: false, level: { gt: user.level } } }),
+    prisma.user.count({
+      where: { isBanned: false, gamesPlayed: { gt: 0 }, level: { gt: user.level } },
+    }),
     user.equippedTitleId
       ? prisma.shopItem.findUnique({
           where: { id: user.equippedTitleId },

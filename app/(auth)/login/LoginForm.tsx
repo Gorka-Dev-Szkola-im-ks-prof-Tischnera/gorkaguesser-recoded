@@ -210,9 +210,6 @@ export function LoginForm({ gorkaApiEnabled }: { gorkaApiEnabled: boolean }) {
             returnTo={destination()}
             onResult={onGorkaApiResult}
             label="Zaloguj przez GorkaAPI"
-            confirmTitle="Zaloguj przez GorkaAPI?"
-            confirmLead="Otworzy się okienko GorkaAPI, gdzie potwierdzisz logowanie swoim kontem szkolnym. Nie masz jeszcze konta w Górka Guesser? Założymy je za Ciebie."
-            confirmCta="Tak, loguję się"
             block
           />
         )}

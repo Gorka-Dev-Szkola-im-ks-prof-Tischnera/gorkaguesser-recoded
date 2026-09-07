@@ -160,9 +160,6 @@ export function GorkaApiSection({
                   returnTo="/profile"
                   onResult={onGorkaApiResult}
                   label="Połącz z GorkaAPI"
-                  confirmTitle="Połączyć z GorkaAPI?"
-                  confirmLead="Otworzy się okienko GorkaAPI, gdzie potwierdzisz to swoim kontem szkolnym. To konto zostaje Twoje — dokładamy tylko drugi sposób logowania."
-                  confirmCta="Tak, łączę konta"
                 />
               </div>
             </div>
