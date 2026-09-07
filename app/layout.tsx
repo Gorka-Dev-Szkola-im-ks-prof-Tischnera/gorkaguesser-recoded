@@ -19,6 +19,8 @@ import './globals.css'
 import { Toaster } from '@/components/ui/sonner'
 import CookieConsent from '@/components/CookieConsent'
 import ThemeProvider from '@/components/ThemeProvider'
+import AccessibilityProvider from '@/components/AccessibilityProvider'
+import { A11Y_BOOT_SCRIPT } from '@/lib/accessibility'
 import { SITE_URL as SITE_URL_ENV } from '@/lib/siteUrl'
 
 /* ── Brand faces ──────────────────────────────────────────────────────────
@@ -141,14 +143,34 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         */}
         <script dangerouslySetInnerHTML={{ __html: `window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments);}gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',wait_for_update:500});(function(){var c=localStorage.getItem('gdpr_consent');if(c==='accepted'){gtag('consent','update',{ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',analytics_storage:'granted'});}else{window.adsbygoogle=window.adsbygoogle||[];window.adsbygoogle.requestNonPersonalizedAds=1;}})();` }} />
         <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1822577494437935" crossOrigin="anonymous" />
+
+        {/*
+          Accessibility settings, applied before first paint.
+
+          Same reason the consent script above is inline and synchronous: a
+          player who turned off motion, straightened the tilts or scaled the
+          interface up must not be shown one frame of the design they opted
+          out of. See lib/accessibility.ts.
+        */}
+        <script dangerouslySetInnerHTML={{ __html: A11Y_BOOT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
+        {/* Keyboard users land here first: one Tab, one Enter, past the whole
+            navbar. Every group layout marks its content region `#tresc`. */}
+        <a
+          href="#tresc"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[9999] focus:border-[3px] focus:border-[var(--gg-edge)] focus:bg-[var(--gg-yellow)] focus:px-4 focus:py-2 focus:font-mono focus:text-[12px] focus:font-bold focus:uppercase focus:tracking-[1px] focus:text-[#141118] focus:no-underline"
+        >
+          Przejdź do treści
+        </a>
         <ThemeProvider>
-          {children}
-          {/* No `richColors`: the type colour is carried by the stripe and the
-              icon chip in globals.css, not by a flat coloured banner. */}
-          <Toaster position="top-right" />
-          <CookieConsent />
+          <AccessibilityProvider>
+            {children}
+            {/* No `richColors`: the type colour is carried by the stripe and the
+                icon chip in globals.css, not by a flat coloured banner. */}
+            <Toaster position="top-right" />
+            <CookieConsent />
+          </AccessibilityProvider>
         </ThemeProvider>
       </body>
     </html>

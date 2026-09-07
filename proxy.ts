@@ -27,7 +27,7 @@ import type { NextRequest } from 'next/server'
 // also unlock any future '/api/bot-something' the moment somebody adds one. The
 // request path is normalised of its own trailing slash before matching, so
 // '/api/bot/health' still hits.
-const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/bot/', '/api/game/guest', '/api/game/guest-panoramas', '/api/game/panorama/', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email', '/lern-map', '/api/lern-map']
+const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/cookies', '/dostepnosc', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/bot/', '/api/game/guest', '/api/game/guest-panoramas', '/api/game/panorama/', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email', '/lern-map', '/api/lern-map']
 
 // Browsable-by-guests routes, matched EXACTLY (never by prefix). These sit above
 // protected children — '/api/shop' as a prefix would also unlock /api/shop/buy —

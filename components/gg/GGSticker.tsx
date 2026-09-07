@@ -33,7 +33,7 @@ export function GGSticker({
       alt={alt}
       draggable={false}
       aria-hidden={alt === '' ? true : undefined}
-      className={cn('pointer-events-none select-none', className)}
+      className={cn('gg-sticker pointer-events-none select-none', className)}
       style={{
         ['--r' as string]: `${rotate}deg`,
         transform: `rotate(${rotate}deg)`,

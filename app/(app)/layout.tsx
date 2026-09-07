@@ -83,7 +83,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {graceDaysLeft !== null && (
           <VerificationBanner daysLeft={graceDaysLeft} email={session?.user?.email ?? ''} />
         )}
-        <main className="flex-1 pb-16 lg:pb-0">{children}</main>
+        <main id="tresc" tabIndex={-1} className="flex-1 pb-16 lg:pb-0">{children}</main>
         <MobileNav dailyAvailable={dailyAvailable} isAuthenticated={isAuthenticated} />
         <AppDocks />
       </AppStateProvider>

@@ -16,6 +16,8 @@ const INFO_LINKS = [
   { href: '/regulamin', label: 'Regulamin' },
   { href: '/terms', label: 'Warunki korzystania' },
   { href: '/privacy', label: 'Polityka prywatności' },
+  { href: '/cookies', label: 'Polityka cookies' },
+  { href: '/dostepnosc', label: 'Dostępność' },
 ]
 
 function ColumnHeading({ children, tone }: { children: React.ReactNode; tone: string }) {

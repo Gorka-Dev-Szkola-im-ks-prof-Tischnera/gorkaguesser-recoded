@@ -29,6 +29,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/regulamin', priority: 0.3, changeFrequency: 'yearly' },
     { path: '/terms', priority: 0.3, changeFrequency: 'yearly' },
     { path: '/privacy', priority: 0.3, changeFrequency: 'yearly' },
+    { path: '/cookies', priority: 0.3, changeFrequency: 'yearly' },
+    { path: '/dostepnosc', priority: 0.3, changeFrequency: 'yearly' },
     { path: '/login', priority: 0.4, changeFrequency: 'yearly' },
     { path: '/register', priority: 0.5, changeFrequency: 'yearly' },
   ]

@@ -289,7 +289,7 @@ export default async function RootPage() {
         </GGMarquee>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-16 px-4 pb-24 pt-14 sm:px-[clamp(1rem,4vw,2.5rem)]">
+      <main id="tresc" tabIndex={-1} className="mx-auto flex w-full max-w-[1180px] flex-col gap-16 px-4 pb-24 pt-14 sm:px-[clamp(1rem,4vw,2.5rem)]">
 
         {/* ── 01 · CZYM TO JEST ──────────────────────────────────────────── */}
         <section>

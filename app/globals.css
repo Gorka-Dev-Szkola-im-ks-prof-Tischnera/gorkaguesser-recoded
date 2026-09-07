@@ -1443,3 +1443,84 @@
   0% { background-position: 0 0, 0 0, 50% 0%; }
   100% { background-position: 0 40px, 40px 0, 50% 0%; }
 }
+
+/* ── Ustawienia dostępności ───────────────────────────────────────────────
+   The switches on /dostepnosc write data attributes onto <html>; everything
+   below is what those attributes actually do. Keeping it here rather than in
+   the provider means the settings are live before React hydrates, applied by
+   the boot script in app/layout.tsx.
+
+   Each block is additive and one-way: it can only calm the design down. The
+   OS-level `prefers-reduced-motion` block above still stands on its own, so a
+   player who set the switch to off is never louder than their system asked
+   for.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* Mniej ruchu. Same rules as the media query above, on demand. The JS-driven
+   half (framer-motion, rAF loops) is handled by AccessibilityProvider. */
+:root[data-a11y-motion] *,
+:root[data-a11y-motion] *::before,
+:root[data-a11y-motion] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: -1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+/* Wyprostowany układ. Tailwind v4 emits the standalone `rotate` property for
+   `rotate-*` utilities, so resetting it straightens every tilted card, chip,
+   panel and tape without touching `transform`, which elsewhere does the real
+   layout work (centring, translate-based hovers, the compass arrow in the
+   explore viewer). `.gg-sticker` is the one decorative exception that rotates
+   through an inline transform. */
+:root[data-a11y-flat] *,
+:root[data-a11y-flat] *::before,
+:root[data-a11y-flat] *::after {
+  rotate: none !important;
+}
+:root[data-a11y-flat] .gg-sticker {
+  transform: none !important;
+}
+
+/* Wyższy kontrast. The muted ramp collapses onto the ink colour, the dashed
+   sketch borders become solid, and focus gets a ring nobody can miss. Accent
+   colours stay: they carry meaning (pink = primary, lime = success). */
+:root[data-a11y-contrast] {
+  --gg-muted: var(--gg-ink);
+  --gg-meta: var(--gg-ink);
+  --gg-rule: var(--gg-edge);
+  --gg-sketch: var(--gg-edge);
+}
+:root[data-a11y-contrast] .dark,
+.dark:root[data-a11y-contrast] {
+  --gg-muted: var(--gg-ink);
+  --gg-meta: var(--gg-ink);
+}
+:root[data-a11y-contrast] *:focus-visible {
+  outline: 3px solid var(--gg-pink) !important;
+  outline-offset: 2px !important;
+}
+
+/* Podkreślone linki. Colour alone is not a distinguishing cue (WCAG 1.4.1),
+   and the palette leans hard on it. `a:not([class*='btn'])` would be guesswork
+   here, so this deliberately spares only links that carry their own art or
+   sit inside a button-shaped chrome. */
+:root[data-a11y-links] a:not(.gg-no-underline):not(.gg-chrome) {
+  text-decoration: underline !important;
+  text-underline-offset: 2px;
+}
+
+/* Powiększenie. The interface is drawn in px, so a root font-size bump would
+   move almost nothing; `zoom` scales the whole layout the way the browser's
+   own zoom does, which is the behaviour the setting promises. */
+:root[data-a11y-zoom='110'] {
+  zoom: 1.1;
+}
+:root[data-a11y-zoom='125'] {
+  zoom: 1.25;
+}
+:root[data-a11y-zoom='150'] {
+  zoom: 1.5;
+}

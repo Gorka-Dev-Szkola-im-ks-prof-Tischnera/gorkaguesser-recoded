@@ -1,8 +1,5 @@
-'use client'
-
-import { useState, useEffect } from 'react'
-import { GGButton } from '@/components/gg'
-import { applyNpa, removeNpa, grantConsent, denyConsent } from '@/components/CookieConsent'
+import type { Metadata } from 'next'
+import CookiePreferences from '@/components/CookiePreferences'
 import {
   LegalItem,
   LegalList,
@@ -13,91 +10,17 @@ import {
   type LegalSection,
 } from '../_shared/LegalShell'
 
-type Consent = 'accepted' | 'rejected'
-
 const LINK =
   'font-bold text-[var(--gg-link)] underline decoration-dashed underline-offset-2 hover:text-[var(--gg-pink)]'
 
-/** Space Mono status pill on the cookie rows. */
-function StatusChip({ tone, children }: { tone: 'on' | 'off' | 'none'; children: React.ReactNode }) {
-  const TONE = {
-    on: 'bg-[var(--gg-lime)] text-[#141118]',
-    off: 'bg-[var(--gg-yellow)] text-[#141118]',
-    none: 'bg-[var(--gg-track)] text-[var(--gg-ink)]',
-  } as const
-  return (
-    <span
-      className={`shrink-0 border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[1.5px] shadow-[2px_2px_0_var(--gg-shadow)] ${TONE[tone]}`}
-    >
-      {children}
-    </span>
-  )
-}
-
-function CookieRow({
-  title,
-  hint,
-  status,
-}: {
-  title: string
-  hint: string
-  status: React.ReactNode
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0">
-        <p className="m-0 font-ui text-[14px] font-bold text-[var(--gg-ink)]">{title}</p>
-        <p className="m-0 mt-0.5 font-mono text-[10px] uppercase tracking-[1px] text-[var(--gg-meta)]">{hint}</p>
-      </div>
-      {status}
-    </div>
-  )
+export const metadata: Metadata = {
+  title: 'Polityka prywatności',
+  description:
+    'Jakie dane zbiera GórkaGuesser, po co, na jakiej podstawie prawnej i jak długo je przechowujemy.',
+  alternates: { canonical: '/privacy' },
 }
 
 export default function PrivacyPage() {
-  const [consent, setConsent] = useState<Consent | null | 'loading'>('loading')
-  const [saved, setSaved] = useState(false)
-
-  useEffect(() => {
-    try {
-      setConsent(localStorage.getItem('gdpr_consent') as Consent | null)
-    } catch {
-      setConsent(null)
-    }
-  }, [])
-
-  /**
-   * Same ordering rule as the banner in components/CookieConsent.tsx: store the
-   * choice and update the UI first, then talk to gtag and adsbygoogle inside a
-   * `try`. Those calls reach into objects owned by third-party scripts and can
-   * throw; when they did, the "✓ Zapisano" confirmation never appeared and the
-   * page looked like it had ignored the click.
-   */
-  function decide(next: Consent) {
-    try {
-      localStorage.setItem('gdpr_consent', next)
-    } catch {
-      /* storage blocked; the session still gets its choice */
-    }
-    setConsent(next)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 3000)
-    try {
-      if (next === 'accepted') {
-        grantConsent()
-        removeNpa()
-      } else {
-        denyConsent()
-        applyNpa()
-      }
-    } catch {
-      /* the preference is recorded either way */
-    }
-  }
-
-  const handleAccept = () => decide('accepted')
-  const handleReject = () => decide('rejected')
-
   const sections: LegalSection[] = [
     {
       id: 'jakie-dane',
@@ -213,6 +136,13 @@ export default function PrivacyPage() {
             w banerze cookie widocznym przy pierwszej wizycie lub korzystając z sekcji zarządzania poniżej.
           </LegalP>
           <LegalP>
+            Pełną listę plików cookie i danych zapisywanych w Twojej przeglądarce znajdziesz na stronie{' '}
+            <a href="/cookies" className={LINK}>
+              polityki cookies
+            </a>
+            .
+          </LegalP>
+          <LegalP>
             Więcej informacji o tym, jak Google przetwarza dane, znajdziesz w{' '}
             <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className={LINK}>
               polityce prywatności Google
@@ -224,54 +154,7 @@ export default function PrivacyPage() {
             .
           </LegalP>
 
-          {/* Cookie preference manager */}
-          <div className="mt-2 flex flex-col gap-4 border-[3px] border-dashed border-[var(--gg-sketch)] p-4">
-            <span className="font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">
-              Twoje preferencje plików cookie
-            </span>
-
-            {/* Necessary – always on */}
-            <CookieRow
-              title="Niezbędne"
-              hint="Sesja logowania – zawsze włączone"
-              status={<StatusChip tone="on">Włączone</StatusChip>}
-            />
-
-            {/* Advertising */}
-            <CookieRow
-              title="Reklamowe (Google AdSense)"
-              hint="Spersonalizowane reklamy na podstawie Twojej aktywności"
-              status={
-                consent === 'loading' ? (
-                  <StatusChip tone="none">…</StatusChip>
-                ) : consent === 'accepted' ? (
-                  <StatusChip tone="on">Włączone</StatusChip>
-                ) : consent === 'rejected' ? (
-                  <StatusChip tone="off">Wyłączone</StatusChip>
-                ) : (
-                  <StatusChip tone="none">Brak decyzji</StatusChip>
-                )
-              }
-            />
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                onClick={handleReject}
-                disabled={consent === 'rejected'}
-                className="border-[3px] border-dashed border-[var(--gg-sketch)] bg-transparent px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[var(--gg-sketch)] disabled:hover:text-[var(--gg-muted)]"
-              >
-                Tylko niezbędne
-              </button>
-              <GGButton size="sm" onClick={handleAccept} disabled={consent === 'accepted'}>
-                Zaakceptuj wszystkie
-              </GGButton>
-              {saved && (
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[1.5px] text-[var(--gg-lime)]">
-                  ✓ Zapisano
-                </span>
-              )}
-            </div>
-          </div>
+          <CookiePreferences />
         </>
       ),
     },
@@ -389,6 +272,8 @@ export default function PrivacyPage() {
       footerLinks={[
         { href: '/terms', label: 'Warunki korzystania' },
         { href: '/regulamin', label: 'Regulamin' },
+        { href: '/cookies', label: 'Polityka cookies' },
+        { href: '/dostepnosc', label: 'Deklaracja dostępności' },
       ]}
     />
   )

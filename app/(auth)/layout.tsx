@@ -34,7 +34,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         className="fixed bottom-[16%] right-[7%] hidden w-[92px] xl:block"
       />
 
-      <div className="relative flex min-h-screen items-center justify-center px-4 py-11">
+      <div id="tresc" tabIndex={-1} className="relative flex min-h-screen items-center justify-center px-4 py-11">
         <div className="my-auto flex w-[min(470px,94vw)] flex-col items-center gap-5">
           <Link href="/" className="no-underline">
             {/* eslint-disable-next-line @next/next/no-img-element */}

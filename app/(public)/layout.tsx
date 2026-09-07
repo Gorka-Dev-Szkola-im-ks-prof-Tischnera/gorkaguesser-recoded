@@ -5,5 +5,9 @@
  * centre its die-cut cards in.
  */
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
-  return <div className="relative flex flex-1 flex-col">{children}</div>
+  return (
+    <div id="tresc" tabIndex={-1} className="relative flex flex-1 flex-col">
+      {children}
+    </div>
+  )
 }
