@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
 import { GGButton, GGSkeleton, GGSticker } from '@/components/gg'
+import SessionProvider from '@/components/SessionProvider'
 import { cn } from '@/lib/utils'
 import { AuthCard, AuthHeading, AuthSubmit, AuthText } from '../_components/AuthKit'
 
@@ -201,17 +202,29 @@ function VerifyEmailInner() {
   )
 }
 
+/**
+ * The (auth) layout never mounted a `SessionProvider`: it sits outside the
+ * (app) group, and login/register/reset have no session to read. This page is
+ * the exception, because it falls back to the signed-in address when the
+ * `?email=` param is missing, so `useSession()` needs a provider above it.
+ * Without one the hook reads an empty context and throws while the page
+ * renders, which is what turned every post-registration redirect into the bare
+ * "this page couldn't load" screen. Mounted here rather than in the layout so
+ * login and register do not pay for a session fetch they never use.
+ */
 export default function VerifyEmailPage() {
   return (
-    <Suspense
-      fallback={
-        <AuthCard label="Chwileczkę" tone="yellow" tilt="-rotate-[0.4deg]" bodyClassName="items-center">
-          <GGSkeleton height={26} width="60%" />
-          <GGSkeleton height={56} />
-        </AuthCard>
-      }
-    >
-      <VerifyEmailInner />
-    </Suspense>
+    <SessionProvider>
+      <Suspense
+        fallback={
+          <AuthCard label="Chwileczkę" tone="yellow" tilt="-rotate-[0.4deg]" bodyClassName="items-center">
+            <GGSkeleton height={26} width="60%" />
+            <GGSkeleton height={56} />
+          </AuthCard>
+        }
+      >
+        <VerifyEmailInner />
+      </Suspense>
+    </SessionProvider>
   )
 }
