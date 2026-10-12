@@ -20,6 +20,7 @@
     "puzzle:today": "tsx scripts/generatePuzzle.ts",
     "puzzle:week": "tsx scripts/generatePuzzle.ts today --ahead 7",
     "art:blobs": "node scripts/blob-sm.mjs",
+    "brand:kit": "tsx scripts/buildBrandKit.ts",
     "db:studio": "prisma studio"
   },
   "prisma": {

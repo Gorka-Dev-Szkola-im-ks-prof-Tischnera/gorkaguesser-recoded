@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1890" height="900" viewBox="0 0 1890 900">
+  <rect width="100%" height="100%" fill="#f4efe3"/>
+  <text x="60" y="90" font-family="sans-serif" font-weight="800" font-size="48" fill="#141118">GÓRKAGUESSER  PALETA</text>
+  
+  <rect x="60" y="130" width="270" height="240" fill="#ff3d9a" stroke="#141118" stroke-width="6"/>
+  <text x="60" y="420" font-family="sans-serif" font-weight="700" font-size="30" fill="#141118">Górka Pink</text>
+  <text x="60" y="460" font-family="monospace" font-size="26" fill="#5c5448">#FF3D9A</text>
+  <rect x="360" y="130" width="270" height="240" fill="#ffd02e" stroke="#141118" stroke-width="6"/>
+  <text x="360" y="420" font-family="sans-serif" font-weight="700" font-size="30" fill="#141118">Marker Yellow</text>
+  <text x="360" y="460" font-family="monospace" font-size="26" fill="#5c5448">#FFD02E</text>
+  <rect x="660" y="130" width="270" height="240" fill="#7b2ff2" stroke="#141118" stroke-width="6"/>
+  <text x="660" y="420" font-family="sans-serif" font-weight="700" font-size="30" fill="#141118">Spray Purple</text>
+  <text x="660" y="460" font-family="monospace" font-size="26" fill="#5c5448">#7B2FF2</text>
+  <rect x="960" y="130" width="270" height="240" fill="#8fd41f" stroke="#141118" stroke-width="6"/>
+  <text x="960" y="420" font-family="sans-serif" font-weight="700" font-size="30" fill="#141118">Wlepka Lime</text>
+  <text x="960" y="460" font-family="monospace" font-size="26" fill="#5c5448">#8FD41F</text>
+  <rect x="1260" y="130" width="270" height="240" fill="#22c9e0" stroke="#141118" stroke-width="6"/>
+  <text x="1260" y="420" font-family="sans-serif" font-weight="700" font-size="30" fill="#141118">Y2K Cyan</text>
+  <text x="1260" y="460" font-family="monospace" font-size="26" fill="#5c5448">#22C9E0</text>
+  <rect x="1560" y="130" width="270" height="240" fill="#ff6b1a" stroke="#141118" stroke-width="6"/>
+  <text x="1560" y="420" font-family="sans-serif" font-weight="700" font-size="30" fill="#141118">Tag Orange</text>
+  <text x="1560" y="460" font-family="monospace" font-size="26" fill="#5c5448">#FF6B1A</text>
+  
+  <rect x="60" y="510" width="270" height="240" fill="#141118" stroke="#141118" stroke-width="6"/>
+  <text x="60" y="800" font-family="sans-serif" font-weight="700" font-size="30" fill="#141118">Ink</text>
+  <text x="60" y="840" font-family="monospace" font-size="26" fill="#5c5448">#141118</text>
+  <rect x="360" y="510" width="270" height="240" fill="#0f0a17" stroke="#141118" stroke-width="6"/>
+  <text x="360" y="800" font-family="sans-serif" font-weight="700" font-size="30" fill="#141118">Night Wall</text>
+  <text x="360" y="840" font-family="monospace" font-size="26" fill="#5c5448">#0F0A17</text>
+  <rect x="660" y="510" width="270" height="240" fill="#241b33" stroke="#141118" stroke-width="6"/>
+  <text x="660" y="800" font-family="sans-serif" font-weight="700" font-size="30" fill="#141118">Night Card</text>
+  <text x="660" y="840" font-family="monospace" font-size="26" fill="#5c5448">#241B33</text>
+  <rect x="960" y="510" width="270" height="240" fill="#f4efe3" stroke="#141118" stroke-width="6"/>
+  <text x="960" y="800" font-family="sans-serif" font-weight="700" font-size="30" fill="#141118">Paper</text>
+  <text x="960" y="840" font-family="monospace" font-size="26" fill="#5c5448">#F4EFE3</text>
+  <rect x="1260" y="510" width="270" height="240" fill="#fdfbf6" stroke="#141118" stroke-width="6"/>
+  <text x="1260" y="800" font-family="sans-serif" font-weight="700" font-size="30" fill="#141118">Card Cream</text>
+  <text x="1260" y="840" font-family="monospace" font-size="26" fill="#5c5448">#FDFBF6</text>
+  <rect x="1560" y="510" width="270" height="240" fill="#ffffff" stroke="#141118" stroke-width="6"/>
+  <text x="1560" y="800" font-family="sans-serif" font-weight="700" font-size="30" fill="#141118">Halo</text>
+  <text x="1560" y="840" font-family="monospace" font-size="26" fill="#5c5448">#FFFFFF</text>
+</svg>

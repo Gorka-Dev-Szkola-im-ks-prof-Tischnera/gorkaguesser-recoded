@@ -1,0 +1,134 @@
+[
+  {
+    "name": "Górka Pink",
+    "token": "--gg-pink",
+    "hex": "#ff3d9a",
+    "rgb": [
+      255,
+      61,
+      154
+    ],
+    "role": "Kolor wiodący, logo, CTA"
+  },
+  {
+    "name": "Marker Yellow",
+    "token": "--gg-yellow",
+    "hex": "#ffd02e",
+    "rgb": [
+      255,
+      208,
+      46
+    ],
+    "role": "Taśmy, ostrzeżenia, wyróżnienia"
+  },
+  {
+    "name": "Spray Purple",
+    "token": "--gg-purple",
+    "hex": "#7b2ff2",
+    "rgb": [
+      123,
+      47,
+      242
+    ],
+    "role": "Cienie tekstu, linki, numery"
+  },
+  {
+    "name": "Wlepka Lime",
+    "token": "--gg-lime",
+    "hex": "#8fd41f",
+    "rgb": [
+      143,
+      212,
+      31
+    ],
+    "role": "Sukces, poprawna odpowiedź"
+  },
+  {
+    "name": "Y2K Cyan",
+    "token": "--gg-cyan",
+    "hex": "#22c9e0",
+    "rgb": [
+      34,
+      201,
+      224
+    ],
+    "role": "Informacje, mapa"
+  },
+  {
+    "name": "Tag Orange",
+    "token": "--gg-orange",
+    "hex": "#ff6b1a",
+    "rgb": [
+      255,
+      107,
+      26
+    ],
+    "role": "Seria, ogień, pilne"
+  },
+  {
+    "name": "Ink",
+    "token": "--gg-ink",
+    "hex": "#141118",
+    "rgb": [
+      20,
+      17,
+      24
+    ],
+    "role": "Obrys, tekst w jasnym motywie"
+  },
+  {
+    "name": "Night Wall",
+    "token": "--gg-body (dark)",
+    "hex": "#0f0a17",
+    "rgb": [
+      15,
+      10,
+      23
+    ],
+    "role": "Tło w ciemnym motywie"
+  },
+  {
+    "name": "Night Card",
+    "token": "--gg-card (dark)",
+    "hex": "#241b33",
+    "rgb": [
+      36,
+      27,
+      51
+    ],
+    "role": "Karty w ciemnym motywie"
+  },
+  {
+    "name": "Paper",
+    "token": "--gg-body",
+    "hex": "#f4efe3",
+    "rgb": [
+      244,
+      239,
+      227
+    ],
+    "role": "Tło w jasnym motywie"
+  },
+  {
+    "name": "Card Cream",
+    "token": "--gg-card",
+    "hex": "#fdfbf6",
+    "rgb": [
+      253,
+      251,
+      246
+    ],
+    "role": "Karty w jasnym motywie"
+  },
+  {
+    "name": "Halo",
+    "token": "--gg-halo",
+    "hex": "#ffffff",
+    "rgb": [
+      255,
+      255,
+      255
+    ],
+    "role": "Kremowa obwódka naklejek"
+  }
+]

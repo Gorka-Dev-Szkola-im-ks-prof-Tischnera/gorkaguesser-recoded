@@ -39,7 +39,7 @@ const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/cookies', '
 // Redirecting it to /login would leave the popup showing a login form and the
 // opener waiting forever for a result nobody sent. The page carries no data of
 // its own, only the query string the callback put there.
-const PUBLIC_EXACT = ['/shop', '/leaderboard', '/search', '/api/shop', '/api/leaderboard', '/api/seasons', '/api/search', '/gorkaapi/done']
+const PUBLIC_EXACT = ['/branding', '/shop', '/leaderboard', '/search', '/api/shop', '/api/leaderboard', '/api/seasons', '/api/search', '/gorkaapi/done']
 
 // Public read-only *sub*-trees. The trailing slash matters: '/profile/' opens
 // '/profile/someone' (another player's public card) while leaving '/profile'

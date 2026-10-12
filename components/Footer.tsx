@@ -13,6 +13,7 @@ const NAV_LINKS = [
 const INFO_LINKS = [
   { href: '/changelog', label: 'Lista zmian' },
   { href: '/contact', label: 'Zgłoś błąd' },
+  { href: '/branding', label: 'Branding i press kit' },
   { href: '/regulamin', label: 'Regulamin' },
   { href: '/terms', label: 'Warunki korzystania' },
   { href: '/privacy', label: 'Polityka prywatności' },

@@ -25,6 +25,8 @@ export interface GGButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElem
   size?: GGButtonSize
   as?: React.ElementType
   href?: string
+  /** Passed through to the anchor when `href` is set. */
+  download?: boolean | string
 }
 
 export function GGButton({

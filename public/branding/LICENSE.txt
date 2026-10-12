@@ -1,0 +1,35 @@
+Licencja materiałów marki GórkaGuesser
+
+Wszystkie logotypy, znaki, ikony, maskotka i grafiki w tej paczce są własnością
+twórców GórkaGuessera (gorkaguesser.pl). Udostępniamy je na poniższych
+warunkach. Pobierając lub używając plików, akceptujesz te warunki.
+
+MOŻESZ
+  + Pisanie, mówienie i robienie materiałów o GórkaGuesserze: artykuły, posty, filmy, streamy, prezentacje, gazetki szkolne.
+  + Linkowanie do gorkaguesser.pl z użyciem logo lub ikony.
+  + Skalowanie plików i umieszczanie ich na tle z palety marki.
+  + Twórczość fanowska niekomercyjna, jeśli jasno wynika z niej, że to nie jest oficjalny materiał.
+
+NIE MOŻESZ
+  - Zmienianie kształtu, proporcji, kolorów lub napisu w logo, dokładanie efektów i obracanie znaku.
+  - Sugerowanie, że GórkaGuesser sponsoruje, popiera lub współtworzy Twój projekt, bez naszej zgody.
+  - Używanie logo, nazwy lub maskotki jako części własnej marki, aplikacji, domeny albo konta.
+  - Sprzedaż merchu, naklejek, druku i innych produktów z materiałami marki bez pisemnej zgody.
+  - Używanie materiałów w treściach obraźliwych, wprowadzających w błąd lub łamiących regulamin serwisu.
+
+CZCIONKI
+  Zupiter jest w domenie publicznej (CC0) i jest dołączony do paczki.
+  Palamecia Titling i Pakenham są fontami komercyjnymi Typodermic Fonts i nie
+  wolno ich redystrybuować, dlatego nie ma ich w paczce. Zamienniki: Space
+  Grotesk i Space Mono (SIL OFL 1.1, Google Fonts).
+
+PALETA
+  Kody kolorów możesz stosować swobodnie w materiałach o GórkaGuesserze.
+
+BRAK GWARANCJI
+  Materiały są udostępniane "tak jak są". Możemy zmienić te warunki lub
+  cofnąć zgodę na konkretne użycie. Aktualna wersja zawsze jest na
+  gorkaguesser.pl/branding.
+
+KONTAKT
+  Pytania o inne użycie, współpracę lub zgodę na merch: gorkaguesser.pl/contact
