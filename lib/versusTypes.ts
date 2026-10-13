@@ -52,6 +52,8 @@ export interface VersusPlayer {
   avatarUrl?: string | null
   frameEffect?: string | null
   title?: string | null
+  /** Equipped guess pin (components/guessPins.tsx), for the result map. */
+  pinEffect?: string | null
   ready: boolean
   score: number
   hp: number
@@ -81,6 +83,8 @@ export interface PlayerRoundResult {
   avatarUrl?: string | null
   frameEffect?: string | null
   title?: string | null
+  /** Equipped guess pin (components/guessPins.tsx), drawn around this guess. */
+  pinEffect?: string | null
   score: number
   distance: number | null
   wrongFloor: boolean

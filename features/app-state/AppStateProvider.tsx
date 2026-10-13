@@ -72,6 +72,16 @@ export interface AppStateSeed {
   coinsBoostEndsAt: number | null
   coinsBoostMultiplier: number
   isAuthenticated: boolean
+  /**
+   * The equipped guess pin's effect key (components/guessPins.tsx), or null.
+   *
+   * Not a counter: nothing bumps it and `sync()` does not refetch it, so a pin
+   * equipped in the shop shows up on the plan after the layout re-runs. It
+   * rides along here because the floor plan is a client component several
+   * levels below a server layout, and the layout is the only place that
+   * already resolves an equipped cosmetic to its effect key.
+   */
+  pinEffect: string | null
   /** `Date.now()` on the server at render — keeps SSR and hydration agreeing. */
   serverNow: number
 }
@@ -92,6 +102,8 @@ export interface AppStateValue {
   xpBoost: GGBoost
   coinsBoost: GGBoost
   isAuthenticated: boolean
+  /** The equipped guess pin's effect key, or null. See `AppStateSeed`. */
+  pinEffect: string | null
   /** Apply a signed delta locally, right now, without waiting on the server. */
   bump: (delta: AppStateDelta) => void
   /** Re-read the authoritative numbers. No-op for guests; de-duplicated. */
@@ -170,6 +182,7 @@ export default function AppStateProvider({
     coinsBoostEndsAt,
     coinsBoostMultiplier,
     isAuthenticated,
+    pinEffect,
     serverNow,
   } = seed
 
@@ -285,10 +298,11 @@ export default function AppStateProvider({
         endsAt: counters.coinsEndsAt,
       },
       isAuthenticated,
+      pinEffect,
       bump,
       sync,
     }
-  }, [counters, now, isAuthenticated, bump, sync])
+  }, [counters, now, isAuthenticated, pinEffect, bump, sync])
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>
 }

@@ -23,6 +23,7 @@ export interface ShopItem {
   particleImageUrl: string | null
   titleEffect: string | null
   frameEffect: string | null
+  pinEffect: string | null
   requiredLevel: number
   requiredGamesPlayed: number
   requiredTotalScore: number

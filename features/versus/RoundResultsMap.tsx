@@ -3,6 +3,7 @@
 import React from 'react'
 import type { Floor } from '@/lib/constants'
 import { ggArt } from '@/lib/ggAssets'
+import { GuessPinDecor } from '@/components/guessPins'
 import { CARD, PLAYER_COLORS, TAPE } from '@/features/versus/versusTheme'
 import type { PlayerRoundResult } from '@/features/versus/versusTypes'
 
@@ -164,12 +165,16 @@ export function RoundResultsMap({
           const mine = r.username === selfUsername
           return (
             <div key={r.username} className="pointer-events-none absolute" style={{ left: gs.x, top: gs.y, transform: 'translate(-50%, -100%)', zIndex: 20 }}>
+              {/* Each player's own earned pin effect, drawn behind the cut-out
+                  so it never covers the tip — which is the whole point of this
+                  map, since the dashed line to the target starts there. */}
+              <GuessPinDecor effect={r.pinEffect} width={34} height={34} />
               <img
                 src={ggArt(mine ? 'pinYou' : 'pinRival')}
                 alt=""
                 aria-hidden
                 draggable={false}
-                className="w-[34px] max-w-none"
+                className="relative w-[34px] max-w-none"
                 style={{ filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.4))' }}
               />
               <span

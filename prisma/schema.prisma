@@ -57,6 +57,7 @@ model User {
   equippedThemeId  Int?
   equippedTitleId  Int?
   equippedFontId   Int?
+  equippedPinId    Int?
   lastActiveAt     DateTime?
   bannerUnlocked   Boolean         @default(false)
   bannerBlurBg     Boolean         @default(false)
@@ -326,6 +327,9 @@ model ShopItem {
   particleImageUrl String?
   titleEffect      String?
   frameEffect      String?
+  /// Set on a `guess_pin` item: a key of PINS in components/guessPins.tsx.
+  /// Drives the effect drawn around the player's pin on the floor plan.
+  pinEffect        String?
   lastRotatedAt    DateTime?
   lastSaleAt       DateTime?
   /// Set on a shop item that IS a chest; resolved against ChestTier.key.

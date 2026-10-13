@@ -55,7 +55,7 @@ export async function POST(request: Request) {
 
     const updatedUser = await prisma.user.findUnique({
       where: { id: userId },
-      select: { equippedFrameId: true, equippedThemeId: true, equippedTitleId: true, equippedFontId: true },
+      select: { equippedFrameId: true, equippedThemeId: true, equippedTitleId: true, equippedFontId: true, equippedPinId: true },
     })
 
     return NextResponse.json({ success: true, ...updatedUser })

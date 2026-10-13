@@ -35,9 +35,18 @@ const TRACK_LENGTH = 100
    - Levels 51–100 escalate: the second half hands out legendaries, the two
      animation unlocks and the gold chests, because that is the half nobody
      reaches by accident.
+   - Past 50, every multiple of five carries an item except 95. The back half
+     used to leave 75, 80 and 90 on plain gems, and those are three of the
+     levels the UI draws its biggest cards for. 95 is the one that stays on
+     currency, because it sits between the phoenix frame at 94 and a gold chest
+     at 96 — so it holds the back half's largest gem drop instead.
+   - The guess pins (65, 75, 80) are the back half's own class, and the only
+     reward on the track that is seen during a round rather than on a profile.
+     Three escalating levels of one idea, on marquee slots, so the stretch from
+     the midpoint to 80 has something to walk towards.
    ─────────────────────────────────────────────────────────────────────────── */
 
-/** 18 avatar frames. frameEffect must be a key of FRAMES in components/avatarFrames.tsx. */
+/** 19 avatar frames. frameEffect must be a key of FRAMES in components/avatarFrames.tsx. */
 const FRAMES = [
   { level: 3,   name: 'Ramka Zorzy',        frameEffect: 'aurora',        icon: '🌌', rarity: 'uncommon',  price: 1500,  currency: 'coins' },
   { level: 8,   name: 'Ramka Szmaragdowa',  frameEffect: 'emerald_glow',  icon: '💚', rarity: 'uncommon',  price: 2500,  currency: 'coins' },
@@ -56,6 +65,7 @@ const FRAMES = [
   { level: 74,  name: 'Ramka Magmowa',      frameEffect: 'magma',         icon: '🌋', rarity: 'epic',      price: 300,   currency: 'gems' },
   { level: 81,  name: 'Ramka Runiczna',     frameEffect: 'runic',         icon: '🪬', rarity: 'legendary', price: 400,   currency: 'gems' },
   { level: 87,  name: 'Ramka Kwantowa',     frameEffect: 'quantum',       icon: '⚛️', rarity: 'legendary', price: 480,   currency: 'gems' },
+  { level: 90,  name: 'Ramka Zaćmienia',    frameEffect: 'eclipse',       icon: '🌘', rarity: 'legendary', price: 550,   currency: 'gems' },
   { level: 94,  name: 'Ramka Feniksa',      frameEffect: 'phoenix',       icon: '🔥', rarity: 'legendary', price: 600,   currency: 'gems' },
   { level: 100, name: 'Ramka Mityczna',     frameEffect: 'mythic',        icon: '🏆', rarity: 'legendary', price: 900,   currency: 'gems' },
 ]
@@ -76,16 +86,34 @@ const BACKGROUNDS = [
   { level: 97, name: 'Mityczny Panteon',      icon: '🏛️', rarity: 'legendary', price: 750,   currency: 'gems' },
 ]
 
-/** 8 season-exclusive titles. titleEffect must be one components/TitleBadge.tsx renders. */
+/** 11 season-exclusive titles. titleEffect must be one components/TitleBadge.tsx renders. */
 const TITLES = [
   { level: 15, name: 'Kartograf',       icon: '🗺️', titleEffect: 'glow',      rarity: 'uncommon',  price: 4000,  currency: 'coins' },
   { level: 25, name: 'Bywalec',         icon: '🚪', titleEffect: 'shiny',     rarity: 'uncommon',  price: 5500,  currency: 'coins' },
   { level: 35, name: 'Tropiciel',       icon: '🧭', titleEffect: 'glow',      rarity: 'rare',      price: 7500,  currency: 'coins' },
   { level: 45, name: 'Weteran Sezonu',  icon: '🎖️', titleEffect: 'particles', rarity: 'epic',      price: 180,   currency: 'gems' },
+  // ── Second half ──────────────────────────────────────────────────────────
+  { level: 54, name: 'Zwiadowca',       icon: '🔭', titleEffect: 'glow',      rarity: 'rare',      price: 8500,  currency: 'coins' },
   { level: 60, name: 'Nawigator',       icon: '⛵', titleEffect: 'shiny',     rarity: 'rare',      price: 9500,  currency: 'coins' },
   { level: 70, name: 'Łowca Poziomów',  icon: '🏹', titleEffect: 'particles', rarity: 'epic',      price: 300,   currency: 'gems' },
+  { level: 77, name: 'Kronikarz',       icon: '📜', titleEffect: 'shiny',     rarity: 'epic',      price: 320,   currency: 'gems' },
   { level: 85, name: 'Arcymistrz',      icon: '♛',  titleEffect: 'rainbow',   rarity: 'legendary', price: 450,   currency: 'gems' },
+  { level: 92, name: 'Wyrocznia',       icon: '🔮', titleEffect: 'particles', rarity: 'legendary', price: 600,   currency: 'gems' },
   { level: 99, name: 'Legenda Sezonu',  icon: '🌟', titleEffect: 'rainbow',   rarity: 'legendary', price: 800,   currency: 'gems' },
+]
+
+/**
+ * 3 guess pins. pinEffect must be a key of PINS in components/guessPins.tsx.
+ *
+ * The back half's own reward class, and the reason it exists: everything else
+ * on this track is seen on a profile page, while the pin is seen every round by
+ * the player and, on the versus result map, by everyone they played against.
+ * All three sit on marquee levels on purpose.
+ */
+const GUESS_PINS = [
+  { level: 65, name: 'Pinezka Kompasowa',   pinEffect: 'compass', icon: '🧭', rarity: 'rare',      price: 250, currency: 'gems' },
+  { level: 75, name: 'Pinezka Sonarowa',    pinEffect: 'sonar',   icon: '📡', rarity: 'epic',      price: 400, currency: 'gems' },
+  { level: 80, name: 'Pinezka Meteorytowa', pinEffect: 'meteor',  icon: '☄️', rarity: 'legendary', price: 650, currency: 'gems' },
 ]
 
 /**
@@ -103,26 +131,69 @@ const SHOP_GRANTS = [
   { level: 43, item: 'Coins Boost x1.5',   name: 'Coins Boost — Poziom 43',     icon: '💰', desc: 'Boost monet x1.5 za osiągnięcie poziomu 43.' },
   { level: 48, item: 'XP Boost x2',        name: 'XP Boost — Poziom 48',        icon: '🚀', desc: 'Boost XP x2 za osiągnięcie poziomu 48.' },
   // ── Second half ──────────────────────────────────────────────────────────
+  // 51 opens the profile up: the banner itself, then the animated avatar at 52,
+  // and the animated banner at 76 closes the thread. It is also the gate
+  // `Animowany baner` assumes — granting it here means a player reaches 76 with
+  // a banner already set, instead of unlocking both in the same claim.
+  { level: 51, item: 'Odblokowanie banera', name: 'Odblokowanie banera',         icon: '🖼️', desc: 'Ustaw własny baner profilu. Nagroda za poziom 51.' },
   { level: 52, item: 'Animowany avatar',   name: 'Animowany avatar',             icon: '✨', desc: 'Ustaw animowany GIF jako zdjęcie profilowe. Nagroda za poziom 52.' },
   { level: 57, item: 'Srebrna skrzynka',   name: 'Srebrna skrzynka — Poz. 57',   icon: '🎁', desc: 'Skrzynka do otwarcia za osiągnięcie poziomu 57.' },
+  { level: 59, item: 'Coins Boost x1.5',   name: 'Coins Boost — Poziom 59',     icon: '💰', desc: 'Boost monet x1.5 za osiągnięcie poziomu 59.' },
   { level: 64, item: 'Cinzel',             name: 'Font Cinzel',                  icon: '🔡', desc: 'Rzymski, monumentalny font profilu — Sezon 2026/2027.' },
+  { level: 69, item: 'Exo 2',              name: 'Font Exo 2',                   icon: '🔡', desc: 'Techniczny, szeroki font profilu — Sezon 2026/2027.' },
   { level: 71, item: 'XP Boost x2',        name: 'XP Boost — Poziom 71',        icon: '🚀', desc: 'Boost XP x2 za osiągnięcie poziomu 71.' },
+  { level: 73, item: 'Srebrna skrzynka',   name: 'Srebrna skrzynka — Poz. 73',   icon: '🎁', desc: 'Skrzynka do otwarcia za osiągnięcie poziomu 73.' },
   { level: 76, item: 'Animowany baner',    name: 'Animowany baner',              icon: '🎬', desc: 'Ustaw animowany GIF jako baner profilu. Nagroda za poziom 76.' },
   { level: 83, item: 'Złota skrzynka',     name: 'Złota skrzynka — Poz. 83',     icon: '💰', desc: 'Złota skrzynka za osiągnięcie poziomu 83.' },
+  { level: 84, item: 'Share Tech Mono',    name: 'Font Share Tech Mono',         icon: '🔡', desc: 'Terminalowy font profilu — Sezon 2026/2027.' },
+  { level: 88, item: 'XP Boost x2',        name: 'XP Boost — Poziom 88',        icon: '🚀', desc: 'Boost XP x2 za osiągnięcie poziomu 88.' },
   { level: 89, item: 'Bebas Neue',         name: 'Font Bebas Neue',              icon: '🔡', desc: 'Plakatowy, wysoki font profilu — Sezon 2026/2027.' },
   { level: 93, item: 'Coins Boost x1.5',   name: 'Coins Boost — Poziom 93',     icon: '💰', desc: 'Boost monet x1.5 za osiągnięcie poziomu 93.' },
   { level: 96, item: 'Złota skrzynka',     name: 'Złota skrzynka — Poz. 96',     icon: '💰', desc: 'Złota skrzynka za osiągnięcie poziomu 96.' },
 ]
 
 /**
+ * The ten levels in the second half whose reward is deliberately currency.
+ *
+ * `fillerFor` below can no longer shape this half. Its gems ride on multiples
+ * of five, and 95 is the only multiple of five left open past 50, so the curve
+ * would pay the whole back half in coins and hand 95 the same 115 gems it gave
+ * when there were five such levels sharing the load.
+ *
+ * These ten figures are a design decision rather than a curve, which is why
+ * they are written out: a reward that reads as the output of a formula (2296,
+ * rounded to 2300) does not read as a reward. They total 35 900 coins and 470
+ * gems, against 49 500 and 505 from the curve — the difference is paid back,
+ * several times over, by the thirteen levels that now hand an item instead.
+ */
+const CURRENCY: { level: number; kind: 'coins' | 'gems'; value: number }[] = [
+  { level: 53, kind: 'coins', value: 3500 },
+  { level: 56, kind: 'coins', value: 3800 },
+  { level: 61, kind: 'coins', value: 4200 },
+  { level: 63, kind: 'gems',  value: 120 },
+  { level: 67, kind: 'coins', value: 4800 },
+  { level: 78, kind: 'coins', value: 5600 },
+  { level: 82, kind: 'coins', value: 6000 },
+  { level: 86, kind: 'gems',  value: 150 },
+  { level: 95, kind: 'gems',  value: 200 },
+  { level: 98, kind: 'coins', value: 8000 },
+]
+
+const CURRENCY_BY_LEVEL = new Map(CURRENCY.map((c) => [c.level, c]))
+
+/**
  * Currency filler for every level the tables above leave open.
  *
- * Coins climb faster past the halfway mark: levels cost the same XP curve all
- * the way up, so a flat payout would make level 90 feel worse than level 20 for
- * the same effort. Gems land on the fives, where the UI already draws a
- * milestone.
+ * Levels 1–50 are still a curve: coins climb faster past the halfway mark,
+ * because levels cost the same XP all the way up and a flat payout would make
+ * level 90 feel worse than level 20 for the same effort. Gems land on the
+ * fives, where the UI already draws a milestone. Past 50 the named figures in
+ * `CURRENCY` take over, and a level listed in neither falls back to the curve
+ * (which is what happens when a SHOP_GRANTS item is missing from the shop).
  */
 function fillerFor(level: number): { kind: 'coins' | 'gems'; value: number } {
+  const named = CURRENCY_BY_LEVEL.get(level)
+  if (named) return { kind: named.kind, value: named.value }
   if (level % 5 === 0) return { kind: 'gems', value: 20 + Math.floor(level / 5) * 5 }
   const raw = 120 + level * 30 + Math.max(0, level - 50) * 22
   return { kind: 'coins', value: Math.round(raw / 10) * 10 }
@@ -136,16 +207,18 @@ type Reward =
 async function upsertCosmetic(data: {
   name: string
   icon: string
-  category: 'avatar_frame' | 'profile_theme' | 'title'
+  category: 'avatar_frame' | 'profile_theme' | 'title' | 'guess_pin'
   rarity: string
   price: number
   currency: string
   frameEffect?: string
   titleEffect?: string
+  pinEffect?: string
 }) {
   const description =
     data.category === 'avatar_frame' ? 'Ekskluzywna ramka awatara — Sezon 2026/2027.'
     : data.category === 'profile_theme' ? 'Animowany motyw profilu — Sezon 2026/2027.'
+    : data.category === 'guess_pin' ? 'Efekt pinezki na planie budynku — Sezon 2026/2027.'
     : 'Tytuł z toru nagród — Sezon 2026/2027.'
 
   const shared = {
@@ -159,6 +232,7 @@ async function upsertCosmetic(data: {
     isPermanent: true,
     ...(data.frameEffect ? { frameEffect: data.frameEffect } : {}),
     ...(data.titleEffect ? { titleEffect: data.titleEffect } : {}),
+    ...(data.pinEffect ? { pinEffect: data.pinEffect } : {}),
   }
 
   const existing = await prisma.shopItem.findFirst({ where: { name: data.name } })
@@ -203,6 +277,15 @@ async function main() {
     rewardsByLevel.set(b.level, {
       level: b.level, kind: 'item', name: b.name, icon: b.icon, itemId: item.id,
       description: `Motyw profilu „${b.name}” — Sezon 2026/2027.`,
+    })
+  }
+
+  // Guess pins → buyable shop items + level rewards
+  for (const p of GUESS_PINS) {
+    const item = await upsertCosmetic({ ...p, category: 'guess_pin' })
+    rewardsByLevel.set(p.level, {
+      level: p.level, kind: 'item', name: p.name, icon: p.icon, itemId: item.id,
+      description: `Pinezka „${p.name}” — Sezon 2026/2027.`,
     })
   }
 
@@ -288,10 +371,11 @@ async function main() {
   }
 
   const itemCount = [...rewardsByLevel.values()].filter((r) => r.kind === 'item').length
+  const ownCosmetics = FRAMES.length + BACKGROUNDS.length + TITLES.length + GUESS_PINS.length
   console.log(
     `✅ Seeded ${rewardsByLevel.size} level rewards (1–${TRACK_LENGTH}): ` +
     `${FRAMES.length} frames, ${BACKGROUNDS.length} backgrounds, ${TITLES.length} titles, ` +
-    `${itemCount - FRAMES.length - BACKGROUNDS.length - TITLES.length} shop grants, rest coins/gems.`,
+    `${GUESS_PINS.length} guess pins, ${itemCount - ownCosmetics} shop grants, rest coins/gems.`,
   )
   console.log(`   ${created} created, ${updated} updated, ${retired} retired — claim history untouched.`)
 }

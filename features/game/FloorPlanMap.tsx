@@ -3,6 +3,8 @@
 import { useRef, useState, useCallback, useEffect } from 'react'
 import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
 import { ggArt } from '@/lib/ggAssets'
+import { GuessPinDecor } from '@/components/guessPins'
+import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
 import {
   FLOOR_MAP_IMAGES,
   BUILDING_LABELS,
@@ -32,23 +34,34 @@ interface Props {
 
 // ── Die-cut map pins ──────────────────────────────────────────────────────────
 
-/** The player's pin — the design's `pin-you` cut-out, dropped into place. */
-function GuessPin({ drop = false }: { drop?: boolean }) {
+/**
+ * The player's pin — the design's `pin-you` cut-out, dropped into place.
+ *
+ * `effect` is the equipped guess-pin cosmetic (components/guessPins.tsx). Its
+ * decor is a sibling rendered BEFORE the image so it stacks behind: the tip
+ * marks the guessed coordinate and nothing may cover it. The decor anchors
+ * itself to (width / 2, height) of this box, which is that tip, because the
+ * wrapper around this component is translated `-50%, -100%`.
+ */
+function GuessPin({ drop = false, effect = null }: { drop?: boolean; effect?: string | null }) {
   return (
-    /* eslint-disable-next-line @next/next/no-img-element */
-    <img
-      src={ggArt('pinYou')}
-      alt=""
-      aria-hidden
-      draggable={false}
-      width={36}
-      height={46}
-      className="w-9 max-w-none select-none object-contain"
-      style={{
-        filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.45))',
-        animation: drop ? 'ggpindrop 0.35s ease-out both' : undefined,
-      }}
-    />
+    <>
+      <GuessPinDecor effect={effect} width={36} height={46} drop={drop} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={ggArt('pinYou')}
+        alt=""
+        aria-hidden
+        draggable={false}
+        width={36}
+        height={46}
+        className="relative w-9 max-w-none select-none object-contain"
+        style={{
+          filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.45))',
+          animation: drop ? 'ggpindrop 0.35s ease-out both' : undefined,
+        }}
+      />
+    </>
   )
 }
 
@@ -137,6 +150,12 @@ const TAB_ON_YELLOW =
 export default function FloorPlanMap({ onGuess, hasGuessed, result, className = '', persistKey }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
+
+  /* The equipped guess-pin cosmetic. Optional, because this map also renders
+     in answer views that sit outside the (app) layout's provider. Every pin
+     effect brings its own ground treatment, so the default `PulseRing` stands
+     down for an equipped pin rather than stacking a second ring under it. */
+  const pinEffect = useAppStateOptional()?.pinEffect ?? null
 
   // Read once, on mount: the drawer that owns this map unmounts when it is
   // closed, so this is everything the player had set up before that happened.
@@ -537,8 +556,8 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
               className="absolute pointer-events-none"
               style={{ left: guessPinScreen.x, top: guessPinScreen.y, transform: 'translate(-50%, -100%)', zIndex: 20 }}
             >
-              <PulseRing />
-              <GuessPin key={guessPin.seq} drop />
+              {!pinEffect && <PulseRing />}
+              <GuessPin key={guessPin.seq} drop effect={pinEffect} />
             </div>
           )}
 
@@ -556,7 +575,7 @@ export default function FloorPlanMap({ onGuess, hasGuessed, result, className = 
               {/* A badly missed guess wobbles once. One shot, not a loop: this
                   is a reaction, not a state. */}
               <span style={{ display: 'block', animation: result && result.score < 100 ? 'ggshake 0.4s ease-out' : undefined }}>
-                <GuessPin />
+                <GuessPin effect={pinEffect} />
               </span>
               <span className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap">
                 <PinLabel tone="you">Ty</PinLabel>

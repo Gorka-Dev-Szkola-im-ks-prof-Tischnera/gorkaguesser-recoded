@@ -257,6 +257,7 @@ export async function resolveRound(room: RoomData, code: string) {
       avatarUrl: player.avatarUrl,
       frameEffect: player.frameEffect,
       title: player.title,
+      pinEffect: player.pinEffect,
       score, distance, wrongFloor,
       totalScore: player.score, hp: player.hp, eliminated: player.eliminated,
       guessX: player.guess?.x, guessY: player.guess?.y, guessFloor: player.guess?.floor,

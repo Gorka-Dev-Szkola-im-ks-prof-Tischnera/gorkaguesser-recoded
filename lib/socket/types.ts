@@ -21,6 +21,8 @@ export interface PlayerState {
   avatarUrl?: string | null
   frameEffect?: string | null
   title?: string | null
+  /** Equipped guess pin (components/guessPins.tsx), for the result map. */
+  pinEffect?: string | null
   ready: boolean
   guess?: { x: number; y: number; floor: number; submittedAt: number }
   score: number

@@ -155,6 +155,7 @@ export async function GET() {
           particleImageUrl: item.particleImageUrl,
           titleEffect: item.titleEffect,
           frameEffect: item.frameEffect,
+          pinEffect: item.pinEffect,
           requiredLevel: item.requiredLevel,
           requiredGamesPlayed: item.requiredGamesPlayed,
           requiredTotalScore: item.requiredTotalScore,

@@ -28,7 +28,7 @@ export async function GET() {
     const items = itemIds.length
       ? await prisma.shopItem.findMany({
           where: { id: { in: itemIds } },
-          select: { id: true, category: true, frameEffect: true, titleEffect: true, name: true, icon: true, imageUrl: true },
+          select: { id: true, category: true, frameEffect: true, titleEffect: true, pinEffect: true, name: true, icon: true, imageUrl: true },
         })
       : []
     const itemById = new Map(items.map((it) => [it.id, it]))
@@ -50,6 +50,7 @@ export async function GET() {
           itemCategory: item?.category ?? null,
           frameEffect: item?.frameEffect ?? null,
           titleEffect: item?.titleEffect ?? null,
+          pinEffect: item?.pinEffect ?? null,
           /* The item's OWN name and art, not the reward row's. A reward is
              called "Font Cinzel" while the item is "Cinzel", and <ItemArt>
              renders a font by setting its name in that typeface — so handing it

@@ -487,6 +487,51 @@
   60% { transform: translateY(3px) scale(0.95); opacity: 1; }
   100% { transform: translateY(0) scale(1); opacity: 1; }
 }
+/* ── Guess-pin cosmetics (components/guessPins.tsx) ───────────────────────
+   The effects earned on the back half of the Karnet, drawn around the pin the
+   player drops. Classes rather than inline `animation` strings for the same
+   reason the `gg-fx-*` frame set is: these render inside a map that can hold a
+   pin per player, and a <style> tag per pin is a <style> tag per player.
+   ───────────────────────────────────────────────────────────────────────── */
+
+/* Sonar: a ring leaving the tip. Scaled from nearly nothing, so three of these
+   on a stagger read as pings going out rather than one ring breathing. */
+@keyframes gg-pin-ping {
+  0%   { transform: scale(0.12); opacity: 0; }
+  12%  { opacity: 0.85; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.gg-pin-ping { animation: gg-pin-ping 1.9s ease-out infinite; }
+
+/* A compass bearing: a wide swing that overshoots and settles, then holds
+   still long enough to look like it found north before drifting off it. */
+@keyframes gg-pin-swing {
+  0%      { transform: rotate(-54deg); }
+  22%     { transform: rotate(18deg); }
+  31%     { transform: rotate(4deg); }
+  38%     { transform: rotate(9deg); }
+  46%, 78% { transform: rotate(7deg); }
+  100%    { transform: rotate(-54deg); }
+}
+.gg-pin-swing { animation: gg-pin-swing 7.5s ease-in-out infinite; }
+
+/* The meteor's arrival. Both are one-shot (`both`, no `infinite`): they run
+   with the pin's own `ggpindrop` and are never seen again. A meteor that keeps
+   landing is a loop, not an entrance. */
+@keyframes gg-pin-streak {
+  0%   { transform: translate(13px, -17px); opacity: 0; }
+  20%  { opacity: 1; }
+  100% { transform: translate(0, 0); opacity: 0; }
+}
+.gg-pin-streak { animation: gg-pin-streak 0.5s ease-out both; }
+
+@keyframes gg-pin-shock {
+  0%   { transform: scale(0.1); opacity: 0; }
+  25%  { opacity: 0.9; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+.gg-pin-shock { animation: gg-pin-shock 0.7s 0.18s ease-out both; }
+
 /* The match-entry curtain lifting off the panorama. clip-path and opacity
    only: this runs over a live WebGL sphere. */
 @keyframes ggcurtain {
@@ -660,6 +705,16 @@
   100% { transform: translateY(11px) scale(0.35); opacity: 0; }
 }
 .gg-fx-drip { animation: gg-fx-drip 2.4s ease-in infinite; }
+
+/* A solar prominence reaching off the rim and settling back.
+   Scaled about the avatar's centre, not the shape's own: an arch is rooted on
+   the ring at both feet, and scaling it about its own middle walks those feet
+   off the ring. At 1.06 the feet move ~3 units, which is inside the band. */
+@keyframes gg-fx-arch {
+  0%, 100% { transform: scale(0.97); opacity: 0.25; }
+  45%      { transform: scale(1.06); opacity: 1; }
+}
+.gg-fx-arch { animation: gg-fx-arch 4.2s ease-in-out infinite; }
 
 /* Wings. The two mirror each other — turning both the same way tilts the whole
    bird instead of beating, which is why this is two keyframe sets and not one

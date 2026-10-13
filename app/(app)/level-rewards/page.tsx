@@ -164,6 +164,7 @@ interface BattlePassReward {
   itemCategory: string | null
   frameEffect: string | null
   titleEffect: string | null
+  pinEffect: string | null
   /** The granted item's own name/art — see the comment in the API route. */
   itemName: string | null
   itemIcon: string | null
@@ -284,6 +285,7 @@ function RewardIcon({ reward, tier, dim, size }: { reward: BattlePassReward; tie
             category: reward.itemCategory,
             frameEffect: reward.frameEffect,
             titleEffect: reward.titleEffect,
+            pinEffect: reward.pinEffect,
           }}
           size={px}
           /* A title is the one item that needs the width: its badge is a word,

@@ -36,7 +36,7 @@ export async function GET() {
         // versusWins — beating a bot is not beating a person.
         botElo: true, botPeakElo: true, botMatchesPlayed: true, botMatchesWon: true,
         inventory: {
-          include: { item: { select: { id: true, name: true, icon: true, imageUrl: true, category: true, itemType: true, frameEffect: true, titleEffect: true } } },
+          include: { item: { select: { id: true, name: true, icon: true, imageUrl: true, category: true, itemType: true, frameEffect: true, titleEffect: true, pinEffect: true } } },
           orderBy: { purchasedAt: 'desc' },
         },
         gorkaApiLink: {

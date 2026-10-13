@@ -16,7 +16,7 @@ export async function GET() {
       item: {
         select: {
           id: true, name: true, icon: true, imageUrl: true, price: true, currency: true,
-          category: true, itemType: true, rarity: true, frameEffect: true, titleEffect: true,
+          category: true, itemType: true, rarity: true, frameEffect: true, titleEffect: true, pinEffect: true,
           isActive: true,
         },
       },

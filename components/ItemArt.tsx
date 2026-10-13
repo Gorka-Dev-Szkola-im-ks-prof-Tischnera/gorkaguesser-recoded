@@ -2,8 +2,10 @@
 
 import Image from 'next/image'
 import { getFontFamily } from '@/lib/shopFonts'
+import { ggArt } from '@/lib/ggAssets'
 import { UserAvatar } from '@/components/UserAvatar'
 import TitleBadge from '@/components/TitleBadge'
+import { GuessPinDecor } from '@/components/guessPins'
 import { ThemePreviewMini } from '@/components/ThemePreviewCard'
 
 /**
@@ -27,6 +29,7 @@ export interface ItemArtItem {
   category: string
   frameEffect?: string | null
   titleEffect?: string | null
+  pinEffect?: string | null
 }
 
 /* The design's die-cut inventory card. */
@@ -94,6 +97,31 @@ export function ItemArt({
           }}
         >
           Aa
+        </span>
+      </span>
+    )
+  }
+
+  if (item.category === 'guess_pin' && !item.imageUrl) {
+    /* The pin standing on its own effect, which is the only honest preview: a
+       guess pin is the pair, not the cut-out. Sized so the effect's box
+       (2.6× the pin's width) still fits inside the well, with `overflow-hidden`
+       as the backstop for a caller that asks for a very small one. */
+    const w = Math.round(size * 0.34)
+    const h = Math.round((w * 46) / 36)
+    return (
+      <span className={`${well} overflow-hidden`} style={box}>
+        <span className="relative block" style={{ width: w, height: h }}>
+          <GuessPinDecor effect={item.pinEffect} width={w} height={h} />
+          <Image
+            src={ggArt('pinYou')}
+            alt=""
+            aria-hidden
+            width={w}
+            height={h}
+            className="relative block object-contain drop-shadow-[2px_3px_0_var(--gg-shadow)]"
+            unoptimized
+          />
         </span>
       </span>
     )

@@ -8,9 +8,11 @@ import { ThemePreviewFull } from '@/components/ThemePreviewCard'
 import { getFontFamily } from '@/lib/shopFonts'
 import TitleBadge from '@/components/TitleBadge'
 import { UserAvatar } from '@/components/UserAvatar'
+import { GuessPinDecor } from '@/components/guessPins'
 import { GGButton, GGChip, GGIcon, GGMeta, GGNum, GGRarityTape } from '@/components/gg'
 import { ggArt } from '@/lib/ggAssets'
 import { GuestBuyCTA } from '@/features/shop/GuestCTAs'
+import { EQUIPPABLE_CATEGORIES } from '@/lib/equipCategory'
 import { CATEGORY_LABELS, effectivePrice, isConsumable, rarityKey, relativeTime } from '@/features/shop/shopCatalog'
 import { CountdownBadge, CurrencyIcon } from '@/features/shop/shopUi'
 import type { Balance, ShopItem, UserStats } from '@/features/shop/types'
@@ -48,7 +50,8 @@ export default function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEqui
   // no graph paper and no spray splotch underneath them.
   const livePreview =
     (item.category === 'profile_theme' || item.category === 'font' ||
-     item.category === 'title' || item.category === 'avatar_frame') && !item.imageUrl
+     item.category === 'title' || item.category === 'avatar_frame' ||
+     item.category === 'guess_pin') && !item.imageUrl
 
   const requirements = [
     item.requiredLevel > 0 && { label: `Poziom ${item.requiredLevel}`, met: (userStats?.level ?? 0) >= item.requiredLevel, current: `Twój: ${userStats?.level ?? '?'}` },
@@ -126,6 +129,15 @@ export default function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEqui
             <div className="gg-graph relative w-full min-h-[250px] flex flex-col items-center justify-center gap-3">
               <span style={{ fontFamily: getFontFamily(item.name), fontSize: 96, lineHeight: 1, color: 'var(--gg-ink)' }}>Aa</span>
               <span style={{ fontFamily: getFontFamily(item.name), fontSize: 18, color: 'var(--gg-muted)' }}>Gorka Guesser</span>
+            </div>
+          ) : item.category === 'guess_pin' && !item.imageUrl ? (
+            <div className="gg-graph relative w-full min-h-[250px] flex flex-col items-center justify-center gap-6">
+              {/* The pin on its effect, at the size it is drawn in a round. */}
+              <span className="relative block" style={{ width: 54, height: 69 }}>
+                <GuessPinDecor effect={item.pinEffect} width={54} height={69} drop />
+                <Image src={ggArt('pinYou')} alt={item.name} width={54} height={69} className="relative block object-contain drop-shadow-[3px_4px_0_var(--gg-shadow)]" unoptimized />
+              </span>
+              <GGMeta>Wygląd na planie budynku</GGMeta>
             </div>
           ) : item.category === 'profile_theme' && !item.imageUrl ? (
             <ThemePreviewFull name={item.name} />
@@ -233,7 +245,7 @@ export default function ItemPreviewModal({ item, onClose, onBuy, onClaim, onEqui
                     {item.dailyFreeClaimed ? 'Już odebrano dziś' : 'Odbierz za darmo'}
                   </GGButton>
                 ) : item.owned && !isConsumable(item) ? (
-                  <GGButton disabled={item.isEquipped || !['avatar_frame', 'profile_theme', 'title', 'font'].includes(item.category)} onClick={() => onEquip(item)} size="sm" className="w-full rotate-0 bg-[var(--gg-lime)] text-[#141118]" style={{ textShadow: 'none' }}>
+                  <GGButton disabled={item.isEquipped || !EQUIPPABLE_CATEGORIES.includes(item.category)} onClick={() => onEquip(item)} size="sm" className="w-full rotate-0 bg-[var(--gg-lime)] text-[#141118]" style={{ textShadow: 'none' }}>
                     {item.isEquipped ? '✓ Założone' : 'Załóż'}
                   </GGButton>
                 ) : (

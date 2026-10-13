@@ -6,9 +6,11 @@ import { ThemePreviewMini } from '@/components/ThemePreviewCard'
 import { getFontFamily } from '@/lib/shopFonts'
 import TitleBadge from '@/components/TitleBadge'
 import { UserAvatar } from '@/components/UserAvatar'
+import { GuessPinDecor } from '@/components/guessPins'
 import { GGCornerFlag, GGIcon, GGMeta, GGNum, GGRarityTape, ggStagger } from '@/components/gg'
 import { ggArt } from '@/lib/ggAssets'
 import { GuestHeart, GuestTileCTA } from '@/features/shop/GuestCTAs'
+import { EQUIPPABLE_CATEGORIES } from '@/lib/equipCategory'
 import { CATEGORY_LABELS, effectivePrice, isConsumable, rarityKey } from '@/features/shop/shopCatalog'
 import { CountdownBadge, CurrencyIcon } from '@/features/shop/shopUi'
 import type { Balance, ShopItem } from '@/features/shop/types'
@@ -115,6 +117,13 @@ export default function ShopItemCard({ item, idx, guest, balance, buying, wishli
           <span style={{ fontFamily: getFontFamily(item.name), fontSize: 64, color: 'var(--gg-ink)', fontWeight: 700, lineHeight: 1 }}>Aa</span>
         ) : item.category === 'profile_theme' && !item.imageUrl ? (
           <div className="h-[112px] w-[112px]"><ThemePreviewMini name={item.name} /></div>
+        ) : item.category === 'guess_pin' && !item.imageUrl ? (
+          /* The pin on its own effect, which is the pair the floor plan draws.
+             46 px keeps the effect's box (2.6× the width) inside this well. */
+          <span className="relative block" style={{ width: 46, height: 59 }}>
+            <GuessPinDecor effect={item.pinEffect} width={46} height={59} />
+            <Image src={ggArt('pinYou')} alt={item.name} width={46} height={59} className="relative block object-contain drop-shadow-[3px_4px_0_var(--gg-shadow)]" unoptimized />
+          </span>
         ) : item.imageUrl ? (
           <Image src={item.imageUrl} alt={item.name} width={128} height={128} className="h-auto max-h-[118px] w-[112px] object-contain drop-shadow-[3px_4px_0_var(--gg-shadow)]" unoptimized />
         ) : (
@@ -180,7 +189,7 @@ export default function ShopItemCard({ item, idx, guest, balance, buying, wishli
             </button>
           ) : item.owned && !isConsumable(item) ? (
             <button
-              disabled={item.isEquipped || !['avatar_frame', 'profile_theme', 'title'].includes(item.category)}
+              disabled={item.isEquipped || !EQUIPPABLE_CATEGORIES.includes(item.category)}
               onClick={() => handleEquip(item)}
               className="inline-flex cursor-pointer items-center gap-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3.5 py-[7px] font-display text-[13px] uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
             >

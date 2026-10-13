@@ -90,7 +90,7 @@ export type DecorKind =
   | 'sheen' | 'glints' | 'facets' | 'beams' | 'flames' | 'crystals' | 'bolts'
   | 'orbit' | 'tube' | 'ribbons' | 'dust' | 'sparks' | 'leaves' | 'embers'
   | 'tendrils' | 'rays' | 'petals' | 'cracks' | 'waves' | 'runes' | 'quantum'
-  | 'wings' | 'crown'
+  | 'wings' | 'crown' | 'corona'
 
 export interface FrameSpec {
   /** Paint of the ring band itself. */
@@ -304,6 +304,17 @@ export const FRAMES: Record<string, FrameSpec> = {
     weight: 0.048,
     decor: 'quantum',
   },
+  eclipse: {
+    /* The only ring on the roster that is mostly unlit. The light sits in one
+       wedge and the slow spin walks it around the avatar, which is the whole
+       read: the disc is covered, the rim is not. */
+    ring: 'conic-gradient(from 0deg, #141220, #1e1b2e 30%, #b45309 42%, #fde047 49%, #fffbeb 52%, #fbbf24 56%, #1e1b2e 70%, #141220)',
+    glow: '0 0 22px 7px rgba(251,191,36,0.45)',
+    tint: ['#fef3c7', '#b45309'],
+    spin: 18,
+    weight: 0.054,
+    decor: 'corona',
+  },
   phoenix: {
     ring: 'conic-gradient(from -30deg, #450a0a, #b91c1c, #f97316, #fde047, #fffbeb, #ea580c, #450a0a)',
     glow: '0 0 22px 7px rgba(249,115,22,0.7)',
@@ -391,6 +402,73 @@ function Rays({ id, dense, a, b }: DecorProps) {
         strokeWidth={1.4} strokeDasharray="2 8" strokeLinecap="round"
         className="gg-fx-turn-back" style={ORIGIN}
       />
+    </>
+  )
+}
+
+/* Eclipse. The sun above throws spokes outward from a bright disc; this hides
+   the disc and leaves the light on the rim. A pair of thin corona threads all
+   the way round, Baily's beads of uneven length flaring on the limb out of
+   phase, and three plasma arches that stand on the ring and curve back into it,
+   all three on the same side so the frame has a lit limb and a dark one. */
+function Corona({ id, dense, a, b }: DecorProps) {
+  /* A prominence: rooted on the ring at two points `span` degrees apart and
+     bulging `height` units past it. Stroked rather than filled, because a loop
+     of plasma is an arch, not a tooth — `spoke` is what a tooth looks like. */
+  const arch = (deg: number, span: number, height: number) =>
+    `M ${at(deg - span / 2, R - 1)} C ${at(deg - span * 0.92, R + height)} ` +
+    `${at(deg + span * 0.92, R + height)} ${at(deg + span / 2, R - 1)}`
+
+  const arches: [number, number, number][] = dense
+    ? [[318, 26, 19], [352, 20, 13], [26, 30, 22]]
+    : [[330, 30, 20], [18, 26, 15]]
+  /* Beads at uneven spacing and three different lengths. Equal beads at equal
+     spacing are a dashed circle, which is exactly what `Rays` already draws. */
+  const beads = dense
+    ? [8, 34, 58, 96, 130, 168, 204, 232, 262, 290]
+    : [20, 86, 160, 232, 300]
+
+  return (
+    <>
+      <defs>
+        {/* Not `OutwardFade`: that one dies to nothing at the margin, and an
+            arch has to stay visible at its apex to read as a loop. */}
+        <radialGradient id={`${id}p`} gradientUnits="userSpaceOnUse" cx={C} cy={C} r={R + 26}>
+          <stop offset="0.66" stopColor={a} stopOpacity={0.95} />
+          <stop offset="1" stopColor={b} stopOpacity={0.7} />
+        </radialGradient>
+      </defs>
+
+      <circle
+        cx={C} cy={C} r={R + 4} fill="none" stroke={a} strokeOpacity={0.55}
+        strokeWidth={1.1} className="gg-fx-breathe"
+      />
+      <circle
+        cx={C} cy={C} r={R + 9} fill="none" stroke={b} strokeOpacity={0.4}
+        strokeWidth={2.6} className="gg-fx-breathe" style={{ animationDelay: '-1.3s' }}
+      />
+
+      <g className="gg-fx-turn-vslow" style={ORIGIN}>
+        {beads.map((deg, i) => (
+          <path
+            key={deg}
+            d={arc(deg, R + 2, 5 + (i % 3) * 6)}
+            fill="none" stroke={a} strokeWidth={2.2} strokeLinecap="round"
+            className="gg-fx-flicker"
+            style={{ animationDelay: `${(i * 0.37).toFixed(2)}s` }}
+          />
+        ))}
+      </g>
+
+      {arches.map(([deg, span, height], i) => (
+        <path
+          key={deg}
+          d={arch(deg, span, height)}
+          fill="none" stroke={`url(#${id}p)`} strokeWidth={3.4} strokeLinecap="round"
+          className="gg-fx-arch"
+          style={{ ...ORIGIN, animationDelay: `${(i * 0.9).toFixed(2)}s` }}
+        />
+      ))}
     </>
   )
 }
@@ -1073,7 +1151,7 @@ const DECOR: Record<DecorKind, (p: DecorProps) => React.ReactElement> = {
   crystals: Crystals, bolts: Bolts, orbit: Orbit, tube: Tube, ribbons: Ribbons,
   dust: Dust, sparks: Sparks, leaves: Leaves, embers: Embers, tendrils: Tendrils,
   rays: Rays, petals: Petals, cracks: Cracks, waves: Waves, runes: Runes,
-  quantum: Quantum, wings: Wings, crown: Crown,
+  quantum: Quantum, wings: Wings, crown: Crown, corona: Corona,
 }
 
 /**

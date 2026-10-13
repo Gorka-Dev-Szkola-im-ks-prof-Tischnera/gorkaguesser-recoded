@@ -49,7 +49,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
           item: {
             select: {
               id: true, name: true, icon: true, imageUrl: true, category: true,
-              frameEffect: true, titleEffect: true,
+              frameEffect: true, titleEffect: true, pinEffect: true,
             },
           },
         },
@@ -161,7 +161,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
   const equippedMap = new Map(equippedItems.map((i) => [i.id, i]))
 
   const ownedCosmetics = user.inventory
-    .filter((inv) => ['avatar_frame', 'profile_theme', 'title', 'cosmetic'].includes(inv.item.category))
+    .filter((inv) => ['avatar_frame', 'profile_theme', 'title', 'guess_pin', 'cosmetic'].includes(inv.item.category))
     .map((inv) => ({
       id: inv.item.id,
       name: inv.item.name,
@@ -171,6 +171,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
       // Needed to draw the cosmetic itself rather than its emoji stand-in.
       frameEffect: inv.item.frameEffect,
       titleEffect: inv.item.titleEffect,
+      pinEffect: inv.item.pinEffect,
       isEquipped: inv.isEquipped,
     }))
 

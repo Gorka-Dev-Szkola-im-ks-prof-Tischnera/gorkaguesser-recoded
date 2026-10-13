@@ -39,6 +39,8 @@ export interface PlayerRoundResult {
   avatarUrl?: string | null
   frameEffect?: string | null
   title?: string | null
+  /** Equipped guess pin (components/guessPins.tsx), drawn around this guess. */
+  pinEffect?: string | null
   score: number
   distance: number | null
   wrongFloor: boolean
