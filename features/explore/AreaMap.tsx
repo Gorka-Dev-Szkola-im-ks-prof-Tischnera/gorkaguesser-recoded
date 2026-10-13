@@ -10,6 +10,8 @@ import {
 } from '@/lib/constants'
 import { ROOM_TYPE_META, type ExplorePanoramaDTO, type MapAreaDTO, type RoomType } from '@/lib/mapAreas'
 import { ggArt } from '@/lib/ggAssets'
+import ViewCone from '@/features/explore/ViewCone'
+import type { CameraStore } from '@/features/explore/cameraStore'
 
 /* eslint-disable @next/next/no-img-element -- the floor plan is a fixed asset
    from /public; next/image would add a request and a layout pass for nothing. */
@@ -89,6 +91,19 @@ export interface AreaMapProps {
   onChangeGeometry?: (id: number, patch: Partial<AreaGeometry>) => void
   /** A one-line hint drawn in the plan's corner. */
   hint?: string
+  /**
+   * The open 360's camera. With it, the selected panorama is drawn as "you are
+   * here" with a view cone that turns as you look around inside the sphere.
+   */
+  camera?: CameraStore
+  /** What to call a 360 in its tooltip: the room it stands in, when there is one. */
+  panoramaLabel?: (panorama: ExplorePanoramaDTO) => string
+  /**
+   * Pick mode. While set, a tap anywhere on the plan, rooms and dots included,
+   * is a point handed back in natural pixels instead of a selection. The admin's
+   * "which way does this photo face" click uses it.
+   */
+  onPick?: (x: number, y: number) => void
   className?: string
 }
 
@@ -136,6 +151,9 @@ export default function AreaMap({
   onDrawRect,
   onChangeGeometry,
   hint,
+  camera,
+  panoramaLabel,
+  onPick,
   className = '',
 }: AreaMapProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null)
@@ -145,6 +163,13 @@ export default function AreaMap({
   /** The box being dragged out with the rect tool, natural pixels. */
   const [draw, setDraw] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
   const [dragging, setDragging] = useState(false)
+  /**
+   * Whether the next change of view slides rather than jumps. On for the moves
+   * the page asks for (a 360 opened, a room found by name), off the moment a
+   * finger or the wheel takes over, so a drag never lags behind the pointer.
+   */
+  const [glide, setGlide] = useState(false)
+  const [hoverPano, setHoverPano] = useState<number | null>(null)
 
   const gesture = useRef<Gesture | null>(null)
   /** Every finger currently on the plan, for the pinch below. */
@@ -226,6 +251,7 @@ export default function AreaMap({
     if (!el) return
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
+      setGlide(false)
       const rect = el.getBoundingClientRect()
       zoomAbout(e.deltaY < 0 ? 1.15 : 0.87, e.clientX - rect.left, e.clientY - rect.top)
     }
@@ -233,17 +259,64 @@ export default function AreaMap({
     return () => el.removeEventListener('wheel', onWheel)
   }, [zoomAbout])
 
-  /* Bring a focused area or a freshly opened 360 into the middle of the view.
-     Derived state adjusted during render rather than in an effect: this repo
-     lints `set-state-in-effect` as an error, and an effect would also paint one
-     frame with the old view. Waits for a measured container, so a focus that
-     arrives before layout is honoured on the first sized render. */
+  /**
+   * The view that frames what is drawn on this floor: its rooms and its 360s,
+   * with a margin. Every plan is a 2000 px square with the building somewhere
+   * inside it and the legend in a corner, so "the whole image" put the part
+   * anybody wants to see in the middle third of the box. An empty floor still
+   * shows the whole plan.
+   */
+  const framed = useCallback((): { scale: number; pan: { x: number; y: number } } => {
+    if (fit === 0) return { scale: 1, pan: { x: 0, y: 0 } }
+    let x0 = Infinity
+    let y0 = Infinity
+    let x1 = -Infinity
+    let y1 = -Infinity
+    const grow = (x: number, y: number, hw = 0, hh = 0) => {
+      x0 = Math.min(x0, x - hw); y0 = Math.min(y0, y - hh)
+      x1 = Math.max(x1, x + hw); y1 = Math.max(y1, y + hh)
+    }
+    for (const a of areas) {
+      if (a.building !== building || a.floor !== floor) continue
+      if (a.shape === 'rect') grow(a.x, a.y, a.width / 2, a.height / 2)
+      else if (a.shape === 'circle') grow(a.x, a.y, a.radius, a.radius)
+      else grow(a.x, a.y)
+    }
+    for (const p of panoramas) if (p.building === building && p.floor === floor) grow(p.x, p.y)
+    if (!Number.isFinite(x0)) return { scale: 1, pan: { x: 0, y: 0 } }
+    const MARGIN = 140
+    const MIN_SPAN = 700
+    const w = Math.max(x1 - x0 + MARGIN * 2, MIN_SPAN)
+    const h = Math.max(y1 - y0 + MARGIN * 2, MIN_SPAN)
+    const next = clamp(Math.min(size.w / (w * fit), size.h / (h * fit)), MIN_SCALE, MAX_SCALE)
+    return { scale: next, pan: panCentredOn((x0 + x1) / 2, (y0 + y1) / 2, next) }
+  }, [fit, areas, panoramas, building, floor, size.w, size.h, panCentredOn])
+
+  /* Bring a focused area or a freshly opened 360 into the middle of the view,
+     and frame a floor when it is switched to. Derived state adjusted during
+     render rather than in an effect: this repo lints `set-state-in-effect` as an
+     error, and an effect would also paint one frame with the old view. Waits for
+     a measured container, so a focus that arrives before layout is honoured on
+     the first sized render. Later adjustments win, so a 360 opened on another
+     floor is centred rather than merely framed. */
+  const floorKey = `${building}:${floor}`
+  const [framedFloor, setFramedFloor] = useState<string | null>(null)
+  const reframing = floorKey !== framedFloor && fit > 0
+  if (reframing) {
+    setFramedFloor(floorKey)
+    const view = framed()
+    // The first framing is the page arriving: nothing to slide from.
+    setGlide(framedFloor !== null)
+    setScale(view.scale)
+    setPan(view.pan)
+  }
   const [centredArea, setCentredArea] = useState<number | null>(null)
   if (focusId !== centredArea && fit > 0) {
     setCentredArea(focusId)
     const area = focusId !== null ? areas.find((a) => a.id === focusId) : null
     if (area) {
       const target = Math.max(scale, 1.6)
+      setGlide(true)
       setScale(target)
       setPan(panCentredOn(area.x, area.y, target))
     }
@@ -254,8 +327,19 @@ export default function AreaMap({
     const p = selectedPanoramaId !== null ? panoramas.find((x) => x.id === selectedPanoramaId) : null
     if (p) {
       const target = Math.max(scale, 1.6)
-      setScale(target)
-      setPan(panCentredOn(p.x, p.y, target))
+      // A step along a corridor that stays in the middle of the view leaves the
+      // plan alone: a map that lurches on every step is harder to read than one
+      // whose marker walks across it.
+      const kk = fit * target
+      const sx = p.x * kk + (size.w - MAP_SIZE_PX * kk) / 2 + pan.x
+      const sy = p.y * kk + (size.h - MAP_SIZE_PX * kk) / 2 + pan.y
+      const inMiddle = !reframing && target === scale
+        && sx > size.w * 0.2 && sx < size.w * 0.8 && sy > size.h * 0.2 && sy < size.h * 0.8
+      if (!inMiddle) {
+        setGlide(true)
+        setScale(target)
+        setPan(panCentredOn(p.x, p.y, target))
+      }
     }
   }
 
@@ -267,6 +351,7 @@ export default function AreaMap({
     const target = e.target as HTMLElement
     // The zoom buttons are ordinary buttons; a press on one is not a gesture.
     if (target.closest('[data-ui]')) return
+    setGlide(false)
 
     if (e.isPrimary) {
       pointers.current.clear()
@@ -449,6 +534,14 @@ export default function AreaMap({
     }
 
     if (g.kind !== 'pan' || g.moved) return
+    // Pick mode: any clean tap is a point. Rooms and dots ignore the pointer
+    // while it is on (see below), so the tap lands here even over one of them.
+    if (onPick) {
+      const rect = e.currentTarget.getBoundingClientRect()
+      const { x, y } = toNatural(e.clientX - rect.left, e.clientY - rect.top)
+      if (x >= 0 && y >= 0 && x <= MAP_SIZE_PX && y <= MAP_SIZE_PX) onPick(Math.round(x), Math.round(y))
+      return
+    }
     // A clean tap on empty plan. Not on a room or a pin: without capture the
     // target is the real element, and a button's tap is that button's click.
     if (!editor || tool === 'select' || tool === 'rect') return
@@ -469,13 +562,16 @@ export default function AreaMap({
 
   const cursor = dragging
     ? 'grabbing'
-    : editor && tool !== 'select'
+    : onPick || (editor && tool !== 'select')
       ? 'crosshair'
       : 'grab'
 
   const sel = editor && selectedArea && selectedArea.building === building && selectedArea.floor === floor
     ? selectedArea
     : null
+
+  /** Rooms and dots step aside in pick mode, so a tap on them is a tap on the plan. */
+  const markerPointer = onPick ? 'none' : undefined
 
   return (
     <div
@@ -484,7 +580,7 @@ export default function AreaMap({
       onPointerMove={handlePointerMove}
       onPointerUp={(e) => finishGesture(e, false)}
       onPointerCancel={(e) => finishGesture(e, true)}
-      className={`relative touch-none overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] ${className}`}
+      className={`relative touch-none overflow-hidden border-[3px] border-[var(--gg-edge)] bg-white ${glide ? 'gg-map-glide' : ''} ${className}`}
       style={{ cursor }}
     >
       {src ? (
@@ -504,7 +600,7 @@ export default function AreaMap({
         />
       ) : (
         <div className="flex h-full items-center justify-center">
-          <span className="gg-meta">Brak planu tego piętra</span>
+          <span className="gg-meta text-[#5c5448]">Brak planu tego piętra</span>
         </div>
       )}
 
@@ -520,7 +616,6 @@ export default function AreaMap({
         // nobody can read.
         const width = Math.max(22, (isRect ? area.width : area.radius * 2) * k)
         const height = Math.max(22, (isRect ? area.height : area.radius * 2) * k)
-        const labelFits = width >= 44
 
         return (
           <button
@@ -528,10 +623,11 @@ export default function AreaMap({
             type="button"
             data-area-id={area.id}
             title={area.name}
+            aria-label={area.name}
             onClick={() => onSelect?.(area)}
-            className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden p-0 ${
+            className={`absolute -translate-x-1/2 -translate-y-1/2 overflow-hidden p-0 ${
               isRect ? 'rounded-[3px]' : 'rounded-full'
-            } ${editor && !area.isPublished ? 'border-dashed' : ''}`}
+            }`}
             style={{
               left,
               top,
@@ -539,8 +635,9 @@ export default function AreaMap({
               height,
               zIndex: isSelected ? 2 : 1,
               cursor: editor && isSelected ? 'move' : 'pointer',
+              pointerEvents: markerPointer,
               background: 'transparent',
-              borderWidth: 3,
+              borderWidth: isSelected || isFocus ? 3 : 2,
               borderStyle: editor && !area.isPublished ? 'dashed' : 'solid',
               borderColor: isSelected || isFocus ? 'var(--gg-pink)' : meta.colour,
               boxShadow: isSelected || isFocus
@@ -553,50 +650,109 @@ export default function AreaMap({
             <span
               aria-hidden
               className="pointer-events-none absolute inset-0"
-              style={{ background: meta.colour, opacity: isFocus ? 0.55 : 0.32 }}
+              style={{ background: meta.colour, opacity: isSelected || isFocus ? 0.42 : 0.2 }}
             />
-            {labelFits && (
-              <span
-                className="pointer-events-none relative z-[1] block max-w-full truncate border-2 border-[var(--gg-edge)] px-1.5 py-[1px] font-mono text-[10px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]"
-                style={{ background: meta.colour, color: meta.ink }}
-              >
-                {area.name}
-              </span>
-            )}
           </button>
         )
       })}
 
-      {/* The 360s. At a fixed size so they stay findable zoomed out. */}
+      {/* Room names, in full. They used to live inside the room's box and be
+          cut to fit, so the plan read "SALA RELIGIJNO…", "ŁAZ…" and "KA…". A
+          name now wraps to two lines and may be wider than a narrow room, and
+          only a room too small to tap at this zoom hides its name, until it is
+          zoomed in on or picked. Never a target: a tap goes to the room below. */}
+      {footprints.map((area) => {
+        const isSelected = area.id === selectedId
+        const isFocus = area.id === focusId
+        const width = (area.shape === 'rect' ? area.width : area.radius * 2) * k
+        if (width < 34 && !isSelected && !isFocus) return null
+        const { left, top } = toScreen(area.x, area.y)
+        const meta = ROOM_TYPE_META[area.roomType as RoomType] ?? ROOM_TYPE_META.other
+        return (
+          <span
+            key={`label-${area.id}`}
+            aria-hidden
+            className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 justify-center"
+            style={{ left, top, width: Math.max(width - 8, 92), zIndex: isSelected || isFocus ? 5 : 2 }}
+          >
+            <span
+              className="line-clamp-2 border-2 px-1.5 py-[1px] text-center font-mono text-[9px] font-bold uppercase leading-[1.2] tracking-[0.5px] shadow-[2px_2px_0_var(--gg-shadow)] [text-wrap:balance]"
+              style={{
+                background: meta.colour,
+                color: meta.ink,
+                borderColor: isSelected || isFocus ? 'var(--gg-pink)' : 'var(--gg-edge)',
+              }}
+            >
+              {area.name}
+            </span>
+          </span>
+        )
+      })}
+
+      {/* The 360s, as small dots the way a map app marks where you can stand.
+          The pins they replace were 30 px discs that sat on top of the room
+          names and on top of each other. The hit area stays 28 px for a thumb. */}
       {visiblePanoramas.map((p) => {
-        const { left, top } = toScreen(p.x, p.y)
         const isSelected = p.id === selectedPanoramaId
+        if (isSelected && camera) return null
+        const { left, top } = toScreen(p.x, p.y)
+        const label = panoramaLabel?.(p) ?? p.name
         return (
           <button
             key={`pano-${p.id}`}
             type="button"
-            title={p.name}
-            onClick={() => onSelectPanorama?.(p)}
-            className="absolute grid -translate-x-1/2 -translate-y-full cursor-pointer place-items-center border-0 bg-transparent p-0"
-            style={{ left, top, width: 30, height: 34, zIndex: isSelected ? 4 : 3 }}
+            aria-label={`Stań tutaj: ${label}`}
+            onClick={() => { setHoverPano(null); onSelectPanorama?.(p) }}
+            onPointerEnter={() => setHoverPano(p.id)}
+            onPointerLeave={() => setHoverPano((h) => (h === p.id ? null : h))}
+            className="group absolute grid -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0"
+            style={{ left, top, width: 28, height: 28, zIndex: isSelected ? 4 : 3, pointerEvents: markerPointer }}
           >
-            <img
-              src={ggArt('explorePin')}
-              alt=""
+            <span
               aria-hidden
-              draggable={false}
-              className="pointer-events-none w-[30px] max-w-none select-none"
-              style={{
-                filter: isSelected
-                  ? 'drop-shadow(0 0 0 var(--gg-pink)) drop-shadow(0 3px 3px rgb(0 0 0 / 0.5))'
-                  : 'drop-shadow(0 3px 3px rgb(0 0 0 / 0.45))',
-                transform: isSelected ? 'scale(1.25)' : undefined,
-                transformOrigin: 'bottom center',
-              }}
+              className={`block rounded-full border-2 border-white transition-transform duration-150 group-hover:scale-125 group-focus-visible:scale-125 ${
+                isSelected ? 'h-4 w-4 bg-[var(--gg-pink)]' : 'h-[13px] w-[13px] bg-[#1FA9E0]'
+              }`}
+              style={{ boxShadow: '0 0 0 1.5px #141118, 0 2px 3px rgb(0 0 0 / 0.35)' }}
             />
           </button>
         )
       })}
+
+      {/* "You are here", with the cone of what the open 360 is looking at. */}
+      {camera && selectedPanoramaId !== null && (() => {
+        const p = visiblePanoramas.find((x) => x.id === selectedPanoramaId)
+        if (!p) return null
+        const { left, top } = toScreen(p.x, p.y)
+        return (
+          <ViewCone
+            store={camera}
+            panoramaId={p.id}
+            northYaw={p.northYaw}
+            left={left}
+            top={top}
+            reach={Math.max(46, Math.min(96, 160 * k))}
+            className="z-[4]"
+          />
+        )
+      })()}
+
+      {/* The name of the dot under the pointer. Not for the one you stand on:
+          it turns into the cone when clicked, so it never gets its pointerleave. */}
+      {hoverPano !== null && hoverPano !== selectedPanoramaId && !onPick && (() => {
+        const p = visiblePanoramas.find((x) => x.id === hoverPano)
+        if (!p) return null
+        const { left, top } = toScreen(p.x, p.y)
+        return (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute z-[9] -translate-x-1/2 whitespace-nowrap border-2 border-[var(--gg-edge)] bg-[var(--gg-deep)] px-2 py-[2px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)]"
+            style={{ left, top: top - 34 }}
+          >
+            360 · {panoramaLabel?.(p) ?? p.name}
+          </span>
+        )
+      })()}
 
       {/* Point markers: the answer pin from the puzzle reveal, with the name
           hanging under it the way "Cel" does there. The wrapper's bottom edge
@@ -612,16 +768,18 @@ export default function AreaMap({
             type="button"
             data-area-id={area.id}
             title={area.name}
+            aria-label={area.name}
             onClick={() => onSelect?.(area)}
             className="absolute -translate-x-1/2 -translate-y-full border-0 bg-transparent p-0"
             style={{
               left,
               top,
-              width: 40,
-              height: 50,
+              width: 34,
+              height: 42,
               zIndex: isSelected || isFocus ? 6 : 5,
               cursor: editor && isSelected ? 'move' : 'pointer',
               opacity: editor && !area.isPublished ? 0.6 : 1,
+              pointerEvents: markerPointer,
             }}
           >
             <img
@@ -629,9 +787,9 @@ export default function AreaMap({
               alt=""
               aria-hidden
               draggable={false}
-              width={40}
-              height={50}
-              className="pointer-events-none block w-10 max-w-none select-none object-contain"
+              width={34}
+              height={42}
+              className="pointer-events-none block w-[34px] max-w-none select-none object-contain"
               style={{
                 filter: isSelected || isFocus
                   ? 'drop-shadow(0 0 0 var(--gg-pink)) drop-shadow(2px 3px 0 rgb(0 0 0 / 0.45))'
@@ -691,6 +849,12 @@ export default function AreaMap({
         )
       })()}
 
+      {onPick && (
+        <span className="pointer-events-none absolute inset-x-2 top-2 z-10 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-1.5 text-center font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[3px_3px_0_var(--gg-shadow)]">
+          Kliknij miejsce, na które patrzysz w 360
+        </span>
+      )}
+
       {hint && (
         <span className="pointer-events-none absolute bottom-2 left-2 z-10 max-w-[70%] border-2 border-[var(--gg-edge)] bg-[rgb(11_7_19_/_0.78)] px-2 py-[3px] font-mono text-[9px] font-bold tracking-[1px] text-white">
           {hint}
@@ -706,7 +870,7 @@ export default function AreaMap({
             key={label}
             type="button"
             aria-label={label === '+' ? 'Przybliż' : 'Oddal'}
-            onClick={() => zoomAbout(factor, size.w / 2, size.h / 2)}
+            onClick={() => { setGlide(true); zoomAbout(factor, size.w / 2, size.h / 2) }}
             className="h-10 w-10 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-num text-[17px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-8 sm:w-8 sm:text-[15px]"
           >
             {label}
@@ -714,11 +878,17 @@ export default function AreaMap({
         ))}
         <button
           type="button"
-          aria-label="Dopasuj widok"
-          onClick={() => { setScale(1); setPan({ x: 0, y: 0 }) }}
-          className="h-10 w-10 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-mono text-[9px] font-bold text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-8 sm:w-8"
+          aria-label="Pokaż całe piętro"
+          title="Pokaż całe piętro"
+          onClick={() => {
+            const view = framed()
+            setGlide(true)
+            setScale(view.scale)
+            setPan(view.pan)
+          }}
+          className="grid h-10 w-10 cursor-pointer place-items-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-mono text-[15px] font-bold leading-none text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-8 sm:w-8"
         >
-          RESET
+          ⤢
         </button>
       </div>
     </div>

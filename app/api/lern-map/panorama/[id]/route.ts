@@ -1,22 +1,21 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import {
-  neighboursOf,
-  isRoomType,
-  type ExploreNeighbourDTO,
-  type PanoramaHotspotDTO,
-  type RoomType,
-} from '@/lib/mapAreas'
+import { isRoomType, type PanoramaHotspotDTO, type RoomType } from '@/lib/mapAreas'
 
 export const dynamic = 'force-dynamic'
 
 /**
- * One 360's labels and its walkable neighbours.
+ * One 360's labels.
  *
  * Split out of `/api/lern-map` rather than folded into it: the list route is
  * fetched once on page load and would otherwise carry every hotspot of every
- * panorama in the school to draw one sphere. This is fetched when a pin is
- * tapped, and again on every step of the walk.
+ * panorama in the school to draw one sphere. This is fetched when a sphere is
+ * opened, and again on every step of the walk.
+ *
+ * The walk arrows are not here. The page already holds every placed panorama
+ * and every room from `/api/lern-map`, so it lays the arrows out itself
+ * (`neighboursOf` in lib/mapAreas.ts) the moment an arrow is clicked, instead
+ * of waiting on this round trip before the next sphere can start loading.
  *
  * Public for the same reason the map is (see `/api/lern-map`).
  */
@@ -40,25 +39,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   })
   if (!panorama) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  // Only what is on this floor of this building can be a neighbour, so the
-  // query is small and the distance maths stays in `neighboursOf`.
-  const sameFloor = await prisma.panorama.findMany({
-    where: {
-      isActive: true,
-      showInExplore: true,
-      building: panorama.building,
-      floor: panorama.floor,
-      NOT: { AND: [{ x: 0 }, { y: 0 }] },
-    },
-    select: { id: true, name: true, building: true, floor: true, x: true, y: true },
-  })
-
   const hotspots: PanoramaHotspotDTO[] = panorama.hotspots.map((h) => ({
     ...h,
     roomType: (isRoomType(h.roomType) ? h.roomType : 'other') as RoomType,
   }))
-
-  const neighbours: ExploreNeighbourDTO[] = neighboursOf(panorama, sameFloor)
 
   return NextResponse.json({
     panorama: {
@@ -74,6 +58,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       hotspotCount: hotspots.length,
     },
     hotspots,
-    neighbours,
   })
 }

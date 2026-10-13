@@ -28,6 +28,45 @@ const CHANGELOG_ENTRIES: {
   sections: { title: string; tag: TagKey; items: string[] }[]
 }[] = [
   {
+    version: '2.2.0',
+    date: '12 października 2026',
+    status: 'release',
+    big: true,
+    sections: [
+      {
+        title: 'Eksploruj: strzałki na podłodze, jak w Google Street View',
+        tag: 'NOWE',
+        items: [
+          'Zamiast rzędu przycisków pod widokiem 360 strzałki leżą teraz na podłodze i obracają się razem z tobą. Ta, która wskazuje w głąb korytarza, zawsze jest na górze kółka',
+          'Klikasz strzałkę albo podłogę w jej stronę: kamera skręca, robisz krok i następne zdjęcie wchodzi płynnie, patrząc tam, dokąd szedłeś',
+          'Po najechaniu strzałka mówi, dokąd prowadzi, np. „Bistro · 5 m”, i od razu zaczyna wczytywać tamto zdjęcie',
+          'Strzałki działają też z klawiatury: Tab i Enter',
+        ],
+      },
+      {
+        title: 'Plan szkoły jak w aplikacji z mapami',
+        tag: 'ZMIANA',
+        items: [
+          'Miejsce, w którym stoisz, jest zaznaczone na planie razem ze stożkiem widoku, który obraca się, gdy rozglądasz się w 360',
+          'Widoki 360 to teraz małe kropki zamiast dużych pinezek, które zasłaniały nazwy sal',
+          'Nazwy sal są pełne: koniec z „SALA RELIGIJNO…” i „ŁAZ…”',
+          'Kliknięcie sali otwiera najlepszy widok 360 i od razu patrzy w jej stronę. Karta sali jest na planie, a na telefonie na dole ekranu',
+          'Piętra są w kolumnie przy planie, a pod planem jest lista wszystkich sal na piętrze',
+          'Na telefonie w rogu widoku 360 jest mały plan. Dotknij go, żeby wrócić do dużego',
+        ],
+      },
+      {
+        title: 'Dla adminów: kierunek zdjęcia w dwa kliknięcia',
+        tag: 'NOWE',
+        items: [
+          '„Ustaw kierunek” w widoku 360: spójrz na coś, co widać na planie, i kliknij to samo miejsce na planie. Strzałki od razu stają na podłodze',
+          'Przyciski ±2° i ±10° pozwalają dopasować kierunek, aż strzałki celują w przejścia',
+          'Panoramy 26–30 przy stołówce mają już ustawiony kierunek',
+        ],
+      },
+    ],
+  },
+  {
     version: '2.1.0',
     date: '7 września 2026',
     status: 'release',

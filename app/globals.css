@@ -1684,6 +1684,47 @@
   100% { background-position: 50% 20%, 20% 80%, 80% 90%, 65px 65px; }
 }
 
+/* ── Eksploruj ────────────────────────────────────────────────────────────
+   The plan and the walk. Every bit of motion here is CSS, so the global
+   reduce block above and the "mniej ruchu" switch below still it on their
+   own: the plan's slide becomes a jump, the marker stops breathing, and the
+   floor arrows stop growing under the pointer.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* The plan sliding to a room or a freshly opened 360. Each child is positioned
+   with left/top/width/height worked out from one zoom and one pan, all of them
+   affine in the same two numbers, so interpolating every property on the same
+   curve keeps the rooms glued to the drawing for the whole slide. */
+.gg-map-glide > * {
+  transition-property: left, top, width, height;
+  transition-duration: 420ms;
+  transition-timing-function: cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+/* "You are here" breathing on the plan. */
+.gg-here-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gg-here-pulse 1.8s ease-out infinite;
+}
+@keyframes gg-here-pulse {
+  0% { transform: scale(0.7); opacity: 0.55; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+/* The chevrons on the floor of a 360. The transform that places one on the
+   ring belongs to the element, so the hover grows the glyph inside it. */
+.gg-floor-arrow svg {
+  transition: transform 140ms ease-out;
+}
+.gg-floor-arrow:hover svg,
+.gg-floor-arrow:focus-visible svg {
+  transform: scale(1.14);
+}
+.gg-floor-arrow:focus-visible .gg-floor-chevron {
+  stroke: var(--gg-pink);
+}
+
 /* ── Ustawienia dostępności ───────────────────────────────────────────────
    The switches on /dostepnosc write data attributes onto <html>; everything
    below is what those attributes actually do. Keeping it here rather than in

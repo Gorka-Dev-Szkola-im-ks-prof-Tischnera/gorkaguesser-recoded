@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.2.0] - 2026-10-12
+
+### Added
+- **Arrows on the floor of the 360, the way Street View does it.** The walk used to be a row of buttons under the sphere ("Panorama 26 · 7 m"). Every place you can walk to is now a chevron lying on the floor, in perspective, on a ring that turns as you look around, so the arrow that points down the corridor is the one at the top of the ring. Click one, or click the floor in its direction, and the camera turns to it, leans in, and the next photo fades in facing the way you were walking. Hovering an arrow names where it goes and starts loading that photo. Arrows are real buttons: Tab reaches them, Enter walks.
+- **The plan follows you.** The 360 you are standing in is drawn on the plan as "you are here", with a view cone that turns live while you look around inside the sphere. On a phone, where the plan is a tab away, a small round plan sits in the corner of the 360 and opens the full one when tapped.
+- **Picking a room shows it.** Tapping a room, finding it in the search or reaching it on the tour opens the best 360 for it (the one linked to it, else one taken inside it, else the nearest) already facing the room. A sphere with no direction yet turns to a label with the room's name instead. On a phone the sphere waits for "Zobacz w 360" rather than covering the card that was just asked for.
+- **Which way a photo faces, in two clicks (admins).** "Ustaw kierunek" in the sphere: look at something you can find on the plan, click it on the plan, saved. Arrows appear on the floor straight away, and ±2° / ±10° buttons fine-tune it until the chevrons point at the doorways. `Panorama.northYaw` has existed since the 360s were added, but nothing in the interface could set it.
+- **Five panoramas around the canteen come calibrated.** 26, 27, 28, 29 and 30, set by a migration that only fills an empty `northYaw`. Panorama 27 comes from a screenshot of it beside the plan (facing plan-up, canteen left, psychologist right), matched to the photo and squared to the walls it shows. The other four were set from things whose place on the plan is known: the glass doors, the Bistro doorway and windows, the exit door.
+
+### Changed
+- **The plan reads like a map.** The 360s are small dots instead of 30 px pins that covered the room names and each other. Room names are shown in full and wrap to two lines instead of being cut to "SALA RELIGIJNO…", "ŁAZ…" and "KA…". Each floor opens framed on what is drawn on it rather than on the whole 2000 px square, the floors sit in a column on the plan's edge, and the plan slides to a room or a 360 instead of jumping.
+- **The room card lives on the plan.** It used to render under the map, below the fold. On a phone it is a sheet at the foot of the screen. Every room on the floor is also listed by name under the plan.
+- **One arrow per direction.** Of two photos that lie the same way, only the nearer one gets an arrow, the way a street gets one arrow per direction. Arrows reach 18 m, or 28 m for a photo that would otherwise have fewer than two ways out, and say which room they lead into when the plan knows.
+- **A 360 in a corridor says what it is next to.** "obok: Psycholog, Bistro" under the name, worked out from the rooms drawn around it.
+
+### Notes on how it is built
+- **The arrows are a stylised ring, not true 3D.** A ring at the foot of the view tipped back with a CSS perspective, the way Street View draws them. True placement on the floor would need the tripod height of every photo. The ring follows the camera by writing two CSS variables on every `position-updated`, so a drag costs a style recalculation, not a React render.
+- **Walking no longer rebuilds the viewer.** `PanoramaViewer` gained `swapTransitionMs`: a new path is faded in on the live viewer with `setPanorama`, so there is no loading wall between two steps. The game does not set it and still gets a fresh viewer per round. Arrows and labels for the next sphere wait until its photo is on screen.
+- **The cone listens to a tiny external store** (`features/explore/cameraStore.ts`) through `useSyncExternalStore`, so a drag inside the sphere re-renders one SVG on the plan and nothing else.
+- **Arrows are laid out on the page**, from the panoramas and rooms it already holds, so a step starts loading the next photo at once. `/api/lern-map/panorama/[id]` now returns the panorama and its labels only.
+- **Motion respects both switches.** The turn, the lean and the fade come from JS, so they read `prefers-reduced-motion` and the in-app "mniej ruchu" switch directly and jump instead. The plan's slide and the "you are here" pulse are CSS and stop on their own.
+
 ## [2.1.0] — 2026-09-07
 
 ### Added

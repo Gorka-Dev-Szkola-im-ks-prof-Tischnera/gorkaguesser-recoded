@@ -99,6 +99,21 @@ export interface PanoramaInstance {
    * so without it the sphere goes blank until the player happens to drag.
    */
   needsUpdate?: () => void
+  /**
+   * Loads another panorama into the live viewer. Resolves `false` when a newer call
+   * aborted it, and rejects when the file could not be loaded.
+   */
+  setPanorama: (
+    path: string,
+    options?: {
+      position?: { yaw: number; pitch: number }
+      zoom?: number
+      showLoader?: boolean
+      transition?: boolean | { speed?: number; rotation?: boolean; effect?: 'fade' | 'black' | 'white' }
+    },
+  ) => Promise<boolean>
+  /** PSV's loader. Eksploruj warms the next sphere's file while you look at its arrow. */
+  textureLoader?: { preloadPanorama?: (path: string) => Promise<unknown> }
 }
 
 /**
@@ -158,6 +173,20 @@ interface Props {
    * fresh array every render would tear the viewer down on every render.
    */
   plugins?: unknown[]
+  /**
+   * Eksploruj's walk. When set, a new `panoramaPath` is faded in on the live viewer,
+   * facing `initialYaw`, instead of the viewer being torn down and built again.
+   * Rebuilding throws away the WebGL context, the markers plugin and the camera, and
+   * flashes the loading wall between every two steps of a walk, which is the opposite
+   * of walking. Milliseconds of cross-fade; 0 swaps without one.
+   *
+   * Left unset by the game, which wants a fresh viewer for every round.
+   */
+  swapTransitionMs?: number
+  /** The zoom level a swap settles at. Unset keeps whatever the viewer is at. */
+  swapZoom?: number
+  /** A swap has finished fading in. */
+  onSwapped?: (path: string) => void
   /** React 19 ref-as-prop — gives the parent `resetView()`. */
   ref?: Ref<PanoramaViewerHandle>
 }
@@ -171,6 +200,9 @@ export default function PanoramaViewer({
   onError,
   onReady,
   plugins,
+  swapTransitionMs,
+  swapZoom,
+  onSwapped,
   ref,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -182,6 +214,27 @@ export default function PanoramaViewer({
   const randomYawRef = useRef<{ path: string; yaw: number } | null>(null)
   const onReadyRef = useRef(onReady)
   useEffect(() => { onReadyRef.current = onReady }, [onReady])
+  const onSwappedRef = useRef(onSwapped)
+  useEffect(() => { onSwappedRef.current = onSwapped }, [onSwapped])
+  // Through a ref so a parent passing a fresh arrow every render cannot cancel a fade.
+  const onSwapErrorRef = useRef(onError)
+  useEffect(() => { onSwapErrorRef.current = onError }, [onError])
+
+  /*
+   * In swap mode the path and the heading stop being reasons to rebuild the viewer:
+   * the swap effect below hands them to the live one instead. The init effect still
+   * needs their latest values for its first build and for a retry, so they travel
+   * through a ref. Declared before the init effect, so it is current when that runs.
+   */
+  const swapMode = swapTransitionMs !== undefined
+  const latestRef = useRef({ panoramaPath, initialYaw, swapTransitionMs, swapZoom })
+  useEffect(() => {
+    latestRef.current = { panoramaPath, initialYaw, swapTransitionMs, swapZoom }
+  }, [panoramaPath, initialYaw, swapTransitionMs, swapZoom])
+  const buildPath = swapMode ? null : panoramaPath
+  const buildYaw = swapMode ? null : initialYaw
+  /** The file the live viewer is showing, or fading towards. */
+  const shownPathRef = useRef<string | null>(null)
   const [hasError, setHasError] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [retryCount, setRetryCount] = useState(0)
@@ -215,12 +268,16 @@ export default function PanoramaViewer({
     // A fresh renderer means a fresh native ratio to remember.
     nativeRatioRef.current = null
 
+    const path = buildPath ?? latestRef.current.panoramaPath
+    const requestedYaw = swapMode ? latestRef.current.initialYaw : buildYaw ?? undefined
+    shownPathRef.current = path
+
     // Remember the start yaw: the randomised one is captured once per panorama so
     // "wróć do pozycji startowej" can fly back to it later.
-    if (!randomYawRef.current || randomYawRef.current.path !== panoramaPath) {
-      randomYawRef.current = { path: panoramaPath, yaw: Math.random() * Math.PI * 2 }
+    if (!randomYawRef.current || randomYawRef.current.path !== path) {
+      randomYawRef.current = { path, yaw: Math.random() * Math.PI * 2 }
     }
-    const startYaw = initialYaw ?? randomYawRef.current.yaw
+    const startYaw = requestedYaw ?? randomYawRef.current.yaw
     startPosRef.current = { yaw: startYaw, pitch: 0, zoom: null }
 
     async function initViewer() {
@@ -232,7 +289,7 @@ export default function PanoramaViewer({
         const Ctor = Viewer as unknown as PanoramaCtor
         const viewer = new Ctor({
           container: mountRef.current,
-          panorama: panoramaPath,
+          panorama: path,
           defaultYaw: startYaw,
           defaultPitch: 0,
           minFov: noZoom ? 70 : 30,
@@ -293,7 +350,35 @@ export default function PanoramaViewer({
       viewerRef.current = null
       setReadyViewer(null)
     }
-  }, [panoramaPath, noMove, noZoom, initialYaw, retryCount, plugins])
+  }, [buildPath, buildYaw, swapMode, noMove, noZoom, retryCount, plugins])
+
+  // The walk: fade the next sphere in on the viewer that is already running.
+  useEffect(() => {
+    if (!swapMode || !readyViewer || shownPathRef.current === panoramaPath) return
+    shownPathRef.current = panoramaPath
+    const { initialYaw: yaw, swapTransitionMs: ms, swapZoom: zoom } = latestRef.current
+    const position = { yaw: yaw ?? 0, pitch: 0 }
+    startPosRef.current = { yaw: position.yaw, pitch: 0, zoom: zoom ?? startPosRef.current?.zoom ?? null }
+    let cancelled = false
+    readyViewer
+      .setPanorama(panoramaPath, {
+        position,
+        ...(zoom !== undefined ? { zoom } : {}),
+        showLoader: false,
+        transition: ms ? { speed: ms, rotation: false, effect: 'fade' } : false,
+      })
+      .then(
+        (done) => { if (!cancelled && done) onSwappedRef.current?.(panoramaPath) },
+        () => {
+          // PSV has already put its own message up; ours carries the retry button,
+          // and a retry rebuilds the viewer on the latest path.
+          if (cancelled) return
+          setHasError(true)
+          onSwapErrorRef.current?.()
+        },
+      )
+    return () => { cancelled = true }
+  }, [swapMode, readyViewer, panoramaPath])
 
   // Keep the canvas glued to the box we were given — the outer element can be
   // resized by a flex sibling growing or the paper panel below reflowing.
