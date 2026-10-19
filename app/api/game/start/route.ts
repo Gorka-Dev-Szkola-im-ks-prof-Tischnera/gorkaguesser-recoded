@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { ROUNDS_PER_GAME } from '@/lib/constants'
 import { panoramaImageUrl } from '@/lib/panoramaToken'
+import { recordAccountSignals } from '@/lib/accountSignals'
 
 const VALID_MODIFIERS = ['pixelated','grayscale','fog_of_war','cropped_view','zoomed_in','mirror','inverted','tighter_guess'] as const
 
@@ -29,6 +30,9 @@ export async function POST(request: Request) {
 
     const caller = await prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } })
     if (caller?.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
+
+    // Alt-spotting bookkeeping (hashed address + device cookie). Never blocks.
+    await recordAccountSignals(userId, request.headers)
 
     // Use DB-level random sampling instead of loading the full table into memory
     const selected = await prisma.$queryRaw<{ id: number }[]>`

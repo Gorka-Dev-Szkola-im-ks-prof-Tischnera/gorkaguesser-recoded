@@ -52,6 +52,8 @@ interface Props {
    * neither is there it simply shows no bonus line.
    */
   boost?: { xp?: SummaryBoost; coins?: SummaryBoost }
+  /** What this game gave the player's class. Null: no class yet. Undefined: not reported (guest). */
+  clan?: { name: string; points: number } | null
 }
 
 function scoreInk(score: number) {
@@ -89,7 +91,7 @@ function RewardTile({
   )
 }
 
-export default function GameSummary({ totalScore, totalRounds, coinsEarned, gemsEarned, xpEarned, levelsGained, rounds, sessionId, onPlayAgain, boost, shareUsername = null }: Props) {
+export default function GameSummary({ totalScore, totalRounds, coinsEarned, gemsEarned, xpEarned, levelsGained, rounds, sessionId, onPlayAgain, boost, clan, shareUsername = null }: Props) {
   const maxScore = totalRounds * MAX_ROUND_SCORE
   const pct = Math.round((totalScore / maxScore) * 100)
   const [multiplierUsedToday, setMultiplierUsedToday] = useState(3)
@@ -290,6 +292,24 @@ ${url}`
             icon={<GGCurrencyIcon kind="xp" size={13} />}
           />
         </div>
+
+        {/* The class this game played for. A player without one gets the door
+            to the class screen instead, which is where most of them will
+            first hear that classes exist. */}
+        {clan !== undefined && (
+          <Link
+            href="/klasy"
+            className="flex -rotate-[0.8deg] items-center gap-2.5 border-[3px] border-[#141118] bg-[#241B33] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#F5EDFF] no-underline shadow-[0_0_0_2px_#F3ECDE,3px_4px_0_rgb(0_0_0_/_0.4)] transition-transform hover:-translate-y-0.5"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ggIcon('object', 'backpack')} alt="" aria-hidden draggable={false} width={22} height={22} className="w-[22px] select-none" />
+            {clan === null
+              ? 'Dołącz do klasy i graj dla niej →'
+              : clan.points > 0
+                ? `+${clan.points} pkt dla klasy ${clan.name} →`
+                : `Ta gra nie dała punktów dla ${clan.name} →`}
+          </Link>
+        )}
 
         {/* Boosts still running — the summary is where a player is most likely
             to line up another round, so it is worth saying the clock is ticking.

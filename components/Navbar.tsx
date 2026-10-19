@@ -17,6 +17,7 @@ import StreakPill from '@/components/StreakPill'
 const NAV_ITEMS = [
   { href: '/home', label: 'Główna' },
   { href: '/leaderboard', label: 'Ranking' },
+  { href: '/klasy', label: 'Klasy' },
   { href: '/shop', label: 'Sklep' },
   { href: '/level-rewards', label: 'Karnet' },
   { href: '/profile', label: 'Profil' },

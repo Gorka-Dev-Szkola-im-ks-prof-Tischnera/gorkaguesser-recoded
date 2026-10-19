@@ -77,6 +77,12 @@ const NECESSARY: StorageEntry[] = [
     life: 'kilka minut',
   },
   {
+    name: 'gg_did',
+    purpose:
+      'Losowy identyfikator przeglądarki, służący wyłącznie ochronie przed oszustwami: pozwala moderatorom zauważyć, że kilka kont gra z tej samej przeglądarki. Nie zawiera żadnych danych o Tobie, a w bazie przechowujemy tylko jego skrót.',
+    life: '400 dni',
+  },
+  {
     name: 'cf_clearance, __cf_bm (Cloudflare Turnstile)',
     purpose:
       'Ustawiane przez Cloudflare przy weryfikacji „nie jestem botem” w formularzu rejestracji. Bez nich nie da się założyć konta.',

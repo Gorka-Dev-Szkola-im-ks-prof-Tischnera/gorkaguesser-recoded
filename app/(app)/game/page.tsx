@@ -157,6 +157,7 @@ export default function GamePage() {
         sessionId={store.sessionId}
         shareUsername={session?.user?.name ?? null}
         boost={store.boost ?? undefined}
+        clan={store.clan}
         onPlayAgain={() => { store.reset(); setShowSettings(true) }}
       />
     )

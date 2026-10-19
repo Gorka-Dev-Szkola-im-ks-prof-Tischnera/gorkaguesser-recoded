@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.3.0] - 2026-10-19
+
+### Added
+- **Class clans.** Every player can sign up to their school class at `/klasy`. Solo games, versus matches, paid bot matches and solved daily puzzles all add points to the class: 1 point per 10 score (250 for a perfect solo game), +40 for beating other people in versus, 60 for a puzzle, 30/10 for a bot match. One player can add at most 1 500 a day. Points are pooled per season, so a season reset starts every class from zero.
+- **A ten-tier pass for every class.** Each class unlocks its own ten rewards together (2 000 to 160 000 points). Tiers 2 to 9 are drawn in an order seeded by the class, so no two classes share a pass, and one shuffled tier plus tier 10 carry titles with the class's own name ("Ekipa 2B", "Legenda 2B") that cannot be bought in the shop. A member claims a tier once they have given the class at least 150 points that season.
+- **The ranking of all classes**, with each class's page showing its pass, its progress to the next tier and who carried it.
+- **The no-bots pledge.** Joining a class means ticking "Gram sam i nie używam botów ani skryptów", told plainly that getting caught bans the account and every account linked to it. The server refuses a join without it and records when it was given.
+- **Bot detection for solo games.** The server now measures each round itself (`GameRound.serverElapsedMs`) and flags: three or more rounds in a game answered at 90%+ accuracy in under 2.5 s including the image load; a client claiming a round took longer than the server saw (a forged request); 25 rounds in a row timed like a metronome; and 40+ games an hour or 300+ a day. Detection only raises a flag for a moderator. A game that is itself scripted gives the class nothing, and an open serious flag freezes the player's class points until someone looks.
+- **Alt detection that never blocks.** HMACs of the IP address and of a new random device cookie (`gg_did`) are kept for 90 days. Moderators see pairs of accounts that played from the same browser or the same private address. Any address or browser shared by many accounts (the school wifi, a lab PC) is ignored as evidence, and nothing happens to anyone until a moderator decides "to ten sam gracz" or "różne osoby".
+- **Ban for botting, with the alts.** One button in the new "Anty-bot" moderator tab bans the account and every account a moderator confirmed as the same person, removes their class points for the season and closes their flags. It shows exactly who will be banned before it does it, and never bans staff.
+- **Classes in the admin panel.** Admins add classes (the pass is generated on the spot), recolour them and archive old years.
+
+### Changed
+- The solo summary says what the game gave your class, or points you to `/klasy` if you have none.
+- "Klasy" is in the top bar and in the phone tab bar.
+- The cookie list, privacy policy and rules describe the device cookie, the hashed signals and the bot-ban rule.
+
 ## [2.2.0] - 2026-10-12
 
 ### Added

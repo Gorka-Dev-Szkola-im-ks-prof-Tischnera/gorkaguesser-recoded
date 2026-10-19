@@ -14,6 +14,7 @@ interface Tab {
 const AUTH_TABS: Tab[] = [
   { href: '/home', label: 'Główna', icon: ggIcon('nature', 'mountain') },
   { href: '/leaderboard', label: 'Ranking', icon: ggIcon('fun', 'trophy') },
+  { href: '/klasy', label: 'Klasy', icon: ggIcon('object', 'backpack') },
   { href: '/shop', label: 'Sklep', icon: ggIcon('object', 'shopping-cart') },
   { href: '/level-rewards', label: 'Karnet', icon: ggIcon('nature', 'star') },
   { href: '/profile', label: 'Profil', icon: ggIcon('emoji', 'smiley') },

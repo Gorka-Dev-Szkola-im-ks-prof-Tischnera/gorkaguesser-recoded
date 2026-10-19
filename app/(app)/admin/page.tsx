@@ -17,6 +17,7 @@ import CosmeticsTab from '@/features/admin/CosmeticsTab'
 import SeasonTab from '@/features/admin/SeasonTab'
 import CodesTab from '@/features/admin/CodesTab'
 import EmailTab from '@/features/admin/EmailTab'
+import ClansTab from '@/features/admin/ClansTab'
 
 export default function AdminPage() {
   const { data: session } = useSession()
@@ -127,6 +128,7 @@ export default function AdminPage() {
           {!isModOnly && <TabsTrigger value="users" className={ADMIN_TAB}><GGIcon group="emoji" name="smiley" size={16} /> Użytkownicy</TabsTrigger>}
           {!isModOnly && <TabsTrigger value="cosmetics" className={ADMIN_TAB}><GGIcon group="fun" name="paintbrush" size={16} /> Kosmetyki</TabsTrigger>}
           {!isModOnly && <TabsTrigger value="season" className={ADMIN_TAB}><GGIcon group="nature" name="star" size={16} /> Sezon</TabsTrigger>}
+          {!isModOnly && <TabsTrigger value="clans" className={ADMIN_TAB}><GGIcon group="object" name="backpack" size={16} /> Klasy</TabsTrigger>}
           {!isModOnly && <TabsTrigger value="codes" className={ADMIN_TAB}><GGIcon group="object" name="key" size={16} /> Kody</TabsTrigger>}
           {!isModOnly && <TabsTrigger value="email" className={ADMIN_TAB}><GGIcon group="object" name="book" size={16} /> E-mail</TabsTrigger>}
         </TabsList>
@@ -168,6 +170,10 @@ export default function AdminPage() {
         {/* ── SEASON TAB ── */}
         <TabsContent value="season" className="mt-4 grid items-start gap-4 lg:grid-cols-2">
           <SeasonTab />
+        </TabsContent>
+
+        <TabsContent value="clans" className="mt-4">
+          <ClansTab />
         </TabsContent>
 
         {/* ── CODES TAB ── */}

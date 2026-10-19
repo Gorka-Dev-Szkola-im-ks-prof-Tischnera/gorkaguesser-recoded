@@ -9,6 +9,9 @@ import { buildQuestProgressUpdates } from '@/lib/questProgress'
 import { ensureQuestWindows } from '@/lib/questWindows'
 import { STREAK_SELECT, planStreakTouch } from '@/lib/streak'
 import { utcDayKey } from '@/lib/dayUtils'
+import { clanPoints, planClanPoints } from '@/lib/clans'
+import { analyseSoloGame } from '@/lib/antiBot'
+import { sessionSignals } from '@/lib/botSignals'
 
 const schema = z.object({
   sessionId: z.number().int().positive(),
@@ -106,6 +109,12 @@ export async function POST(request: Request) {
       modifierCount: mods.length,
     }, now)
 
+    // Class points ride in the same transaction, so a game that rolls back
+    // never credits the class. A game that itself looks scripted gives the
+    // class nothing; the flag it raises (below) then freezes later games too.
+    const scripted = sessionSignals(gameSession.rounds, sessionId, now).some((s) => s.severity === 'high')
+    const clan = await planClanPoints(userId, scripted ? 0 : clanPoints.solo(totalScore), now)
+
     // Check referral qualification after this game
     const newGamesPlayed = user.gamesPlayed + 1
     const newPlaytimeMs = Number(user.totalPlaytimeMs) + playedMs
@@ -149,7 +158,11 @@ export async function POST(request: Request) {
         skipDuplicates: true,
       }),
       ...questUpdates,
+      ...clan.ops,
     ])
+
+    // After the commit, so the history checks see this game too. Never throws.
+    await analyseSoloGame(userId, sessionId, gameSession.rounds, now)
 
     return NextResponse.json({
       totalScore,
@@ -182,6 +195,7 @@ export async function POST(request: Request) {
             : null,
         },
       },
+      clan: clan.clanId ? { name: clan.clanName, points: clan.points } : null,
       rounds: gameSession.rounds.map((r) => ({
         roundNumber: r.roundNumber,
         score: r.score,

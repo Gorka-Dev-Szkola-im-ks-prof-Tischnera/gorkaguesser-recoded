@@ -43,6 +43,10 @@ const SECTIONS: LegalSection[] = [
     content: (
       <LegalList>
         <LegalItem>Zabrania się używania botów, skryptów lub innych automatycznych narzędzi.</LegalItem>
+        <LegalItem>
+          Wykrycie botowania skutkuje blokadą konta oraz wszystkich kont, które moderator uznał za należące do tej
+          samej osoby. Punkty zdobyte w ten sposób dla klasy są jej odbierane.
+        </LegalItem>
         <LegalItem>Zabrania się celowego zakłócania działania serwisu.</LegalItem>
         <LegalItem>
           Zabrania się próby uzyskania nieautoryzowanego dostępu do kont innych użytkowników.

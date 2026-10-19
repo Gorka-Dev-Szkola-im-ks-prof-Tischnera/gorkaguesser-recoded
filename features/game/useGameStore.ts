@@ -65,6 +65,8 @@ interface GameStore {
    * the render. `null` until a game is finished.
    */
   boost: FinishBoost | null
+  /** What this game gave the player's class; null when they have none. */
+  clan: { name: string; points: number } | null
   roundStartTime: number | null
   timePerRound: number
 
@@ -90,6 +92,7 @@ const initialState = {
   newLevel: 1,
   levelsGained: 0,
   boost: null as FinishBoost | null,
+  clan: null as { name: string; points: number } | null,
   roundStartTime: null,
   timePerRound: 0,
 }
@@ -193,6 +196,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       newLevel: data.newLevel,
       levelsGained: data.levelsGained,
       boost: (data.boost as FinishBoost | undefined) ?? null,
+      clan: data.clan ?? null,
     })
   },
 

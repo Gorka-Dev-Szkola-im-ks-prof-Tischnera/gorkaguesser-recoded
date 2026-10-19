@@ -10,6 +10,7 @@ import { calcXpBoost, calcCoinsBoost, calcGemsBoostFromRestriction, calcGemsBoos
 import { getBot } from '@/lib/bots/roster'
 import { applyElo, botPayout, type MatchResult } from '@/lib/bots/elo'
 import { planGrant } from '@/lib/grants'
+import { clanPoints, planClanPoints } from '@/lib/clans'
 import type { PlayerFinalResult, RoomSettings } from '@/lib/versusTypes'
 import { io } from './io'
 import { connectedPlayerCount } from './roomState'
@@ -86,6 +87,8 @@ export async function settleBotMatch(room: RoomData, code: string, forced?: Matc
       coins: payout.coins,
       xp: payout.xp,
     })
+    // Past the daily bot cap a match stops feeding the class too.
+    const clan = await planClanPoints(user.id, clanPoints.bot(result, paid))
 
     await prisma.$transaction([
       prisma.botMatch.create({
@@ -121,6 +124,7 @@ export async function settleBotMatch(room: RoomData, code: string, forced?: Matc
         },
       }),
       ...grant.ops,
+      ...clan.ops,
     ])
 
     io?.to(code).emit('bot_match:settled', {
@@ -254,6 +258,8 @@ export async function finishGame(room: RoomData, code: string) {
       modifierCount: room.settings.modifiers.length,
     }, now)
 
+    const clan = await planClanPoints(user.id, clanPoints.versus(entry.totalScore, entry.rank === 1, humanCount), now)
+
     await prisma.$transaction([
       prisma.user.update({
         where: { id: user.id },
@@ -275,6 +281,7 @@ export async function finishGame(room: RoomData, code: string) {
         skipDuplicates: true,
       }),
       ...questUpdates,
+      ...clan.ops,
     ])
   }))
 

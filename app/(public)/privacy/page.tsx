@@ -79,6 +79,15 @@ export default function PrivacyPage() {
             szczegóły, status), ostrzeżenia administracyjne, powód bana (jeśli dotyczy).
           </LegalItem>
           <LegalItem>
+            <LegalTerm>Klasy:</LegalTerm> wybrana klasa, data dołączenia, data akceptacji zakazu botowania, punkty
+            zdobyte dla klasy w danym sezonie i odebrane nagrody karnetu klasy.
+          </LegalItem>
+          <LegalItem>
+            <LegalTerm>Ochrona przed oszustwami:</LegalTerm> czas odpowiedzi w rundach zmierzony przez serwer oraz
+            skróty (HMAC) adresu IP i identyfikatora przeglądarki z pliku cookie gg_did. Samych adresów i
+            identyfikatorów nie zapisujemy. Służą do wykrywania botów i kont wielokrotnych (altów).
+          </LegalItem>
+          <LegalItem>
             <LegalTerm>Wiadomości pomocy technicznej:</LegalTerm> temat i treść wiadomości w systemie zgłoszeń;
             w przypadku gości: imię i adres e-mail podane dobrowolnie.
           </LegalItem>
@@ -103,6 +112,10 @@ export default function PrivacyPage() {
           <LegalItem>Do obsługi systemu poziomu, questów i sklepu z kosmetykami.</LegalItem>
           <LegalItem>Do zapewnienia funkcji społecznych (znajomi, powiadomienia).</LegalItem>
           <LegalItem>Do moderowania treści i reagowania na zgłoszenia naruszeń regulaminu.</LegalItem>
+          <LegalItem>
+            Do wykrywania botów i kont wielokrotnych. Wykrycie samo niczego nie blokuje: każdą sprawę ocenia
+            moderator, a dopiero jego decyzja może skończyć się blokadą konta.
+          </LegalItem>
           <LegalItem>Do obsługi próśb w systemie pomocy technicznej.</LegalItem>
           <LegalItem>Do wysyłania e-maili transakcyjnych (reset hasła, zmiana adresu e-mail).</LegalItem>
           <LegalItem>
@@ -193,6 +206,9 @@ export default function PrivacyPage() {
             tabeli wyników.
           </LegalItem>
           <LegalItem>Wątki pomocy technicznej przechowujemy przez 12 miesięcy od ich zamknięcia.</LegalItem>
+          <LegalItem>
+            Skróty adresu IP i identyfikatora przeglądarki usuwamy po 90 dniach od ostatniego użycia.
+          </LegalItem>
           <LegalItem>Anonimowe sesje gości (niezalogowanych) usuwamy po 30 dniach.</LegalItem>
           <LegalItem>
             Po usunięciu konta dane osobowe są kasowane w ciągu 30 dni; zagregowane dane anonimowe mogą być

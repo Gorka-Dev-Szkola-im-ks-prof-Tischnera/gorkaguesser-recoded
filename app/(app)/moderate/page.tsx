@@ -11,6 +11,7 @@ import SubmissionsTab from '@/features/moderation/SubmissionsTab'
 import ReportsTab from '@/features/moderation/ReportsTab'
 import AnnouncementsTab from '@/features/moderation/AnnouncementsTab'
 import MessagesTab from '@/features/moderation/MessagesTab'
+import AntiCheatTab from '@/features/moderation/AntiCheatTab'
 
 /** The design's rail button: dashed and quiet until picked, then a hard yellow plate. */
 const MOD_TAB = [
@@ -30,7 +31,7 @@ export default function ModeratePage() {
   const searchParams = useSearchParams()
   const tabParam = searchParams.get('tab')
   const threadParam = searchParams.get('thread')
-  const [defaultTab, setDefaultTab] = useState('submissions')
+  const [defaultTab, setDefaultTab] = useState(tabParam === 'anticheat' ? 'anticheat' : 'submissions')
 
   useEffect(() => {
     if (tabParam === 'messages') setDefaultTab('messages')
@@ -71,6 +72,7 @@ export default function ModeratePage() {
           <TabsTrigger value="submissions" className={MOD_TAB}>Lokacje</TabsTrigger>
           <TabsTrigger value="reports" className={MOD_TAB}>Zgłoszenia</TabsTrigger>
           <TabsTrigger value="messages" className={MOD_TAB}>Wiadomości</TabsTrigger>
+          <TabsTrigger value="anticheat" className={MOD_TAB}>Anty-bot</TabsTrigger>
           {session?.user.isAdmin && (
             <TabsTrigger value="announcements" className={MOD_TAB}>Ogłoszenia</TabsTrigger>
           )}
@@ -86,6 +88,10 @@ export default function ModeratePage() {
 
         <TabsContent value="messages">
           <MessagesTab defaultThreadId={threadParam ? parseInt(threadParam) : undefined} />
+        </TabsContent>
+
+        <TabsContent value="anticheat">
+          <AntiCheatTab />
         </TabsContent>
 
         {session?.user.isAdmin && (

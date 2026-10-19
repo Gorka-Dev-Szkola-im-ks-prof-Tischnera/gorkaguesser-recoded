@@ -7,6 +7,7 @@ import { calculateRoundScore } from '@/lib/scoreUtils'
 import { planGrant } from '@/lib/grants'
 import { planStreakTouch, STREAK_SELECT } from '@/lib/streak'
 import { ensureQuestWindows } from '@/lib/questWindows'
+import { clanPoints, planClanPoints } from '@/lib/clans'
 import { MAP_SIZE_PX } from '@/lib/constants'
 import { PUZZLE_MAX_GUESSES, PUZZLE_SOLVE_THRESHOLD, puzzleReward } from '@/lib/puzzle'
 import {
@@ -150,6 +151,9 @@ export async function POST(req: Request) {
   // deliberately no separate puzzle streak — see the migration's header.
   const streakPlan = solved ? planStreakTouch(user, now) : null
 
+  // A solved puzzle feeds the player's class; a failed one does not.
+  const clan = solved ? await planClanPoints(userId, clanPoints.puzzle, now) : null
+
   try {
     await prisma.$transaction([
       prisma.puzzleAttempt.update({
@@ -190,6 +194,7 @@ export async function POST(req: Request) {
             }),
           ]
         : []),
+      ...(clan?.ops ?? []),
     ])
   } catch {
     return NextResponse.json({ error: 'ALREADY_SETTLED' }, { status: 409 })
@@ -205,6 +210,7 @@ export async function POST(req: Request) {
     guessesLeft: 0,
     totalMs,
     reward,
+    clan: clan?.clanId ? { name: clan.clanName, points: clan.points } : null,
     assembled,
     piecesPlaced: attempt.piecesPlaced,
     /** A solved day earns a crate; the client opens it through /api/chests. */

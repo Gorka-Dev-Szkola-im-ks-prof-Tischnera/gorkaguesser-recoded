@@ -67,6 +67,16 @@ export async function POST(request: Request) {
       wrongFloor = result.wrongFloor
     }
 
+    // The server's own round clock, from when this round was handed out (the
+    // previous guess's response, or the start of the session) to now. It runs
+    // through the result screen and the image load, so it can only ever be
+    // longer than the real thinking time. lib/antiBot.ts reads it.
+    const handedOutAt = gameSession.rounds.reduce(
+      (latest, r) => (r.completedAt > latest ? r.completedAt : latest),
+      gameSession.createdAt,
+    )
+    const serverElapsedMs = Math.max(0, Date.now() - handedOutAt.getTime())
+
     // Persist round
     await prisma.gameRound.create({
       data: {
@@ -80,6 +90,7 @@ export async function POST(request: Request) {
         distance,
         wrongFloor,
         timeTakenMs: timeTakenMs ?? null,
+        serverElapsedMs,
       },
     })
 

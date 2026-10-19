@@ -100,6 +100,7 @@ export default async function HomePage() {
 
   const quickLinks = [
     { href: '/leaderboard', icon: ggIcon('fun', 'trophy'), label: 'Ranking', tilt: '-rotate-1' },
+    ...(session ? [{ href: '/klasy', icon: ggIcon('object', 'backpack'), label: 'Klasy', tilt: 'rotate-[0.6deg]' }] : []),
     { href: '/shop', icon: ggIcon('object', 'shopping-cart'), label: 'Sklep', tilt: 'rotate-[0.8deg]' },
     { href: '/level-rewards', icon: ggIcon('fun', 'gift'), label: 'Nagrody', tilt: '-rotate-[0.6deg]' },
     ...(session

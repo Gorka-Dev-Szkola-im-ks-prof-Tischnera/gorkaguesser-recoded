@@ -130,6 +130,18 @@ model User {
   gorkaApiLink         GorkaApiLink?
   gorkaApiLoginTickets GorkaApiLoginTicket[]
 
+  /// School-class clan (see model Clan). One membership row per player.
+  clanMembership    ClanMembership?
+  clanContributions ClanContribution[]
+  clanRewardClaims  ClanRewardClaim[]
+
+  /// Anti-cheat. Flags are raised by lib/antiBot.ts; signals and alt links feed
+  /// the moderator's alt view and the bot-ban cascade (lib/altLinks.ts).
+  botFlags          BotFlag[]
+  accountSignals    AccountSignal[]
+  altLinksA         AltLink[]  @relation("AltLinkA")
+  altLinksB         AltLink[]  @relation("AltLinkB")
+
   @@index([displayName])
   @@index([botElo])
   @@index([streakLastDay, dailyStreak])
@@ -291,6 +303,10 @@ model GameRound {
   distance     Float?
   wrongFloor   Boolean     @default(false)
   timeTakenMs  Int?
+  /// Time between the server handing out this round and receiving the guess,
+  /// measured on the server. `timeTakenMs` is what the client says; this is
+  /// what actually happened, and lib/antiBot.ts compares the two.
+  serverElapsedMs Int?
   completedAt  DateTime    @default(now())
 }
 
@@ -342,6 +358,7 @@ model ShopItem {
   boostMultiplier  Float?
   boostDurationMs  Int?
   chestDrops       ChestDropEntry[] @relation("ChestDropItem")
+  clanRewards      ClanReward[]
   createdAt        DateTime        @default(now())
   inventory        UserInventory[]
   wishlistedBy     WishlistItem[]
@@ -935,4 +952,150 @@ model ChestOpening {
   /// while leaving shop-bought openings unlimited.
   @@unique([userId, source, dayKey])
   @@index([userId, collectedAt])
+}
+
+// ── Class clans ─────────────────────────────────────────────────────────────
+
+/// A school class ("2B") players sign up to and play for together. Admins
+/// create them; each gets its own ten-tier pass (ClanReward) when created.
+model Clan {
+  id            Int                @id @default(autoincrement())
+  slug          String             @unique
+  name          String             @unique
+  motto         String             @default("")
+  color         String             @default("#FF3D9A")
+  isActive      Boolean            @default(true)
+  createdAt     DateTime           @default(now())
+  members       ClanMembership[]
+  contributions ClanContribution[]
+  rewards       ClanReward[]
+}
+
+/// Keyed by user, so a player is in at most one class. `pledgedAt` records the
+/// moment they accepted the no-bots rule shown on the join screen.
+model ClanMembership {
+  userId    Int      @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clanId    Int
+  clan      Clan     @relation(fields: [clanId], references: [id])
+  joinedAt  DateTime @default(now())
+  pledgedAt DateTime
+
+  @@index([clanId])
+}
+
+/// Points one player gave one class in one season (Season.number). Rows stay
+/// with the class when the player switches, so a switch never takes points away.
+model ClanContribution {
+  id        Int      @id @default(autoincrement())
+  clanId    Int
+  clan      Clan     @relation(fields: [clanId], references: [id])
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  season    Int
+  points    Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([clanId, userId, season])
+  @@index([clanId, season])
+  @@index([season])
+}
+
+/// Per-player daily cap ledger for clan points ("YYYY-MM-DD" UTC).
+model ClanDailyPoints {
+  userId Int
+  day    String
+  points Int    @default(0)
+
+  @@id([userId, day])
+}
+
+/// One tier of a class pass. Unlocked when the class's season total reaches
+/// `pointsNeeded`; every member who pulled their weight claims it once a season.
+model ClanReward {
+  id           Int               @id @default(autoincrement())
+  clanId       Int
+  clan         Clan              @relation(fields: [clanId], references: [id], onDelete: Cascade)
+  tier         Int
+  pointsNeeded Int
+  name         String
+  icon         String            @default("🎁")
+  rewardType   String
+  rewardValue  Int               @default(0)
+  rewardItemId Int?
+  rewardItem   ShopItem?         @relation(fields: [rewardItemId], references: [id])
+  claims       ClanRewardClaim[]
+
+  @@unique([clanId, tier])
+}
+
+model ClanRewardClaim {
+  id        Int        @id @default(autoincrement())
+  userId    Int
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rewardId  Int
+  reward    ClanReward @relation(fields: [rewardId], references: [id], onDelete: Cascade)
+  season    Int
+  claimedAt DateTime   @default(now())
+
+  @@unique([userId, rewardId, season])
+}
+
+// ── Anti-cheat ──────────────────────────────────────────────────────────────
+
+/// A suspicion of automated play, raised by lib/antiBot.ts and settled by a
+/// moderator. Never acts on its own: "banned" is only set by the bot-ban route.
+/// One open flag per player; new evidence is merged into it.
+model BotFlag {
+  id           Int       @id @default(autoincrement())
+  userId       Int
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  severity     String
+  status       String    @default("open")
+  signals      Json
+  hits         Int       @default(1)
+  createdAt    DateTime  @default(now())
+  lastSeenAt   DateTime  @default(now())
+  reviewedById Int?
+  reviewedAt   DateTime?
+  note         String?
+
+  @@index([status, lastSeenAt])
+  @@index([userId, status])
+}
+
+/// Hashed network and device fingerprints, for spotting alts. `hash` is an HMAC
+/// of the raw value, never the value itself. Pruned after 90 days unseen.
+model AccountSignal {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        String
+  hash        String
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  hits        Int      @default(1)
+
+  @@unique([userId, kind, hash])
+  @@index([kind, hash])
+  @@index([lastSeenAt])
+}
+
+/// A moderator's verdict on two accounts: the same person ("confirmed") or not
+/// ("rejected", e.g. classmates on the school wifi). Stored with userAId <
+/// userBId. Only confirmed links widen a bot ban; suspicion alone never does.
+model AltLink {
+  id           Int      @id @default(autoincrement())
+  userAId      Int
+  userA        User     @relation("AltLinkA", fields: [userAId], references: [id], onDelete: Cascade)
+  userBId      Int
+  userB        User     @relation("AltLinkB", fields: [userBId], references: [id], onDelete: Cascade)
+  status       String
+  note         String   @default("")
+  reviewedById Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
 }

@@ -28,6 +28,35 @@ const CHANGELOG_ENTRIES: {
   sections: { title: string; tag: TagKey; items: string[] }[]
 }[] = [
   {
+    version: '2.3.0',
+    date: '19 października 2026',
+    status: 'release',
+    big: true,
+    sections: [
+      {
+        title: 'Klasy: graj dla swojej klasy',
+        tag: 'NOWE',
+        items: [
+          'Zapisz się do swojej klasy w zakładce Klasy. Każda gra solo, mecz versus, wygrana z botem i ułożone puzzle dorzucają klasie punkty',
+          'Każda klasa ma własny karnet z 10 nagrodami, które odblokowujecie razem. Karnety różnią się między klasami, a na końcu czeka tytuł z nazwą Twojej klasy',
+          'Ranking wszystkich klas i strona każdej klasy z listą osób, które dały jej najwięcej',
+          'Nagrody odbierasz, gdy dasz klasie co najmniej 150 pkt w sezonie. Jedna osoba może dać maksymalnie 1 500 pkt dziennie',
+          'Po grze solo widzisz, ile punktów poszło dla Twojej klasy',
+        ],
+      },
+      {
+        title: 'Zakaz botowania',
+        tag: 'UWAGA',
+        items: [
+          'Dołączając do klasy, potwierdzasz, że grasz sam i nie używasz botów ani skryptów',
+          'Wykrycie botowania kończy się banem konta i wszystkich kont, które moderator uznał za Twoje, a punkty z nich są odbierane klasie',
+          'Serwer sam mierzy czas każdej rundy. Podejrzane gry trafiają do moderatora, który podejmuje decyzję',
+          'Granie z tej samej szkolnej sieci czy tego samego komputera w pracowni nikogo nie blokuje',
+        ],
+      },
+    ],
+  },
+  {
     version: '2.2.0',
     date: '12 października 2026',
     status: 'release',
