@@ -1,0 +1,28 @@
+# Strona "nieczynne" dla GórkaGuessera.
+# Railway podaje port w zmiennej PORT, lokalnie domyślnie 8080.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:{$PORT:8080} {
+	root * /srv
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# Grafiki i fonty mogą siedzieć w cache dzień, sama strona zawsze świeża.
+	@static path /assets/* /fonts/*
+	header @static Cache-Control "public, max-age=86400"
+	@page not path /assets/* /fonts/*
+	header @page Cache-Control "no-cache"
+
+	# Każdy stary adres (np. /play, /profile/ktos) pokazuje tę samą stronę.
+	try_files {path} /index.html
+	file_server
+}
