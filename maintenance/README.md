@@ -15,10 +15,6 @@ maintenance/
   railway.json   konfiguracja Railway dla tej strony
 ```
 
-## Zanim wrzucisz
-
-W `index.html` znajdź `TWOJ_PATREON` i wklej tam swój link do Patreona.
-
 ## Jak włączyć na Railway (domena zostaje ta sama)
 
 1. Railway, projekt, serwis z grą, zakładka **Settings**.
