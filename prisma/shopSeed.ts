@@ -1,7 +1,21 @@
 /**
- * Shop seed script — run once to populate initial shop items.
- * Usage: npx ts-node --project tsconfig.json prisma/shopSeed.ts
- * Skips items that already exist (matched by name).
+ * Shop seed: the source of truth for every built-in shop item.
+ * Usage: npm run db:seed:shop (also run by `npm run db:seed`).
+ *
+ * Idempotent and safe to re-run. Rows are matched by ShopItem.name: an
+ * existing row is UPDATED to the values below (so edits here reach the
+ * database on the next run), a missing one is created. Nothing is deleted;
+ * retire an item by setting isActive: false rather than removing its entry.
+ *
+ * The name is a lookup key, not just a label, so renaming an item here creates
+ * a second row and orphans the old one. Other code finds items by name too:
+ * prisma/seedSummerRewards.ts (battle-pass rewards), lib/profileThemes.ts
+ * (theme styles), lib/shopFonts.ts (font families) and the legacy branch of
+ * app/api/boost/activate. Rename in all of them together, or not at all.
+ *
+ * Frames point at components/avatarFrames.tsx through `frameEffect`; titles
+ * at components/TitleBadge.tsx through `titleEffect`. AGENTS.md lists what a
+ * new cosmetic needs.
  */
 
 import { PrismaClient } from '../lib/generated/prisma/client'

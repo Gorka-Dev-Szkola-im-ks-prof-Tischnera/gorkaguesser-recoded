@@ -16,6 +16,23 @@ import {
 import { ggRewardToast } from '@/components/gg/GGRewardToast'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 
+/*
+ * /level-rewards: the season battle pass ("Karnet") and the quest board.
+ *
+ * Data: GET /api/level-rewards (the track, one LevelReward per level, each
+ * with claimed/claimable flags) and GET /api/quests. Claiming POSTs the
+ * reward id to /api/level-rewards, which re-checks level and pays out once.
+ *
+ * Each tier card is in one of four states (getTierState):
+ *   empty      no reward seeded for that level yet
+ *   locked     the player's level is below it
+ *   claimable  unlocked and not taken
+ *   claimed    already taken this season (cleared by the admin season reset)
+ *
+ * The track length is hardcoded twice: MAX_TIER here and TRACK_LENGTH in
+ * prisma/seedSummerRewards.ts. Change both together.
+ */
+
 // ── Quest types ────────────────────────────────────────────────────
 interface QuestData {
   id: number

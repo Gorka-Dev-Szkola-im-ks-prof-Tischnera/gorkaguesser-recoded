@@ -12,7 +12,17 @@ import type { AdminUser } from './types'
 
 const USERS_PAGE_SIZE = 50
 
-/** The 'Użytkownicy' tab: search, notify-verify button, paginated user table and its row-scoped moderation modals. */
+/**
+ * The 'Użytkownicy' tab: search, notify-verify button, paginated user table and its row-scoped moderation modals.
+ *
+ * Every action is a plain fetch to a route that re-checks the caller's role
+ * from the database (lib/adminAuth.ts), so hiding a button here is cosmetic:
+ *   admin only     /api/admin/users/[id] (toggle moderator), .../rename,
+ *                  .../grant (currency, via onGrantClick), /api/admin/notify-verify
+ *   admin or mod   /api/moderate/users/[id]/ban and /unban (a moderator cannot
+ *                  act on an admin)
+ * The list itself is loaded by the admin page shell (fetchUsers), not here.
+ */
 export default function UsersTab({
   users,
   setUsers,

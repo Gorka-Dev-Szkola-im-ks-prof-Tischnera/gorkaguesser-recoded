@@ -21,6 +21,19 @@ import { useId } from 'react'
    deliberate: the global `prefers-reduced-motion` block and the in-app
    "mniej ruchu" switch both collapse CSS animations, so neither needs to know
    this file exists.
+
+   How a frame is wired, end to end:
+     ShopItem.frameEffect (a string key, set in prisma/shopSeed.ts, the season
+     seed or the admin cosmetics form)
+       -> FRAMES[key] below: ring paint, glow, tint, spin, and a `decor` kind
+          (components/UserAvatar.tsx paints the ring and glow from it)
+       -> DECOR[decor] near the end of this file: the SVG renderer that
+          FrameDecor mounts around the avatar
+       -> `gg-fx-*` keyframes in app/globals.css that animate the renderer.
+   An unknown key renders no frame rather than crashing. To add a frame: add
+   the FRAMES entry, a new DecorKind with its renderer if no existing one
+   fits, the keyframes, and the shop/season row. AGENTS.md has the rule every
+   new frame must follow (its own subject, not a recoloured copy).
    ─────────────────────────────────────────────────────────────────────────── */
 
 // ── Geometry ────────────────────────────────────────────────────────────────

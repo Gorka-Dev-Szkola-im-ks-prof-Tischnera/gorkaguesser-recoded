@@ -4,6 +4,16 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { createRateLimitStore, checkRateLimit, refundRateLimit } from '@/lib/rateLimit'
 
+/*
+ * Redeem a promo code for coins and gems (the code box on the /earn page).
+ *
+ * Codes are created in the admin panel (/api/admin/codes, /codes/generate).
+ * A `one_time` code works for the first account only and is deactivated in
+ * the same transaction that pays; a `permanent` code works once per account
+ * (CodeRedemption is unique per code and user) until it expires or an admin
+ * switches it off.
+ */
+
 // Failed redemptions per user. Generated codes are long enough not to be
 // guessed, but admin-chosen permanent codes can be short words, so a script
 // must not be able to sweep a dictionary from one account.

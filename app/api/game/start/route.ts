@@ -6,7 +6,27 @@ import { ROUNDS_PER_GAME } from '@/lib/constants'
 import { panoramaImageUrl } from '@/lib/panoramaToken'
 import { recordAccountSignals } from '@/lib/accountSignals'
 
-const VALID_MODIFIERS = ['pixelated','grayscale','fog_of_war','cropped_view','zoomed_in','mirror','inverted','tighter_guess'] as const
+/*
+ * Solo game, server-authoritative. Three requests, in this order:
+ *
+ *   1. POST /api/game/start   (this file) picks N random active panoramas,
+ *      stores their ids, modifiers and timer in a GameSession row, and returns
+ *      the session id plus an opaque image URL for round 1. The client never
+ *      learns a panorama id, file path or coordinate (see lib/panoramaToken.ts).
+ *   2. POST /api/game/guess   once per round, strictly in order. The server
+ *      looks up the real location, scores it with lib/scoreUtils.ts, stores a
+ *      GameRound row, and only then reveals the answer plus the next round's
+ *      image URL.
+ *   3. POST /api/game/finish  sums the stored round scores (never a client
+ *      total), applies modifier and boost multipliers, pays coins, gems and XP,
+ *      advances streaks, quests and clan points in one transaction, and runs
+ *      the anti-bot timing check (lib/antiBot.ts).
+ *
+ * The logged-out guest game uses the same idea under /api/game/guest/* but
+ * pays nothing. The client side of this flow is features/game/useGameStore.ts.
+ */
+
+const VALID_MODIFIERS =['pixelated','grayscale','fog_of_war','cropped_view','zoomed_in','mirror','inverted','tighter_guess'] as const
 
 const schema = z.object({
   mode:        z.enum(['solo', 'versus']).default('solo'),

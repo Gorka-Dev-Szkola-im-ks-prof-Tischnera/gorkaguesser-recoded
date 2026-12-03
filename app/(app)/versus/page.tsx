@@ -26,6 +26,29 @@ import type {
   RoomState,
 } from '@/features/versus/versusTypes'
 
+/*
+ * /versus: the client half of the multiplayer protocol (server half: lib/socket.ts).
+ *
+ * The page is a small state machine on `phase`:
+ *   browser       room list, create / join by code, quick match, bot picker
+ *   quick-match   waiting in the queue (server may offer a bot after a timeout)
+ *   lobby         in a room before the game: ready toggles, host settings, chat
+ *   playing       panorama + floor-plan guess, round timer
+ *   round-results everyone's guesses on the map, countdown to the next round
+ *   finished      podium; "play again" returns the same room to the lobby
+ * Each phase renders one screen component from features/versus/.
+ *
+ * Transitions are driven by server events (game_started -> playing,
+ * round_results -> round-results, game_finished -> finished, kicked -> browser)
+ * plus the callbacks of the emits made here (create_room / join_room ->
+ * lobby).
+ *
+ * The socket itself is a module singleton (features/versus/versusSocket.ts)
+ * so it survives navigation; this page only binds its own handlers in the
+ * effect below and removes exactly those on unmount. useVersusSession holds
+ * the little state the floating VersusDock also needs (room, seat token).
+ */
+
 // -- Main Component ------------------------------------------------------------
 
 export default function VersusPage() {

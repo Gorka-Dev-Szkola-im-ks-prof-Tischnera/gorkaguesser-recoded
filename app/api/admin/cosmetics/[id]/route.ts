@@ -5,6 +5,11 @@ import path from 'path'
 import { randomUUID } from 'crypto'
 import { requireAdmin } from '@/lib/adminAuth'
 
+/*
+ * Edit (PUT) or retire (DELETE) one ShopItem. Admin only. DELETE is a soft
+ * delete (isActive = false) so owned copies, rewards and history keep working.
+ * See ../route.ts for how cosmetics are stored and drawn.
+ */
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireAdmin()
   if (!session) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

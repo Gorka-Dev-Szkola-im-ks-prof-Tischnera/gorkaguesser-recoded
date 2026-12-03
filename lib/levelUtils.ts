@@ -1,9 +1,32 @@
 import { XP_BASE, XP_MULTIPLIER } from './constants'
 
+/*
+ * Player levels.
+ *
+ * XP comes from coins, and coins from score (lib/scoreUtils.ts):
+ *   coins = score * COINS_PER_SCORE_POINT (0.1), XP = coins * XP_PER_COIN (1.0)
+ * before modifier and boost multipliers, so a 2,500-point solo game is worth
+ * about 250 XP.
+ *
+ * `User.experience` is the XP inside the current level, not a lifetime total.
+ * Going from level L to L+1 costs xpForLevel(L) = XP_BASE * 1.07^(L-1), so
+ * level 1 needs 100 XP and each level after needs 7% more.
+ *
+ * The battle pass (level-rewards) is unlocked by this same level, which is
+ * why the curve and prisma/seedSummerRewards.ts have to be tuned together.
+ */
+
+/** XP needed to go from `level` to `level + 1`. */
 export function xpForLevel(level: number): number {
   return Math.floor(XP_BASE * Math.pow(XP_MULTIPLIER, level - 1))
 }
 
+/**
+ * Add XP and roll over as many level-ups as it pays for. Returns the new
+ * level, the XP left inside it, and how many levels were gained (callers use
+ * that for level-up notifications and rewards). MAX_LEVEL only guards against
+ * an endless loop on absurd input.
+ */
 export function handleLevelUp(currentLevel: number, currentXP: number, gainedXP: number): {
   newLevel: number
   newXP: number

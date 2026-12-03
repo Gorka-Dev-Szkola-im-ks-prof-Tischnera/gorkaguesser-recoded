@@ -2,6 +2,27 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
+/*
+ * Referral program ("Poleć znajomego"). GET: the caller's code and the people
+ * who signed up with it.
+ *
+ * The whole flow:
+ *   1. Register with /register/referral/<code>; /api/auth/register stores
+ *      User.referredById. The code is the referrer's username.
+ *   2. The new player qualifies after 10 finished solo games OR 1 hour of
+ *      play. /api/game/finish checks that after every game and, the first
+ *      time it is true, pays the NEW player 50 coins + 10 gems inside the
+ *      same transaction (referralQualified + referralSelfRewarded).
+ *   3. The referrer collects 50 coins + 10 gems per qualified referral with
+ *      POST /api/referrals/claim, which flips referralPartnerRewarded with a
+ *      conditional updateMany so each referral pays out once.
+ *
+ * Abuse limits: payouts wait for real play (step 2) rather than sign-up, and
+ * alt accounts are flagged separately (lib/accountSignals.ts, the moderator
+ * anti-cheat tab). The amounts are repeated in claim/route.ts and
+ * game/finish/route.ts; keep all three in step.
+ */
+
 const REFERRAL_COINS = 50
 const REFERRAL_GEMS = 10
 const QUALIFY_GAMES = 10

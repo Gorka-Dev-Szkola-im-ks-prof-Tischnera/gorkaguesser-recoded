@@ -1,6 +1,17 @@
 import { create } from 'zustand'
 import type { RoundResult } from './useGameStore'
 
+/*
+ * Client state for the logged-out guest game (/guest-game).
+ *
+ * Kept separate from useGameStore.ts on purpose: a guest has no account, so
+ * there are no settings, modifiers, timers, boosts or rewards, and no
+ * /api/game/finish call (finishGame is local only). The guest session is
+ * identified by a random `sessionToken` returned by /api/game/guest/start
+ * instead of the login cookie. The two stores share only the RoundResult
+ * shape, so the same summary UI can render either.
+ */
+
 interface GuestPanoramaInfo {
   /** Opaque `/api/game/panorama/<token>` URL — see lib/panoramaToken.ts. */
   imageUrl: string

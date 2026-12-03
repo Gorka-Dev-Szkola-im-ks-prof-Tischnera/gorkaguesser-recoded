@@ -3,6 +3,12 @@ import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/adminAuth'
 import { zipSync, strToU8 } from 'fflate'
 
+/*
+ * Admin download: a zip with every player's current stats and currency
+ * (players.json, including emails, so treat the file as personal data) and
+ * the archived leaderboards of finished seasons. Read-only; meant to be taken
+ * right before /api/admin/season-reset wipes the season stats.
+ */
 export async function GET() {
   if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 

@@ -7,6 +7,24 @@ import { requireAdmin } from '@/lib/adminAuth'
 
 export const dynamic = 'force-dynamic'
 
+/*
+ * Admin CRUD for ShopItem rows (the admin panel's cosmetics tab). Admin only,
+ * role re-read from the database by requireAdmin().
+ *   GET   every item, active or not
+ *   POST  create an item from a multipart form (features/admin/CosmeticFormModal)
+ * Edit and delete are in [id]/route.ts; "delete" only sets isActive = false,
+ * because inventories, battle-pass rewards and wishlists point at the row.
+ *
+ * Uploaded art is written to public/cosmetics/ on the server's own disk, not
+ * to R2 like player uploads. Next.js only serves public/ files that existed at
+ * build time, so on a fresh deploy these images may 404; seeded items use
+ * committed art under public/gg/assets instead.
+ *
+ * Frames, themes and fonts are not drawn from the uploaded image: they are
+ * code (components/avatarFrames.tsx, lib/profileThemes.ts, lib/shopFonts.ts),
+ * matched by frameEffect / item name. See AGENTS.md before adding one.
+ */
+
 export async function GET() {
   const session = await requireAdmin()
   if (!session) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

@@ -4,6 +4,21 @@ import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin, allowStepUpAttempt } from '@/lib/adminAuth'
 
+/*
+ * End the current season and start the next one. DESTRUCTIVE, admin only,
+ * and it needs `confirm: true` plus the admin's own password (step-up).
+ *
+ * In one transaction it:
+ *   - snapshots the top `snapshotTop` players (default 100) into
+ *     SeasonLeaderboardEntry for the closed season (shown as an archive),
+ *   - closes the current Season row and opens season N+1,
+ *   - resets EVERY user's level, experience, totalScore, gamesPlayed and wins,
+ *   - deletes ALL ClaimedReward rows, so the battle pass can be earned again.
+ * Coins, gems, inventory and equipped cosmetics are kept.
+ *
+ * Take a backup first: /api/admin/season-export downloads a zip of every
+ * player's stats and the past season boards, and nothing here can be undone.
+ */
 export async function POST(request: Request) {
   const session = await requireAdmin()
   if (!session) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

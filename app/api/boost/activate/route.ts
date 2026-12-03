@@ -3,6 +3,16 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
+/*
+ * Use one boost item from the player's inventory.
+ *
+ * A boost is two columns per currency on User (xpBoostActiveUntil +
+ * xpBoostMultiplier, and the same for coins); /api/game/finish and the versus
+ * payout read them when paying out. XP and coin boosts run side by side, but
+ * only one boost per currency is active at a time, so the stacking rules
+ * below decide whether a new item extends, replaces or is refused.
+ */
+
 const schema = z.object({
   itemId: z.number().int().positive(),
 })
