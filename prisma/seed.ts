@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { PrismaClient } from '../lib/generated/prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import bcrypt from 'bcryptjs'
@@ -14,21 +15,41 @@ const SEEDS = ['prisma/shopSeed.ts', 'prisma/seedSummerRewards.ts', 'prisma/seed
 async function main() {
   console.log('🌱 Seeding database...')
 
-  // Admin user
-  const adminPassword = await bcrypt.hash('G0rka!Admin#2026', 12)
-  await prisma.user.upsert({
-    where: { username: 'admin' },
-    update: { passwordHash: adminPassword },
-    create: {
-      username: 'admin',
-      email: 'admin@gorkaguesser.pl',
-      passwordHash: adminPassword,
-      isAdmin: true,
-      level: 5,
-      coins: 9999,
-      gems: 999,
-    },
-  })
+  // Admin user.
+  //
+  // The password is never written in this file: an earlier version hardcoded
+  // one, and that value is in git history forever, so it must be treated as
+  // public. Set SEED_ADMIN_PASSWORD, or a random one is generated and printed
+  // once. The `update` branch deliberately leaves passwordHash alone, so
+  // re-running the seed never resets a password that was changed after login.
+  const isProd = process.env.NODE_ENV === 'production'
+  const envPassword = process.env.SEED_ADMIN_PASSWORD
+  if (isProd && !envPassword) {
+    console.log('Skipping the seed admin account: NODE_ENV=production and SEED_ADMIN_PASSWORD is not set.')
+  } else {
+    const plain = envPassword || randomBytes(18).toString('base64url')
+    const existing = await prisma.user.findUnique({ where: { username: 'admin' }, select: { id: true } })
+    if (existing) {
+      console.log('Admin user "admin" already exists; its password was left unchanged.')
+    } else {
+      await prisma.user.create({
+        data: {
+          username: 'admin',
+          email: 'admin@example.com',
+          passwordHash: await bcrypt.hash(plain, 12),
+          isAdmin: true,
+          level: 5,
+          coins: 9999,
+          gems: 999,
+        },
+      })
+      if (envPassword) {
+        console.log('Created admin user "admin" with the password from SEED_ADMIN_PASSWORD.')
+      } else {
+        console.log(`Created admin user "admin" with a generated password (shown once): ${plain}`)
+      }
+    }
+  }
 
   // The battle-pass track (levels 1–50) is owned by seedSummerRewards.ts, so
   // level rewards are no longer defined inline here.

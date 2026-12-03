@@ -33,23 +33,25 @@ A GeoGuesser-style game for a Polish school. View 360° panoramas of the school 
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 20.19+
 - npm 10+
+- PostgreSQL 14+
 
 ### Installation
 
 ```bash
-cd gorkaguesser_recoded
+cd gorkaguesser-recoded
 npm install
 ```
 
 ### Environment
 
-Create `.env.local`:
+Copy `.env.example` to `.env.local` and fill it in. It lists every variable the
+code reads and marks which ones are optional. The minimum for local development:
 
 ```env
-DATABASE_URL="file:./prisma/gorkaguesser.db"
-NEXTAUTH_SECRET="<64-char-random-string>"
+DATABASE_URL="postgresql://user:password@localhost:5432/gorkaguesser"
+AUTH_SECRET="<openssl rand -base64 48>"
 NEXTAUTH_URL="http://localhost:3000"
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
 ```
@@ -122,15 +124,18 @@ needs no session, so it works from anywhere.
 ### Database Setup
 
 ```bash
-# Run migrations
-npm run db:migrate
+# Apply migrations (hand-written SQL; never use `prisma migrate dev`, see AGENTS.md)
+npx prisma migrate deploy
 
-# Seed initial data (admin user + sample panoramas + shop items + level rewards)
+# Seed initial data (admin user + shop items + battle pass + quests)
 npm run db:seed
 ```
 
-Default admin credentials: `admin` / `admin123`
-⚠️ Change the admin password immediately after first login in production.
+There is no default admin password. Set `SEED_ADMIN_PASSWORD` before seeding,
+or the seed generates a random password and prints it once. Re-running the seed
+never resets the password of an existing `admin` account. In production
+(`NODE_ENV=production`) the admin account is only created when
+`SEED_ADMIN_PASSWORD` is set.
 
 ### Development
 

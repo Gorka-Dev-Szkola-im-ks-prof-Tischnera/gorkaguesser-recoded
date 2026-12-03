@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -51,3 +52,29 @@ next-env.d.ts
 
 # local-only helper scripts (not part of the repo)
 /scripts/.local/
+
+# databases, dumps and backups (prisma/migrations/**/*.sql stays tracked)
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.dump
+*.backup
+/backups/
+/*.sql
+
+# logs
+*.log
+logs/
+
+# keys and certificates
+*.key
+*.p12
+*.pfx
+jwks*.json
+
+# build output
+/dist
+
+# per-user Claude Code settings (machine paths, local permissions)
+.claude/settings.local.json
