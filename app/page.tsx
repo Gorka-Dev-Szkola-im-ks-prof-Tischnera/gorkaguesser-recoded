@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import Footer from '@/components/Footer'
-import { ggArt, ggFloor, ggIcon, ggPanoStrip, ggSvg } from '@/lib/ggAssets'
+import { GG_FLOOR_ART, ggArt, ggIcon, ggPanoStrip, ggSvg } from '@/lib/ggAssets'
 import { MAX_ROUND_SCORE, ROUNDS_PER_GAME } from '@/lib/constants'
 import {
   GGButton,
@@ -397,7 +397,7 @@ export default async function RootPage() {
               <GGSurface tilt="r" className="overflow-hidden p-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={ggFloor(2)}
+                  src={GG_FLOOR_ART}
                   alt="Plan piętra szkoły, na którym gracz stawia pinezkę ze swoim strzałem"
                   draggable={false}
                   className="w-full rounded-[4px] border-[3px] border-[var(--gg-edge)] object-cover"

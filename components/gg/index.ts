@@ -29,9 +29,7 @@ export {
   GGPanoBackdrop,
   GGVideoTexture,
   GGSplotch,
-  GGAvatarFrame,
   GGRankMedal,
-  GGBadgeArt,
   GGIcon,
   GGCurrencyIcon,
 } from './GGArt'
