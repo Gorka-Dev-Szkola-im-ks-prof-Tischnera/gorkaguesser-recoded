@@ -73,8 +73,9 @@ A square asset (a tile, a door, a card) legitimately reports ~0% transparent —
 that is not a failed cut. Check the picture before "fixing" it.
 
 **Never `--retrim` these:**
-- `frame-*.png` — avatar frame overlays. Their padding *is* the geometry that
-  rings the portrait; `GGAvatarFrame` scales them to 1.42× the avatar.
+- `frame-*.png`: decorative frames. Their padding is part of the geometry
+  (the PNG avatar-frame overlays and `GGAvatarFrame` were removed; avatar
+  frames are SVG in `components/avatarFrames.tsx`).
 - `pin-*.png` — map pins are anchored by their bounding box
   (`translate(-50%,-100%)` puts the box's bottom on the coordinate). Trimming
   asymmetric padding moves where the pin actually points.
