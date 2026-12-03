@@ -43,10 +43,6 @@ next-env.d.ts
 
 /lib/generated/prisma
 
-# Prisma SQLite database
-/prisma/*.db
-/prisma/*.db-journal
-
 # User-uploaded content (now stored in Cloudflare R2, not local filesystem)
 /public/avatars/
 
@@ -78,3 +74,8 @@ jwks*.json
 
 # per-user Claude Code settings (machine paths, local permissions)
 .claude/settings.local.json
+
+# editor and OS clutter
+.idea/
+.vscode/
+Thumbs.db
