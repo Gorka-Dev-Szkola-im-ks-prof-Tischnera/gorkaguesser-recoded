@@ -65,7 +65,7 @@ die-cut transparent PNGs are now in place.
 | `app/layout.tsx` | Font loading (`next/font`), theme provider, consent bootstrap. |
 | `components/gg/` | Design-system primitives. |
 | `components/ThemeProvider.tsx` | `next-themes` wrapper — `class` attribute, storage key `gg-theme`. |
-| `public/gg/assets/` | 137 pieces of artwork and the six video loops. |
+| `public/gg/assets/` | The artwork and the two video loops (chrome, foil). |
 | `public/gg/icons/<group>/` | 105 icons, named `<group>_<name>.png`. |
 | `public/gg/icons/svg/` | 10 line SVGs. |
 | `public/gg/fonts/` | Zupiter, Palamecia Titling, Pakenham Rg, Gwibble. |
@@ -75,7 +75,7 @@ die-cut transparent PNGs are now in place.
 Never hardcode a path under `/gg/`. Go through the manifest:
 
 ```ts
-import { ggArt, ggIcon, ggAvatar, ggRank, ggFrame, ggBadge, ggFloor,
+import { ggArt, ggIcon, ggAvatar, ggRank, ggBotAvatar, GG_FLOOR_ART,
          ggPanoStrip, ggVideo, ggSvg } from '@/lib/ggAssets'
 
 ggArt('blobCelebrate')          // /gg/assets/blob-celebrate.png

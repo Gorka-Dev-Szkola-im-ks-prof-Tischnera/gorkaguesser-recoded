@@ -1,7 +1,7 @@
 /**
  * Which line Gorek says, and which face he pulls.
  *
- * Client-only and stateless on the server by design: ROADMAP.md records the
+ * Client-only and stateless on the server by design: docs/archive/ROADMAP.md records the
  * decision that there is no `/api/mascot`, because nothing here is worth
  * currency, so a round trip would buy latency and nothing else. Everything is
  * derived from state the client already holds (AppStateProvider) plus a

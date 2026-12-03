@@ -51,7 +51,7 @@ export const ROOM_TYPE_META: Record<RoomType, { label: string; colour: string; i
  * The marker art for a room type.
  *
  * Every type currently falls back to the generic `explorePin`, because the
- * room-type markers specced in ASSET_PROMPTS.md §4.2 have not been generated
+ * room-type markers specced in docs/design/asset-prompts.md §4.2 have not been generated
  * yet. This map is where they get wired in — one line each, no other change.
  */
 export function roomTypeArt(): 'explorePin' {

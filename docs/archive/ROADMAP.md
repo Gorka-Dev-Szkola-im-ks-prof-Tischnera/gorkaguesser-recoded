@@ -140,7 +140,7 @@ bars kept their white faces.
 **`scripts/diecut.mjs`** — reusable background removal, hole clearing, trimming
 and auditing. It keys off the *sampled* backdrop colour rather than assuming
 white, because several renders came back on cream (249,249,241) and a hardcoded
-white test missed them by one channel. See `ASSET_PROMPTS.md` for the pipeline,
+white test missed them by one channel. See `docs/design/asset-prompts.md` for the pipeline,
 the manifest options and prompts for the next batch.
 
 **Six over-padded icons re-trimmed.** `coin-gg`, `coin-stack`, `gem-premium`,
@@ -209,7 +209,7 @@ opens the bot picker.
 
 ## A note on the two "give me prompts" asks
 
-Both are in **`ASSET_PROMPTS.md`**, not here:
+Both are in **`docs/design/asset-prompts.md`**, not here:
 
 - a house style block to prepend to every generation prompt so new art matches
   the 72 already delivered;
@@ -662,7 +662,7 @@ All 11 existing migrations are hand-written and run at boot via the `start` scri
 | **Bot `health_loss` / `best_score` modes** | After the ladder is calibrated | `best_score` is degenerate at 1v1 — it ends after round one. |
 | **The other four `utcDay` idiom call sites** (ads, shop, quests, layout) | Its own small sweep | Phase 0 stops the count growing; unifying all five is a separate, reviewable change that touches four unrelated features. |
 | **Retro-fitting `lib/grants.ts` across all 11 existing grant routes** | Opportunistically | Use it for new sites; a big-bang refactor of every currency path is exactly the kind of change that produces a silent economy bug. |
-| **`socket.io` handshake authentication** | Its own scoped security project | Seat tokens close the *new* hole `rejoin_room` opens; they do not close the existing one (identity is still a client-supplied username). The correct fix is an `io.use()` middleware verifying the next-auth cookie off `socket.handshake.headers.cookie`. **Do not describe Phase 1 as having made versus secure.** |
+| **`socket.io` handshake authentication** | Done since | Sockets now authenticate from the session cookie in `lib/socket/auth.ts`. |
 
 ### One thing worth adding that no cluster owned
 

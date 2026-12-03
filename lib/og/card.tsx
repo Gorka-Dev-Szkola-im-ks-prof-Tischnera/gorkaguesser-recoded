@@ -9,7 +9,7 @@
  *
  * Type: Zupiter only. The other three brand faces (Palamecia Titling, Pakenham
  * Rg) ship under a Typodermic *desktop* EULA whose coverage of embedding is
- * unresolved — see DESIGN_ASSETS.md — and an OG card bakes glyph outlines into
+ * unresolved (see docs/design/design-system.md), and an OG card bakes glyph outlines into
  * a PNG that is then redistributed by whoever shares the link. Zupiter is
  * already served publicly as a webfont by app/layout.tsx, so it adds no new
  * exposure; the other two would.

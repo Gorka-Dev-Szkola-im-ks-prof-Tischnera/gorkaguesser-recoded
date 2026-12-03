@@ -4,12 +4,12 @@ A GeoGuesser-style game for a Polish school. View 360° panoramas of the school 
 
 ## Features
 
-- **Solo mode** — 5 rounds, full spherical panorama, click on floor plan to guess
-- **Versus mode** — real-time multiplayer with room codes and in-room chat
-- **Economy** — coins, gems, XP, leveling, shop, and claimable level rewards
-- **Leaderboard** — sortable by level, total score, coins, or games played
-- **Admin panel** — upload panoramas with interactive coordinate picker
-- **Server-authoritative scoring** — scores computed server-side; coordinates never exposed to client
+- **Solo mode**: 5 rounds, full spherical panorama, click on floor plan to guess
+- **Versus mode**: real-time multiplayer with room codes and in-room chat
+- **Economy**: coins, gems, XP, leveling, shop, and claimable level rewards
+- **Leaderboard**: sortable by level, total score, coins, or games played
+- **Admin panel**: upload panoramas with interactive coordinate picker
+- **Server-authoritative scoring**: scores computed server-side; coordinates never exposed to client
 
 ---
 
@@ -20,7 +20,7 @@ A GeoGuesser-style game for a Polish school. View 360° panoramas of the school 
 | Framework | Next.js 16 (App Router) |
 | Language | TypeScript 5 strict |
 | Styling | Tailwind CSS v4 + shadcn/ui |
-| ORM | Prisma 7 + SQLite |
+| ORM | Prisma 7 + PostgreSQL (`@prisma/adapter-pg`) |
 | Auth | NextAuth v5 (credentials, HTTP-only cookies) |
 | Panorama | @photo-sphere-viewer/core v5 |
 | Real-time | Socket.io v4 |
@@ -40,6 +40,7 @@ A GeoGuesser-style game for a Polish school. View 360° panoramas of the school 
 ### Installation
 
 ```bash
+git clone <repository-url> gorkaguesser-recoded
 cd gorkaguesser-recoded
 npm install
 ```
@@ -47,7 +48,9 @@ npm install
 ### Environment
 
 Copy `.env.example` to `.env.local` and fill it in. It lists every variable the
-code reads and marks which ones are optional. The minimum for local development:
+code reads and marks which ones are optional. `npm run dev` reads `.env.local`,
+while the Prisma CLI and the seed scripts read `.env`, so copy the file to both
+names (both are gitignored). The minimum for local development:
 
 ```env
 DATABASE_URL="postgresql://user:password@localhost:5432/gorkaguesser"
@@ -98,7 +101,8 @@ presses the button on that page, so there is deliberately no confirmation of our
 own in front of it.
 
 Register the client on the GorkaAPI side with both callbacks, so one row serves
-development and production:
+development and production. This script lives in the GorkaAPI repository, not
+in this one:
 
 ```bash
 tsx scripts/seed-test-client.ts gorkaguesser "Górka Guesser" \
@@ -129,7 +133,16 @@ npx prisma migrate deploy
 
 # Seed initial data (admin user + shop items + battle pass + quests)
 npm run db:seed
+
+# Optional extra seeds
+npm run db:seed:panoramas   # rows for public/panoramas, inactive, placeholder coordinates
+npm run db:seed:chests
+npx tsx prisma/seedTitles.ts
 ```
+
+The real panorama coordinates live only in the production database, so a fresh
+clone has no playable answers: activate a few panoramas in `/admin` and place
+them on the floor plan before playing.
 
 There is no default admin password. Set `SEED_ADMIN_PASSWORD` before seeding,
 or the seed generates a random password and prints it once. Re-running the seed
@@ -143,7 +156,16 @@ never resets the password of an existing `admin` account. In production
 npm run dev
 ```
 
-Starts the custom server (Next.js + Socket.io) on `http://localhost:3000`.
+Starts the custom server (Next.js + Socket.io) on `http://localhost:3000`, or on
+`PORT` if set. Keep `NEXTAUTH_URL` and `NEXT_PUBLIC_APP_URL` on the same port.
+
+There is no test suite. Before opening a pull request run:
+
+```bash
+npx tsc --noEmit
+npm run lint
+npm run build
+```
 
 ### Production Build
 
@@ -157,75 +179,83 @@ npm start
 ## Project Structure
 
 ```
-gorkaguesser_recoded/
-├── server.ts                  # Custom HTTP server (Next.js + Socket.io)
-├── proxy.ts                   # Route protection (Next.js 16 middleware)
-├── prisma/
-│   ├── schema.prisma          # Database schema
-│   ├── seed.ts                # Initial data
-│   └── gorkaguesser.db        # SQLite database (gitignored)
+gorkaguesser-recoded/
+├── server.ts            # Custom HTTP server: Next.js + Socket.io + daily puzzle scheduler
+├── proxy.ts             # Route protection (Next.js 16 middleware)
 ├── app/
-│   ├── (auth)/                # Login, Register
-│   ├── (app)/                 # Protected app routes
-│   │   ├── home/
-│   │   ├── game/
-│   │   ├── versus/
-│   │   ├── leaderboard/
-│   │   ├── profile/
-│   │   ├── shop/
-│   │   ├── level-rewards/
-│   │   └── admin/
-│   └── api/                   # Route handlers
-├── features/
-│   └── game/                  # PanoramaViewer, FloorPlanMap, game store
+│   ├── (public)/        # Pages without login: guest game, legal, branding, changelog
+│   ├── (auth)/          # Login, register, password reset, GorkaAPI login
+│   ├── (app)/           # Logged-in app: home, game, versus, shop, profile, admin, ...
+│   ├── lern-map/        # Public explore map
+│   └── api/             # Route handlers, grouped by feature
+├── components/
+│   ├── gg/              # Design-system primitives (GGButton, GGPanel, GGIcon, ...)
+│   └── avatarFrames.tsx # Animated avatar frames (see AGENTS.md)
+├── features/            # UI and client state per feature (game, versus, shop, admin, ...)
 ├── lib/
-│   ├── prisma.ts              # Singleton Prisma client
-│   ├── auth.ts                # NextAuth config
-│   ├── socket.ts              # Socket.io server setup
-│   ├── scoreUtils.ts          # Server-side score calculation
-│   ├── levelUtils.ts          # XP/level formulas
-│   └── constants.ts           # Game configuration
+│   ├── prisma.ts        # Shared Prisma client
+│   ├── auth.ts          # NextAuth config
+│   ├── socket.ts        # Socket.io entry; handlers live in lib/socket/
+│   ├── bot/             # Discord bot API helpers (/api/bot/*)
+│   ├── bots/            # AI opponents in versus
+│   ├── scoreUtils.ts    # Server-side score calculation
+│   ├── levelUtils.ts    # XP and level curve
+│   └── constants.ts     # Game configuration, floor plan paths
+├── prisma/              # schema.prisma, hand-written SQL migrations, seeds
+├── scripts/             # Puzzle generator, brand kit, art pipeline
+├── maintenance/         # Separate static "site closed" page (see maintenance/README.md)
+├── docs/                # Design docs and archived planning notes
 └── public/
-    ├── panoramas/             # 360° panorama images
-    └── maps/                  # Floor plan PNGs (floor_1.png through floor_4.png)
+    ├── panoramas/       # 360° panorama images
+    ├── maps/            # Floor plans gg_floor_1.png ... gg_floor_5.png
+    └── gg/              # Design-system art, icons and fonts
 ```
 
 ---
 
 ## Adding Panoramas
 
-1. Go to `/admin` (requires admin account)
+Uploads go to Cloudflare R2, so the `R2_*` variables must be set.
+
+1. Go to `/admin` (requires an admin or moderator account)
 2. Click **Dodaj panoramę** tab
 3. Upload a 360° equirectangular image
 4. Click on the floor plan image to set the panorama's correct location
-5. Enter name, floor (1–4), and submit
+5. Enter name, floor (1-5), and submit
 
 ---
 
 ## Adding Floor Plans
 
-Place floor plan images at `public/maps/floor_N.png` where `N` is 1–4. The game UI automatically shows or hides floor tabs based on whether the image loads successfully.
+Floor plans are `public/maps/gg_floor_N.png` for floors 1-5, listed in
+`FLOOR_MAP_IMAGES` in `lib/constants.ts`. Plans are 2000×2000 px at 25 px per
+metre; panorama coordinates are stored in those pixels. A second building
+(`WF-2`) is defined but disabled in `DISABLED_BUILDINGS` until its plans exist.
 
 ---
 
 ## Score Formula
 
+See `lib/scoreUtils.ts`:
+
 ```
-if guessed_floor ≠ correct_floor → score = 0 (wrong floor)
+if guessed_floor is not an accepted floor -> score = 0 (wrong floor)
 else:
-  distance = √((guessX - correctX)² + (guessY - correctY)²)  [pixels]
+  raw      = √((guessX - correctX)² + (guessY - correctY)²)  [pixels]
+  distance = max(0, raw - 30)        (15 with the "tighter guess" modifier)
   accuracy = max(0, 1 - distance / 500)
-  score = round(accuracy × 500)  [0–500 per round]
+  score    = round(accuracy × 500)  [0-500 per round]
 ```
 
-Max score per game (5 rounds): **2,500 points**
+A panorama can accept more than one floor (`validFloors`). A 5-round solo game
+tops out at **2,500 points**; versus rooms can have a different round count.
 
 ---
 
 ## Versus Mode
 
 1. One player creates a room, shares the 6-character code
-2. All players join and click **Jestem gotowy**
+2. All players join and click **Gotowy**
 3. Game starts when all players (≥2) are ready
 4. Each player guesses independently; results shown after everyone guesses or 60s timeout
 5. Round results show all players' scores; next round starts automatically after 5s
@@ -238,11 +268,16 @@ Max score per game (5 rounds): **2,500 points**
 - Scores are **never** accepted from the client
 - Panorama coordinates are **never** sent to the client until after the guess is submitted
 - All API routes validate input with Zod before touching the database
-- Admin routes require `session.user.isAdmin === true` verified server-side
+- Admin and moderator routes re-check the role from the database (`lib/adminAuth.ts`)
 - Session stored in HTTP-only cookies
 
 ---
 
-## Migration from Classic
+## Documentation
 
-See [MIGRATION.md](MIGRATION.md) for instructions on migrating data from the original Express.js version.
+- `AGENTS.md`: rules for migrations, Prisma imports and cosmetics. Read it before
+  touching `prisma/` or adding a frame, theme or title.
+- `SECURITY.md`: how to report a vulnerability (privately, not in an issue).
+- `docs/design/`: design system and art pipeline.
+- `docs/archive/`: historical planning notes (not kept up to date).
+- `CHANGELOG.md`: release notes.
