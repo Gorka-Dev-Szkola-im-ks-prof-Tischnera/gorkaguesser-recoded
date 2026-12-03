@@ -5,8 +5,7 @@ import { signIn } from 'next-auth/react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { Loader2, ChevronDown, ChevronUp } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { Loader2 } from 'lucide-react'
 import { GGButton, GGField, GGIcon, GGModal, GGSticker } from '@/components/gg'
 import { ggArt, ggSvg } from '@/lib/ggAssets'
 import { GorkaApiButton } from '@/features/auth/gorkaapi/GorkaApiButton'
@@ -21,8 +20,6 @@ import {
   AuthSubmit,
   AuthSwitch,
 } from '../_components/AuthKit'
-
-const SHOW_BETA_NOTICE = false
 
 const GUEST_LIMITS = [
   'Wyniki nie będą zapisane',
@@ -39,7 +36,6 @@ export function LoginForm({ gorkaApiEnabled }: { gorkaApiEnabled: boolean }) {
   const [showPassword, setShowPassword] = useState(false)
   const [guestModal, setGuestModal] = useState(false)
   const [privacyModal, setPrivacyModal] = useState(false)
-  const [betaExpanded, setBetaExpanded] = useState(false)
   const [loginError, setLoginError] = useState<string | null>(null)
 
   // Only follow same-origin relative paths to prevent open redirects. Both ways
@@ -247,48 +243,6 @@ export function LoginForm({ gorkaApiEnabled }: { gorkaApiEnabled: boolean }) {
             Polityka prywatności
           </button>
         </div>
-
-        {/* ── BETA NOTICE — remove by setting SHOW_BETA_NOTICE = false ── */}
-        {SHOW_BETA_NOTICE && (
-          <div>
-            <button
-              type="button"
-              onClick={() => setBetaExpanded((v) => !v)}
-              className="flex w-full cursor-pointer items-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)]"
-            >
-              <GGIcon group="ui" name="bubble-alert" size={16} />
-              <span className="flex-1 text-left">Jesteś w Otwartej Becie</span>
-              {betaExpanded ? (
-                <ChevronUp className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              )}
-            </button>
-            <AnimatePresence>
-              {betaExpanded && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="overflow-hidden"
-                >
-                  <div className="flex flex-col gap-2 border-[3px] border-t-0 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-3 pb-3 pt-2 font-ui text-[12px] leading-relaxed text-[var(--gg-muted)]">
-                    <p className="m-0">Jeszcze nie ma Discorda i nie wszystko działa w 100%.</p>
-                    <p className="m-0">
-                      Pełne wydanie zostanie ogłoszone w szkole — prawdopodobnie w tym samym miejscu,
-                      gdzie znalazłeś naklejkę lub plakat!
-                    </p>
-                    <p className="m-0">
-                      Dziękujemy za odwiedziny! Twój feedback jest dla nas bardzo ważny — napisz do
-                      nas w zakładce <span className="font-bold text-[var(--gg-ink)]">Kontakt</span>.
-                    </p>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        )}
       </AuthCard>
 
       {/* Guest mode modal */}
