@@ -21,7 +21,7 @@ node scripts/diecut.mjs --audit public/gg/assets
 node scripts/diecut.mjs --audit public/gg --recurse     # includes icons/ subdirs
 
 # crop dead transparent margin off art that is already cut
-node scripts/diecut.mjs --retrim public/gg/assets/coin-gg.png
+node scripts/diecut.mjs --retrim public/gg/assets/coin-g.png
 node scripts/diecut.mjs --retrim public/gg/assets/av-01.png --square
 ```
 

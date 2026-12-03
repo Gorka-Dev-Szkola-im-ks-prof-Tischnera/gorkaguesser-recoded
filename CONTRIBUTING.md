@@ -17,7 +17,7 @@ every `.env*` file except `.env.example`.
 ## Branches and pull requests
 
 1. Open an issue first for anything bigger than a small fix, so nobody does the same work twice.
-2. Branch from `main`: `fix/short-description`, `feat/short-description` or `docs/short-description`.
+2. Branch from `master`: `fix/short-description`, `feat/short-description` or `docs/short-description`.
 3. Keep one change per pull request. Small PRs get reviewed faster.
 4. Fill in the PR template. Add a screenshot or a short clip for anything visible in the UI.
 5. Commit messages start with a type: `fix:`, `feat:`, `docs:`, `refactor:`, `chore:`.

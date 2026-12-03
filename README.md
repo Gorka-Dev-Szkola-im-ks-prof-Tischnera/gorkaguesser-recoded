@@ -275,7 +275,7 @@ Maintainers: [ReimaginedPixel](https://github.com/ReimaginedPixel) (since 2026)
 ## Contributing
 
 1. Report a bug or suggest an idea in [Issues](../../issues).
-2. Fork, create a branch such as `fix/short-description`, and open a pull request to `main`.
+2. Fork, create a branch such as `fix/short-description`, and open a pull request to `master`.
 3. Describe the change in the PR and add a screenshot for anything visible.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the rules for migrations and

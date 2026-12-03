@@ -22,6 +22,11 @@ four brand fonts are committed under `public/gg/`. `lib/ggAssets.ts` resolves
 every key directly — the `pending` / `fallback` escape hatch from the first
 import pass has been removed, because nothing is missing any more.
 
+Art that nothing referenced was deleted in December 2026 (about 22 MB: unused
+frames, badges, floor and night panoramas, videos and the plain `splotch-*`
+files), so the counts above are the original import, not what is in the repo
+now. `git log --diff-filter=D -- public/gg/assets` lists what went.
+
 Twenty-one files could not be pulled through the design MCP (it truncates any
 binary over ~192 KiB). They were reconstructed instead, and that is worth
 knowing if you ever re-sync from the design project:
@@ -29,8 +34,8 @@ knowing if you ever re-sync from the design project:
 | Asset | How it got here |
 |---|---|
 | `pano-02s` … `pano-06s.jpg` | Regenerated from the real game panoramas (`public/panoramas/pano_02…06.jpg`) at 2400×1200. `pano-01s.jpg` was verified to be `pano_01.jpg` downscaled, so these are the genuine article, not lookalikes. |
-| `pano-night.jpg` | Night-graded from `pano_07.jpg` — the design's own source was a night-transform of a panorama. |
-| `splotch-*.png`, `cut-splotch-*.png` (12) | Generated procedurally: fBm-displaced blobs plus a speckle halo, transparent background, in the six brand colours. Deterministic — same seed, same art. |
+| `pano-night.jpg` | Night-graded from `pano_07.jpg`, because the design's own source was a night-transform of a panorama. Removed later as unused. |
+| `splotch-*.png`, `cut-splotch-*.png` (12; only the six `cut-` ones are still in the repo) | Generated procedurally: fBm-displaced blobs plus a speckle halo, transparent background, in the six brand colours. Deterministic: same seed, same art. |
 | `knot.png` | Drawn as an SVG chrome trefoil in the Y2K chrome ramp. |
 | `bg-c.jpg`, `cut-flower-spray.png` | Derived from the design's own source uploads / `flower-spray.png`. |
 | `butterfly.png`, `cd.png`, `smiley-red.png`, `checker-heart.png`, `paper-teal.png`, `flower-spray.png` | The design ships these as opaque renders on a white backdrop, so they showed up as white boxes. Background removed here with a border flood-fill, which preserves the specular highlights and cream paper rims *inside* the subject that a luminance key would eat. |
