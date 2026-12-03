@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
+import { requireAdminOrMod } from '@/lib/adminAuth'
 import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/notifications'
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth()
-  if (!session?.user.isAdmin && !session?.user.isModerator) {
+  // Roles re-read from the database: the JWT flags stay set for up to 30 days
+  // after a demotion.
+  const session = await requireAdminOrMod()
+  if (!session) {
     return NextResponse.json({ error: 'Brak dostępu' }, { status: 403 })
   }
 

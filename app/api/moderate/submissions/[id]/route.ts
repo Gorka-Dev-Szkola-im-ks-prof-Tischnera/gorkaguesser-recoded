@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { requireAdminOrMod } from '@/lib/adminAuth'
 import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/notifications'
+import { deleteFile } from '@/lib/s3'
 
 const bodySchema = z.object({
   action: z.enum(['approve', 'reject']),
@@ -45,8 +46,17 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         ...(x !== undefined && { x }),
         ...(y !== undefined && { y }),
       },
-      select: { id: true, name: true, uploadedById: true },
+      select: { id: true, name: true, uploadedById: true, panoramaPath: true },
     })
+
+    // A rejected upload has no reason to stay on the public bucket. Only
+    // objects this app put under panoramas/ on R2 are touched.
+    if (action === 'reject') {
+      const publicBase = (process.env.R2_PUBLIC_URL ?? '').replace(/\/$/, '')
+      if (publicBase && updated.panoramaPath.startsWith(`${publicBase}/panoramas/`)) {
+        await deleteFile(updated.panoramaPath.slice(publicBase.length + 1))
+      }
+    }
 
     if (action === 'reject' && updated.uploadedById) {
       await createNotification(

@@ -9,6 +9,7 @@ import { registerRoomLifecycleHandlers } from './socket/roomLifecycleHandlers'
 import { registerLobbySettingsHandlers } from './socket/lobbySettingsHandlers'
 import { registerGameplayHandlers } from './socket/gameplayHandlers'
 import { registerMatchmakingHandlers } from './socket/matchmakingHandlers'
+import { authenticateSocket } from './socket/auth'
 
 // ── Socket.IO ─────────────────────────────────────────────────────────────────
 
@@ -24,7 +25,15 @@ export function getSocketIO(server?: HTTPServer): VersusServerSocket | null {
     },
     pingTimeout: 20000,
     pingInterval: 25000,
+    // Every legitimate message (a guess, a 200-char chat line, settings) is a
+    // few hundred bytes. The 1 MB default only gives an unauthenticated client
+    // room to make the single 256 MB-heap process buffer large frames.
+    maxHttpBufferSize: 64 * 1024,
   }))
+
+  // Every connection must carry a valid NextAuth session. See socket/auth.ts:
+  // without this, payouts went to whatever username the client typed.
+  io!.use(authenticateSocket)
 
   // Clear stale DB rooms from any previous server run — in-memory state was lost
   prisma.room.deleteMany({ where: { status: { in: ['waiting', 'playing'] } } }).catch(() => {})

@@ -44,6 +44,12 @@ export async function POST(request: Request) {
     if (existingRound) {
       return NextResponse.json({ error: 'Round already submitted' }, { status: 409 })
     }
+    // Rounds are answered strictly in order. The client only ever advances
+    // after a successful guess, so this costs a real player nothing, and it
+    // keeps `isLastRound` and the server round clock honest.
+    if (roundNumber !== gameSession.rounds.length + 1) {
+      return NextResponse.json({ error: 'Invalid round number' }, { status: 409 })
+    }
 
     // Get the panorama for this round (server-side — client never has coordinates)
     const panoramaIds: number[] = JSON.parse(gameSession.panoramaIds)
@@ -77,7 +83,10 @@ export async function POST(request: Request) {
     )
     const serverElapsedMs = Math.max(0, Date.now() - handedOutAt.getTime())
 
-    // Persist round
+    // Persist round. The check above ran on a stale read, so parallel requests
+    // for the same round all pass it; the unique (sessionId, roundNumber) index
+    // is what lets exactly one of them in. The rest get P2002 below.
+    try {
     await prisma.gameRound.create({
       data: {
         sessionId,
@@ -93,6 +102,12 @@ export async function POST(request: Request) {
         serverElapsedMs,
       },
     })
+    } catch (err) {
+      if (err instanceof Error && (err as { code?: string }).code === 'P2002') {
+        return NextResponse.json({ error: 'Round already submitted' }, { status: 409 })
+      }
+      throw err
+    }
 
     const isLastRound = roundNumber === panoramaIds.length
 

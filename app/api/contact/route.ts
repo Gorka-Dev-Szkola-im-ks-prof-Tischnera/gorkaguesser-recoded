@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { createRateLimitStore, checkRateLimit } from '@/lib/rateLimit'
+import { createRateLimitStore, checkRateLimit, clientIp } from '@/lib/rateLimit'
 
 const contactSchema = z.object({
   name: z.string().max(100).optional(),
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     const userId = session?.user?.id ? parseInt(session.user.id) : null
 
     // Rate limiting: 3 per 10 min for guests, 10 per hour for authenticated users
-    const rateKey = userId ? `user:${userId}` : `ip:${request.headers.get('x-forwarded-for') ?? 'unknown'}`
+    const rateKey = userId ? `user:${userId}` : `ip:${clientIp(request.headers)}`
     const [limit, windowMs] = userId ? [10, 60 * 60 * 1000] : [3, 10 * 60 * 1000]
     if (!checkContactRate(rateKey, limit, windowMs)) {
       return NextResponse.json({ error: 'Zbyt wiele wiadomości. Poczekaj chwilę.' }, { status: 429 })

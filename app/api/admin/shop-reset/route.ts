@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
-import { requireAdmin } from '@/lib/adminAuth'
+import { requireAdmin, allowStepUpAttempt } from '@/lib/adminAuth'
 
 export async function POST(request: NextRequest) {
   const session = await requireAdmin()
@@ -10,6 +10,10 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}))
   if (!body?.password || typeof body.password !== 'string') {
     return NextResponse.json({ error: 'password wymagane w body' }, { status: 400 })
+  }
+
+  if (!allowStepUpAttempt(session)) {
+    return NextResponse.json({ error: 'Za dużo prób. Spróbuj później.' }, { status: 429 })
   }
 
   const adminUser = await prisma.user.findUnique({

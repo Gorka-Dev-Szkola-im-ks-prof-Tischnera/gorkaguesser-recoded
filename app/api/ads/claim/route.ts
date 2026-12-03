@@ -36,6 +36,11 @@ export async function POST(req: NextRequest) {
   type TxError = { code: string; cooldownEndsAt?: string }
 
   const updatedUser = await prisma.$transaction(async (tx) => {
+    // Serialise claims per user. Without the row lock, parallel requests all
+    // counted the same "today" rows under Read Committed and each one passed
+    // the tier check, going past the daily cap.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`
+
     const todayStart = todayStartUTC()
     const todayRows = await tx.adReward.findMany({
       where: { userId, type, awardedAt: { gte: todayStart } },
@@ -54,7 +59,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    await tx.adReward.create({ data: { userId, type, tier } })
+    // A non-null gameRef makes the (userId, type, gameRef) unique index cap
+    // each (day, tier) at one row even if the lock above is ever removed.
+    // (Postgres never compares NULLs, so the old NULL gameRef did nothing.)
+    const gameRef = `${todayStart.toISOString().slice(0, 10)}:${tier}`
+    await tx.adReward.create({ data: { userId, type, tier, gameRef } })
     return tx.user.update({
       where: { id: userId },
       data: {
@@ -67,6 +76,7 @@ export async function POST(req: NextRequest) {
     if (err.code === 'DAILY_CAP_REACHED') return { _err: 'DAILY_CAP_REACHED', status: 400 } as const
     if (err.code === 'INVALID_TIER') return { _err: 'INVALID_TIER', status: 400 } as const
     if (err.code === 'COOLDOWN_ACTIVE') return { _err: 'COOLDOWN_ACTIVE', status: 409, cooldownEndsAt: err.cooldownEndsAt } as const
+    if (err.code === 'P2002') return { _err: 'ALREADY_CLAIMED', status: 409 } as const
     throw err
   })
 

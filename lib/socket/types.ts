@@ -12,11 +12,20 @@ import type { RoomSettings, RoomStatus } from '@/lib/versusTypes'
 export interface SocketData {
   roomCode?: string
   chatTimestamps?: number[]
+  /** Set by the handshake middleware (socket/auth.ts) from the session cookie. */
+  userId?: number
+  /** The account's username at handshake time. Never taken from the client. */
+  username?: string
 }
 
 export interface PlayerState {
   socketId: string
   username: string
+  /**
+   * The authenticated account behind this seat (from the socket handshake).
+   * Payouts go to this id, never to `username`. Absent only on bot seats.
+   */
+  userId?: number
   displayName: string
   avatarUrl?: string | null
   frameEffect?: string | null

@@ -59,8 +59,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
     if (!upstream.ok || !upstream.body) {
       return NextResponse.json({ error: 'Upstream unavailable' }, { status: 502 })
     }
-    const length = upstream.headers.get('content-length')
-    if (length) headers['Content-Length'] = length
+    // No Content-Length on purpose (see below).
     return new NextResponse(upstream.body, { headers })
   }
 
@@ -72,9 +71,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
   }
 
+  // Existence check only. The size is deliberately NOT sent as Content-Length:
+  // each panorama has a distinct byte size, so the header alone identified the
+  // round's panorama (and its Eksploruj coordinates) without downloading a
+  // byte. The response is streamed chunked instead. This does not stop hashing
+  // the body; it only removes the zero-effort lookup.
   try {
-    const info = await stat(file)
-    headers['Content-Length'] = String(info.size)
+    await stat(file)
   } catch {
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
   }

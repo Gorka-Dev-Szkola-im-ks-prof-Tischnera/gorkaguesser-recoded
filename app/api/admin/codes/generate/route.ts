@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { randomInt } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/adminAuth'
 
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 
+// 12 characters from a CSPRNG: 31^12 is about 7.9e17 codes. The old 5-char
+// Math.random codes (about 28.6M) could be enumerated from one account.
 function generateCode() {
-  return Array.from({ length: 5 }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join('')
+  return Array.from({ length: 12 }, () => CHARS[randomInt(CHARS.length)]).join('')
 }
 
 const schema = z.object({

@@ -41,7 +41,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Already finished' }, { status: 409 })
     }
 
-    const totalScore = gameSession.rounds.reduce((sum, r) => sum + r.score, 0)
+    // One score per round number. The unique index on (sessionId, roundNumber)
+    // already stops duplicate rows; this keeps a stray duplicate from an older
+    // row (written before that index existed) from multiplying the payout.
+    const roundsByNumber = new Map<number, number>()
+    for (const r of gameSession.rounds) {
+      if (!roundsByNumber.has(r.roundNumber)) roundsByNumber.set(r.roundNumber, r.score)
+    }
+    const totalScore = Array.from(roundsByNumber.values()).reduce((sum, s) => sum + s, 0)
 
     // Apply modifier boosts
     const mods: ModifierKey[] = (() => { try { return JSON.parse(gameSession.modifiers) } catch { return [] } })()
@@ -129,9 +136,13 @@ export async function POST(request: Request) {
       (newGamesPlayed >= QUALIFY_GAMES || newPlaytimeMs >= QUALIFY_PLAYTIME_MS)
 
     // Single transaction: session + user stats + all quest progress atomically
+    // The status check above ran on a stale read, so parallel finishes of the
+    // same game would all pass it. `status: 'active'` in the write is the real
+    // guard: only one transaction can flip the row, every other one matches
+    // nothing, throws P2025 and rolls back its coin/gem/quest/clan writes too.
     await prisma.$transaction([
       prisma.gameSession.update({
-        where: { id: sessionId },
+        where: { id: sessionId, userId, status: 'active' },
         data: { status: 'completed', totalScore, coinsEarned: finalCoinsEarned, gemsEarned, xpEarned: finalXpEarned, completedAt },
       }),
       prisma.user.update({
@@ -203,7 +214,10 @@ export async function POST(request: Request) {
         wrongFloor: r.wrongFloor,
       })),
     })
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && (err as { code?: string }).code === 'P2025') {
+      return NextResponse.json({ error: 'Already finished' }, { status: 409 })
+    }
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }

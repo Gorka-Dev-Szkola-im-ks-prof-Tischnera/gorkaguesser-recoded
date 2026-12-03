@@ -236,7 +236,7 @@ export default function SubmitLocationPage() {
               <span className="relative font-ui text-[15px] font-bold text-[var(--gg-ink)]">
                 {previewUrl ? 'Panorama załadowana — kliknij, by zmienić' : 'Przeciągnij panoramę tutaj'}
               </span>
-              <GGMeta className="relative">JPG / PNG / WEBP · MAX 50 MB · FORMAT 2:1</GGMeta>
+              <GGMeta className="relative">JPG / PNG / WEBP · MAX 20 MB · FORMAT 2:1</GGMeta>
               <span className="relative border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
                 Albo wybierz plik
               </span>

@@ -2,6 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
+import { createRateLimitStore, checkRateLimit, refundRateLimit } from '@/lib/rateLimit'
+
+// Failed redemptions per user. Generated codes are long enough not to be
+// guessed, but admin-chosen permanent codes can be short words, so a script
+// must not be able to sweep a dictionary from one account.
+const failedRedeems = createRateLimitStore()
+const FAILED_LIMIT = 10
+const FAILED_WINDOW_MS = 10 * 60 * 1000
 
 const schema = z.object({
   code: z.string().min(1).max(16),
@@ -17,18 +25,26 @@ export async function POST(req: NextRequest) {
 
   const normalizedCode = body.data.code.trim().toUpperCase()
 
+  // Counted up front and refunded on success, so a burst of parallel guesses
+  // cannot all pass a check made before any of them was counted.
+  const failKey = `u:${userId}`
+  if (!checkRateLimit(failedRedeems, failKey, FAILED_LIMIT, FAILED_WINDOW_MS)) {
+    return NextResponse.json({ error: 'TOO_MANY_ATTEMPTS' }, { status: 429 })
+  }
+
   const redeemCode = await prisma.redeemCode.findUnique({
     where: { code: normalizedCode },
     include: { redemptions: { select: { userId: true } } },
   })
 
-  if (!redeemCode || !redeemCode.isActive) {
+  // Unknown, inactive and expired all get the same answer, so a guesser cannot
+  // tell "this string is a real (expired) code" from "nothing here".
+  if (!redeemCode || !redeemCode.isActive || (redeemCode.expiresAt && redeemCode.expiresAt < new Date())) {
     return NextResponse.json({ error: 'INVALID_CODE' }, { status: 404 })
   }
 
-  if (redeemCode.expiresAt && redeemCode.expiresAt < new Date()) {
-    return NextResponse.json({ error: 'CODE_EXPIRED' }, { status: 410 })
-  }
+  // A real code was named: not a guess, so it does not count as a failure.
+  refundRateLimit(failedRedeems, failKey)
 
   if (redeemCode.redemptions.some((r) => r.userId === userId)) {
     return NextResponse.json({ error: 'ALREADY_REDEEMED' }, { status: 409 })

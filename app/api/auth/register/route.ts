@@ -6,6 +6,7 @@ import { containsProfanity } from '@/lib/profanity'
 import { sendEmailVerificationEmail } from '@/lib/email'
 import { generateVerificationCode } from '@/lib/verificationCode'
 import { findUserIdByEmail, normalizeEmail } from '@/lib/emailLookup'
+import { clientIp } from '@/lib/rateLimit'
 
 const schema = z.object({
   username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/, 'Tylko litery, cyfry i _'),
@@ -29,7 +30,13 @@ type CaptchaResult = { ok: true } | { ok: false; error: string }
  */
 async function verifyCaptcha(token: string, ip: string | null): Promise<CaptchaResult> {
   const secret = process.env.TURNSTILE_SECRET_KEY
-  if (!secret) return { ok: true } // skip in dev if not configured
+  if (!secret) {
+    // Skipping is for local dev only. A production deploy that forgot the
+    // variable must not silently accept scripted mass registration.
+    if (process.env.NODE_ENV !== 'production') return { ok: true }
+    console.error('[register] TURNSTILE_SECRET_KEY is not set; refusing registration')
+    return { ok: false, error: 'Rejestracja jest chwilowo niedostępna' }
+  }
 
   const body = new URLSearchParams({ secret, response: token })
   if (ip) body.set('remoteip', ip)
@@ -71,7 +78,8 @@ export async function POST(request: Request) {
     // lookup assumes it means. See lib/emailLookup.ts for the history.
     const email = normalizeEmail(parsed.data.email)
 
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? request.headers.get('x-real-ip')
+    const rawIp = clientIp(request.headers)
+    const ip = rawIp === 'unknown' ? null : rawIp
     const captcha = await verifyCaptcha(captchaToken, ip)
     if (!captcha.ok) {
       return NextResponse.json({ error: captcha.error }, { status: 400 })

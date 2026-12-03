@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
+import { requireAdmin } from '@/lib/adminAuth'
 import { prisma } from '@/lib/prisma'
 import { handleLevelUp } from '@/lib/levelUtils'
 import { COINS_PER_SCORE_POINT, XP_PER_COIN } from '@/lib/constants'
 
 export async function POST() {
-  const session = await auth()
-  if (!session?.user?.isAdmin) {
+  // Roles re-read from the database: the JWT flags stay set for up to 30 days
+  // after a demotion.
+  const session = await requireAdmin()
+  if (!session) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 

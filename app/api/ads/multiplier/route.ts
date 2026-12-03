@@ -5,8 +5,14 @@ import { z } from 'zod'
 
 const MAX_MULTIPLIER_PER_DAY = 3
 
+// Canonical form only. The session was looked up with parseInt while the
+// duplicate check and the unique index compared the raw string, so '12',
+// '012' and '12x' were three different games that all paid out for game 12.
 const schema = z.object({
-  gameId: z.string().min(1),
+  gameId: z.union([
+    z.string().regex(/^[1-9]\d{0,9}$/),
+    z.number().int().positive(),
+  ]).transform((v) => Number(v)),
   gameType: z.enum(['solo', 'versus']),
 })
 
@@ -29,8 +35,9 @@ export async function POST(req: NextRequest) {
   if (caller?.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
 
   // Look up the completed session to get server-authoritative reward values
-  const sessionId = parseInt(gameId)
-  if (isNaN(sessionId)) return NextResponse.json({ error: 'INVALID_SESSION' }, { status: 400 })
+  const sessionId = gameId
+  if (!Number.isSafeInteger(sessionId)) return NextResponse.json({ error: 'INVALID_SESSION' }, { status: 400 })
+  const gameRef = String(sessionId)
 
   const gameSession = await prisma.gameSession.findUnique({
     where: { id: sessionId },
@@ -40,39 +47,50 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'INVALID_SESSION' }, { status: 400 })
   }
 
-  const todayStart = todayStartUTC()
-  const todayRows = await prisma.adReward.findMany({
-    where: { userId, type: 'multiplier', awardedAt: { gte: todayStart } },
-  })
-
-  if (todayRows.length >= MAX_MULTIPLIER_PER_DAY) {
-    return NextResponse.json({ error: 'DAILY_LIMIT_REACHED' }, { status: 409 })
-  }
-
-  const alreadyApplied = await prisma.adReward.findFirst({
-    where: { userId, type: 'multiplier', gameRef: gameId },
-  })
-  if (alreadyApplied) {
-    return NextResponse.json({ error: 'ALREADY_APPLIED' }, { status: 400 })
-  }
-
   // Use server-stored earnings — never trust client-supplied amounts
   const bonusCoins = Math.floor(gameSession.coinsEarned * 0.5)
   const bonusGems = Math.floor(gameSession.gemsEarned * 0.5)
 
-  const [, updatedUser] = await prisma.$transaction([
-    prisma.adReward.create({
-      data: { userId, type: 'multiplier', tier: todayRows.length + 1, gameRef: gameId },
-    }),
-    prisma.user.update({
+  type TxError = { code?: string }
+  const result = await prisma.$transaction(async (tx) => {
+    // The daily count used to be read outside the write, so parallel requests
+    // all saw a count under the cap. Locking the user row serialises them.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`
+
+    const todayRows = await tx.adReward.findMany({
+      where: { userId, type: 'multiplier', awardedAt: { gte: todayStartUTC() } },
+    })
+    if (todayRows.length >= MAX_MULTIPLIER_PER_DAY) {
+      throw Object.assign(new Error('DAILY_LIMIT_REACHED'), { code: 'DAILY_LIMIT_REACHED' })
+    }
+
+    const alreadyApplied = await tx.adReward.findFirst({
+      where: { userId, type: 'multiplier', gameRef },
+    })
+    if (alreadyApplied) throw Object.assign(new Error('ALREADY_APPLIED'), { code: 'ALREADY_APPLIED' })
+
+    await tx.adReward.create({
+      data: { userId, type: 'multiplier', tier: todayRows.length + 1, gameRef },
+    })
+    return tx.user.update({
       where: { id: userId },
       data: {
         ...(bonusCoins > 0 ? { coins: { increment: bonusCoins } } : {}),
         ...(bonusGems > 0 ? { gems: { increment: bonusGems } } : {}),
       },
       select: { coins: true, gems: true },
-    }),
-  ])
+    })
+  }).catch((err: Error & TxError) => {
+    if (err.code === 'DAILY_LIMIT_REACHED') return { _err: 'DAILY_LIMIT_REACHED', status: 409 } as const
+    // P2002: the unique (userId, type, gameRef) index caught a duplicate.
+    if (err.code === 'ALREADY_APPLIED' || err.code === 'P2002') return { _err: 'ALREADY_APPLIED', status: 400 } as const
+    throw err
+  })
+
+  if ('_err' in result) {
+    return NextResponse.json({ error: result._err }, { status: result.status })
+  }
+  const updatedUser = result
 
   return NextResponse.json({
     success: true,

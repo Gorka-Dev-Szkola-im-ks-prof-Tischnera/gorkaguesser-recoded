@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
-import { checkRateLimit, createRateLimitStore } from '@/lib/rateLimit'
+import { checkRateLimit, createRateLimitStore, clientIp } from '@/lib/rateLimit'
 import { SITE_URL, absoluteUrl } from '@/lib/siteUrl'
 import { buildAuthorizeUrl } from '@/lib/gorkaapi/client'
 import { getGorkaApiConfig } from '@/lib/gorkaapi/config'
@@ -104,10 +104,7 @@ export async function GET(request: NextRequest) {
     return noStore(NextResponse.redirect(url, 302))
   }
 
-  const ip =
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    request.headers.get('x-real-ip') ??
-    'unknown'
+  const ip = clientIp(request.headers)
   if (!checkRateLimit(startRateLimit, ip, START_LIMIT, START_WINDOW_MS)) {
     return done('rate_limited')
   }

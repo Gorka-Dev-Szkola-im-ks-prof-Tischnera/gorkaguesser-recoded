@@ -264,6 +264,12 @@ model Panorama {
 // Temporary sessions for unauthenticated guest games — no user FK, no rewards
 model GuestSession {
   id          Int      @id @default(autoincrement())
+  /// Bearer secret the guest client sends with every guess. The numeric id is
+  /// sequential and guessable; this is not. Null only on rows from before it.
+  token          String?  @unique
+  /// Rounds already answered. A guess is only accepted for round
+  /// answeredRounds + 1, once.
+  answeredRounds Int      @default(0)
   panoramaIds String   @default("[]")
   roundCount  Int      @default(0)
   createdAt   DateTime @default(now())
@@ -308,6 +314,9 @@ model GameRound {
   /// what actually happened, and lib/antiBot.ts compares the two.
   serverElapsedMs Int?
   completedAt  DateTime    @default(now())
+
+  /// One row per round: the guard against parallel duplicate guesses.
+  @@unique([sessionId, roundNumber])
 }
 
 model ShopItem {
@@ -477,6 +486,10 @@ model DailyFreeClaim {
   itemId    Int
   item      ShopItem @relation(fields: [itemId], references: [id])
   claimedAt DateTime @default(now())
+  /// UTC day key (YYYY-MM-DD). Null on rows from before the column existed.
+  day       String?
+
+  @@unique([userId, itemId, day])
 }
 
 model Season {

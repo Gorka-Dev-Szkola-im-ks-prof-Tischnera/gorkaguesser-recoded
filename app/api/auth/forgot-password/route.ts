@@ -3,16 +3,22 @@ import { randomBytes, createHash } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { sendPasswordResetEmail } from '@/lib/email'
 import { findUserByEmail } from '@/lib/emailLookup'
-import { createRateLimitStore, checkRateLimit } from '@/lib/rateLimit'
+import { createRateLimitStore, checkRateLimit, clientIp } from '@/lib/rateLimit'
 
 // Max 3 requests per IP per 10 minutes.
 const rateLimitMap = createRateLimitStore()
 const RATE_LIMIT = 3
 const RATE_WINDOW_MS = 10 * 60 * 1000
 
+// Per account too: an IP limit alone does not stop someone with many addresses
+// from flooding one victim's inbox with reset mails.
+const perUserMap = createRateLimitStore()
+const PER_USER_LIMIT = 3
+const PER_USER_WINDOW_MS = 60 * 60 * 1000
+
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? req.headers.get('x-real-ip') ?? 'unknown'
+    const ip = clientIp(req.headers)
     if (!checkRateLimit(rateLimitMap, ip, RATE_LIMIT, RATE_WINDOW_MS)) {
       return NextResponse.json({ error: 'Za dużo prób. Spróbuj ponownie za 10 minut.' }, { status: 429 })
     }
@@ -28,6 +34,10 @@ export async function POST(req: NextRequest) {
 
     // Always return success to prevent user enumeration
     if (!user) {
+      return NextResponse.json({ ok: true })
+    }
+    // Same answer as success, so the limit does not reveal that the account exists.
+    if (!checkRateLimit(perUserMap, `u:${user.id}`, PER_USER_LIMIT, PER_USER_WINDOW_MS)) {
       return NextResponse.json({ ok: true })
     }
 

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { randomBytes } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
 import { ROUNDS_PER_GAME } from '@/lib/constants'
 import { panoramaImageUrl } from '@/lib/panoramaToken'
-import { createRateLimitStore, checkRateLimit } from '@/lib/rateLimit'
+import { createRateLimitStore, checkRateLimit, clientIp } from '@/lib/rateLimit'
 
 const guestRateMap = createRateLimitStore()
 const GUEST_LIMIT = 10
@@ -13,7 +14,7 @@ function checkGuestRate(ip: string): boolean {
 }
 
 export async function GET(request: NextRequest) {
-  const ip = request.headers.get('x-forwarded-for') ?? 'unknown'
+  const ip = clientIp(request.headers)
   if (!checkGuestRate(ip)) {
     return NextResponse.json({ error: 'Za dużo żądań. Poczekaj chwilę.' }, { status: 429 })
   }
@@ -30,12 +31,17 @@ export async function GET(request: NextRequest) {
 
     const panoramaIds = selected.map((p) => p.id)
 
+    // The numeric id is sequential, so it is not what authorises a guess: the
+    // random token is. Without it anyone could replay guesses against every
+    // guest session ever started and harvest the answers.
+    const token = randomBytes(24).toString('base64url')
     const guestSession = await prisma.guestSession.create({
-      data: { panoramaIds: JSON.stringify(panoramaIds), roundCount: selected.length },
+      data: { panoramaIds: JSON.stringify(panoramaIds), roundCount: selected.length, token },
     })
 
     return NextResponse.json({
       sessionId: guestSession.id,
+      sessionToken: token,
       totalRounds: selected.length,
       // Opaque reference, same as the signed-in game — see lib/panoramaToken.ts.
       firstPanorama: { imageUrl: panoramaImageUrl(selected[0].id), roundNumber: 1 },

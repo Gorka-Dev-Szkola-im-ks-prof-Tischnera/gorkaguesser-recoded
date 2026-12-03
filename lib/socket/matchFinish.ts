@@ -164,6 +164,11 @@ export async function finishGame(room: RoomData, code: string) {
   })
 
   const byUsername = new Map(final.map((entry) => [entry.username, entry]))
+  // Seat -> authenticated account. Paying by id rather than by the display
+  // username means a seat can only ever credit the account that took it.
+  const userIdByUsername = new Map(
+    sorted.filter((p) => p.userId !== undefined && !p.bot).map((p) => [p.username, p.userId as number]),
+  )
 
   /* A bot match settles through its own path and pays nothing here.
      Routing it through the versus payout would credit `versusWins`, feed versus
@@ -205,9 +210,15 @@ export async function finishGame(room: RoomData, code: string) {
   }
 
   // Award economy to authenticated users — parallel to avoid N sequential DB round-trips
+  const paidUserIds = new Set<number>()
   const awards = Promise.allSettled(final.map(async (entry) => {
+    const seatUserId = userIdByUsername.get(entry.username)
+    // No authenticated account behind the seat (a bot), or this account was
+    // already paid for this match: nothing to credit.
+    if (seatUserId === undefined || paidUserIds.has(seatUserId)) return
+    paidUserIds.add(seatUserId)
     const user = await prisma.user.findUnique({
-      where: { username: entry.username },
+      where: { id: seatUserId },
       select: {
         id: true, level: true, experience: true,
         xpBoostActiveUntil: true, xpBoostMultiplier: true,

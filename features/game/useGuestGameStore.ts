@@ -11,6 +11,8 @@ type GamePhase = 'idle' | 'loading' | 'playing' | 'round-result' | 'finished'
 
 interface GuestGameStore {
   sessionId: number | null
+  /** Bearer secret for the guest session; the server rejects guesses without it. */
+  sessionToken: string | null
   totalRounds: number
   currentRound: number
   totalScore: number
@@ -30,6 +32,7 @@ interface GuestGameStore {
 
 const initialState = {
   sessionId: null,
+  sessionToken: null,
   totalRounds: 0,
   currentRound: 1,
   totalScore: 0,
@@ -52,9 +55,10 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
         const body = await res.json().catch(() => ({}))
         throw new Error(body.error ?? `HTTP ${res.status}`)
       }
-      const { sessionId, totalRounds, firstPanorama } = await res.json()
+      const { sessionId, sessionToken, totalRounds, firstPanorama } = await res.json()
       set({
         sessionId,
+        sessionToken,
         totalRounds,
         currentPanorama: firstPanorama,
         phase: 'playing',
@@ -70,14 +74,14 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
   },
 
   submitGuess: async (guessedX, guessedY, guessedFloor) => {
-    const { sessionId, currentRound } = get()
-    if (!sessionId) return
+    const { sessionId, sessionToken, currentRound } = get()
+    if (!sessionId || !sessionToken) return
 
     try {
       const res = await fetch('/api/game/guest/guess', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, roundNumber: currentRound, guessedX, guessedY, guessedFloor }),
+        body: JSON.stringify({ sessionId, sessionToken, roundNumber: currentRound, guessedX, guessedY, guessedFloor }),
       })
       if (!res.ok) {
         set({ phase: 'round-result' })

@@ -246,6 +246,7 @@ export default function EarnPageClient() {
           CODE_EXPIRED: 'Ten kod wygasł.',
           ALREADY_USED: 'Ten kod został już wykorzystany.',
           ALREADY_REDEEMED: 'Już wykorzystałeś ten kod.',
+          TOO_MANY_ATTEMPTS: 'Za dużo prób. Spróbuj ponownie za kilka minut.',
         }
         toast.error(msgs[data.error] ?? 'Spróbuj ponownie.')
         return
@@ -384,11 +385,11 @@ export default function EarnPageClient() {
             </div>
             <input
               value={codeInput}
-              onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
+              onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16))}
               placeholder="NP. AB3CK"
               aria-label="Kod promocyjny"
               className="min-w-[200px] flex-1 border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-4 py-3 font-mono text-[13px] font-bold uppercase tracking-[2px] text-[var(--gg-ink)] outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)] focus:shadow-[0_0_0_3px_rgb(255_61_154_/_0.25)]"
-              maxLength={8}
+              maxLength={16}
               onKeyDown={(e) => e.key === 'Enter' && handleRedeem()}
             />
             <button

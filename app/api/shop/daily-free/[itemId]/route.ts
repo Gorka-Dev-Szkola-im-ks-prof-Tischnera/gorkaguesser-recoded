@@ -17,7 +17,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ itemId
     if (!item || !item.isActive) return NextResponse.json({ error: 'Przedmiot niedostępny' }, { status: 404 })
     if (!item.isDailyFree) return NextResponse.json({ error: 'Ten przedmiot nie jest darmowy' }, { status: 400 })
 
-    const todayStart = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00.000Z')
+    const day = new Date().toISOString().slice(0, 10)
+    const todayStart = new Date(day + 'T00:00:00.000Z')
     const alreadyClaimed = await prisma.dailyFreeClaim.findFirst({
       where: { userId, itemId, claimedAt: { gte: todayStart } },
     })
@@ -26,7 +27,9 @@ export async function POST(_req: Request, { params }: { params: Promise<{ itemId
     const existingInv = await prisma.userInventory.findUnique({ where: { userId_itemId: { userId, itemId } } })
 
     await prisma.$transaction([
-      prisma.dailyFreeClaim.create({ data: { userId, itemId } }),
+      // `day` feeds the unique (userId, itemId, day) index, which is what stops
+      // parallel claims: they all pass the stale findFirst above.
+      prisma.dailyFreeClaim.create({ data: { userId, itemId, day } }),
       existingInv
         ? prisma.userInventory.update({ where: { userId_itemId: { userId, itemId } }, data: { quantity: { increment: 1 } } })
         : prisma.userInventory.create({ data: { userId, itemId } }),
@@ -34,6 +37,9 @@ export async function POST(_req: Request, { params }: { params: Promise<{ itemId
 
     return NextResponse.json({ success: true, itemName: item.name })
   } catch (err) {
+    if (err instanceof Error && (err as { code?: string }).code === 'P2002') {
+      return NextResponse.json({ error: 'Już odebrano dzisiaj' }, { status: 409 })
+    }
     console.error('[daily-free]', err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }

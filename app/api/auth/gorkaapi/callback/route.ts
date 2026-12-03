@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { AuthError } from 'next-auth'
 import { auth, signIn } from '@/lib/auth'
-import { checkRateLimit, createRateLimitStore } from '@/lib/rateLimit'
+import { checkRateLimit, createRateLimitStore, clientIp } from '@/lib/rateLimit'
 import { linkAccount, resolveLoginUser } from '@/lib/gorkaapi/accounts'
 import { exchangeCode, fetchUserinfo } from '@/lib/gorkaapi/client'
 import { getGorkaApiConfig } from '@/lib/gorkaapi/config'
@@ -49,10 +49,7 @@ export async function GET(request: NextRequest) {
   const done = (status: 'ok' | 'error', code?: GorkaApiErrorCode) =>
     doneRedirect(request, flow, status, code)
 
-  const ip =
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    request.headers.get('x-real-ip') ??
-    'unknown'
+  const ip = clientIp(request.headers)
   if (!checkRateLimit(callbackRateLimit, ip, CALLBACK_LIMIT, CALLBACK_WINDOW_MS)) {
     return done('error', 'rate_limited')
   }
