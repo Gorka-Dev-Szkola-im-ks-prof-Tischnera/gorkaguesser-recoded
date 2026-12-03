@@ -26,7 +26,7 @@ import { recordAccountSignals } from '@/lib/accountSignals'
  * pays nothing. The client side of this flow is features/game/useGameStore.ts.
  */
 
-const VALID_MODIFIERS =['pixelated','grayscale','fog_of_war','cropped_view','zoomed_in','mirror','inverted','tighter_guess'] as const
+const VALID_MODIFIERS = ['pixelated','grayscale','fog_of_war','cropped_view','zoomed_in','mirror','inverted','tighter_guess'] as const
 
 const schema = z.object({
   mode:        z.enum(['solo', 'versus']).default('solo'),
