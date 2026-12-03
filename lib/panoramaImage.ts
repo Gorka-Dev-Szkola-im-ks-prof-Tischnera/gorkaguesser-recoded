@@ -23,7 +23,7 @@
 
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import sharp from 'sharp'
+import sharp, { type Sharp } from 'sharp'
 import type { CutGeometry } from '@/lib/jigsawCut'
 
 /**
@@ -82,7 +82,7 @@ const MAX_MEAN_LUMA = 215
  * high-contrast is not enough on its own. Measured over real panoramas, good
  * crops land at 0.55–0.80 and flat ones at 0.15–0.35.
  */
-export async function cropInterest(image: sharp.Sharp, window: CropWindow): Promise<number> {
+export async function cropInterest(image: Sharp, window: CropWindow): Promise<number> {
   const { data } = await image
     .clone()
     .extract({ left: window.left, top: window.top, width: window.size, height: window.size })
@@ -161,7 +161,7 @@ export interface PickedCrop extends CropWindow {
  * to a different panorama rather than ship a jigsaw of blank wall.
  */
 export async function pickInterestingCrop(
-  image: sharp.Sharp,
+  image: Sharp,
   opts: PickCropOptions,
 ): Promise<PickedCrop | null> {
   const meta = await image.metadata()
@@ -201,7 +201,7 @@ export async function pickInterestingCrop(
  * `permutation[i]` is the index of the source tile that now sits at position i.
  */
 export async function buildScrambledSheet(
-  image: sharp.Sharp,
+  image: Sharp,
   crop: CropWindow,
   cols: number,
   rows: number,
@@ -323,7 +323,7 @@ const ATLAS_GUTTER = 4
 const CLIP_INSET = 0.012
 
 export async function buildScatterAtlas(
-  image: sharp.Sharp,
+  image: Sharp,
   crop: CropWindow,
   geometry: CutGeometry,
   sheetSize: number,
