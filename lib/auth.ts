@@ -4,6 +4,28 @@ import bcrypt from 'bcryptjs'
 import { prisma } from './prisma'
 import { authConfig } from '@/auth.config'
 import { consumeLoginTicket } from '@/lib/gorkaapi/tickets'
+import { createRateLimitStore, checkRateLimit, refundRateLimit, clientIp } from '@/lib/rateLimit'
+
+/*
+ * Password login throttling. Usernames are public (leaderboard, profiles), so
+ * without this an online dictionary attack against an admin account was only
+ * slowed by bcrypt. Only FAILED attempts count in the end, so a whole school
+ * behind one NAT address logging in at the start of a lesson is not affected.
+ * Every attempt is counted up front and refunded on success: checking first
+ * and counting after the bcrypt await let a parallel burst all pass the check.
+ *
+ *  - per username: stops guessing one account from many addresses;
+ *  - per IP: stops spraying many accounts from one address.
+ *
+ * A locked-out attempt gets the same silent null as a wrong password, so the
+ * response says nothing about whether the account exists.
+ */
+const loginFailuresByUser = createRateLimitStore()
+const loginFailuresByIp = createRateLimitStore()
+const LOGIN_WINDOW_MS = 15 * 60 * 1000
+const USER_FAILURE_LIMIT = 10
+const IP_FAILURE_LIMIT = 50
+
 
 /** The shape both providers hand back, so a session looks the same either way. */
 function toAuthUser(user: {
@@ -36,8 +58,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         username: { label: 'Nazwa użytkownika' },
         password: { label: 'Hasło', type: 'password' },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         if (!credentials?.username || !credentials?.password) return null
+
+        const userKey = String(credentials.username).toLowerCase()
+        const ipKey = request?.headers ? clientIp(request.headers) : 'unknown'
+        const userOk = checkRateLimit(loginFailuresByUser, userKey, USER_FAILURE_LIMIT, LOGIN_WINDOW_MS)
+        const ipOk = checkRateLimit(loginFailuresByIp, ipKey, IP_FAILURE_LIMIT, LOGIN_WINDOW_MS)
+        if (!userOk || !ipOk) {
+          // Give back whichever one did count, so a lockout on one key does
+          // not keep inflating the other.
+          if (userOk) refundRateLimit(loginFailuresByUser, userKey)
+          if (ipOk) refundRateLimit(loginFailuresByIp, ipKey)
+          return null
+        }
 
         const user = await prisma.user.findUnique({
           where: { username: credentials.username as string },
@@ -56,6 +90,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!valid) return null
         if (user.isBanned) return null
 
+        // Right password: this attempt does not count against either limit.
+        refundRateLimit(loginFailuresByUser, userKey)
+        refundRateLimit(loginFailuresByIp, ipKey)
         return toAuthUser(user)
       },
     }),

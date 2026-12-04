@@ -1,6 +1,6 @@
 {
   "_comment": "Die-cut manifest for the 2026-08-28 art drop. `holes: true` clears white islands the border flood-fill cannot reach (a frame's centre, a medal's ribbon loops). It is OFF by default because a blank sign, an empty progress bar and a glass bottle all have a legitimately white face. Run: node scripts/diecut.mjs --manifest scripts/newart.manifest.json",
-  "srcDir": "C:/Users/Admin/AppData/Local/Temp/claude/D--GitHub-gorkaguesser-recoded/85043feb-61ca-44da-a5bc-2f300db0b23e/scratchpad/newart/raw",
+  "srcDir": "scripts/.local/newart/raw",
   "outDir": "public/gg/assets",
   "defaults": {
     "tol": 14,
@@ -309,6 +309,5 @@
       "src": "Węglarz.jpeg",
       "out": "bot-weglarz.png"
     }
-  ],
-  "srcDirBots": "C:/Users/Admin/Downloads/ss"
+  ]
 }

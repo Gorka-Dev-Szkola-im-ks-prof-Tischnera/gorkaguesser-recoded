@@ -108,10 +108,20 @@ export async function POST(req: Request) {
   const shouldSettle = solved || guessesUsed >= PUZZLE_MAX_GUESSES
 
   if (!shouldSettle) {
-    await prisma.puzzleAttempt.update({
-      where: { id: attempt.id },
-      data: { guessesUsed, bestScore, guesses: JSON.stringify(guesses) },
-    })
+    // Optimistic lock on guessesUsed: parallel guesses all read the same count,
+    // and each one would otherwise come back with its own distance, enough to
+    // trilaterate the spot and then settle with a "first guess" perfect score.
+    try {
+      await prisma.puzzleAttempt.update({
+        where: { id: attempt.id, settledAt: null, guessesUsed: attempt.guessesUsed },
+        data: { guessesUsed, bestScore, guesses: JSON.stringify(guesses) },
+      })
+    } catch (err) {
+      if (err instanceof Error && (err as { code?: string }).code === 'P2025') {
+        return NextResponse.json({ error: 'CONCURRENT_GUESS' }, { status: 409 })
+      }
+      throw err
+    }
     return NextResponse.json({
       settled: false,
       score: result.score,
@@ -159,7 +169,8 @@ export async function POST(req: Request) {
       prisma.puzzleAttempt.update({
         // `settledAt: null` in the where is the double-credit guard: a second
         // concurrent settle matches no row and throws P2025.
-        where: { id: attempt.id, settledAt: null },
+        // `guessesUsed` too, for the same reason as the non-settling update.
+        where: { id: attempt.id, settledAt: null, guessesUsed: attempt.guessesUsed },
         data: {
           guessesUsed,
           bestScore,

@@ -25,9 +25,12 @@ export function registerRoomLifecycleHandlers(socket: VersusSocket): void {
   socket.on('create_room', async (data, cb) => {
     if (socket.data.roomCode) return
 
-    // Verify username exists and is not banned
-    const hostUsername = sanitizeUsername(data.username)
-    const dbUser = await prisma.user.findUnique({ where: { username: hostUsername }, select: { isBanned: true } })
+    // Identity comes from the authenticated handshake (socket/auth.ts), never
+    // from `data.username`: that field is whatever the client chose to send.
+    const hostUserId: number | undefined = socket.data.userId
+    const hostUsername: string | undefined = socket.data.username
+    if (!hostUserId || !hostUsername) { socket.emit('error', 'Zaloguj się, żeby grać'); return }
+    const dbUser = await prisma.user.findUnique({ where: { id: hostUserId }, select: { isBanned: true } })
     if (!dbUser || dbUser.isBanned) { socket.emit('error', 'Konto zablokowane lub nieznane'); return }
 
     const totalRounds = Math.min(Math.max(1, data.rounds ?? ROUNDS_PER_GAME), 20)
@@ -55,7 +58,7 @@ export function registerRoomLifecycleHandlers(socket: VersusSocket): void {
       mutedUsernames: new Set(),
       players: new Map([[
         socket.id,
-        { socketId: socket.id, username: hostUsername, ...hostCosmetics, ready: false, score: 0, hp: 2000, eliminated: false, seatToken: hostSeatToken, disconnectedAt: null },
+        { socketId: socket.id, username: hostUsername, userId: hostUserId, ...hostCosmetics, ready: false, score: 0, hp: 2000, eliminated: false, seatToken: hostSeatToken, disconnectedAt: null },
       ]]),
       status: 'lobby',
       currentRound: 0,
@@ -67,7 +70,7 @@ export function registerRoomLifecycleHandlers(socket: VersusSocket): void {
       await prisma.room.create({
         data: {
           code,
-          name: data.name ?? `Pokój ${sanitizeUsername(data.username)}`,
+          name: data.name ?? `Pokój ${sanitizeUsername(hostUsername)}`,
           hostId: 0,
           maxPlayers: settings.maxPlayers,
           currentPlayers: 1,
@@ -102,15 +105,24 @@ export function registerRoomLifecycleHandlers(socket: VersusSocket): void {
     if (room.status !== 'lobby') return cb(false, 'Gra już trwa')
     if (occupiedSeatCount(room) >= room.settings.maxPlayers) return cb(false, 'Pokój pełny')
 
-    const joinUsername = sanitizeUsername(data.username)
-    const joinDbUser = await prisma.user.findUnique({ where: { username: joinUsername }, select: { isBanned: true } })
+    // Authenticated identity only; see create_room.
+    const joinUserId: number | undefined = socket.data.userId
+    const joinUsername: string | undefined = socket.data.username
+    if (!joinUserId || !joinUsername) return cb(false, 'Zaloguj się, żeby grać')
+    const joinDbUser = await prisma.user.findUnique({ where: { id: joinUserId }, select: { isBanned: true } })
     if (!joinDbUser || joinDbUser.isBanned) return cb(false, 'Konto zablokowane lub nieznane')
+    // One seat per account per room. Every seat is paid separately at the end,
+    // so a second tab (or a script) holding another seat would double the payout.
+    if (Array.from(room.players.values()).some((p) => p.userId === joinUserId)) {
+      return cb(false, 'Już jesteś w tym pokoju')
+    }
 
     const joinCosmetics = await getUserCosmetics(joinUsername)
     const joinSeatToken = generateSeatToken()
     room.players.set(socket.id, {
       socketId: socket.id,
       username: joinUsername,
+      userId: joinUserId,
       ...joinCosmetics,
       ready: false,
       score: 0,
@@ -205,6 +217,8 @@ export function registerRoomLifecycleHandlers(socket: VersusSocket): void {
     if (!entry) return cb(false, 'Miejsce wygasło')
 
     const [oldSocketId, player] = entry
+    // A seat token only moves a seat between connections of the same account.
+    if (player.userId !== undefined && player.userId !== socket.data.userId) return cb(false, 'Miejsce wygasło')
     if (oldSocketId === socket.id) return cb(true)
 
     // Re-key the seat onto the new socket, preserving score, HP and any guess

@@ -5,6 +5,22 @@ import { prisma } from '@/lib/prisma'
 import { displayStreak } from '@/lib/streak'
 import { effectiveItemPrice, isItemAvailable, readDailyShopSnapshot } from '@/lib/shopPricing'
 
+/*
+ * Buy one shop item with coins or gems.
+ *
+ * Checks run cheapest first: item active, account not banned, level/games/
+ * score/streak requirements, on the shelf today (lib/shopPricing.ts, the same
+ * rule /api/shop renders), required prerequisite item, already owned. Then the
+ * price is computed by the same helper the shop displays.
+ *
+ * Cosmetics and unlocks are owned once (a second purchase is a 409). Boosts
+ * and other consumables stack as UserInventory.quantity.
+ *
+ * Currency safety: the balance check above is only for a friendly error. The
+ * real guard is the conditional `updateMany` (balance >= price) inside the
+ * transaction, so two parallel purchases cannot spend the same coins twice.
+ */
+
 const schema = z.object({ itemId: z.number().int().positive() })
 
 export async function POST(request: Request) {

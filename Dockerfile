@@ -23,6 +23,11 @@ ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
 ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
 RUN npm run build
 
+# Do not run as root. Only the build output and the one folder the admin
+# cosmetics upload writes to need to be writable at runtime.
+RUN mkdir -p public/cosmetics && chown -R node:node .next public/cosmetics
+USER node
+
 ENV NODE_ENV=production
 # Cap V8 heap so GC runs aggressively before RAM billing spikes past $5/month budget
 ENV NODE_OPTIONS="--max-old-space-size=256"

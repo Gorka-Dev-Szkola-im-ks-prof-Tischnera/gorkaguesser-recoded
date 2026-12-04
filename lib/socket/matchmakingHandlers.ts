@@ -5,7 +5,6 @@ import type { RoomSettings } from '@/lib/versusTypes'
 import { getBot, closestBot } from '@/lib/bots/roster'
 import { ggBotAvatar } from '@/lib/ggAssets'
 import { io, type VersusSocket } from './io'
-import { sanitizeUsername } from './sanitize'
 import { getUserCosmetics } from './cosmetics'
 import { getRoomState } from './roomView'
 import { pickRandomPanoramaIds } from './panoramaPool'
@@ -24,9 +23,17 @@ import { cleanupPlayer } from './playerCleanup'
 export function registerMatchmakingHandlers(socket: VersusSocket): void {
   // ── Quick Match ───────────────────────────────────────────────────────────
 
-  socket.on('quickMatch:join', async ({ username }) => {
-    const sanitized = sanitizeUsername(username)
-    quickMatchQueue.set(socket.id, { socketId: socket.id, username: sanitized })
+  socket.on('quickMatch:join', async () => {
+    // Authenticated identity only (socket/auth.ts); the payload's username is ignored.
+    const userId: number | undefined = socket.data.userId
+    const sanitized: string | undefined = socket.data.username
+    if (!userId || !sanitized) { socket.emit('error', 'Zaloguj się, żeby grać'); return }
+    // One queue entry per account, so two tabs cannot be matched against each
+    // other and paid twice for one game.
+    for (const [id, entry] of quickMatchQueue) {
+      if (id !== socket.id && entry.userId === userId) { socket.emit('error', 'Już szukasz gry w innej karcie'); return }
+    }
+    quickMatchQueue.set(socket.id, { socketId: socket.id, username: sanitized, userId })
     socket.join('quickMatchQueue')
     io!.to('quickMatchQueue').emit('quickMatch:queueCount', quickMatchQueue.size)
 
@@ -58,7 +65,7 @@ export function registerMatchmakingHandlers(socket: VersusSocket): void {
 
     if (quickMatchQueue.size >= 2) {
       const entries = Array.from(quickMatchQueue.entries())
-      const [[id1, p1], [id2, p2]] = entries.slice(0, 2) as [[string, { socketId: string; username: string }], [string, { socketId: string; username: string }]]
+      const [[id1, p1], [id2, p2]] = entries.slice(0, 2) as [[string, { socketId: string; username: string; userId: number }], [string, { socketId: string; username: string; userId: number }]]
       quickMatchQueue.delete(id1)
       quickMatchQueue.delete(id2)
       clearQuickMatchTimer(id1)
@@ -82,8 +89,8 @@ export function registerMatchmakingHandlers(socket: VersusSocket): void {
         hostSocketId: id1,
         mutedUsernames: new Set(),
         players: new Map([
-          [id1, { socketId: id1, username: p1.username, ...c1, ready: false, score: 0, hp: 2000, eliminated: false, seatToken: seat1, disconnectedAt: null }],
-          [id2, { socketId: id2, username: p2.username, ...c2, ready: false, score: 0, hp: 2000, eliminated: false, seatToken: seat2, disconnectedAt: null }],
+          [id1, { socketId: id1, username: p1.username, userId: p1.userId, ...c1, ready: false, score: 0, hp: 2000, eliminated: false, seatToken: seat1, disconnectedAt: null }],
+          [id2, { socketId: id2, username: p2.username, userId: p2.userId, ...c2, ready: false, score: 0, hp: 2000, eliminated: false, seatToken: seat2, disconnectedAt: null }],
         ]),
         status: 'lobby',
         currentRound: 0,
@@ -128,16 +135,17 @@ export function registerMatchmakingHandlers(socket: VersusSocket): void {
 
   // -- Bot match -------------------------------------------------------------
 
-  socket.on('bot_match:start', async ({ username, botKey, rounds, timePerRound }, cb) => {
-    const sanitized = sanitizeUsername(username)
+  socket.on('bot_match:start', async ({ botKey, rounds, timePerRound }, cb) => {
     const bot = getBot(botKey)
     if (!bot) { cb(false, 'Nie ma takiego przeciwnika'); return }
 
-    // The same identity check create_room and join_room do. `quickMatch:join`
-    // skips it, which is a separate pre-existing hole -- but a handler that
-    // ends up writing to a rating must not repeat it.
+    // Authenticated identity only (socket/auth.ts). The payload's username used
+    // to decide whose rating this match writes to.
+    const authedId: number | undefined = socket.data.userId
+    const sanitized: string | undefined = socket.data.username
+    if (!authedId || !sanitized) { cb(false, 'Zaloguj się, żeby grać'); return }
     const user = await prisma.user.findUnique({
-      where: { username: sanitized },
+      where: { id: authedId },
       select: { id: true, isBanned: true },
     })
     if (!user || user.isBanned) { cb(false, 'Konto zablokowane lub nieznane'); return }
@@ -188,7 +196,7 @@ export function registerMatchmakingHandlers(socket: VersusSocket): void {
       hostSocketId: socket.id,
       mutedUsernames: new Set(),
       players: new Map([
-        [socket.id, { socketId: socket.id, username: sanitized, ...cosmetics, ready: false, score: 0, hp: 2000, eliminated: false, seatToken, disconnectedAt: null }],
+        [socket.id, { socketId: socket.id, username: sanitized, userId: user.id, ...cosmetics, ready: false, score: 0, hp: 2000, eliminated: false, seatToken, disconnectedAt: null }],
         // `ready: true` is load-bearing: a bot has no socket to emit
         // `set_ready`, so without it the all-ready start path can never fire
         // and the lobby waits for a readiness that will never arrive.

@@ -18,6 +18,23 @@ import { ggArt, ggIcon } from '@/lib/ggAssets'
 import { Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 
+/*
+ * /game: the logged-in solo game. The logged-out version is
+ * app/(public)/guest-game with useGuestGameStore; the two are kept apart
+ * because only this one has settings, timers, modifiers and rewards.
+ *
+ * All game state lives in features/game/useGameStore.ts, which talks to
+ * /api/game/start, /guess and /finish (the flow is described at the top of
+ * app/api/game/start/route.ts). This page only renders the store's `phase`:
+ *   idle / loading   SoloSettingsModal (rounds, timer, modifiers), then load
+ *   playing          PanoramaViewer + FloorPlanMap; the timer auto-submits
+ *   round-result     the answer pin and this round's score
+ *   finished         GameSummary with coins, XP and level-ups from /finish
+ * Restrictions such as no-move / no-zoom and visual modifiers are applied in
+ * the viewer; the bonuses for them are paid from what /start stored in the
+ * GameSession row, not from anything the client sends at the end.
+ */
+
 function formatTime(s: number) {
   const m = Math.floor(s / 60)
   const sec = s % 60

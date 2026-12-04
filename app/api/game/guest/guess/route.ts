@@ -6,6 +6,7 @@ import { panoramaImageUrl } from '@/lib/panoramaToken'
 
 const schema = z.object({
   sessionId: z.number().int().positive(),
+  sessionToken: z.string().min(16).max(64),
   roundNumber: z.number().int().min(1).max(10),
   guessedX: z.number().finite(),
   guessedY: z.number().finite(),
@@ -19,10 +20,13 @@ export async function POST(request: Request) {
     const parsed = schema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
-    const { sessionId, roundNumber, guessedX, guessedY, guessedFloor, skipped } = parsed.data
+    const { sessionId, sessionToken, roundNumber, guessedX, guessedY, guessedFloor, skipped } = parsed.data
 
     const guestSession = await prisma.guestSession.findUnique({ where: { id: sessionId } })
-    if (!guestSession) return NextResponse.json({ error: 'Session not found' }, { status: 404 })
+    // The token, not the sequential id, is what grants access to a session.
+    if (!guestSession || !guestSession.token || guestSession.token !== sessionToken) {
+      return NextResponse.json({ error: 'Session not found' }, { status: 404 })
+    }
 
     let panoramaIds: number[]
     try {
@@ -34,6 +38,18 @@ export async function POST(request: Request) {
     }
     const panoramaId = panoramaIds[roundNumber - 1]
     if (!panoramaId) return NextResponse.json({ error: 'Invalid round number' }, { status: 400 })
+
+    // Each round is answered once and in order. The counter moves with a
+    // conditional write, so parallel requests for the same round cannot all
+    // pass: only the one that flips answeredRounds gets the answer back.
+    // Without this the route was a stateless oracle for the whole pool.
+    const claimed = await prisma.guestSession.updateMany({
+      where: { id: sessionId, answeredRounds: roundNumber - 1 },
+      data: { answeredRounds: roundNumber },
+    })
+    if (claimed.count !== 1) {
+      return NextResponse.json({ error: 'Round already submitted' }, { status: 409 })
+    }
 
     // Correct coordinates fetched server-side — never sent to the client before this point
     const panorama = await prisma.panorama.findUnique({ where: { id: panoramaId } })

@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { requireAdminOrMod } from '@/lib/adminAuth'
+import { requireAdminOrMod, canModerateTarget } from '@/lib/adminAuth'
 import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/notifications'
 
 const bodySchema = z.object({ reason: z.string().min(1, 'Podaj powód').max(500) })
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await requireAdminOrMod())) {
+  const staff = await requireAdminOrMod()
+  if (!staff) {
     return NextResponse.json({ error: 'Brak dostępu' }, { status: 403 })
   }
 
@@ -18,6 +19,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   const userId = parseInt(id)
   if (isNaN(userId)) return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
+  // Staff protection: no action against admins, and moderators only by an admin.
+  if (!(await canModerateTarget(staff, userId))) {
+    return NextResponse.json({ error: 'Brak dostępu' }, { status: 403 })
+  }
 
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { warnCount: true, isBanned: true, username: true } })
   if (!user) return NextResponse.json({ error: 'Nie znaleziono użytkownika' }, { status: 404 })

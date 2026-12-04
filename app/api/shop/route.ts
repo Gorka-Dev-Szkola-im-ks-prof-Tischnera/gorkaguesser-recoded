@@ -11,6 +11,21 @@ import {
 
 export const dynamic = 'force-dynamic'
 
+/*
+ * GET /api/shop: the catalogue plus today's shelf, for guests and players.
+ *
+ * Daily rotation: the first request after UTC midnight builds that day's
+ * DailyShopState row (getOrCreateDailyState below): every permanent item, 40%
+ * of each other category picked at random, and 10-25% of the shelf put on
+ * sale. Every later request that day reads the same row, so all players see
+ * one shop. Deleting the row (the admin "shop reset", or
+ * prisma/clearShopCache.ts) makes the next request roll a new one.
+ *
+ * Prices are not computed here. lib/shopPricing.ts owns the sale percentage
+ * and the "on the shelf today" rule, and /api/shop/buy and /api/gifts call the
+ * same helpers, so the price shown is the price charged.
+ */
+
 function fisherYates<T>(arr: T[]): T[] {
   const a = [...arr]
   for (let i = a.length - 1; i > 0; i--) {

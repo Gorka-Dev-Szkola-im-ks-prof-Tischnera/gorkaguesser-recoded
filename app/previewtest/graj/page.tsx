@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
-import { ggArt, ggAvatar, ggBotAvatar, ggFloor, ggIcon, ggPanoStrip } from '@/lib/ggAssets'
+import { GG_FLOOR_ART, ggArt, ggAvatar, ggBotAvatar, ggIcon, ggPanoStrip } from '@/lib/ggAssets'
 import { GGChip, GGDotWash, GGHeading, GGMeta, GGNum, GGScrim, GGSticker, GGSurface } from '@/components/gg'
 import { Art, ConceptHeading, MockNote } from '../_ui'
 
@@ -99,7 +99,7 @@ const MODES: Mode[] = [
     title: 'Eksploruj',
     size: 'third',
     blurb: 'Chodź po szkole · ucz się mapy',
-    bg: ggFloor(2),
+    bg: GG_FLOOR_ART,
     shadow: 'var(--gg-lime-ink)',
     quests: 0,
     xp: '~80 XP',

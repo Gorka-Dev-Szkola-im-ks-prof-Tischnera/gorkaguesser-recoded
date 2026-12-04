@@ -351,7 +351,7 @@ export default function AdminLernMapPage() {
 
               <textarea
                 className={`${FIELD} min-h-[92px] resize-y`}
-                placeholder="Co tu jest? Np. „Matematyka i informatyka. Pan Bekier ma tu lekcje w środy.”"
+                placeholder="Co tu jest? Np. „Matematyka i informatyka. Tu odbywają się lekcje programowania.”"
                 value={draft.description}
                 onChange={(e) => setDraft({ ...draft, description: e.target.value })}
               />

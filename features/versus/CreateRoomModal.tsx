@@ -23,9 +23,6 @@ interface CreateRoomModalProps {
 export function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pokój', title = 'Stwórz pokój' }: CreateRoomModalProps) {
   const [name, setName] = useState('')
   const [maxPlayers, setMaxPlayers] = useState(10)
-  // TODO: re-enable ad-gated slot unlock when rewarded ads are live
-  // const [slotUnlocked, setSlotUnlocked] = useState(false)
-  // const [showSlotAdModal, setShowSlotAdModal] = useState(false)
   const [isPrivate, setIsPrivate] = useState(false)
   const [gamemode, setGamemode] = useState<keyof typeof GAMEMODE_META>('standard')
   const [restriction, setRestriction] = useState<keyof typeof RESTRICTION_META>('none')
@@ -85,32 +82,6 @@ export function CreateRoomModal({ onClose, onCreate, submitLabel = 'Stwórz pok�
             onChange={setMaxPlayers}
             format={(v) => `${v} graczy`}
           />
-          {/* TODO: ad-gated slot unlock — re-enable when rewarded ads are live
-          {!slotUnlocked ? (
-            <button
-              type="button"
-              onClick={() => setShowSlotAdModal(true)}
-              className="w-full flex items-center gap-2.5 p-3 rounded-xl transition-colors text-sm"
-              style={{ background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.25)', color: '#fbbf24' }}
-            >
-              <PlayCircle className="h-4 w-4 shrink-0" />
-              <span className="font-medium">Odblokuj do 10 graczy — obejrzyj reklamę</span>
-            </button>
-          ) : (
-            <p className="flex items-center gap-1.5 text-xs text-emerald-400">
-              <CheckCircle className="h-3.5 w-3.5" />
-              Odblokowane dla tej sesji
-            </p>
-          )}
-          {showSlotAdModal && (
-            <RewardedAdModal
-              adSlotId="REWARDED_SLOT_ID"
-              rewardLabel="Odblokowanie pokoju (do 10 graczy)"
-              onReward={() => { setSlotUnlocked(true); setMaxPlayers(Math.max(maxPlayers, 4)); setShowSlotAdModal(false) }}
-              onClose={() => setShowSlotAdModal(false)}
-            />
-          )}
-          */}
 
           {/* Rounds slider */}
           <SettingSlider

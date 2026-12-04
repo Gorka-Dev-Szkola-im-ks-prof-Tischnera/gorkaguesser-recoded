@@ -1,16 +1,11 @@
 import { cn } from '@/lib/utils'
 import {
   ggArt,
-  ggAvatar,
-  ggBadge,
-  ggFrame,
   ggIcon,
   ggPanoStrip,
   ggRank,
   ggVideo,
   type GGArtKey,
-  type GGBadge,
-  type GGFrame,
   type GGVideo,
 } from '@/lib/ggAssets'
 
@@ -76,7 +71,7 @@ export function GGPanoBackdrop({
   )
 }
 
-/** Looping texture film — chrome sweeps, spray blooms, drifting grids. */
+/** Looping texture film: a chrome sweep or a foil shimmer (see GG_VIDEOS). */
 export function GGVideoTexture({
   name,
   opacity = 0.3,
@@ -124,51 +119,7 @@ export function GGSplotch({
   )
 }
 
-/**
- * Portrait in a die-cut frame. `src` falls back to one of the six default
- * avatars so a user without a picture still gets art rather than a grey disc.
- */
-export function GGAvatarFrame({
-  src,
-  fallbackIndex = 1,
-  frame,
-  size = 64,
-  alt = '',
-  className,
-}: {
-  src?: string | null
-  fallbackIndex?: number
-  frame?: GGFrame
-  size?: number
-  alt?: string
-  className?: string
-}) {
-  return (
-    <span
-      className={cn('relative inline-block flex-none', className)}
-      style={{ width: size, height: size }}
-    >
-      <img
-        src={src || ggAvatar(fallbackIndex)}
-        alt={alt}
-        draggable={false}
-        className="h-full w-full rounded-full border-[3px] border-[var(--gg-edge)] object-cover shadow-[2px_3px_0_var(--gg-shadow)]"
-      />
-      {frame && (
-        <img
-          src={ggFrame(frame)}
-          alt=""
-          aria-hidden
-          draggable={false}
-          className="pointer-events-none absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 select-none"
-          style={{ width: size * 1.42, height: size * 1.42 }}
-        />
-      )}
-    </span>
-  )
-}
-
-/** Rank medal, tier 1–6. `size` is optical width; height follows the art. */
+/** Rank medal, tier 4-6 (see ggRank). `size` is optical width; height follows the art. */
 export function GGRankMedal({
   tier,
   size = 44,
@@ -189,40 +140,6 @@ export function GGRankMedal({
       width={size}
       className={cn('flex-none select-none', className)}
       style={{ width: size, height: 'auto', filter: 'drop-shadow(2px 3px 0 var(--gg-shadow))' }}
-    />
-  )
-}
-
-/**
- * Achievement badge art, greyed out until earned. `size` is optical width;
- * height follows the art.
- */
-export function GGBadgeArt({
-  name,
-  earned = true,
-  size = 56,
-  alt = '',
-  className,
-}: {
-  name: GGBadge
-  earned?: boolean
-  size?: number
-  alt?: string
-  className?: string
-}) {
-  return (
-    <img
-      src={ggBadge(name)}
-      alt={alt}
-      aria-hidden={alt === '' ? true : undefined}
-      draggable={false}
-      width={size}
-      className={cn('flex-none select-none', !earned && 'opacity-35 grayscale', className)}
-      style={{
-        width: size,
-        height: 'auto',
-        filter: earned ? 'drop-shadow(2px 3px 0 var(--gg-shadow))' : undefined,
-      }}
     />
   )
 }

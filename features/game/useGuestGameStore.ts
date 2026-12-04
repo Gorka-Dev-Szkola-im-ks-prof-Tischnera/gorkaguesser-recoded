@@ -1,6 +1,17 @@
 import { create } from 'zustand'
 import type { RoundResult } from './useGameStore'
 
+/*
+ * Client state for the logged-out guest game (/guest-game).
+ *
+ * Kept separate from useGameStore.ts on purpose: a guest has no account, so
+ * there are no settings, modifiers, timers, boosts or rewards, and no
+ * /api/game/finish call (finishGame is local only). The guest session is
+ * identified by a random `sessionToken` returned by /api/game/guest/start
+ * instead of the login cookie. The two stores share only the RoundResult
+ * shape, so the same summary UI can render either.
+ */
+
 interface GuestPanoramaInfo {
   /** Opaque `/api/game/panorama/<token>` URL — see lib/panoramaToken.ts. */
   imageUrl: string
@@ -11,6 +22,8 @@ type GamePhase = 'idle' | 'loading' | 'playing' | 'round-result' | 'finished'
 
 interface GuestGameStore {
   sessionId: number | null
+  /** Bearer secret for the guest session; the server rejects guesses without it. */
+  sessionToken: string | null
   totalRounds: number
   currentRound: number
   totalScore: number
@@ -30,6 +43,7 @@ interface GuestGameStore {
 
 const initialState = {
   sessionId: null,
+  sessionToken: null,
   totalRounds: 0,
   currentRound: 1,
   totalScore: 0,
@@ -52,9 +66,10 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
         const body = await res.json().catch(() => ({}))
         throw new Error(body.error ?? `HTTP ${res.status}`)
       }
-      const { sessionId, totalRounds, firstPanorama } = await res.json()
+      const { sessionId, sessionToken, totalRounds, firstPanorama } = await res.json()
       set({
         sessionId,
+        sessionToken,
         totalRounds,
         currentPanorama: firstPanorama,
         phase: 'playing',
@@ -70,14 +85,14 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
   },
 
   submitGuess: async (guessedX, guessedY, guessedFloor) => {
-    const { sessionId, currentRound } = get()
-    if (!sessionId) return
+    const { sessionId, sessionToken, currentRound } = get()
+    if (!sessionId || !sessionToken) return
 
     try {
       const res = await fetch('/api/game/guest/guess', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, roundNumber: currentRound, guessedX, guessedY, guessedFloor }),
+        body: JSON.stringify({ sessionId, sessionToken, roundNumber: currentRound, guessedX, guessedY, guessedFloor }),
       })
       if (!res.ok) {
         set({ phase: 'round-result' })

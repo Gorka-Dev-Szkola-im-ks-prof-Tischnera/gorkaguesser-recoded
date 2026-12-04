@@ -1,5 +1,23 @@
 import type { CSSProperties } from 'react'
 
+/*
+ * Profile themes: how a profile page looks when a theme item is equipped.
+ *
+ * THEMES is keyed by the ShopItem NAME of the theme (User.equippedThemeId ->
+ * ShopItem.name -> getProfileTheme). Renaming a theme item in the shop seed or
+ * the admin panel silently drops every player who owns it back to DEFAULT, so
+ * rename both together.
+ *
+ * Each theme paints in two places that must show the same thing:
+ *   - `backgroundStyle` is a still CSS background. It is the swatch in the
+ *     shop, the battle pass and previews.
+ *   - `animatedBgClass` names a `gg-bg-*` class in app/globals.css that the
+ *     profile page mounts for the moving version (pseudo-element animations,
+ *     switched off by reduced motion like every other effect).
+ * The remaining fields recolour the cards, banner, badges, avatar ring and XP
+ * bar to match. AGENTS.md has the rule a new theme must follow.
+ */
+
 export interface ProfileThemeConfig {
   backgroundStyle: CSSProperties
   /** Optional CSS class that adds pseudo-element animations to the background layer */

@@ -1,5 +1,6 @@
 import { createHmac } from 'crypto'
 import { prisma } from '@/lib/prisma'
+import { clientIp as trustedClientIp } from '@/lib/rateLimit'
 
 /**
  * Hashed fingerprints for spotting alt accounts.
@@ -39,10 +40,13 @@ export function signalHash(kind: 'ip' | 'device', raw: string): string | null {
   return createHmac('sha256', key).update(`${kind}:${raw}`).digest('hex').slice(0, 40)
 }
 
-/** The client's address as the platform proxy reports it. */
+/**
+ * The client's address as the platform proxy reports it. Delegates to the
+ * shared helper, which never trusts the client-written first XFF entry.
+ */
 export function clientIp(headers: Headers): string | null {
-  const forwarded = headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-  return forwarded || headers.get('x-real-ip') || null
+  const ip = trustedClientIp(headers)
+  return ip === 'unknown' ? null : ip
 }
 
 /** The gg_did value, read from the raw Cookie header so this works from any route. */

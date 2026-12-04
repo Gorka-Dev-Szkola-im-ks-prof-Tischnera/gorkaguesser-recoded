@@ -19,8 +19,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Nieobsługiwany format (JPG, PNG, GIF, WebP)' }, { status: 400 })
     }
 
-    // GIF requires ownership of the "Animowany avatar" item
-    if (file.type === 'image/gif') {
+    const bytes = await file.arrayBuffer()
+    let buffer = Buffer.from(bytes)
+
+    // Validate actual image bytes, and take the format from them rather than
+    // from the client-declared `file.type`: an animated GIF or WebP uploaded
+    // as image/webp used to skip the paid "Animowany ..." item check, because
+    // browsers sniff the real format and animate it anyway.
+    let detectedType: string
+    let animated: boolean
+    try {
+      const { format, pages } = await sharp(buffer, { animated: true }).metadata()
+      const byFormat: Record<string, string> = { jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' }
+      if (!format || !byFormat[format]) {
+        return NextResponse.json({ error: 'Nieobsługiwany format (JPG, PNG, GIF, WebP)' }, { status: 400 })
+      }
+      detectedType = byFormat[format]
+      animated = format === 'gif' || (pages ?? 1) > 1
+    } catch {
+      return NextResponse.json({ error: 'Nieprawidłowy plik obrazu' }, { status: 400 })
+    }
+
+    // GIF or any animated image requires ownership of the paid item
+    if (animated) {
       const userId = parseInt(session.user.id)
       const gifItem = await prisma.shopItem.findFirst({ where: { name: 'Animowany avatar' } })
       if (gifItem) {
@@ -33,18 +54,8 @@ export async function POST(request: Request) {
       }
     }
 
-    const bytes = await file.arrayBuffer()
-    let buffer = Buffer.from(bytes)
-
-    // Validate actual image bytes
-    try {
-      await sharp(buffer).metadata()
-    } catch {
-      return NextResponse.json({ error: 'Nieprawidłowy plik obrazu' }, { status: 400 })
-    }
-
     // Server-side crop for animated GIFs (canvas cannot preserve animation)
-    if (file.type === 'image/gif') {
+    if (detectedType === 'image/gif') {
       const cropXStr = formData.get('cropX') as string | null
       const cropYStr = formData.get('cropY') as string | null
       const cropWStr = formData.get('cropW') as string | null
@@ -70,9 +81,9 @@ export async function POST(request: Request) {
       'image/gif': 'gif',
       'image/webp': 'webp',
     }
-    const ext = MIME_TO_EXT[file.type] ?? 'jpg'
+    const ext = MIME_TO_EXT[detectedType] ?? 'jpg'
     const key = `avatars/avatar-${session.user.id}-${Date.now()}.${ext}`
-    const avatarUrl = await uploadFile(key, buffer, file.type)
+    const avatarUrl = await uploadFile(key, buffer, detectedType)
     await prisma.user.update({
       where: { id: parseInt(session.user.id) },
       data: { avatarUrl },

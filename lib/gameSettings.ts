@@ -60,18 +60,10 @@ export const DEFAULT_SETTINGS: GameSettings = {
   modifiers: [],
 }
 
-export function calcModifierCost(_modifiers: ModifierKey[], _rounds: number): number {
-  return 0
-}
-
 export function calcXpBoost(modifiers: ModifierKey[]): number {
   return modifiers.reduce((sum, m) => sum + MODIFIERS[m].xpBoost, 0)
 }
 
 export function calcCoinsBoost(modifiers: ModifierKey[]): number {
   return modifiers.reduce((sum, m) => sum + MODIFIERS[m].coinsBoost, 0)
-}
-
-export function calcGemsBoost(modifiers: ModifierKey[]): number {
-  return modifiers.reduce((sum, m) => sum + MODIFIERS[m].gemsBoost, 0)
 }

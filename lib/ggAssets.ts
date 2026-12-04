@@ -208,7 +208,7 @@ export const GG_ART = {
   medalBronze: A('/gg/assets/medal-bronze.png'),
 
   // ── Decorative frames & share art ────────────────────────────────────────
-  // NOT avatar-frame overlays — those stay in `GG_FRAMES` / `ggFrame()` below.
+  // NOT avatar frames: those are SVG decor in components/avatarFrames.tsx.
   frameGold: A('/gg/assets/frame-gold.png'),
   frameSilver: A('/gg/assets/frame-silver.png'),
   frameBronze: A('/gg/assets/frame-bronze.png'),
@@ -242,9 +242,10 @@ export function ggArt(key: GGArtKey): string {
 }
 
 /* ── Indexed art families ─────────────────────────────────────────────────
-   Avatars, frames, ranks, badges, floor plans, panorama strips and the video
-   loops are addressed by index or name rather than by a manifest key, so they
-   get small builders instead of 40 more entries above.
+   Avatars, ranks, bot portraits, panorama strips and the video loops are
+   addressed by index or name rather than by a manifest key, so they get small
+   builders instead of more entries above. (Avatar frames are not images at
+   all: they are SVG decor in components/avatarFrames.tsx.)
    ─────────────────────────────────────────────────────────────────────────── */
 
 /** Default avatars `av-01` … `av-06`. 1-based, wraps. */
@@ -253,34 +254,15 @@ export function ggAvatar(n: number): string {
   return `/gg/assets/av-0${i}.png`
 }
 
-export const GG_FRAMES = ['chrome', 'flowers', 'graffiti', 'pixel', 'spikes', 'tape'] as const
-export type GGFrame = (typeof GG_FRAMES)[number]
-
-/** Avatar frame overlay — the die-cut ring that sits on top of a portrait. */
-export function ggFrame(name: GGFrame): string {
-  return `/gg/assets/frame-${name}.png`
-}
-
-/** Rank medal art `rank-1` … `rank-6`, low tier to high. */
+/**
+ * Rank medal art, low tier to high. Only the top three tiers ship
+ * (`rank-4` Platinum, `rank-5` Diamond, `rank-6` Master), because the
+ * leaderboard podium is the only place that draws a medal. Anything lower
+ * clamps to tier 4.
+ */
 export function ggRank(tier: number): string {
-  const i = Math.min(6, Math.max(1, Math.trunc(tier)))
+  const i = Math.min(6, Math.max(4, Math.trunc(tier)))
   return `/gg/assets/rank-${i}.png`
-}
-
-export const GG_BADGES = [
-  'basement',
-  'floors',
-  'night-owl',
-  'rooftop',
-  'rounds',
-  'sniper',
-  'streak',
-] as const
-export type GGBadge = (typeof GG_BADGES)[number]
-
-/** Achievement badge art. */
-export function ggBadge(name: GGBadge): string {
-  return `/gg/assets/badge-${name}.png`
 }
 
 export const GG_BOTS = ['bekier', 'mierzwa', 'wachala', 'weglarz'] as const
@@ -291,11 +273,13 @@ export function ggBotAvatar(key: GGBot): string {
   return `/gg/assets/bot-${key}.png`
 }
 
-/** Stylised floor plan `floor-1` … `floor-5`. */
-export function ggFloor(n: number): string {
-  const i = Math.min(5, Math.max(1, Math.trunc(n)))
-  return `/gg/assets/floor-${i}.jpg`
-}
+/**
+ * Stylised floor-plan illustration (floor 2), used as decoration on the
+ * landing page. It is art, not a playable map: the plans the game measures
+ * guesses on are `public/maps/gg_floor_N.png` (see FLOOR_MAP_IMAGES in
+ * lib/constants.ts).
+ */
+export const GG_FLOOR_ART = '/gg/assets/floor-2.jpg'
 
 /** Decorative panorama strip `pano-01s` … `pano-06s`. 1-based, wraps. */
 export function ggPanoStrip(n: number): string {
@@ -303,13 +287,10 @@ export function ggPanoStrip(n: number): string {
   return `/gg/assets/pano-0${i}s.jpg`
 }
 
-/** The night-graded panorama strip. */
-export const GG_PANO_NIGHT = '/gg/assets/pano-night.jpg'
-
-export const GG_VIDEOS = ['chrome', 'flame', 'foil', 'grid', 'night', 'spray'] as const
+export const GG_VIDEOS = ['chrome', 'foil'] as const
 export type GGVideo = (typeof GG_VIDEOS)[number]
 
-/** Looping texture video — chrome sweeps, spray blooms, drifting grids. */
+/** Looping texture video: a chrome sweep or a holographic foil shimmer. */
 export function ggVideo(name: GGVideo): string {
   return `/gg/assets/vid-${name}.mp4`
 }

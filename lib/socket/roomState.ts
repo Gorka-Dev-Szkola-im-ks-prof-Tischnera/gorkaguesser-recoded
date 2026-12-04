@@ -6,7 +6,7 @@ import type { RoomData } from './types'
 // ── Global State ───────────────────────────────────────────────────────────────
 
 export const rooms = new Map<string, RoomData>()
-export const quickMatchQueue = new Map<string, { socketId: string; username: string }>()
+export const quickMatchQueue = new Map<string, { socketId: string; username: string; userId: number }>()
 
 /**
  * Per-socket "nobody came" timers for quick match.

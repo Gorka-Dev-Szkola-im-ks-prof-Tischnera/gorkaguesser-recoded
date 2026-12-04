@@ -43,8 +43,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true })
     }
 
-    // Verify flow — rate-limit by email to prevent brute-force of 6-digit code
-    if (!checkAttemptLimit(email)) {
+    // Verify flow: rate-limit to prevent brute-force of the 6-digit code.
+    // Keyed on the resolved account, not the typed string: findUserByEmail
+    // folds Gmail dots and +tags, so every '+1', '+2', ... variant used to get
+    // its own fresh bucket for the same account.
+    if (!checkAttemptLimit(`u:${user.id}`)) {
       return NextResponse.json({ error: 'Za dużo prób. Poczekaj 10 minut.' }, { status: 429 })
     }
 
@@ -65,7 +68,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Clear rate limit on success
-    attemptMap.delete(email)
+    attemptMap.delete(`u:${user.id}`)
 
     await prisma.user.update({
       where: { id: user.id },

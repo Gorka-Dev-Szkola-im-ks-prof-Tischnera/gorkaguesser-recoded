@@ -15,10 +15,14 @@
  * `//evil.example` and `/\evil.example` are the two that catch people out: both
  * are protocol-relative URLs that browsers resolve to another origin, and both
  * start with a slash, so a naive `startsWith('/')` check passes them straight
- * through. CR and LF are refused because this string is written into a header.
+ * through. Tabs and other control characters are refused too, because the URL
+ * parser silently strips them: '/<TAB>/evil.example' is '//evil.example'.
  */
 
 const MAX_LENGTH = 512
+
+/** A throwaway origin to resolve against. Anything that leaves it is rejected. */
+const BASE = 'http://same.invalid'
 
 export function safeReturnTo(raw: string | null | undefined): string {
   if (typeof raw !== 'string') return '/'
@@ -27,10 +31,28 @@ export function safeReturnTo(raw: string | null | undefined): string {
   if (!value || value.length > MAX_LENGTH) return '/'
   if (!value.startsWith('/')) return '/'
   if (value.startsWith('//') || value.startsWith('/\\')) return '/'
-  if (/[\r\n]/.test(value)) return '/'
+  // Any control character or backslash, anywhere. The WHATWG URL parser drops
+  // tabs and newlines wherever they appear and treats `\` like `/`, so
+  // '/<TAB>/evil.example' passes a prefix check and still resolves to
+  // https://evil.example/. CR and LF also matter because this string is
+  // written into a Location header.
+  if (/[\u0000-\u001f\u007f\\]/.test(value)) return '/'
+
+  // Let the real parser decide, and keep only the path if it stayed on our
+  // origin. This catches any spelling the checks above did not think of.
+  let url: URL
+  try {
+    url = new URL(value, BASE)
+  } catch {
+    return '/'
+  }
+  if (url.origin !== BASE) return '/'
+
+  const path = url.pathname + url.search + url.hash
+  if (path.startsWith('//')) return '/'
   // The API surface answers JSON. Landing a browser there is never what a
   // player wanted, and it is a convenient place to bounce a victim through.
-  if (value.startsWith('/api/')) return '/'
+  if (path.startsWith('/api/')) return '/'
 
-  return value
+  return path
 }

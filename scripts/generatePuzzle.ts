@@ -23,7 +23,7 @@
  * why nothing may decode a panorama on a request path.
  */
 
-import sharp from 'sharp'
+import sharp, { type Sharp } from 'sharp'
 import { PrismaClient } from '../lib/generated/prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import 'dotenv/config'
@@ -82,7 +82,7 @@ const IMAGE_RETENTION_DAYS = 30
  * first crop does. Falls back to sweeping yaw a half-turn away from A.
  */
 async function pickSecondCrop(
-  image: sharp.Sharp,
+  image: Sharp,
   first: CropWindow,
   curated: CropWindow[],
   rnd: () => number,
@@ -117,7 +117,7 @@ async function pickSecondCrop(
 
 /** Cut one crop into pieces, pack the atlas, and lay out the scatter. */
 async function buildVariant(
-  image: sharp.Sharp,
+  image: Sharp,
   crop: CropWindow,
   seed: number,
 ): Promise<{ webp: Buffer; atlasW: number; atlasH: number; pieces: PuzzlePieceMeta[] }> {
@@ -198,7 +198,7 @@ async function generateFor(date: string, force: boolean): Promise<void> {
   for (let attempt = 0; attempt < Math.min(MAX_PANORAMA_TRIES, pool.length); attempt++) {
     const panorama = pool[Math.floor(rnd() * pool.length) % pool.length]
 
-    let image: sharp.Sharp
+    let image: Sharp
     try {
       image = sharp(await readPanoramaBytes(panorama.panoramaPath), { limitInputPixels: false })
     } catch (err) {

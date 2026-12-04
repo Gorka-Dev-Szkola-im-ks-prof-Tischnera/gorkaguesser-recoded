@@ -18,6 +18,20 @@ import type { ChatMsg, RoomState } from '@/features/versus/versusTypes'
 
 // ── Lobby screen ───────────────────────────────────────────────────────────
 
+/*
+ * The `lobby` phase of /versus. Purely presentational: every piece of state
+ * and every socket emit lives in app/(app)/versus/page.tsx and comes in as a
+ * prop, so this file never touches the socket. That split is deliberate (see
+ * docs/archive/code-quality-report-2026-08.md): the page owns the protocol,
+ * the screens own the layout.
+ *
+ * Who can do what here: the host changes settings and kicks/mutes players;
+ * everyone else can suggest settings (the host accepts or ignores), toggle
+ * ready and chat. Admins and moderators also get a ban action in the player
+ * menu. When everyone is ready the server starts a short countdown
+ * (lobbyCountdownEndsAt) and then the game.
+ */
+
 interface VersusLobbyScreenProps {
   room: RoomState | null
   roomCode: string

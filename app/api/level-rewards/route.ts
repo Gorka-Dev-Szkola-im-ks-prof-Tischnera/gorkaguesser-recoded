@@ -5,6 +5,19 @@ import { prisma } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
 
+/*
+ * Battle pass ("Karnet") rewards.
+ *
+ * Rows come from prisma/seedSummerRewards.ts (one LevelReward per level on a
+ * 100-level track) and unlock by the player's normal level (lib/levelUtils.ts).
+ * GET returns the track with a claimed/claimable flag per row; POST claims one.
+ *
+ * Idempotency: ClaimedReward has a unique (userId, rewardId) key and is written
+ * in the same transaction as the payout. The findUnique check below is only a
+ * friendly early 409; if two claims race, the second insert hits the unique key,
+ * the whole transaction rolls back, and the player is paid once.
+ */
+
 export async function GET() {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
