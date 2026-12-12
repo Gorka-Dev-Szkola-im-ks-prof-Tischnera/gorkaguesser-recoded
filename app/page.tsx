@@ -189,6 +189,10 @@ const JSON_LD = {
 const LINK_SMALL =
   'inline-flex min-h-11 items-center gap-2 px-2 font-mono text-[13px] font-bold uppercase tracking-[1px] text-[#FBEFFF] underline decoration-2 underline-offset-4 hover:text-[var(--gg-yellow)]'
 
+/** "Read more" under a section: the way into the full guide pages. */
+const MORE_LINK =
+  'mt-3 inline-flex min-h-11 items-center gap-2 font-mono text-[13px] font-bold uppercase tracking-[1px] text-[var(--gg-link)] underline decoration-dashed decoration-2 underline-offset-4 hover:text-[var(--gg-pink)]'
+
 export default async function LandingPage() {
   const session = await auth()
   if (session) redirect('/home')
@@ -293,6 +297,9 @@ export default async function LandingPage() {
               <GGChip tone="cream" className="text-[11px]">{ROUNDS_PER_GAME} rund w grze</GGChip>
               <GGChip tone="cream" className="text-[11px]">do {MAX_ROUND_SCORE} pkt za rundę</GGChip>
             </div>
+            <Link href="/jak-grac" className={MORE_LINK}>
+              Cały poradnik: punkty, plan szkoły i klawisze →
+            </Link>
           </section>
 
           {/* ── PHOTOS ──────────────────────────────────────────────────── */}
@@ -345,6 +352,9 @@ export default async function LandingPage() {
                 </li>
               ))}
             </ul>
+            <Link href="/tryby" className={MORE_LINK}>
+              Wszystkie tryby, power-upy i pojedynki →
+            </Link>
           </section>
 
           {/* ── SEASON PASS + RANKING ───────────────────────────────────── */}
@@ -401,6 +411,9 @@ export default async function LandingPage() {
                 </details>
               ))}
             </div>
+            <Link href="/faq" className={MORE_LINK}>
+              Więcej pytań i odpowiedzi →
+            </Link>
           </section>
 
           {/* ── LAST CALL ───────────────────────────────────────────────── */}

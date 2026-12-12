@@ -8,18 +8,23 @@ import { GGChip, GGMarquee, GGSticker } from '@/components/gg'
  * /home is the main menu in a guest and a player version, and the rest are
  * public pages (see PUBLIC_EXACT / PUBLIC_PATHS in proxy.ts).
  *
- * Every link is a 44 px row. On a phone the two link columns sit side by side
+ * Every link is at least 44 by 44 px, so a short label such as FAQ is not a
+ * 20 px wide target. On a phone the two link columns sit side by side
  * so the footer does not turn into one long list.
  */
 const PLAY_LINKS = [
   { href: '/home', label: 'Graj' },
   { href: '/guest-game', label: 'Gra bez konta' },
+  { href: '/jak-grac', label: 'Jak grać' },
+  { href: '/tryby', label: 'Tryby gry' },
   { href: '/leaderboard', label: 'Ranking' },
   { href: '/shop', label: 'Sklep' },
   { href: '/lern-map', label: 'Plan szkoły' },
 ]
 
 const INFO_LINKS = [
+  { href: '/faq', label: 'FAQ' },
+  { href: '/o-nas', label: 'O projekcie' },
   { href: '/changelog', label: 'Nowości' },
   { href: '/contact', label: 'Kontakt i błędy' },
   { href: '/branding', label: 'Press kit' },
@@ -30,7 +35,7 @@ const INFO_LINKS = [
 ]
 
 const LINK =
-  'flex min-h-11 w-fit items-center font-ui text-[14px] font-bold text-[#C2B2D8] no-underline decoration-dashed underline-offset-4 transition-colors hover:text-[var(--gg-yellow)] hover:underline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--gg-yellow)]'
+  'flex min-h-11 w-fit min-w-11 items-center font-ui text-[14px] font-bold text-[#C2B2D8] no-underline decoration-dashed underline-offset-4 transition-colors hover:text-[var(--gg-yellow)] hover:underline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--gg-yellow)]'
 
 function ColumnHeading({ children, tone }: { children: React.ReactNode; tone: string }) {
   return (

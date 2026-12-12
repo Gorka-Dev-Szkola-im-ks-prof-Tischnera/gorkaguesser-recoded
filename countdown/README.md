@@ -104,28 +104,66 @@ Jeśli teraz działa `maintenance/`, zmieniasz tylko te dwie ścieżki z
 ### Zanim przełączysz Railway
 
 Google zdąży zaindeksować adresy tej strony, a AdSense sprawdzi je przy
-wniosku. Gra ma u siebie tylko `/`, `/cookies` i `/regulamin`. Reszta
-(`/o-grze`, `/jak-grac`, `/tryby`, `/nowosci`, `/faq`, `/o-nas`, `/kontakt`,
-`/prywatnosc`) po powrocie gry dałaby 404, także polityka prywatności, którą
-oglądał AdSense. Dlatego przed powrotem, w kodzie gry:
+wniosku, więc gra musi na nich odpowiadać po powrocie. To jest już zrobione w
+kodzie gry:
 
-1. **Przekierowania.** W `next.config.ts`, w `redirects()`, obok `/terms`,
-   dodaj tymczasowe przekierowania (`permanent: false`) ze starych adresów:
-   `/prywatnosc` na `/privacy`, `/kontakt` na `/contact`, `/nowosci` na
-   `/changelog`, `/o-nas` na `/branding`, a `/o-grze`, `/jak-grac`, `/tryby`
-   i `/faq` na `/` albo na strony, na które przeniesiesz te treści. Potem
-   sprawdź na serwerze testowym, że te adresy naprawdę przekierowują, a nie
-   kończą się 404 w `proxy.ts` (`PAGE_SEGMENTS`).
-2. **Polityka prywatności gry.** Strona `/privacy` w grze
-   (`app/(public)/(site)/privacy/page.tsx`) nie ma dziś tekstu, którego AdSense
-   wymaga od strony z reklamami: zewnętrzni dostawcy i pliki cookie Google na
-   podstawie wcześniejszych wizyt, link do
-   `https://policies.google.com/technologies/partner-sites` i rezygnacja z
+1. **Te same podstrony w grze.** `/jak-grac`, `/tryby`, `/faq` i `/o-nas` to
+   prawdziwe strony gry w `app/(public)/(site)/` (wspólne części w
+   `app/(public)/_shared/GuideParts.tsx`). Treść jest przepisana na działającą
+   grę, bez przerwy i odliczania, a liczby czytają z kodu gry. Są w
+   `app/sitemap.ts`, w stopce i na stronie startowej, a `proxy.ts` wpuszcza na
+   nie gości (`PUBLIC_EXACT` i `PAGE_SEGMENTS`).
+2. **Przekierowania.** `next.config.ts` (`redirects()`) przenosi tymczasowo
+   (307, `permanent: false`) `/prywatnosc` na `/privacy`, `/kontakt` na
+   `/contact`, `/nowosci` na `/changelog` i `/o-grze` na `/`. Tymczasowo celowo:
+   `Caddyfile` tej strony przekierowuje w drugą stronę (`/privacy` na
+   `/prywatnosc` i tak dalej), więc stałe przekierowanie zapamiętane przez
+   przeglądarkę zrobiłoby pętlę, gdy odliczanie wróci. Przekierowania z
+   `next.config.ts` działają przed `proxy.ts`, więc te adresy nie kończą się
+   404. `/branding` i `/dostepnosc` gra ma u siebie.
+3. **Polityka prywatności gry.** `/privacy#reklamy` ma sekcję „Reklamy Google
+   (AdSense)”: zewnętrzni dostawcy i pliki cookie Google na podstawie
+   wcześniejszych wizyt, link do
+   `https://policies.google.com/technologies/partner-sites`, rezygnacja z
    personalizacji (`adssettings.google.com`, `aboutads.info`,
-   `youronlinechoices.eu`). Przenieś tam sekcję „Reklamy Google (AdSense)” z
-   `prywatnosc.html`, zanim gra zacznie pokazywać reklamy.
-3. **Potwierdzenie konta AdSense.** Zostaw w grze `public/ads.txt` i metatag
-   `google-adsense-account` w `app/layout.tsx`. Mają tę samą wartość co tutaj.
+   `youronlinechoices.eu`), tylko reklamy niespersonalizowane i osoby poniżej
+   16 lat. `/cookies#zgoda` opisuje trzy sytuacje: zanim ktoś wybierze, po
+   „Tylko niezbędne” i po „Akceptuj”. Tekst trzyma się tego, co gra naprawdę
+   robi: skrypt Google ładuje się, gdy jest włączone choć jedno miejsce
+   reklamowe, także przed wyborem, a zgoda decyduje tylko o plikach cookie.
+4. **Potwierdzenie konta AdSense.** `public/ads.txt` i metatag
+   `google-adsense-account` w `app/layout.tsx` są w grze, z tą samą wartością
+   co tutaj.
+
+Zostaje dla Ciebie:
+
+- **Administrator danych.** W `app/(public)/(site)/privacy/page.tsx`, w sekcji
+  „Kto odpowiada za dane”, jest komentarz `OWNER`. Tak jak tutaj, przed
+  włączeniem reklam wpisz tam (i w regulaminie gry) osobę dorosłą, która
+  odpowiada za grę (najlepiej właściciela konta AdSense), albo szkołę, jeśli
+  się zgodzi, razem z adresem do kontaktu.
+- **Kiedy ładować skrypt Google.** Dziś gra ładuje skrypt AdSense od razu, a
+  pliki reklamowe zapisuje dopiero po „Akceptuj” (Google Consent Mode w
+  `app/layout.tsx`). Jeśli wolisz, żeby skrypt czekał na wybór w banerze,
+  zmień to w `app/layout.tsx` i popraw opis w `/privacy#reklamy` i
+  `/cookies#zgoda`.
+- **Baner zgody a wymagania Google w EOG.** Google wymaga, żeby strona z
+  AdSense, która pokazuje reklamy osobom z Europejskiego Obszaru
+  Gospodarczego i Wielkiej Brytanii, pytała o zgodę przez platformę zgody
+  (CMP) certyfikowaną przez Google i zgodną z IAB TCF. Baner gry
+  (`components/CookieConsent.tsx`) to własny baner z Google Consent Mode, a nie
+  taka platforma, więc Google może tym osobom ograniczyć reklamy. Sprawdź to w
+  panelu AdSense (Prywatność i wiadomości). Jeśli włączysz tam komunikat zgody
+  Google, ten, który opisuje `cookies.html` (pliki `FCCDCF` i `FCNEC`),
+  dopisz te pliki do `lib/legalRegistry.ts`, popraw `/cookies#zgoda` i
+  `/privacy#reklamy` i zdecyduj, co zostaje z banera gry.
+- **Sprawdzenie na serwerze testowym.** Po wdrożeniu na Railway (z
+  `SITE_NOINDEX=1`) otwórz `/prywatnosc`, `/kontakt`, `/nowosci` i `/o-grze`
+  i sprawdź, że kończą się na stronach gry, a `/jak-grac`, `/tryby`, `/faq` i
+  `/o-nas` otwierają się bez logowania.
+- **Link do GitHuba.** W `app/(public)/(site)/o-nas/page.tsx` jest ten sam
+  komentarz `OWNER` co w `o-nas.html`: dopisz link, gdy repozytorium będzie
+  publiczne.
 
 ### Przełączenie
 

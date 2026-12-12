@@ -99,7 +99,9 @@ function LegalChanges({ items }: { items: readonly string[] }) {
 /**
  * The legal-page chassis: title art, the sticky dashed table of contents and
  * the numbered, tilted section cards. Shared by /regulamin, /privacy, /cookies
- * and /dostepnosc so the pages stay one document family.
+ * and /dostepnosc so the pages stay one document family, and by the guides
+ * (/jak-grac, /tryby, /faq, /o-nas), which read the same way and carry no
+ * revision date.
  *
  * A server component: the sections are plain HTML in the response, which is
  * what a crawler and a reader on a slow connection get first. Only the table
@@ -121,8 +123,11 @@ export function LegalShell({
   title: string
   /** Path to the hand-drawn title art. Falls back to a Zupiter headline. */
   titleArt?: string
-  /** The revision date: `iso` for the machine-readable <time>, `label` for people. */
-  updated: { iso: string; label: string }
+  /**
+   * The revision date: `iso` for the machine-readable <time>, `label` for
+   * people. Legal documents carry one; the guide pages leave it out.
+   */
+  updated?: { iso: string; label: string }
   intro: string
   /** "Co się zmieniło": what this revision changed, a few short lines. */
   changes?: readonly string[]
@@ -156,9 +161,11 @@ export function LegalShell({
           </h1>
         )}
         <span className="flex-1" />
-        <p className="m-0 -rotate-[1.5deg] border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-[11px] py-[5px] font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
-          Ostatnia aktualizacja: <time dateTime={updated.iso}>{updated.label}</time>
-        </p>
+        {updated && (
+          <p className="m-0 -rotate-[1.5deg] border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-[11px] py-[5px] font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+            Ostatnia aktualizacja: <time dateTime={updated.iso}>{updated.label}</time>
+          </p>
+        )}
       </div>
 
       <p className={cn('mt-0 font-ui text-[15px] text-[var(--gg-muted)]', changes?.length ? 'mb-5' : 'mb-7')}>{intro}</p>
