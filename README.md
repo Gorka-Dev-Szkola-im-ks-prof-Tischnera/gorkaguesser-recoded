@@ -289,6 +289,7 @@ prisma/              schema.prisma, hand-written SQL migrations, seed scripts
 scripts/             puzzle generator, legal check, floor plan tracing (scripts/maps/), art pipeline
 maintenance/         separate static "site closed" page (see maintenance/README.md)
 countdown/           separate static countdown site for the season break: start, drop, basic pages (see countdown/README.md)
+mail-forwarder/      separate always-on Node service: forwards mail for kontakt@ from Resend to the owner (see mail-forwarder/README.md)
 public/              panoramas, floor plans (public/maps/, SVG in public/maps/svg/), art, icons and fonts
 docs/                design docs, GorkaAPI notes, archived planning notes
 ```

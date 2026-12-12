@@ -2,6 +2,7 @@
 !.env.example
 .git
 node_modules
+mail-forwarder/node_modules
 .next
 npm-debug.log*
 .claude/settings.local.json

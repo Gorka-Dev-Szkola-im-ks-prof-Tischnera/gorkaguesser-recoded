@@ -19,8 +19,8 @@ const CONTACT_CARDS = [
   {
     icon: ggIcon('emoji', 'alien'),
     label: 'Discord',
-    value: 'discord.gg/8ZwGyV73E8',
-    href: 'https://discord.gg/8ZwGyV73E8',
+    value: 'discord.gg/EeStgVSB4R',
+    href: 'https://discord.gg/EeStgVSB4R',
     tilt: 'rotate-[0.5deg]',
   },
   {
