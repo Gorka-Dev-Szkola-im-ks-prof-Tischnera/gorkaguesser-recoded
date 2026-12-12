@@ -73,7 +73,7 @@ export default function PanoramaUploadTab({ onUploaded }: { onUploaded: (panoram
         <label className="gg-graph flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] p-4 text-center">
           <GGIcon group="nature" name="mountain" size={42} ink className="opacity-70" />
           <span className="font-ui text-sm font-bold text-[var(--gg-ink)]">
-            {previewUrl ? 'Plik wybrany — wybierz ponownie, aby zmienić' : 'Wgraj plik equirectangular 2:1'}
+            {previewUrl ? 'Plik wybrany · wybierz ponownie, aby zmienić' : 'Wgraj plik equirectangular 2:1'}
           </span>
           <span className="gg-meta">JPG / PNG · MAX 20 MB</span>
           <input
@@ -82,7 +82,7 @@ export default function PanoramaUploadTab({ onUploaded }: { onUploaded: (panoram
             accept="image/*"
             required
             onChange={handleFileSelect}
-            className="mt-1 max-w-full cursor-pointer font-mono text-[11px] text-[var(--gg-muted)] file:mr-3 file:cursor-pointer file:border-2 file:border-[var(--gg-edge)] file:bg-[var(--gg-yellow)] file:px-3 file:py-1.5 file:font-mono file:text-[10px] file:font-bold file:uppercase file:tracking-[1px] file:text-[#141118]"
+            className="mt-1 max-w-full cursor-pointer font-mono text-[11px] text-[var(--gg-muted)] file:mr-3 file:cursor-pointer file:border-2 file:border-[var(--gg-edge)] file:bg-[var(--gg-yellow)] file:px-3 file:py-1.5 file:font-mono file:text-[11px] file:font-bold file:uppercase file:tracking-[1px] file:text-[#141118]"
           />
         </label>
 
@@ -99,7 +99,7 @@ export default function PanoramaUploadTab({ onUploaded }: { onUploaded: (panoram
 
         {/* Coordinate picker — pan, zoom, click to set location */}
         <div className="flex flex-col gap-1.5">
-          <span className="gg-meta">LOKALIZACJA NA MAPIE — PRZECIĄGNIJ = PAN, SCROLL = ZOOM, KLIK = PINEZKA</span>
+          <span className="gg-meta">LOKALIZACJA NA MAPIE · PRZECIĄGNIJ = PAN, SCROLL = ZOOM, KLIK = PINEZKA</span>
           <LocationPicker value={pickerValue} onChange={handlePickerChange} />
           {pickerSet
             ? <span className={`${TAPE} self-start bg-[var(--gg-lime)] text-[#141118]`}>PIĘTRO {pickerValue.floor} · x {Math.round(pickerValue.x)} · y {Math.round(pickerValue.y)}</span>

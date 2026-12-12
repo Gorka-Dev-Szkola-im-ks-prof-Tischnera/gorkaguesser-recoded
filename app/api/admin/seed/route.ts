@@ -9,13 +9,14 @@ const exec = promisify(execFile)
 const TARGETS = {
   shop:    'prisma/shopSeed.ts',
   rewards: 'prisma/seedSummerRewards.ts',
+  season:  'prisma/seedSeasonPlanLekcji.ts',
   quests:  'prisma/seedQuests.ts',
   chests:  'prisma/chestSeed.ts',
 } as const
 type Target = keyof typeof TARGETS
 
 const bodySchema = z.object({
-  target: z.enum(['all', 'shop', 'rewards', 'quests', 'chests']).default('all'),
+  target: z.enum(['all', 'shop', 'rewards', 'season', 'quests', 'chests']).default('all'),
   confirm: z.literal(true),
 })
 
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
      chests even though they are in TARGETS — so a button wired to `all` never
      re-seeded a chest tier. Chests go last: their drop tables reference shop
      items by id. */
-  const order: Target[] = body.target === 'all' ? ['shop', 'rewards', 'quests', 'chests'] : [body.target]
+  const order: Target[] = body.target === 'all' ? ['shop', 'rewards', 'season', 'quests', 'chests'] : [body.target]
   const results: { target: Target; ok: boolean; output: string }[] = []
 
   for (const target of order) {

@@ -104,7 +104,7 @@ const titles = [
   },
   {
     name: 'Nauczyciel',
-    description: 'Wie o szkole więcej niż dyrektор.',
+    description: 'Wie o szkole więcej niż dyrektor.',
     icon: '🍎',
     category: 'title',
     itemType: 'title',
@@ -210,7 +210,7 @@ async function main() {
     }
   }
 
-  console.log(`\nDone — ${created} created, ${skipped} skipped.`)
+  console.log(`\nDone: ${created} created, ${skipped} skipped.`)
 }
 
 main()

@@ -51,7 +51,7 @@ const TOGGLES: Array<{ key: keyof Omit<A11ySettings, 'zoom'>; title: string; hin
   },
   {
     key: 'highContrast',
-    title: 'Wyższy kontrast',
+    title: 'Wysoki kontrast',
     hint: 'Ciemniejszy tekst pomocniczy, pełne krawędzie zamiast szkicowanych i wyraźna obwódka wokół zaznaczonego elementu.',
   },
   {
@@ -78,7 +78,7 @@ export default function AccessibilitySettings() {
 
   return (
     <div className="mt-2 flex flex-col gap-5 border-[3px] border-dashed border-[var(--gg-sketch)] p-4">
-      <span className="font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">
+      <span className="font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-[var(--gg-meta)]">
         Twoje ustawienia dostępności
       </span>
 
@@ -133,7 +133,7 @@ export default function AccessibilitySettings() {
         >
           Przywróć domyślne
         </button>
-        <span className="font-mono text-[10px] font-bold uppercase tracking-[1.5px] text-[var(--gg-meta)]">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
           Zmiany zapisują się od razu
         </span>
       </div>

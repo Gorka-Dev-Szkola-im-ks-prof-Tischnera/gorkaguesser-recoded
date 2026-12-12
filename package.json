@@ -1,6 +1,6 @@
 {
   "name": "gorkaguesser_recoded",
-  "version": "0.1.0",
+  "version": "3.0.0",
   "private": true,
   "engines": {
     "node": ">=20.19.0"
@@ -15,12 +15,14 @@
     "db:seed:shop": "tsx prisma/shopSeed.ts",
     "db:seed:quests": "tsx prisma/seedQuests.ts",
     "db:seed:rewards": "tsx prisma/seedSummerRewards.ts",
+    "db:seed:season": "tsx prisma/seedSeasonPlanLekcji.ts",
     "db:seed:panoramas": "tsx prisma/panoramaSeed.ts",
     "db:seed:chests": "tsx prisma/chestSeed.ts",
     "puzzle:today": "tsx scripts/generatePuzzle.ts",
     "puzzle:week": "tsx scripts/generatePuzzle.ts today --ahead 7",
     "art:blobs": "node scripts/blob-sm.mjs",
     "brand:kit": "tsx scripts/buildBrandKit.ts",
+    "legal:check": "tsx scripts/checkLegal.ts",
     "db:studio": "prisma studio"
   },
   "prisma": {

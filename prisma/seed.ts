@@ -8,9 +8,9 @@ const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! })
 const prisma = new PrismaClient({ adapter })
 
 // Sibling seed scripts, run in dependency order:
-//   shop (boosters + base items) → battle-pass rewards (references boosters and
-//   owns the level 1–50 track) → quests.
-const SEEDS = ['prisma/shopSeed.ts', 'prisma/seedSummerRewards.ts', 'prisma/seedQuests.ts']
+//   shop (boosters + base items) → battle-pass tracks (they reference boosters
+//   and chests by name): season 2026/2027, then "Plan lekcji" → quests.
+const SEEDS = ['prisma/shopSeed.ts', 'prisma/seedSummerRewards.ts', 'prisma/seedSeasonPlanLekcji.ts', 'prisma/seedQuests.ts']
 
 async function main() {
   console.log('🌱 Seeding database...')
@@ -51,8 +51,8 @@ async function main() {
     }
   }
 
-  // The battle-pass track (levels 1–50) is owned by seedSummerRewards.ts, so
-  // level rewards are no longer defined inline here.
+  // The battle-pass tracks are owned by seedSummerRewards.ts and
+  // seedSeasonPlanLekcji.ts, so level rewards are not defined inline here.
   for (const seed of SEEDS) {
     console.log(`\n▶ Running ${seed}…`)
     execSync(`npx tsx ${seed}`, { stdio: 'inherit', env: process.env })

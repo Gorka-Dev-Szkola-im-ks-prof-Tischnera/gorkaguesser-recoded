@@ -67,6 +67,13 @@ export interface GorkaApiPopupOptions {
   intent: GorkaApiIntent
   /** Where the full-page fallback should land once the flow succeeds. */
   returnTo: string
+  /** `register` opens GorkaAPI on its sign-up screen. Login intent only. */
+  screen?: 'register'
+  /**
+   * A referral code for the start route to park in an httpOnly cookie, so the
+   * callback can credit it if this login creates the account. Login only.
+   */
+  referralCode?: string | null
 }
 
 export interface GorkaApiPopupHandle {
@@ -94,18 +101,17 @@ function createRunId(): string {
   return `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-function startUrl(args: {
-  intent: GorkaApiIntent
-  returnTo: string
-  display: GorkaApiDisplay
-  run: string
-}): string {
+function startUrl(args: GorkaApiPopupOptions & { display: GorkaApiDisplay; run: string }): string {
   const params = new URLSearchParams({
     intent: args.intent,
     returnTo: args.returnTo,
     display: args.display,
     run: args.run,
   })
+  if (args.intent === 'login') {
+    if (args.screen) params.set('screen', args.screen)
+    if (args.referralCode) params.set('ref', args.referralCode)
+  }
   return `/api/auth/gorkaapi/start?${params.toString()}`
 }
 

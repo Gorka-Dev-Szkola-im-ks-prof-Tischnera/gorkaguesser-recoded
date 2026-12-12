@@ -43,7 +43,7 @@ export default function BotEloCard({
     <div
       className={`relative rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-4 shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)] ${className}`}
     >
-      <span className="absolute -top-3 left-3 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[2px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">
+      <span className="absolute -top-3 left-3 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[2px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">
         Drabinka botów
       </span>
 
@@ -67,7 +67,7 @@ export default function BotEloCard({
           <p className="m-0 font-display text-[16px] uppercase tracking-[1px] text-[var(--gg-ink)]">
             {eloTitle(botElo)}
           </p>
-          <p className="m-0 mt-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+          <p className="m-0 mt-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
             Rekord {botPeakElo} · {botMatchesWon}/{botMatchesPlayed} wygranych ({winRate}%)
           </p>
         </div>
@@ -80,7 +80,7 @@ export default function BotEloCard({
             draggable={false}
             className="h-10 w-10 rounded-full border-2 border-[var(--gg-edge)] object-cover"
           />
-          <span className="font-mono text-[8px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
             {botTier(next.elo)}
           </span>
         </div>

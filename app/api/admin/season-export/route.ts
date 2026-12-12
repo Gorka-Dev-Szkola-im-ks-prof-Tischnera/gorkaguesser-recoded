@@ -45,7 +45,11 @@ export async function GET() {
         },
         orderBy: { number: 'asc' },
       }),
-      prisma.season.findFirst({ where: { endedAt: null } }),
+      // The live season by date; a pre-seeded future one has not started.
+      prisma.season.findFirst({
+        where: { endedAt: null, startsAt: { lte: new Date() } },
+        orderBy: [{ startsAt: 'desc' }, { number: 'desc' }],
+      }),
     ])
 
     const now = new Date()
@@ -119,12 +123,12 @@ export async function GET() {
 
     files['README.txt'] = strToU8(
       [
-        `Kopia zapasowa GórkaGuesser — ${dateStr}`,
+        `Kopia zapasowa GórkaGuesser · ${dateStr}`,
         '',
         'Zawartość archiwum:',
-        '  players.json              — dane wszystkich graczy (do importu)',
-        '  sezony/sezon-N.json       — historia zakończonego sezonu N',
-        '  sezony/sezon-N-aktywny.json — aktualny ranking sezonu N',
+        '  players.json              - dane wszystkich graczy (do importu)',
+        '  sezony/sezon-N.json       - historia zakończonego sezonu N',
+        '  sezony/sezon-N-aktywny.json - aktualny ranking sezonu N',
         '',
         'Aby przywrócić statystyki graczy po resecie:',
         '  Panel admina → Sezon → Importuj graczy → wybierz players.json',

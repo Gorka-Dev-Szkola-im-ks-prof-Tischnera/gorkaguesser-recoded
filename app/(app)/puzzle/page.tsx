@@ -7,6 +7,8 @@ import { Loader2 } from 'lucide-react'
 import { ggArt } from '@/lib/ggAssets'
 import { burstFromElement } from '@/features/rewards/burstAt'
 import { GGGrain, GGMeta, GGNum, GGSticker } from '@/components/gg'
+import { PlayerChip } from '@/components/player'
+import type { PlayerCosmetics } from '@/lib/playerCosmetics'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
 import ScatterBoard from '@/features/puzzle/ScatterBoard'
 import PuzzleClock from '@/features/puzzle/PuzzleClock'
@@ -41,6 +43,7 @@ interface ScoreRow {
   username: string
   displayName: string
   avatarUrl: string | null
+  cosmetics?: PlayerCosmetics | null
   isMe: boolean
   totalMs: number | null
   bestScore: number
@@ -294,7 +297,7 @@ export default function PuzzlePage() {
   const revealGuess = settled?.bestGuess ?? meta?.bestGuess ?? null
 
   return (
-    <div className="relative min-h-[calc(100dvh-3.5rem)] overflow-hidden">
+    <div className="gg-bleed-bottom relative min-h-[calc(100dvh-var(--gg-hud-h))] overflow-hidden">
       <GGGrain className="absolute inset-0" colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" intensity={0.35} />
       <GGSticker art="puzzlePiece" rotate={-10} float={4} className="absolute right-[6%] top-[8%] hidden w-[90px] lg:block" />
 
@@ -304,7 +307,7 @@ export default function PuzzlePage() {
         <div className="flex flex-col items-center gap-1 text-center sm:gap-1.5">
           <span className="gg-tape bg-[var(--gg-lime)] text-[#141118]">Codzienne puzzle</span>
           <h1
-            className="m-0 font-display text-[clamp(1.4rem,5vw,2.6rem)] uppercase leading-none tracking-[1px] text-[var(--gg-ink)]"
+            className="dark m-0 font-display text-[clamp(1.4rem,5vw,2.6rem)] uppercase leading-none tracking-[1px] text-[var(--gg-ink)]"
             style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
           >
             {meta?.date}
@@ -317,7 +320,7 @@ export default function PuzzlePage() {
             <p className="m-0 mt-3 font-ui text-[15px] leading-snug text-[var(--gg-ink)]">
               Poukładaj rozsypane kawałki zdjęcia i zgadnij, gdzie w Górce je zrobiono.
             </p>
-            <p className="m-0 mt-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+            <p className="m-0 mt-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
               Trzy strzały · zgadywać możesz od razu · czas liczy się od startu
             </p>
             <button type="button" disabled={busy} onClick={begin} className={`${PRIMARY} mt-4 w-full`} style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}>
@@ -343,8 +346,8 @@ export default function PuzzlePage() {
                 type="button"
                 onClick={reroll}
                 disabled={busy || !board.rerollAvailable}
-                title="Zmienia ujęcie panoramy i rozsypuje zdjęcie od nowa. Raz na rundę — czas leci dalej."
-                className="cursor-pointer -rotate-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-orange)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] disabled:cursor-not-allowed disabled:opacity-40"
+                title="Zmienia ujęcie panoramy i rozsypuje zdjęcie od nowa. Raz na rundę, czas leci dalej."
+                className="inline-flex min-h-11 cursor-pointer -rotate-1 items-center border-2 border-[var(--gg-edge)] bg-[var(--gg-orange)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {board.rerollUsed ? 'Kamera obrócona' : '↻ Obróć kamerę'}
               </button>
@@ -382,7 +385,7 @@ export default function PuzzlePage() {
                 onSolved={handleSolved}
                 className="h-[min(60vh,560px)] w-full shadow-[0_0_0_3px_var(--gg-halo),6px_8px_0_var(--gg-shadow)]"
               />
-              <GGMeta className="mt-1 block text-center">
+              <GGMeta className="dark mt-1 block text-center">
                 Przeciągaj kawałki · dwa palce albo kółko myszy, żeby przybliżyć
               </GGMeta>
             </div>
@@ -390,7 +393,7 @@ export default function PuzzlePage() {
             <div className={tab === 'map' ? 'block' : 'hidden'}>
               {guessResult && guessResult.score >= 0 && guessesLeft > 0 && (
                 <p className="m-0 mb-2 text-center font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)]">
-                  {guessResult.wrongFloor ? 'Złe piętro!' : `${guessResult.score} pkt — spróbuj bliżej`}
+                  {guessResult.wrongFloor ? 'Złe piętro!' : `${guessResult.score} pkt, spróbuj bliżej`}
                 </p>
               )}
               <div className="h-[min(60vh,560px)] w-full">
@@ -481,8 +484,9 @@ export default function PuzzlePage() {
                   key={key}
                   type="button"
                   onClick={() => setBoardTab(key)}
-                  className={`flex-1 cursor-pointer border-2 border-[var(--gg-edge)] px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] ${
-                    boardTab === key ? 'bg-[var(--gg-cyan)]' : 'bg-[var(--gg-paper)] opacity-70'
+                  aria-pressed={boardTab === key}
+                  className={`min-h-11 flex-1 cursor-pointer border-2 border-[var(--gg-edge)] px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] ${
+                    boardTab === key ? 'bg-[var(--gg-cyan)] text-[#141118]' : 'bg-[var(--gg-paper)] text-[var(--gg-ink)] opacity-70'
                   }`}
                 >
                   {label}
@@ -503,12 +507,13 @@ export default function PuzzlePage() {
                   }`}
                 >
                   <GGNum className="w-5 flex-none text-[13px] text-[var(--gg-meta)]">{i + 1}</GGNum>
-                  <span className="min-w-0 flex-1 truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">
-                    {row.displayName || row.username}
-                    {row.isMe && <span className="ml-1 font-mono text-[9px] text-[var(--gg-meta)]">(TY)</span>}
-                    {row.assembled && <span className="ml-1" title="Ułożył całe zdjęcie">🧩</span>}
-                  </span>
-                  <span className="flex-none font-mono text-[10px] font-bold text-[var(--gg-meta)]">
+                  <PlayerChip player={row} size="sm" you={row.isMe} className="flex-1" />
+                  {row.assembled && (
+                    <span role="img" aria-label="Ułożył całe zdjęcie" title="Ułożył całe zdjęcie" className="flex-none text-[13px]">
+                      🧩
+                    </span>
+                  )}
+                  <span className="flex-none font-mono text-[11px] font-bold text-[var(--gg-meta)]">
                     {formatPuzzleTime(row.totalMs)}
                   </span>
                   <GGNum className="w-10 flex-none text-right text-[14px] text-[var(--gg-yellow)]">
@@ -522,7 +527,7 @@ export default function PuzzlePage() {
 
         {error && <p className="m-0 font-ui text-[13px] font-bold text-[var(--gg-pink)]">{error}</p>}
 
-        <Link href="/home" className="font-mono text-[11px] text-[var(--gg-link)] no-underline">
+        <Link href="/home" className="dark inline-flex min-h-11 items-center font-mono text-[11px] text-[var(--gg-link)] no-underline">
           ← strona główna
         </Link>
       </div>

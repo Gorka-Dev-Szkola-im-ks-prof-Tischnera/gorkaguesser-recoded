@@ -32,8 +32,8 @@ export interface MapView {
  * back on P1 with nothing on the plan.
  *
  * This is that state, parked outside React so it outlives the unmount. Entries
- * are keyed by round (see `persistKey` on `FloorPlanMap`), so a new round —
- * and a new panorama to find — always starts from a clean plan.
+ * are keyed by round (see `persistKey` on `FloorPlanMap`), so a new round,
+ * and a new panorama to find, always starts from a clean plan.
  */
 const views = new Map<string, MapView>()
 

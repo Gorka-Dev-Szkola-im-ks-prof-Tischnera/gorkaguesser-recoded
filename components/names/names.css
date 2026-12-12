@@ -1,0 +1,172 @@
+/* ── Nickname styles (lib/nameStyles.ts) ──────────────────────────────────
+   A bright fill and a thin ink ring around every glyph, the way a sticker
+   letter is cut. The ring is four hard drop-shadows rather than
+   -webkit-text-stroke: a stroke on gradient text is painted inside the glyph
+   and eats it, while a drop-shadow sits outside the painted letter. The fill
+   reads on dark surfaces, the ring reads on light ones, so no style needs a
+   per-scheme colour.
+
+   `text-shadow` is cleared on purpose: on gradient text the fill is
+   transparent and any shadow shows through the letters. That includes the
+   profile h1's purple offset shadow, which a name style replaces.
+
+   Animated styles move only their gradient. Their resting declaration is the
+   still picture, so the reduced-motion blocks at the bottom (and the global
+   ones in app/globals.css) leave the name on its still gradient.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+.gg-name {
+  --gg-name-edge: #141118;
+  --gg-name-o: max(1px, 0.05em);
+  filter:
+    drop-shadow(var(--gg-name-o) 0 0 var(--gg-name-edge))
+    drop-shadow(calc(-1 * var(--gg-name-o)) 0 0 var(--gg-name-edge))
+    drop-shadow(0 var(--gg-name-o) 0 var(--gg-name-edge))
+    drop-shadow(0 calc(-1 * var(--gg-name-o)) 0 var(--gg-name-edge));
+  text-shadow: none !important;
+}
+
+/* ── Solid colours ── */
+.gg-name-rozowy { color: #ff3d9a; }
+.gg-name-zolty { color: #ffd02e; }
+.gg-name-limonkowy { color: #8fd41f; }
+.gg-name-cyjan { color: #22c9e0; }
+.gg-name-pomaranczowy { color: #ff6b1a; }
+.gg-name-fioletowy { color: #b07cff; }
+/* Fioletowy is the one fill that sits close to the dark purple cards and
+   paper (#241b33, #150f21), where its ink ring also vanishes. On a dark
+   surface it switches to a lighter tint of the same gel-pen violet (8.4:1
+   on the dark card instead of 5.6:1). Light surfaces keep #b07cff, where
+   the ink ring carries the edge. `.dark` is the app's dark
+   scheme; a container that is dark in both schemes can opt in with
+   data-gg-surface="dark". */
+:root.dark .gg-name-fioletowy,
+[data-gg-surface='dark'] .gg-name-fioletowy {
+  color: #cfa8ff;
+}
+
+/* ── Gradients and animated ──
+   `color` stays a solid stop so an underline (the "podkreślone linki"
+   setting) and the ellipsis of a truncated name still have a colour. The
+   transparent fill is only switched on where background-clip: text exists,
+   so an old browser gets the solid colour instead of invisible text. */
+.gg-name-zachod {
+  color: #ff6b1a;
+  background-image: linear-gradient(90deg, #ff3d9a, #ff6b1a 55%, #ffd02e);
+}
+.gg-name-laguna {
+  color: #22c9e0;
+  background-image: linear-gradient(90deg, #22c9e0, #8fd41f);
+}
+.gg-name-jagoda {
+  color: #d470d8;
+  background-image: linear-gradient(90deg, #b07cff, #ff3d9a);
+}
+.gg-name-cukierek {
+  color: #ff9fd0;
+  background-image: linear-gradient(90deg, #ff9fd0, #fff1a8 50%, #9fe8ff);
+}
+.gg-name-blekit {
+  color: #8cc4ff;
+  background-image: linear-gradient(90deg, #6f9bff, #9ff0ff);
+}
+
+/* Tęcza: the whole spectrum at rest, flowing left while it animates. */
+.gg-name-tecza {
+  color: #ffd02e;
+  background-image: linear-gradient(90deg, #ff3d9a, #ff6b1a, #ffd02e, #8fd41f, #22c9e0, #b07cff, #ff3d9a);
+  background-size: 100% 100%;
+  animation: gg-name-flow 4.5s linear infinite;
+}
+@keyframes gg-name-flow {
+  from { background-size: 200% 100%; background-position: 0% 0; }
+  to   { background-size: 200% 100%; background-position: -200% 0; }
+}
+
+/* Hologram: pastel foil that catches the light on a slant. */
+.gg-name-holo {
+  color: #c9b8ff;
+  background-image: linear-gradient(115deg, #ffb3e6, #b8f3ff 30%, #fff6b0 50%, #c9b8ff 70%, #ffb3e6);
+  background-size: 100% 100%;
+  animation: gg-name-holo 3.2s ease-in-out infinite alternate;
+}
+@keyframes gg-name-holo {
+  from { background-size: 300% 100%; background-position: 0% 50%; }
+  to   { background-size: 300% 100%; background-position: 100% 50%; }
+}
+
+/* Złoto: gold letters and one glint running across them. At rest the glint
+   sits in the middle, which is the shop swatch. */
+.gg-name-zloto {
+  color: #ffb21a;
+  background-image:
+    linear-gradient(100deg, transparent 42%, #fffbe6 50%, transparent 58%),
+    linear-gradient(90deg, #ffb21a, #ffe27a 50%, #ffb21a);
+  background-size: 250% 100%, 100% 100%;
+  background-position: 50% 0, 0 0;
+  background-repeat: no-repeat;
+  animation: gg-name-glint 2.8s ease-in-out infinite;
+}
+@keyframes gg-name-glint {
+  0%   { background-position: 100% 0, 0 0; }
+  60%, 100% { background-position: 0% 0, 0 0; }
+}
+
+/* Zorza: a slow sway back and forth, never a flow: an aurora hangs. */
+.gg-name-zorza {
+  color: #5cf2a8;
+  background-image: linear-gradient(90deg, #5cf2a8, #22c9e0 35%, #b07cff 70%, #5cf2a8);
+  background-size: 100% 100%;
+  animation: gg-name-sway 5.5s ease-in-out infinite alternate;
+}
+@keyframes gg-name-sway {
+  from { background-size: 220% 100%; background-position: 0% 0; }
+  to   { background-size: 220% 100%; background-position: 100% 0; }
+}
+
+/* Disko: hard colour bands that jump a band at a time, like party lights.
+   Measured in em so every name gets the same stripes whatever its length. */
+.gg-name-disko {
+  color: #ffd02e;
+  background-image: repeating-linear-gradient(90deg, #ff3d9a 0 0.9em, #ffd02e 0.9em 1.8em, #22c9e0 1.8em 2.7em, #8fd41f 2.7em 3.6em);
+  animation: gg-name-disko 1.6s steps(4, jump-none) infinite;
+}
+@keyframes gg-name-disko {
+  from { background-position: 0 0; }
+  to   { background-position: 2.7em 0; }
+}
+
+@supports (-webkit-background-clip: text) or (background-clip: text) {
+  :is(.gg-name-zachod, .gg-name-laguna, .gg-name-jagoda, .gg-name-cukierek, .gg-name-blekit,
+      .gg-name-tecza, .gg-name-holo, .gg-name-zloto, .gg-name-zorza, .gg-name-disko) {
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+/* ── High contrast: a heavier ring, so even the pastel fills keep an edge. ── */
+:root[data-a11y-contrast] .gg-name {
+  --gg-name-o: max(1.5px, 0.08em);
+}
+@media (prefers-contrast: more) {
+  .gg-name { --gg-name-o: max(1.5px, 0.08em); }
+}
+
+/* Windows high contrast: let the system colours win, outright. */
+@media (forced-colors: active) {
+  .gg-name {
+    filter: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    color: CanvasText;
+  }
+}
+
+/* ── Reduced motion: every animated style stops on its still gradient. ── */
+@media (prefers-reduced-motion: reduce) {
+  .gg-name { animation: none !important; }
+}
+:root[data-a11y-motion] .gg-name {
+  animation: none !important;
+}

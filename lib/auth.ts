@@ -142,6 +142,8 @@ declare module 'next-auth' {
       isBanned: boolean
       isEmailVerified: boolean
       displayName: string
+      /** When this session signed in (epoch seconds); null on tokens minted before it was recorded. */
+      authTime?: number | null
       name?: string | null
       email?: string | null
       image?: string | null

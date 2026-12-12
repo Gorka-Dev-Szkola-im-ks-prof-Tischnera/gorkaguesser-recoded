@@ -77,7 +77,7 @@ export default function EmailTab({ users }: { users: AdminUser[] }) {
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   aria-label="Szukaj gracza po nicku lub e-mailu"
-                  className="w-full border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-[1px] text-[var(--gg-ink)] outline-none placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]"
+                  className="w-full border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-2.5 py-1.5 font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-ink)] outline-none placeholder:text-[var(--gg-meta)] focus:border-solid focus:border-[var(--gg-pink)]"
                 />
                 {filteredUsers.length > 0 && (
                   <div className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]">
@@ -158,7 +158,7 @@ export default function EmailTab({ users }: { users: AdminUser[] }) {
             <p>Możesz wpisać dowolny adres e-mail lub wybrać zarejestrowanego użytkownika z listy obok.</p>
             <p>Nowe linie w treści są automatycznie zamieniane na <code className="border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-1 font-mono text-[11px] text-[var(--gg-ink)]">{'<br>'}</code> w emailu.</p>
             <p className="border-l-[3px] border-[var(--gg-yellow)] bg-[var(--gg-paper)] px-3 py-2">
-              Pamiętaj — emaile wysłane tą drogą nie są zapisywane w systemie. Zachowaj kopię jeśli potrzebujesz historii.
+              Pamiętaj: emaile wysłane tą drogą nie są zapisywane w systemie. Zachowaj kopię jeśli potrzebujesz historii.
             </p>
           </div>
         </div>
@@ -171,13 +171,13 @@ export default function EmailTab({ users }: { users: AdminUser[] }) {
             {[
               { label: 'Odpowiedź na support', subject: 'Odpowiedź na Twoje zgłoszenie · GórkaGuesser', body: 'Cześć,\n\nDziękujemy za kontakt z zespołem GórkaGuesser.\n\n[Twoja odpowiedź]\n\nPozdrawiamy,\nZespół GórkaGuesser' },
               { label: 'Ostrzeżenie', subject: 'Ostrzeżenie na koncie · GórkaGuesser', body: 'Cześć,\n\nTwoje konto otrzymało ostrzeżenie z następującego powodu:\n\n[Powód]\n\nProsimy o przestrzeganie regulaminu. Kolejne naruszenia mogą skutkować banem.\n\nZespół GórkaGuesser' },
-              { label: 'Info o aktualizacji', subject: 'Nowa aktualizacja GórkaGuesser!', body: 'Cześć,\n\nMamy świetne wiadomości — właśnie wylądowała nowa aktualizacja GórkaGuesser!\n\n[Co nowego]\n\nZapraszamy do gry!\nZespół GórkaGuesser' },
+              { label: 'Info o aktualizacji', subject: 'Nowa aktualizacja GórkaGuesser!', body: 'Cześć,\n\nMamy świetne wiadomości: właśnie wylądowała nowa aktualizacja GórkaGuesser!\n\n[Co nowego]\n\nZapraszamy do gry!\nZespół GórkaGuesser' },
             ].map((t) => (
               <button
                 key={t.label}
                 type="button"
                 onClick={() => { setComposeSubject(t.subject); setComposeBody(t.body) }}
-                className="mb-2 flex w-full cursor-pointer items-center gap-2 border-2 border-dashed border-[var(--gg-sketch)] bg-transparent px-2.5 py-2 text-left font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors last:mb-0 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+                className="mb-2 flex w-full cursor-pointer items-center gap-2 border-2 border-dashed border-[var(--gg-sketch)] bg-transparent px-2.5 py-2 text-left font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors last:mb-0 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
               >
                 <GGIcon group="fun" name="arrow" size={13} />
                 {t.label}

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { ggArt } from '@/lib/ggAssets'
-import { prefersReducedMotion } from '@/lib/reducedMotion'
+import { useReducedMotion } from '@/lib/reducedMotion'
 
 /* eslint-disable @next/next/no-img-element -- design art from /public at fixed
    sizes; the optimiser adds a request per sticker for no benefit. */
@@ -73,17 +73,18 @@ export function GGMatchIntro({
   const openedAt = useRef<number | null>(null)
   useEffect(() => { openedAt.current = Date.now() }, [])
 
-  const reduced = useRef(false)
-  useEffect(() => { reduced.current = prefersReducedMotion() }, [])
+  // Subscribed, so the OS setting and the in-app "mniej ruchu" switch both
+  // count, including a flip while the curtain is down.
+  const reduced = useReducedMotion()
 
   // Lift when the panorama is there AND the floor has been paid.
   useEffect(() => {
     if (!ready || lifting) return
     const spent = openedAt.current === null ? 0 : Date.now() - openedAt.current
-    const hold = reduced.current ? 0 : Math.max(0, minMs - spent)
+    const hold = reduced ? 0 : Math.max(0, minMs - spent)
     const id = setTimeout(() => setLifting(true), hold)
     return () => clearTimeout(id)
-  }, [ready, lifting, minMs])
+  }, [ready, lifting, minMs, reduced])
 
   // Lift regardless once the ceiling is up. A panorama that never arrives is
   // the viewer's problem to report, not a reason to trap the player.
@@ -94,9 +95,9 @@ export function GGMatchIntro({
 
   useEffect(() => {
     if (!lifting) return
-    const id = setTimeout(onDone, reduced.current ? 0 : LIFT_MS)
+    const id = setTimeout(onDone, reduced ? 0 : LIFT_MS)
     return () => clearTimeout(id)
-  }, [lifting, onDone])
+  }, [lifting, onDone, reduced])
 
   return (
     <div
@@ -129,7 +130,7 @@ export function GGMatchIntro({
           {title}
         </span>
         {subtitle && (
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">
             {subtitle}
           </span>
         )}
@@ -140,7 +141,7 @@ export function GGMatchIntro({
           {chips.map((c, i) => (
             <span
               key={c}
-              className="gg-stagger border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.45)]"
+              className="gg-stagger border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.45)]"
               style={{ ['--gg-i' as string]: i, rotate: i % 2 ? '1.5deg' : '-1.5deg' }}
             >
               {c}

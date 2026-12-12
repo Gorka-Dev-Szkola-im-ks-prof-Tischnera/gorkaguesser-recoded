@@ -20,7 +20,7 @@ const PRIMARY =
 const SECONDARY =
   'w-full cursor-pointer border-[3px] border-dashed border-[var(--gg-sketch)] bg-transparent px-4 py-3 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)] disabled:cursor-not-allowed disabled:opacity-50'
 const BACK_LINK =
-  'cursor-pointer border-0 bg-transparent font-mono text-[10px] font-bold uppercase tracking-[1.5px] text-[var(--gg-meta)] transition-colors hover:text-[var(--gg-pink)]'
+  'cursor-pointer border-0 bg-transparent font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-[var(--gg-meta)] transition-colors hover:text-[var(--gg-pink)]'
 
 type Step = 'idle' | 'sending' | 'code_entry' | 'verifying' | 'changing_email' | 'confirming_email'
 
@@ -190,7 +190,7 @@ export default function VerifyRequiredClient({ email }: { email: string }) {
         </p>
         <div
           className="flex gap-2"
-          onPaste={handlePaste(setDigits, inputRefs)}
+          onPaste={(e) => handlePaste(setDigits, inputRefs)(e)}
         >
           {digits.map((d, i) => (
             <input
@@ -238,7 +238,7 @@ export default function VerifyRequiredClient({ email }: { email: string }) {
   if (step === 'changing_email') {
     return (
       <form onSubmit={handleSendEmailChange} className="flex flex-col gap-3">
-        <p className="m-0 text-center font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">
+        <p className="m-0 text-center font-mono text-[11px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">
           Podaj nowy adres e-mail
         </p>
         <input
@@ -267,7 +267,7 @@ export default function VerifyRequiredClient({ email }: { email: string }) {
         </p>
         <div
           className="flex gap-2"
-          onPaste={handlePaste(setChangeDigits, changeInputRefs)}
+          onPaste={(e) => handlePaste(setChangeDigits, changeInputRefs)(e)}
         >
           {changeDigits.map((d, i) => (
             <input

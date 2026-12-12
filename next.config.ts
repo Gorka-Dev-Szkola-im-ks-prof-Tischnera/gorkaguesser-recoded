@@ -71,6 +71,15 @@ const nextConfig: NextConfig = {
         destination: '/register/referral/:code',
         permanent: true,
       },
+      {
+        // "Warunki korzystania" was a second, shorter copy of the regulamin.
+        // The two are one page now; old links and search results follow
+        // this 308, and a #fragment survives the hop (see the anchors at the
+        // top of app/(public)/(site)/regulamin/page.tsx).
+        source: '/terms',
+        destination: '/regulamin',
+        permanent: true,
+      },
     ]
   },
   async headers() {

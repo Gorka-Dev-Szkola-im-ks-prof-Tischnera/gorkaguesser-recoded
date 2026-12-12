@@ -9,7 +9,8 @@
  * reproduce. One module, one formula.
  */
 
-import { prisma } from '@/lib/prisma'
+import { getDailyRotation } from '@/lib/shopRotation'
+import { isSellableCategory } from '@/lib/chatStickers'
 
 /** The slice of a ShopItem row these helpers actually read. */
 export interface PricedItem {
@@ -21,9 +22,16 @@ export interface PricedItem {
   isDailyFree: boolean
   isLimitedEdition: boolean
   limitedUntil: Date | string | null
+  /** The "Stała oferta": always on sale, never rotates. Optional so a caller
+   *  that selects fewer columns still type-checks; such items are then judged
+   *  by today's snapshot, which lists the Stała oferta too. */
+  isPermanent?: boolean
+  /** Optional for the same reason; when given, a category the shop does not
+   *  sell yet (chat stickers before CHAT_STICKERS_LIVE) is never available. */
+  category?: string
 }
 
-/** Today's rotation, as `/api/shop` wrote it at the first request after midnight. */
+/** Today's rotation, as lib/shopRotation.ts wrote it at the first request after midnight. */
 export interface DailyShopSnapshot {
   /** Item ids on the shelf today. */
   rotationIds: number[]
@@ -33,29 +41,18 @@ export interface DailyShopSnapshot {
 
 export const EMPTY_SNAPSHOT: DailyShopSnapshot = { rotationIds: [], saleItemIds: [] }
 
-function parseIds(raw: string | null | undefined): number[] {
-  if (!raw) return []
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter((n): n is number => typeof n === 'number') : []
-  } catch {
-    return []
-  }
-}
-
 export function todayString(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10)
 }
 
 /**
- * Read today's rotation row. Never creates it — `/api/shop` owns that, and a
- * write here would race it. A missing row means the shop has not been opened
- * yet today, which reads as "nothing is in rotation" rather than an error.
+ * Today's rotation (lib/shopRotation.ts). The first call of the day writes the
+ * row; the write is race-safe (unique date, losers read the winner's row), so
+ * the shop, the till and the gift flow can all call this.
  */
 export async function readDailyShopSnapshot(now: Date = new Date()): Promise<DailyShopSnapshot> {
-  const state = await prisma.dailyShopState.findUnique({ where: { date: todayString(now) } })
-  if (!state) return EMPTY_SNAPSHOT
-  return { rotationIds: parseIds(state.rotatedInIds), saleItemIds: parseIds(state.saleItemIds) }
+  const rotation = await getDailyRotation(now)
+  return { rotationIds: rotation.rotationIds, saleItemIds: rotation.saleItemIds }
 }
 
 /**
@@ -84,11 +81,15 @@ export function effectiveItemPrice(item: PricedItem, snapshot: DailyShopSnapshot
 }
 
 /**
- * Is the item purchasable today? Daily-free items and live limited editions
- * always are; everything else has to be in today's rotation.
+ * Is the item purchasable today? Daily-free items, live limited editions and
+ * the Stała oferta always are; everything else has to be on today's shelf.
+ * The limited check comes first: class titles are permanent AND a limited
+ * edition that ended at the epoch, and must stay unsellable.
  */
 export function isItemAvailable(item: PricedItem, snapshot: DailyShopSnapshot, now: Date = new Date()): boolean {
+  if (item.category !== undefined && !isSellableCategory(item.category)) return false
   if (item.isDailyFree) return true
   if (item.isLimitedEdition) return !item.limitedUntil || new Date(item.limitedUntil) > now
+  if (item.isPermanent) return true
   return snapshot.rotationIds.includes(item.id)
 }

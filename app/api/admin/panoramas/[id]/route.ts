@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin, requireAdminOrMod } from '@/lib/adminAuth'
+import { brokenLinksOf } from '@/lib/panoramaLinks'
 
 const updateSchema = z.object({
   name: z.string().min(1).max(100).optional(),
@@ -39,7 +40,13 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         ...(validFloors !== undefined ? { validFloors: JSON.stringify(validFloors) } : {}),
       },
     })
-    return NextResponse.json(panorama)
+    /* A move can break walk links stored when the panorama stood elsewhere:
+       a "walk" now between floors, or a line now through a wall. They are
+       not deleted here (the admin decides, in Połączenia or from the
+       editor's warning); Eksploruj already skips them (app/api/lern-map). */
+    const moved = rest.x !== undefined || rest.y !== undefined || rest.floor !== undefined
+    const brokenLinks = moved ? await brokenLinksOf(panorama.id) : []
+    return NextResponse.json({ ...panorama, brokenLinks })
   } catch {
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }

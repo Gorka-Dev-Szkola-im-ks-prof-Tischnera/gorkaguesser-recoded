@@ -79,3 +79,7 @@ jwks*.json
 .idea/
 .vscode/
 Thumbs.db
+
+# Codex renders waiting for scripts/intakeArt.mjs; only the README is tracked
+/incoming-art/*
+!/incoming-art/README.md

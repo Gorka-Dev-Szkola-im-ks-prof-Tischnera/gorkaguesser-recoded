@@ -6,8 +6,33 @@ import { Loader2 } from 'lucide-react'
 import LocationPicker from '@/features/moderation/LocationPicker'
 import PanoramaViewer from '@/features/game/PanoramaViewer'
 import type { Floor } from '@/lib/constants'
+import type { BrokenLinkDTO } from '@/lib/panoramaLinkTypes'
 import { FIELD_BASE, TAPE, MICRO_BTN, CTA_LIME } from './styleTokens'
 import type { Panorama } from './types'
+
+/**
+ * After a move, the walk links that no longer fit the plan (a "walk" now
+ * between floors, a line now through a wall). Eksploruj already skips them;
+ * this tells the admin and offers to remove them in one go.
+ */
+function warnBrokenLinks(broken: BrokenLinkDTO[]) {
+  if (broken.length === 0) return
+  const removeAll = async () => {
+    let failed = 0
+    for (const b of broken) {
+      const res = await fetch(`/api/admin/panorama-links/${b.id}`, { method: 'DELETE' }).catch(() => null)
+      if (!res || (!res.ok && res.status !== 404)) failed++
+    }
+    if (failed > 0) toast.error(`Nie udało się usunąć: ${failed}. Spróbuj w Połączeniach.`)
+    else toast.success(`Usunięto połączenia: ${broken.length}`)
+  }
+  toast.warning(`Połączenia do poprawy po przesunięciu: ${broken.length}`, {
+    id: 'gg-broken-links',
+    description: `${broken.map((b) => `Do „${b.otherName}”: ${b.message}`).join(' ')} Eksploruj ich nie pokazuje. Popraw je w Połączeniach albo usuń.`,
+    duration: 20_000,
+    action: { label: 'Usuń je', onClick: () => void removeAll() },
+  })
+}
 
 function parseValidFloors(p: Panorama): number[] {
   const vf = (() => { try { return JSON.parse(p.validFloors ?? '[]') } catch { return [] } })()
@@ -48,9 +73,10 @@ export default function PanoramaEditModal({
         body: JSON.stringify({ name: editName, floor: editPickerValue.floor, x: editPickerValue.x, y: editPickerValue.y, validFloors }),
       })
       if (res.ok) {
-        const updated = await res.json()
+        const { brokenLinks, ...updated } = (await res.json()) as Panorama & { brokenLinks?: BrokenLinkDTO[] }
         onSaved(updated)
         toast.success('Zapisano')
+        warnBrokenLinks(Array.isArray(brokenLinks) ? brokenLinks : [])
         onClose()
       } else {
         const j = await res.json()

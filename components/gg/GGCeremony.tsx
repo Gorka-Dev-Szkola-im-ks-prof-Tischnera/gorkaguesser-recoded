@@ -116,7 +116,7 @@ export function GGCeremony({
         <span
           className={cn(
             'absolute -top-3 left-4 -rotate-2 border-2 border-[var(--gg-edge)] px-2.5 py-0.5',
-            'font-mono text-[9px] font-bold uppercase tracking-[2px] shadow-[2px_2px_0_var(--gg-shadow)]',
+            'font-mono text-[11px] font-bold uppercase tracking-[2px] shadow-[2px_2px_0_var(--gg-shadow)]',
             TAPE[tone],
           )}
         >

@@ -2,19 +2,23 @@
 
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { getProfileTheme } from '@/lib/profileThemes'
-import { getFontFamily } from '@/lib/shopFonts'
+import { getProfileTheme, themeInkVars } from '@/lib/profileThemes'
 import { ggIcon } from '@/lib/ggAssets'
-import { GGCurrencyIcon, GGMeta, GGNum, GGSurface } from '@/components/gg'
+import { GGCurrencyIcon, GGMeta, GGNum, GGSectionHeading, GGSurface } from '@/components/gg'
 import BoostBadge from '@/components/BoostBadge'
 import BotEloCard from '@/features/versus/BotEloCard'
-import TitleBadge from '@/components/TitleBadge'
+import { PlayerName, PlayerTag } from '@/components/player'
 import { AvatarBannerHeader } from '@/features/profile/AvatarBannerHeader'
 import { InventoryPanel } from '@/features/profile/InventoryPanel'
 import { AboutMeCard } from '@/features/profile/AboutMeCard'
 import { AccountSecuritySection } from '@/features/profile/AccountSecuritySection'
 import { FriendsPanel } from '@/features/profile/FriendsPanel'
 import { WishlistPanel } from '@/features/profile/WishlistPanel'
+import { SocialStrip } from '@/features/profile/SocialStrip'
+import { StreakCard } from '@/features/profile/StreakCard'
+import { PassCard, PuzzleCard, VersusCard } from '@/features/profile/StatsCards'
+import { Showcase } from '@/features/profile/Showcase'
+import { BadgeShelf } from '@/components/badges'
 import type { Profile } from '@/features/profile/types'
 
 export default function ProfilePage() {
@@ -35,7 +39,7 @@ export default function ProfilePage() {
   const xp = profile.xpProgress
   const theme = getProfileTheme(profile.equippedTheme?.name)
   const themed = !!profile.equippedTheme
-  const fontFamily = getFontFamily(profile.equippedFont?.name) ?? 'var(--font-sans)'
+  const social = profile.social ?? null
   const cardStyle = themed ? { backgroundColor: theme.cardBg } : undefined
   const innerStyle = themed ? { backgroundColor: theme.innerBg } : undefined
   const nf = (n: number) => n.toLocaleString('pl-PL')
@@ -45,13 +49,15 @@ export default function ProfilePage() {
 
   const stats = [
     { icon: ggIcon('fun', 'dice'), value: nf(profile.gamesPlayed), label: 'GIER', tone: 'text-[var(--gg-ink)]', tilt: '-rotate-[0.7deg]' },
-    { icon: ggIcon('fun', 'trophy'), value: nf(profile.wins), label: 'WYGRANE', tone: 'text-[var(--gg-yellow)]', tilt: 'rotate-[0.5deg]' },
-    { icon: ggIcon('fun', 'chart'), value: nf(profile.totalScore), label: 'ŁĄCZNY WYNIK', tone: 'text-[var(--gg-lime)]', tilt: '-rotate-[0.4deg]' },
-    { icon: ggIcon('ui', 'lightning-bolt'), value: nf(profile.experience), label: 'ŁĄCZNE XP', tone: 'text-[#B18FE0]', tilt: 'rotate-[0.6deg]' },
+    { icon: ggIcon('fun', 'trophy'), value: nf(profile.wins), label: 'WYGRANE', tone: themed ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-yellow-ink)]', tilt: 'rotate-[0.5deg]' },
+    { icon: ggIcon('fun', 'chart'), value: nf(profile.totalScore), label: 'ŁĄCZNY WYNIK', tone: themed ? 'text-[var(--gg-lime)]' : 'text-[var(--gg-lime-ink)] dark:text-[var(--gg-lime)]', tilt: '-rotate-[0.4deg]' },
+    { icon: ggIcon('ui', 'lightning-bolt'), value: nf(profile.experience), label: 'ŁĄCZNE XP', tone: 'text-[var(--gg-link)] dark:text-[#B18FE0]', tilt: 'rotate-[0.6deg]' },
   ]
 
   return (
-    <div className="min-h-screen" style={{ fontFamily } as React.CSSProperties}>
+    // The bought font styles the nick only (PlayerName below), never the
+    // whole page: it used to sit on this wrapper and restyle every label.
+    <div className="min-h-screen">
       {/* Background layer — fixed so it covers the full viewport while scrolling */}
       {themed && (
         theme.animatedBgClass
@@ -59,29 +65,42 @@ export default function ProfilePage() {
           : <div className="fixed inset-0" style={theme.backgroundStyle} aria-hidden="true" />
       )}
 
-      <div className="relative z-[1] mx-auto max-w-[1100px] px-4 pb-24 pt-9">
+      {/* A season theme with its own tone (light paper, dark board) sets the
+          ink on the content above it; older themes return no overrides. */}
+      <div className="relative z-[1] mx-auto max-w-[1100px] px-4 pb-24 pt-9" style={themed ? themeInkVars(theme) : undefined}>
 
         <AvatarBannerHeader profile={profile} setProfile={setProfile} theme={theme} themed={themed} />
 
         {/* ── IDENTITY ────────────────────────────────────────────────── */}
         <div className="mb-7 pl-1">
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* The name wears the player's nickname style and font: inline on
+                the name, so the h1's font-display class no longer wins. */}
             <h1
-              className="m-0 font-display text-[clamp(1.5rem,3.4vw,2.125rem)] uppercase leading-[1.05] tracking-[1px] text-[var(--gg-ink)]"
+              className="m-0 min-w-0 max-w-full font-display text-[clamp(1.5rem,3.4vw,2.125rem)] uppercase leading-[1.15] tracking-[1px] text-[var(--gg-ink)]"
               style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
             >
-              {profile.displayName || profile.username}
+              <PlayerName
+                name={profile.displayName || profile.username}
+                nameEffect={profile.cosmetics?.nameEffect}
+                fontName={profile.cosmetics?.fontName ?? profile.equippedFont?.name}
+              />
             </h1>
             {(profile.isAdmin || profile.isModerator) && (
-              <span className={`inline-flex -rotate-1 items-center border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[10px] font-bold tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] ${profile.isAdmin ? 'bg-[var(--gg-pink)] text-white' : 'bg-[var(--gg-cyan)] text-[#141118]'}`}>
+              <span className={`inline-flex -rotate-1 items-center border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[11px] font-bold tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] ${profile.isAdmin ? 'bg-[var(--gg-pink)] text-white' : 'bg-[var(--gg-cyan)] text-[#141118]'}`}>
                 {profile.isAdmin ? 'ADMIN' : 'MOD'}
               </span>
             )}
-            {profile.equippedTitle && (
-              <TitleBadge name={profile.equippedTitle.name} icon={profile.equippedTitle.icon} effect={profile.equippedTitle.titleEffect} size="md" />
-            )}
           </div>
-          <GGMeta className="mt-2">@{profile.username} · {profile.email}</GGMeta>
+          {profile.equippedTitle && (
+            <PlayerTag
+              className="mt-2"
+              size="md"
+              title={profile.cosmetics?.title ?? { name: profile.equippedTitle.name, icon: profile.equippedTitle.icon, effect: profile.equippedTitle.titleEffect ?? null }}
+            />
+          )}
+          <GGMeta className="mt-2 truncate">@{profile.username} · {profile.email}</GGMeta>
+          {social && <SocialStrip social={social} status={null} self className="mt-3.5" />}
         </div>
 
         {/* ── TWO-COLUMN BODY ─────────────────────────────────────────── */}
@@ -92,7 +111,7 @@ export default function ProfilePage() {
 
             {/* XP + boosts */}
             <GGSurface tilt="l" style={cardStyle} className="p-4">
-              <div className="mb-2 flex justify-between font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
+              <div className="mb-2 flex justify-between font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
                 <span>XP do poziomu {profile.level + 1}</span>
                 <span>{nf(xp.current)} / {nf(xp.needed)}</span>
               </div>
@@ -151,6 +170,30 @@ export default function ProfilePage() {
               ))}
             </div>
 
+            {social && (
+              <>
+                <Showcase
+                  showcase={social.showcase}
+                  editor={{ badges: social.badges, inventory: profile.inventory }}
+                  onSaved={(showcase) => setProfile((p) => (p && p.social ? { ...p, social: { ...p.social, showcase } } : p))}
+                  cardStyle={cardStyle}
+                  className="mt-2"
+                />
+
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <StreakCard streak={social.streak} style={cardStyle} />
+                  <VersusCard versus={social.versus} style={cardStyle} />
+                  <PuzzleCard puzzles={social.puzzles} style={cardStyle} />
+                  {social.pass && <PassCard pass={social.pass} self style={cardStyle} />}
+                </div>
+
+                <section>
+                  <GGSectionHeading title="Odznaki" hint={`${social.badges.length} SZT.`} />
+                  <BadgeShelf badges={social.badges} progress={social.badgeProgress} />
+                </section>
+              </>
+            )}
+
             <InventoryPanel profile={profile} setProfile={setProfile} cardStyle={cardStyle} innerStyle={innerStyle} />
 
             <AboutMeCard profile={profile} setProfile={setProfile} cardStyle={cardStyle} />
@@ -165,12 +208,12 @@ export default function ProfilePage() {
             <div className="grid grid-cols-2 gap-3">
               <GGSurface style={cardStyle} className="-rotate-1 flex flex-col items-center gap-1 px-2.5 py-3.5 text-center shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]">
                 <GGCurrencyIcon kind="coins" size={28} />
-                <GGNum className="mt-0.5 text-[21px] text-[var(--gg-yellow)]">{nf(profile.coins)}</GGNum>
+                <GGNum className={`mt-0.5 text-[21px] ${themed ? 'text-[var(--gg-yellow)]' : 'text-[var(--gg-yellow-ink)]'}`}>{nf(profile.coins)}</GGNum>
                 <GGMeta>MONETY</GGMeta>
               </GGSurface>
               <GGSurface style={cardStyle} className="rotate-1 flex flex-col items-center gap-1 px-2.5 py-3.5 text-center shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]">
                 <GGCurrencyIcon kind="gems" size={26} />
-                <GGNum className="mt-0.5 text-[21px] text-[var(--gg-cyan)]">{nf(profile.gems)}</GGNum>
+                <GGNum className={`mt-0.5 text-[21px] ${themed ? 'text-[var(--gg-cyan)]' : 'text-[var(--gg-cyan-ink)]'}`}>{nf(profile.gems)}</GGNum>
                 <GGMeta>GEMY</GGMeta>
               </GGSurface>
             </div>

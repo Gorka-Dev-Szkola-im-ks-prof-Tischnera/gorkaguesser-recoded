@@ -8,6 +8,7 @@ import { ggArt, ggIcon } from '@/lib/ggAssets'
 import {
   GGEmptyState,
   GGHeading,
+  GGIcon,
   GGMeta,
   GGNum,
   GGStepNumber,
@@ -15,10 +16,15 @@ import {
   GGSurface,
 } from '@/components/gg'
 import { ggRewardToast } from '@/components/gg/GGRewardToast'
+import { PlayerChip } from '@/components/player'
+import type { PlayerCosmetics } from '@/lib/playerCosmetics'
 
 interface ReferredUser {
   id: number
   username: string
+  displayName?: string
+  avatarUrl?: string | null
+  cosmetics?: PlayerCosmetics | null
   joinedAt: string
   gamesPlayed: number
   totalPlaytimeMs: number
@@ -100,13 +106,13 @@ function QualifyProgress({ user, requirements }: { user: ReferredUser; requireme
   return (
     <div className="mt-2 space-y-1.5">
       <div className="flex items-center gap-2.5">
-        <span className="w-[62px] flex-none font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+        <span className="w-[62px] flex-none font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
           Gry {user.gamesPlayed}/{requirements.games}
         </span>
         <CandyBar percent={gamesPct} from="var(--gg-yellow)" to="var(--gg-orange)" />
       </div>
       <div className="flex items-center gap-2.5">
-        <span className="w-[62px] flex-none font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+        <span className="w-[62px] flex-none font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
           Czas {formatMs(user.totalPlaytimeMs)}
         </span>
         <CandyBar percent={timePct} from="var(--gg-cyan)" to="var(--gg-purple)" />
@@ -114,7 +120,7 @@ function QualifyProgress({ user, requirements }: { user: ReferredUser; requireme
       <GGMeta>
         {best >= 100
           ? 'Warunek spełniony ✓'
-          : `${Math.round(best)}% — potrzeba ${best === gamesPct ? `${requirements.games - user.gamesPlayed} gier` : `jeszcze ${formatMs(requirements.playtimeMs - user.totalPlaytimeMs)}`}`}
+          : `${Math.round(best)}%, potrzeba ${best === gamesPct ? `${requirements.games - user.gamesPlayed} gier` : `jeszcze ${formatMs(requirements.playtimeMs - user.totalPlaytimeMs)}`}`}
       </GGMeta>
     </div>
   )
@@ -232,7 +238,7 @@ export default function ReferralsPage() {
 
       {/* ── REFERRAL LINK ──────────────────────────────────────────────── */}
       <div className="mb-6 flex flex-wrap items-center gap-3 rotate-[0.3deg] rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-4 py-3.5 shadow-[0_0_0_3px_var(--gg-halo),6px_7px_0_var(--gg-shadow)]">
-        <span className="font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-lime)]">Twój link:</span>
+        <span className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-[var(--gg-lime)]">Twój link:</span>
         <span className="min-w-[220px] flex-1 select-all truncate font-mono text-[13px] text-white">
           {referralUrl}
         </span>
@@ -245,10 +251,24 @@ export default function ReferralsPage() {
         </button>
       </div>
 
-      <GGMeta className="mb-6">
+      <GGMeta className="mb-3">
         Twój kod: <span className="text-[var(--gg-yellow)]">{stats.referralCode}</span> · link działa pod adresem
         /register/referral/{stats.referralCode}
       </GGMeta>
+
+      {/* QR code and the phone's share sheet live on /znajomi (Zaproś). */}
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <Link
+          href="/znajomi?tab=zapros"
+          className="gg-press inline-flex min-h-11 items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] px-4 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] no-underline shadow-[3px_4px_0_var(--gg-shadow)]"
+        >
+          <GGIcon group="emoji" name="peace-hand" size={18} />
+          Kod QR i udostępnianie
+        </Link>
+        <span className="font-ui text-[13px] text-[var(--gg-muted)]">
+          Kto założy konto z Twojego linku, od razu wyśle Ci zaproszenie do znajomych.
+        </span>
+      </div>
 
       {/* ── STAT TILES ─────────────────────────────────────────────────── */}
       <div className="mb-8 grid max-w-[560px] grid-cols-3 gap-3">
@@ -290,14 +310,15 @@ export default function ReferralsPage() {
                 key={u.id}
                 className="flex -rotate-[0.3deg] items-center gap-3.5 rounded-[4px] border-[3px] border-[var(--gg-lime)] bg-[var(--gg-card)] px-4 py-3 shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={ggArt('planetWhite')} alt="" aria-hidden draggable={false} className="w-[34px] flex-none select-none" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-ui text-sm font-bold text-[var(--gg-ink)]">{u.username}</span>
-                  <span className="mt-0.5 block font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-lime)]">
-                    Zaliczone! {u.gamesPlayed} gier · {formatMs(u.totalPlaytimeMs)}
-                  </span>
-                </span>
+                <PlayerChip
+                  player={u}
+                  size="md"
+                  avatarSize={34}
+                  showTag={false}
+                  meta={`Zaliczone! ${u.gamesPlayed} gier · ${formatMs(u.totalPlaytimeMs)}`}
+                  metaClassName="text-[var(--gg-lime-ink)] dark:text-[var(--gg-lime)]"
+                  className="flex-1"
+                />
                 <span className="flex flex-none items-center gap-1.5">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={ggArt('coin')} alt="monety" draggable={false} className="w-4 flex-none" />
@@ -320,12 +341,13 @@ export default function ReferralsPage() {
             {pendingQualify.map(u => (
               <GGSurface key={u.id} tilt="r" className="px-4 py-3">
                 <div className="mb-2 flex items-center gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={ggArt('lollipop')} alt="" aria-hidden draggable={false} className="w-[26px] flex-none select-none" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-ui text-sm font-bold text-[var(--gg-ink)]">{u.username}</span>
-                    <GGMeta className="mt-0.5">Dołączył {new Date(u.joinedAt).toLocaleDateString('pl-PL')}</GGMeta>
-                  </span>
+                  <PlayerChip
+                    player={u}
+                    size="md"
+                    avatarSize={34}
+                    meta={`Dołączył ${new Date(u.joinedAt).toLocaleDateString('pl-PL')}`}
+                    className="flex-1"
+                  />
                   <span className="gg-tape flex-none bg-[var(--gg-yellow)] text-[#141118]">W trakcie</span>
                 </div>
                 <QualifyProgress user={u} requirements={stats.qualifyRequirements} />
@@ -345,9 +367,7 @@ export default function ReferralsPage() {
                 key={u.id}
                 className="flex -rotate-[0.3deg] items-center gap-3.5 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-4 py-3 opacity-70 shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={ggArt('cd')} alt="" aria-hidden draggable={false} className="w-[30px] flex-none select-none" />
-                <span className="min-w-0 flex-1 truncate font-ui text-sm font-bold text-[var(--gg-ink)]">{u.username}</span>
+                <PlayerChip player={u} size="sm" avatarSize={30} className="flex-1" />
                 <span className="gg-tape flex-none bg-[var(--gg-lime)] text-[#141118]">
                   ✓ Wypłacone +{stats.rewardPerReferral.coins}
                 </span>
@@ -366,7 +386,7 @@ export default function ReferralsPage() {
               <img src={ggIcon('emoji', 'fist-bump')} alt="" aria-hidden draggable={false} className="w-[52px] opacity-70" />
             }
             title="nikogo tu nie ma"
-            hint="Wyślij link — lista zaproszonych pojawi się tutaj"
+            hint="Wyślij link, a lista zaproszonych pojawi się tutaj"
             className="py-14"
           />
         </div>

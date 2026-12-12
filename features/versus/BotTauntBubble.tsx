@@ -26,7 +26,7 @@ export function BotTauntBubble({ botKey, text }: { botKey: string; text: string 
         className="h-10 w-10 flex-none rounded-full border-2 border-[var(--gg-edge)] object-cover"
       />
       <div className="relative rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-2 shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)]">
-        <span className="block font-mono text-[8px] font-bold uppercase tracking-[1.5px] text-[var(--gg-meta)]">
+        <span className="block font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-[var(--gg-meta)]">
           {bot.name}
         </span>
         <span className="block font-ui text-[13px] leading-snug text-[var(--gg-ink)]">{text}</span>

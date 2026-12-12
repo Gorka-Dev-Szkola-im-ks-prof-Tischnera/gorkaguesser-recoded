@@ -214,10 +214,10 @@ export default function VerificationBanner({ daysLeft, email }: { daysLeft: numb
 
   /** Loud action on the accent strip. */
   const actionClass =
-    'inline-flex cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-white shadow-[2px_2px_0_rgb(0_0_0_/_0.35)] transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-60'
+    'inline-flex cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-white shadow-[2px_2px_0_rgb(0_0_0_/_0.35)] transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-60'
 
   /** Quiet action — dashed outline cut straight out of the strip. */
-  const quietClass = `inline-flex cursor-pointer items-center gap-1.5 border-2 border-dashed border-[var(--gg-edge)] bg-transparent px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] transition-colors hover:bg-[rgb(20_17_24_/_0.12)] ${onAccentInk}`
+  const quietClass = `inline-flex cursor-pointer items-center gap-1.5 border-2 border-dashed border-[var(--gg-edge)] bg-transparent px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] transition-colors hover:bg-[rgb(20_17_24_/_0.12)] ${onAccentInk}`
 
   const dismissButton = (
     <button
@@ -259,17 +259,17 @@ export default function VerificationBanner({ daysLeft, email }: { daysLeft: numb
             <div className="min-w-0 flex-1">
               <p className={`m-0 font-ui text-sm font-bold leading-tight ${onAccentInk}`}>
                 {isExpired
-                  ? 'Okres próbny wygasł — zweryfikuj e-mail, aby grać'
+                  ? 'Okres próbny wygasł: zweryfikuj e-mail, aby grać'
                   : 'Zweryfikuj swój e-mail, aby zachować konto i rankingi'}
               </p>
-              <p className={`m-0 mt-0.5 truncate font-mono text-[10px] font-bold uppercase tracking-[1px] opacity-70 ${onAccentInk}`}>
+              <p className={`m-0 mt-0.5 truncate font-mono text-[11px] font-bold uppercase tracking-[1px] opacity-70 ${onAccentInk}`}>
                 Wysłany na: {email}
               </p>
             </div>
 
             <span className="flex flex-none flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[#141118] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] ${
+                className={`inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[#141118] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] ${
                   isExpired ? 'text-[var(--gg-pink)]' : 'text-[var(--gg-yellow)]'
                 }`}
               >
@@ -330,7 +330,7 @@ export default function VerificationBanner({ daysLeft, email }: { daysLeft: numb
               type="button"
               onClick={handleResend}
               disabled={step === 'verifying' || resending || resendCooldown > 0}
-              className={`inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent font-mono text-[10px] font-bold uppercase tracking-[1px] underline decoration-dashed underline-offset-4 transition-opacity disabled:cursor-not-allowed disabled:opacity-50 ${onAccentInk}`}
+              className={`inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent font-mono text-[11px] font-bold uppercase tracking-[1px] underline decoration-dashed underline-offset-4 transition-opacity disabled:cursor-not-allowed disabled:opacity-50 ${onAccentInk}`}
             >
               {resending
                 ? <Loader2 className="h-3.5 w-3.5 animate-spin" />

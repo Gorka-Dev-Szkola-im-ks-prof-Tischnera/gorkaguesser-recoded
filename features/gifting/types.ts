@@ -1,6 +1,7 @@
 /** Shared shapes for the gifting flow — the picker, the modal and the ceremony. */
 
 import type { ItemArtItem } from '@/components/ItemArt'
+import type { PlayerCosmetics } from '@/lib/playerCosmetics'
 
 /** Enough of a shop item to preview it, price it and gift it. */
 export interface GiftItem extends ItemArtItem {
@@ -20,6 +21,8 @@ export interface GiftRecipient {
   username: string
   displayName: string
   avatarUrl: string | null
+  /** Frame, nickname style, font and tag (lib/cosmetics.ts). */
+  cosmetics?: PlayerCosmetics
   level?: number
   isOnline?: boolean
   /** They have it on their wishlist — the picker puts these first. */

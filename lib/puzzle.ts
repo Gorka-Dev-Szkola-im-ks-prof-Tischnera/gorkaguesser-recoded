@@ -144,7 +144,7 @@ export function puzzleReward(bestScore: number, guessesUsed: number, assembled =
 
 /** `92300` → `1:32.3`. Used on the scoreboard and the result card. */
 export function formatPuzzleTime(ms: number | null | undefined): string {
-  if (ms == null || ms < 0) return '—'
+  if (ms == null || ms < 0) return '-'
   const total = ms / 1000
   const m = Math.floor(total / 60)
   const s = total - m * 60

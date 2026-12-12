@@ -1,208 +1,307 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { angleDelta } from '@/lib/mapAreas'
+import type { LinkKind } from '@/lib/panoramaLinkTypes'
 import type { PanoramaInstance } from '@/features/game/PanoramaViewer'
 
 /**
- * Street View's arrows: chevrons lying on the floor of the sphere, one for
- * every place you can walk to from here.
+ * The way on: chevrons lying on the floor of the 360, one per place you can
+ * walk to, each with its name under it ("Korytarz", "Sala 12", "Schody na P2").
  *
- * ── How they sit on the floor ──────────────────────────────────────────────
- * The way Street View itself draws them, not true 3D geometry: a ring laid at
- * the bottom of the view and tipped back with a CSS perspective, turning
- * against the camera as you look around, so the chevron that points into the
- * photo is always the one at the top of the ring. True placement on the floor
- * would need the tripod's height in every photo, and the stylised ring reads
- * just as well while never drifting off screen.
+ * ── Where each one lies ─────────────────────────────────────────────────────
+ * At its spot in the photo: the yaw and pitch an admin placed by hand in the
+ * Połączenia tool, or `northYaw + bearing` at the default floor pitch. The
+ * spot is projected through the viewer's own camera on every frame it renders,
+ * so a chevron stays glued to the floor while you drag, and it is turned to
+ * point into the distance along its own line of sight: the screen direction
+ * from its spot to a spot a little further along the same yaw.
  *
- * ── Why the camera is followed without React ───────────────────────────────
- * The ring has to turn on every frame of a drag. The listener writes two CSS
- * variables straight onto the ring instead of setting state, so a drag costs a
- * style recalculation and not a re-render of the viewer. The chevrons read the
- * variables in their own `transform`. Nothing here is an animation, so there is
- * nothing for reduced motion to stop: the ring is where the camera is.
+ * An arrow that is out of view (behind you, or below the frame while you
+ * look up) becomes a tab on the nearest edge, pointing the way to turn. It
+ * keeps its label and stays a button, so every way on can always be read,
+ * tapped, and reached with Tab.
+ *
+ * ── Keys ────────────────────────────────────────────────────────────────────
+ * Tab reaches every arrow; Enter or Space walks. With one focused, Left and
+ * Right move to the next arrow round the circle (and the camera turns to an
+ * arrow that is off screen). They are taken before the sphere sees them, so the
+ * view does not spin at the same time. A step taken from the keyboard lands
+ * with the focus on the next arrow to take, so Enter, Enter walks a route.
+ *
+ * ── No React per frame ──────────────────────────────────────────────────────
+ * The listener writes each button's transform and a data attribute directly;
+ * a drag costs style writes, never a render. Nothing here animates on its own:
+ * the arrows are where the camera is, and the one pulse (the next step of a
+ * route) is a CSS animation in explore.css that reduced motion stills.
  */
 
 export interface FloorArrow {
-  id: number
-  /** The yaw inside the current sphere that looks at the neighbour. */
-  yaw: number
-  /** What to call it: the room it stands in, or the panorama's own name. */
+  key: string
   label: string
+  kind: LinkKind
+  /** Spot in this sphere, radians. */
+  yaw: number
+  pitch: number
+  /** A fallback arrow rather than a stored link: drawn dashed, read out as automatic. */
+  auto: boolean
   meters: number
+  /** The next step of the route you are following. */
+  next: boolean
 }
 
 interface FloorArrowsProps {
   viewer: PanoramaInstance | null
   arrows: FloorArrow[]
   /** The arrow being walked through, held lit until the next sphere is in. */
-  busyId: number | null
-  onWalk: (id: number) => void
-  /** Hovered or focused: a good moment to start loading where it leads. */
-  onPreload?: (id: number) => void
-  className?: string
+  busyKey: string | null
+  /** `keyboard`: the click came from Enter or Space, not a pointer. */
+  onWalk: (key: string, keyboard: boolean) => void
+  /** Hovered or focused (null when left): a good moment to load where it leads. */
+  onWarm?: (key: string | null) => void
+  /** Bring an arrow that is off screen into view. */
+  onFace?: (key: string) => void
+  /**
+   * The step was taken from the keyboard: once laid out, focus the arrow to
+   * take next (the route's, else the one straight ahead), so Enter keeps
+   * walking instead of the focus dropping to the page.
+   */
+  takeFocus?: boolean
+  onFocusTaken?: () => void
 }
 
-/** Within this of the camera's heading an arrow counts as "ahead". */
-const AHEAD = (32 * Math.PI) / 180
-const DEG = 180 / Math.PI
-
-/** How far back the ring is tipped for a camera pitch, and how it rides up or down. */
-function ringPose(pitch: number): { tilt: number; lift: number; fade: number } {
-  const p = pitch * DEG
-  return {
-    // Looking down, the floor faces you; looking level, it recedes.
-    tilt: Math.min(74, Math.max(16, 64 + p * 0.75)),
-    // Looking up, the floor sinks out of the bottom of the view.
-    lift: p > 0 ? p * 3.2 : p * 1.2,
-    fade: p <= 14 ? 1 : Math.max(0, 1 - (p - 14) / 18),
-  }
+interface Projector {
+  sphericalCoordsToViewerCoords: (p: { yaw: number; pitch: number }) => { x: number; y: number }
+  isPointVisible: (p: { yaw: number; pitch: number }) => boolean
 }
 
-/** The camera, or null while there is no live viewer to ask. */
-function cameraOf(viewer: PanoramaInstance | null): { yaw: number; pitch: number } | null {
+function cameraOf(viewer: PanoramaInstance | null) {
   if (!viewer) return null
   try {
-    return viewer.getPosition()
+    const v = viewer as unknown as { dataHelper?: Projector; state?: { hFov?: number } }
+    if (!v.dataHelper) return null
+    return { ...viewer.getPosition(), hFov: ((v.state?.hFov ?? 80) * Math.PI) / 180, dh: v.dataHelper }
   } catch {
     return null // torn down mid-frame
   }
 }
 
-export default function FloorArrows({ viewer, arrows, busyId, onWalk, onPreload, className = '' }: FloorArrowsProps) {
-  const ringRef = useRef<HTMLDivElement | null>(null)
-  const stageRef = useRef<HTMLDivElement | null>(null)
-  const [hovered, setHovered] = useState<number | null>(null)
+/** Keep a floor chevron and its label fully on screen. */
+const EDGE_X = 48
+const TOP_Y = 52
+const BOTTOM_Y = 92
+/** Two chevrons nearer than this are pulled apart. */
+const CROWD_PX = 64
+/** Edge tabs stack this far apart. */
+const TAB_GAP = 62
 
-  /** Turns the ring to the camera. Writes styles only; never sets state. */
-  const follow = useCallback(() => {
-    const ring = ringRef.current
+export default function FloorArrows({ viewer, arrows, busyKey, onWalk, onWarm, onFace, takeFocus = false, onFocusTaken }: FloorArrowsProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const buttons = useRef(new Map<string, HTMLButtonElement>())
+
+  /** Places every arrow for the camera as it is now. Writes styles only. */
+  const layout = useCallback(() => {
     const stage = stageRef.current
-    const camera = cameraOf(viewer)
-    if (!ring || !stage || !camera) return
-    const pose = ringPose(camera.pitch)
-    ring.style.setProperty('--cam', String(camera.yaw))
-    ring.style.setProperty('--tilt', `${pose.tilt}deg`)
-    stage.style.setProperty('--lift', `${pose.lift}px`)
-    stage.style.opacity = String(pose.fade)
-    stage.style.visibility = pose.fade < 0.05 ? 'hidden' : 'visible'
-  }, [viewer])
+    const cam = cameraOf(viewer)
+    if (!stage || !cam) return
+    const w = stage.clientWidth
+    const h = stage.clientHeight
+    if (w === 0 || h === 0) return
+
+    const onFloor: Array<{ el: HTMLButtonElement; x: number; y: number }> = []
+    const tabs: Record<'left' | 'right' | 'bottom', Array<{ el: HTMLButtonElement; delta: number }>> = { left: [], right: [], bottom: [] }
+
+    for (const a of arrows) {
+      const el = buttons.current.get(a.key)
+      if (!el) continue
+      const spot = { yaw: a.yaw, pitch: a.pitch }
+      let placed = false
+      try {
+        if (cam.dh.isPointVisible(spot)) {
+          const p = cam.dh.sphericalCoordsToViewerCoords(spot)
+          // A spot further along the same line of sight, nearer the horizon:
+          // the screen direction to it is "away from you" on the floor.
+          const q = cam.dh.sphericalCoordsToViewerCoords({ yaw: a.yaw, pitch: a.pitch * 0.8 })
+          const dir = Math.atan2(q.x - p.x, -(q.y - p.y))
+          el.style.setProperty('--dir', `${Number.isFinite(dir) ? dir : 0}rad`)
+          onFloor.push({ el, x: p.x, y: p.y })
+          placed = true
+        }
+      } catch { /* not ready */ }
+      if (placed) continue
+      const delta = angleDelta(cam.yaw, a.yaw)
+      // In front but below the frame (looking up): a tab on the bottom edge,
+      // under where it is. Otherwise the side you would turn to.
+      if (Math.abs(delta) < cam.hFov / 2) tabs.bottom.push({ el, delta })
+      else tabs[delta < 0 ? 'left' : 'right'].push({ el, delta })
+    }
+
+    // Two chevrons on top of each other (a door and the stairs beyond it):
+    // the second steps down so both labels read.
+    onFloor.sort((a, b) => a.x - b.x)
+    for (let i = 1; i < onFloor.length; i++) {
+      const prev = onFloor[i - 1]
+      const cur = onFloor[i]
+      if (Math.abs(cur.x - prev.x) < CROWD_PX && Math.abs(cur.y - prev.y) < CROWD_PX) cur.y = prev.y + CROWD_PX
+    }
+    for (const { el, x, y } of onFloor) {
+      const cx = Math.min(w - EDGE_X, Math.max(EDGE_X, x))
+      const cy = Math.min(h - BOTTOM_Y, Math.max(TOP_Y, y))
+      el.dataset.place = 'floor'
+      delete el.dataset.side
+      el.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`
+    }
+
+    const half = cam.hFov / 2
+    tabs.bottom.sort((a, b) => a.delta - b.delta).forEach(({ el, delta }, i) => {
+      const x = w / 2 + (delta / half) * (w / 2 - EDGE_X)
+      el.dataset.place = 'edge'
+      el.dataset.side = 'bottom'
+      el.style.setProperty('--dir', `${Math.PI}rad`)
+      el.style.transform = `translate3d(${Math.min(w - EDGE_X, Math.max(EDGE_X, x)).toFixed(1)}px, ${(h - 40 - (i % 2) * 12).toFixed(1)}px, 0)`
+    })
+    for (const side of ['left', 'right'] as const) {
+      tabs[side].sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta)).forEach(({ el }, i) => {
+        el.dataset.place = 'edge'
+        el.dataset.side = side
+        el.style.setProperty('--dir', side === 'left' ? `${-Math.PI / 2}rad` : `${Math.PI / 2}rad`)
+        const y = Math.min(h - 60, h * 0.5 + i * TAB_GAP)
+        el.style.transform = `translate3d(${side === 'left' ? 34 : w - 34}px, ${y.toFixed(1)}px, 0)`
+      })
+    }
+    stage.dataset.ready = ''
+  }, [viewer, arrows])
 
   useEffect(() => {
     if (!viewer) return
-    viewer.addEventListener('position-updated', follow)
-    return () => viewer.removeEventListener('position-updated', follow)
-  }, [viewer, follow])
+    viewer.addEventListener('render', layout)
+    viewer.addEventListener('size-updated', layout)
+    return () => {
+      viewer.removeEventListener('render', layout)
+      viewer.removeEventListener('size-updated', layout)
+    }
+  }, [viewer, layout])
 
   // New arrows after a step: place them for the camera as it is now, before
-  // the first paint, so they never flash at the default angle.
-  useLayoutEffect(() => { follow() }, [arrows, follow])
+  // the first paint, so none flashes in the corner.
+  useLayoutEffect(() => { layout() }, [layout])
 
-  /*
-   * Which arrow is straight ahead, for the label under the ring. Read through
-   * `useSyncExternalStore` so that only a change of answer re-renders this, not
-   * every frame of the drag that produced it.
-   */
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      if (!viewer) return () => {}
-      viewer.addEventListener('position-updated', onChange)
-      return () => viewer.removeEventListener('position-updated', onChange)
-    },
-    [viewer],
-  )
-  const ahead = useSyncExternalStore(
-    subscribe,
-    () => {
-      const camera = cameraOf(viewer)
-      if (!camera) return null
-      let best: number | null = null
-      let bestDelta = AHEAD
-      for (const a of arrows) {
-        const d = Math.abs(angleDelta(camera.yaw, a.yaw))
-        if (d < bestDelta) {
-          best = a.id
-          bestDelta = d
-        }
-      }
-      return best
-    },
-    () => null,
-  )
+  // A keyboard walk keeps its focus: on the route's next arrow, else on the
+  // one nearest straight ahead. After the layout, so it is the arrow on the
+  // floor that takes it and not an edge tab (which would turn the camera).
+  // Not while a step is under way: these are still the last sphere's arrows,
+  // disabled, so focusing one fails and would use up the hand-off before the
+  // next sphere's arrows arrive (the focus then fell to the page).
+  useEffect(() => {
+    if (!takeFocus || arrows.length === 0 || busyKey !== null) return
+    const cam = cameraOf(viewer)
+    const onFloor = arrows.filter((a) => buttons.current.get(a.key)?.dataset.place === 'floor')
+    const pool = onFloor.length > 0 ? onFloor : arrows
+    const pick = pool.find((a) => a.next) ?? [...pool].sort((a, b) =>
+      cam ? Math.abs(angleDelta(cam.yaw, a.yaw)) - Math.abs(angleDelta(cam.yaw, b.yaw)) : 0)[0]
+    buttons.current.get(pick.key)?.focus({ preventScroll: true })
+    onFocusTaken?.()
+  }, [takeFocus, arrows, viewer, onFocusTaken, busyKey])
+
+  /** Left and Right go round the circle, in the order you would turn to them. */
+  const roam = useCallback((e: KeyboardEvent<HTMLButtonElement>, key: string) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    // Taken before the sphere's own key handler, which then leaves the view be.
+    e.preventDefault()
+    e.stopPropagation()
+    const cam = cameraOf(viewer)
+    const order = [...arrows].sort((a, b) =>
+      cam ? angleDelta(cam.yaw, a.yaw) - angleDelta(cam.yaw, b.yaw) : a.yaw - b.yaw)
+    const i = order.findIndex((a) => a.key === key)
+    const next = order[(i + (e.key === 'ArrowRight' ? 1 : -1) + order.length) % order.length]
+    buttons.current.get(next.key)?.focus()
+  }, [viewer, arrows])
 
   if (arrows.length === 0) return null
-
-  // A hovered id can outlive its arrow across a step, so each is looked up on its own.
-  const pick = (id: number | null) => (id === null ? undefined : arrows.find((a) => a.id === id))
-  const labelled = pick(busyId) ?? pick(hovered) ?? pick(ahead) ?? null
 
   return (
     <div
       ref={stageRef}
-      className={`pointer-events-none absolute inset-x-0 bottom-0 z-[7] h-[54%] ${className}`}
-      style={{ containerType: 'size', perspective: '520px', perspectiveOrigin: '50% 8%' }}
+      role="group"
+      aria-label="Dokąd możesz iść. Strzałki w lewo i w prawo przechodzą między kierunkami."
+      className="gg-walk-stage"
+      data-busy={busyKey !== null || undefined}
     >
-      <div
-        ref={ringRef}
-        className="absolute left-1/2 top-[58%] rounded-full"
-        style={{
-          ['--r' as string]: 'clamp(62px, min(17cqw, 34cqh), 128px)',
-          width: 'calc(var(--r) * 2)',
-          height: 'calc(var(--r) * 2)',
-          transform: 'translate(-50%, calc(-50% + var(--lift, 0px))) rotateX(var(--tilt, 64deg))',
-          // A faint compass ring, so the chevrons read as standing on something.
-          border: '2px solid rgb(255 255 255 / 0.32)',
-          boxShadow: '0 0 0 1px rgb(20 17 24 / 0.35), inset 0 0 0 1px rgb(20 17 24 / 0.25)',
-        }}
-      >
-        {arrows.map((a) => {
-          const lit = a.id === busyId || a.id === hovered
-          return (
-            <button
-              key={a.id}
-              type="button"
-              aria-label={`Idź: ${a.label}, ${a.meters} m`}
-              disabled={busyId !== null}
-              onClick={() => onWalk(a.id)}
-              onPointerEnter={() => { setHovered(a.id); onPreload?.(a.id) }}
-              onPointerLeave={() => setHovered((h) => (h === a.id ? null : h))}
-              onFocus={() => { setHovered(a.id); onPreload?.(a.id) }}
-              onBlur={() => setHovered((h) => (h === a.id ? null : h))}
-              className="gg-floor-arrow pointer-events-auto absolute left-1/2 top-1/2 cursor-pointer border-0 bg-transparent p-0 outline-none disabled:cursor-progress"
-              style={{
-                ['--a' as string]: String(a.yaw),
-                width: 'calc(var(--r) * 0.66)',
-                height: 'calc(var(--r) * 0.66)',
-                transform:
-                  'translate(-50%, -50%) rotate(calc((var(--a) - var(--cam, 0)) * 1rad)) translateY(calc(var(--r) * -1))',
-              }}
-            >
-              <svg viewBox="0 0 100 100" className="block h-full w-full overflow-visible" aria-hidden>
-                {/* Shadow first, nudged towards the viewer, so the chevron looks lifted off the floor. */}
-                <path d="M50 14 L90 62 L67 62 L50 41 L33 62 L10 62 Z" transform="translate(0 7)" fill="rgb(0 0 0 / 0.45)" />
-                <path
-                  d="M50 14 L90 62 L67 62 L50 41 L33 62 L10 62 Z"
-                  className="gg-floor-chevron"
-                  fill={a.id === busyId ? 'var(--gg-pink)' : lit ? 'var(--gg-lime)' : '#FFFFFF'}
-                  stroke="#141118"
-                  strokeWidth="6"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-          )
-        })}
-      </div>
-
-      {labelled && (
-        <div className="absolute inset-x-0 bottom-2 flex justify-center px-2">
-          <span className="max-w-full truncate border-2 border-[var(--gg-edge)] bg-[rgb(11_7_19_/_0.82)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-white shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
-            {busyId !== null ? 'Idę do: ' : ''}
-            {labelled.label} · {labelled.meters} m
+      {arrows.map((a) => (
+        <button
+          key={a.key}
+          ref={(el) => {
+            if (el) buttons.current.set(a.key, el)
+            else buttons.current.delete(a.key)
+          }}
+          type="button"
+          className="gg-walk-arrow"
+          data-kind={a.kind}
+          data-auto={a.auto || undefined}
+          data-next={a.next || undefined}
+          data-lit={a.key === busyKey || undefined}
+          disabled={busyKey !== null}
+          aria-label={`${a.next ? 'Następny krok trasy. ' : ''}Idź: ${a.label}, ${a.meters} m${a.auto ? ', strzałka automatyczna' : ''}`}
+          onClick={(e) => onWalk(a.key, e.detail === 0)}
+          onPointerEnter={() => onWarm?.(a.key)}
+          onPointerLeave={() => onWarm?.(null)}
+          onFocus={(e) => {
+            onWarm?.(a.key)
+            if (e.currentTarget.dataset.place === 'edge') onFace?.(a.key)
+          }}
+          onBlur={() => onWarm?.(null)}
+          onKeyDown={(e) => roam(e, a.key)}
+        >
+          <span className="gg-walk-glyph" aria-hidden>
+            <Chevron kind={a.kind} />
           </span>
-        </div>
-      )}
+          <span className="gg-walk-label" aria-hidden>
+            <KindIcon kind={a.kind} />
+            <span className="gg-walk-name">{a.label}</span>
+            {a.auto && <span className="gg-walk-auto">auto</span>}
+          </span>
+        </button>
+      ))}
     </div>
+  )
+}
+
+/** The chevron: one for the flat, two stacked for a flight of stairs. */
+function Chevron({ kind }: { kind: LinkKind }) {
+  const path = 'M50 10 L92 58 L68 58 L50 37 L32 58 L8 58 Z'
+  const stairs = kind === 'stairs_up' || kind === 'stairs_down'
+  return (
+    <svg viewBox="0 0 100 100" className="gg-walk-svg" aria-hidden>
+      <g transform={stairs ? 'translate(0 -6)' : 'translate(0 12)'}>
+        <path d={path} className="gg-walk-shadow" transform="translate(0 7)" />
+        <path d={path} className="gg-walk-chevron" />
+        {stairs && (
+          <>
+            <path d={path} className="gg-walk-shadow" transform="translate(0 41)" />
+            <path d={path} className="gg-walk-chevron" transform="translate(0 34)" />
+          </>
+        )}
+      </g>
+    </svg>
+  )
+}
+
+/** What kind of way it is, as a small glyph in the label. Nothing for a plain walk. */
+function KindIcon({ kind }: { kind: LinkKind }) {
+  if (kind === 'walk') return null
+  if (kind === 'door') {
+    return (
+      <svg viewBox="0 0 16 16" className="gg-walk-icon" aria-hidden>
+        <path d="M3 15V2h7v13M10 3l4 1.5V15H3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <circle cx="8" cy="9" r="1" fill="currentColor" />
+      </svg>
+    )
+  }
+  const up = kind === 'stairs_up'
+  return (
+    <svg viewBox="0 0 16 16" className="gg-walk-icon" aria-hidden>
+      <path d="M1 14h4v-4h4V6h4V2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d={up ? 'M11 9l3-3 3 3' : 'M11 6l3 3 3-3'} transform="translate(-3 4)" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
   )
 }

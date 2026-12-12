@@ -3,6 +3,7 @@ import { utcDayKey, nextUtcMidnight } from '@/lib/dayUtils'
 import { displayStreak } from '@/lib/streak'
 import { eloTitle, eloChevron } from '@/lib/bots/elo'
 import { formatPuzzleTime } from '@/lib/puzzle'
+import { currentSeasonSafe } from '@/lib/season'
 
 /**
  * The four ladders the Discord bot can render.
@@ -47,7 +48,12 @@ export interface BoardPayload {
   limit: number
   total: number
   pages: number
-  season: { number: number; startedAt: Date } | null
+  /**
+   * The live season. `label` ("Sezon „Plan lekcji”") is what to show; `number`
+   * is only an ordinal (and the key class points are booked under). Same shape
+   * as /api/bot/health.
+   */
+  season: { number: number; startedAt: Date; key: string; name: string; label: string; endsAt: Date | null } | null
   available?: boolean
   date?: string
   nextAt?: string
@@ -81,12 +87,11 @@ function pages(total: number, limit: number): number {
 }
 
 async function liveSeason() {
-  const season = await prisma.season.findFirst({
-    where: { endedAt: null },
-    orderBy: { number: 'desc' },
-    select: { number: true, startedAt: true },
-  })
-  return season ? { number: season.number, startedAt: season.startedAt } : null
+  // By date (lib/season.ts): a pre-seeded future season is not live yet.
+  const season = await currentSeasonSafe()
+  return season && season.id > 0
+    ? { number: season.number, startedAt: season.startsAt, key: season.key, name: season.name, label: season.label, endsAt: season.endsAt }
+    : null
 }
 
 export async function loadBoard(query: BoardQuery): Promise<BoardPayload> {

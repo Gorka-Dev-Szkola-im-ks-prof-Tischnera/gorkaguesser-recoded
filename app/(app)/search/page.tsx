@@ -1,10 +1,23 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import { SearchBar } from '@/components/SearchBar'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { ggArt, ggAvatar, ggIcon, ggSvg } from '@/lib/ggAssets'
 import { GGButton, GGHeading, GGMeta, GGNum, GGSurface } from '@/components/gg'
+import { normalisePlayerQuery, playerSearchWhere } from '@/lib/playerSearch'
+import { sitePageMetadata } from '@/components/site/metadata'
+import { withCosmetics } from '@/lib/cosmetics'
+import { blockedEitherWay } from '@/lib/friends'
+import { UserAvatar } from '@/components/UserAvatar'
+import { PlayerName, PlayerTag } from '@/components/player'
+
+/* Every `?q=` result list points back at the bare page: the queries are
+   endless and none of them is a page worth indexing on its own. */
+export const metadata = sitePageMetadata({
+  title: 'Szukaj graczy',
+  description: 'Znajdź gracza GórkaGuesser po nicku albo nazwie i zobacz jego profil, poziom i wyniki.',
+  path: '/search',
+})
 
 interface Props {
   searchParams: Promise<{ q?: string }>
@@ -24,20 +37,26 @@ const FIELD_SKIN = [
 
 export default async function SearchPage({ searchParams }: Props) {
   // Open to logged-out visitors: the listing is public data, so a guest gets
-  // the same results plus a nudge to sign in. Nothing here needs the session.
+  // the same results plus a nudge to sign in. The session only hides players
+  // blocked either way.
   const session = await auth()
   const isGuest = !session
 
   const { q = '' } = await searchParams
-  const query = q.trim()
+  // Same normalising and the same case-insensitive username-or-display-name
+  // filter as the navbar dropdown (/api/search), via lib/playerSearch.ts.
+  const searchable = normalisePlayerQuery(q)
+  const query = searchable ?? q.trim()
 
-  const users = query.length >= 2
-    ? await prisma.user.findMany({
-        where: { username: { contains: query }, isBanned: false },
-        select: { id: true, username: true, avatarUrl: true, level: true, totalScore: true, gamesPlayed: true, isAdmin: true, isModerator: true },
+  // A signed-in viewer never finds players blocked either way.
+  const hide = searchable && session ? await blockedEitherWay(parseInt(session.user.id)) : []
+  const users = searchable
+    ? await withCosmetics(await prisma.user.findMany({
+        where: playerSearchWhere(searchable, hide),
+        select: { id: true, username: true, displayName: true, avatarUrl: true, level: true, totalScore: true, gamesPlayed: true, isAdmin: true, isModerator: true },
         take: 20,
         orderBy: { username: 'asc' },
-      })
+      }))
     : []
 
   return (
@@ -71,7 +90,7 @@ export default async function SearchPage({ searchParams }: Props) {
           <img src={ggIcon('object', 'key')} alt="" aria-hidden draggable={false} className="w-9 flex-none" />
           <span className="min-w-0 flex-1 font-ui text-sm font-bold text-white">
             Przeglądasz jako gość
-            <span className="mt-0.5 block font-mono text-[10px] font-bold tracking-[1px] text-[#9587AE]">
+            <span className="mt-0.5 block font-mono text-[11px] font-bold tracking-[1px] text-[#9587AE]">
               ZALOGUJ SIĘ, ŻEBY DODAWAĆ ZNAJOMYCH I WYSYŁAĆ PREZENTY
             </span>
           </span>
@@ -81,7 +100,7 @@ export default async function SearchPage({ searchParams }: Props) {
         </GGSurface>
       )}
 
-      {query.length >= 2 ? (
+      {searchable ? (
         <>
           <GGMeta className="mb-4">
             {users.length === 0
@@ -106,31 +125,42 @@ export default async function SearchPage({ searchParams }: Props) {
                   href={`/profile/${u.username}`}
                   className={`flex items-center gap-3 px-4 py-3 no-underline shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-[3px] ${i % 2 ? 'rotate-[0.3deg]' : '-rotate-[0.3deg]'}`}
                 >
-                  <span className="relative h-14 w-14 flex-none overflow-hidden rounded-full border-[3px] border-[var(--gg-edge)] bg-[var(--gg-track)] shadow-[2px_3px_0_var(--gg-shadow)]">
-                    {u.avatarUrl ? (
-                      <Image src={u.avatarUrl} alt="" width={56} height={56} className="h-full w-full object-cover" unoptimized />
-                    ) : (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src={ggAvatar(u.id)} alt="" aria-hidden draggable={false} className="h-full w-full object-cover" />
-                    )}
+                  {/* The avatar in its equipped frame; a player with no picture
+                      keeps the stock die-cut portrait. */}
+                  <span aria-hidden className="relative h-14 w-14 flex-none" style={{ filter: 'drop-shadow(2px 3px 0 var(--gg-shadow))' }}>
+                    <UserAvatar
+                      avatarUrl={u.avatarUrl ?? ggAvatar(u.id)}
+                      username={u.username}
+                      size={56}
+                      frameEffect={u.cosmetics.frameEffect}
+                    />
                   </span>
 
                   <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="truncate font-ui text-[15px] font-bold text-[var(--gg-ink)]">{u.username}</span>
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">
+                      <PlayerName
+                        name={u.displayName || u.username}
+                        nameEffect={u.cosmetics.nameEffect}
+                        fontName={u.cosmetics.fontName}
+                        className="font-ui text-[15px] font-bold text-[var(--gg-ink)]"
+                      />
+                      {u.displayName && u.displayName !== u.username && (
+                        <span className="truncate font-mono text-[11px] text-[var(--gg-meta)]">@{u.username}</span>
+                      )}
                       {u.isAdmin && (
-                        <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-[7px] py-0.5 font-mono text-[9px] font-bold leading-none tracking-[1px] text-white">ADMIN</span>
+                        <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-[7px] py-0.5 font-mono text-[11px] font-bold leading-none tracking-[1px] text-[#141118]">ADMIN</span>
                       )}
                       {u.isModerator && !u.isAdmin && (
-                        <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-[7px] py-0.5 font-mono text-[9px] font-bold leading-none tracking-[1px] text-[#141118]">MOD</span>
+                        <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-[7px] py-0.5 font-mono text-[11px] font-bold leading-none tracking-[1px] text-[#141118]">MOD</span>
                       )}
                     </span>
-                    <GGMeta className="mt-1">
+                    <PlayerTag title={u.cosmetics.title} className="mt-1" />
+                    <GGMeta className="mt-1 text-[11px]">
                       {u.gamesPlayed} GIER · {u.totalScore.toLocaleString('pl-PL')} PKT
                     </GGMeta>
                   </span>
 
-                  <GGNum className="flex-none text-[15px] text-[#B18FE0]">LVL {u.level}</GGNum>
+                  <GGNum className="flex-none text-[15px] text-[var(--gg-link)] dark:text-[#B18FE0]">LVL {u.level}</GGNum>
                 </GGSurface>
               ))}
             </div>

@@ -12,6 +12,7 @@ import { utcDayKey } from '@/lib/dayUtils'
 import { clanPoints, planClanPoints } from '@/lib/clans'
 import { analyseSoloGame } from '@/lib/antiBot'
 import { sessionSignals } from '@/lib/botSignals'
+import { currentSeason, seasonXpSyncOps } from '@/lib/season'
 
 const schema = z.object({
   sessionId: z.number().int().positive(),
@@ -121,6 +122,9 @@ export async function POST(request: Request) {
     // class nothing; the flag it raises (below) then freezes later games too.
     const scripted = sessionSignals(gameSession.rounds, sessionId, now).some((s) => s.severity === 'high')
     const clan = await planClanPoints(userId, scripted ? 0 : clanPoints.solo(totalScore), now)
+    // The same XP is also battle-pass points; a pile from an older season is
+    // zeroed first, inside the transaction (lib/season.ts).
+    const passSeason = await currentSeason()
 
     // Check referral qualification after this game
     const newGamesPlayed = user.gamesPlayed + 1
@@ -145,6 +149,7 @@ export async function POST(request: Request) {
         where: { id: sessionId, userId, status: 'active' },
         data: { status: 'completed', totalScore, coinsEarned: finalCoinsEarned, gemsEarned, xpEarned: finalXpEarned, completedAt },
       }),
+      ...seasonXpSyncOps(userId, passSeason),
       prisma.user.update({
         where: { id: userId },
         data: {
@@ -153,6 +158,7 @@ export async function POST(request: Request) {
           totalScore: { increment: totalScore },
           experience: newXP,
           level: newLevel,
+          seasonXp: { increment: finalXpEarned },
           gamesPlayed: { increment: 1 },
           wins: totalScore > 0 ? { increment: 1 } : undefined,
           // Folded into the existing update rather than issued as a second

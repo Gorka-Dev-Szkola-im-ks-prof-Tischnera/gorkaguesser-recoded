@@ -1,4 +1,4 @@
-import { MAX_ROUND_SCORE, MAX_SCORE_DISTANCE_PX, COINS_PER_SCORE_POINT, XP_PER_COIN } from './constants'
+import { MAX_ROUND_SCORE, MAX_SCORE_DISTANCE_PX, COINS_PER_SCORE_POINT, XP_PER_COIN, MAP_PIXELS_PER_METER } from './constants'
 
 /**
  * Radius around the correct spot that still scores as a perfect hit, in
@@ -31,6 +31,22 @@ export function calculateRoundScore(
   const accuracy = Math.max(0, 1 - distance / MAX_SCORE_DISTANCE_PX)
   const score = Math.round(accuracy * MAX_ROUND_SCORE)
   return { score, distance: raw, wrongFloor: false }
+}
+
+/**
+ * A scoring distance, which is in floor-plan pixels, as whole metres.
+ *
+ * Every "X m od celu" label goes through here. Solo and the guest game used to
+ * print raw pixels with a "px" unit, and versus printed the same pixels with
+ * an "m" unit, so a 10 m miss read as "250 m". One helper, one unit.
+ */
+export function distanceToMeters(px: number): number {
+  return Math.round(px / MAP_PIXELS_PER_METER)
+}
+
+/** `distanceToMeters` as a label, e.g. "12 m". */
+export function formatDistance(px: number): string {
+  return `${distanceToMeters(px)} m`
 }
 
 export function coinsFromScore(totalScore: number): number {

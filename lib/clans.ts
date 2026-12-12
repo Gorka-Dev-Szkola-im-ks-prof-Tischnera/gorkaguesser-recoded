@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import type { Prisma } from '@/lib/generated/prisma/client'
 import { utcDayKey } from '@/lib/dayUtils'
 import { mulberry32 } from '@/lib/rng'
+import { currentSeason } from '@/lib/season'
 import type { MatchResult } from '@/lib/bots/elo'
 
 /**
@@ -54,14 +55,13 @@ export const clanPoints = {
 let seasonCache: { value: number; at: number } | null = null
 
 /**
- * The running Season.number, cached for a minute. Never creates a season: when
- * none exists yet the pass runs as season 1, which is exactly the number the
- * admin season reset will bootstrap.
+ * The running Season.number, cached for a minute. The live season comes from
+ * lib/season.ts (by date, so a pre-seeded future season is not picked early);
+ * an empty Season table runs as season 1.
  */
 export async function currentClanSeason(): Promise<number> {
   if (seasonCache && Date.now() - seasonCache.at < 60_000) return seasonCache.value
-  const season = await prisma.season.findFirst({ where: { endedAt: null }, select: { number: true } })
-  const value = season?.number ?? 1
+  const value = (await currentSeason()).number
   seasonCache = { value, at: Date.now() }
   return value
 }

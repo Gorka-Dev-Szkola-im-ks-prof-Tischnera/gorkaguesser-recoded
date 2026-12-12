@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { planGrant } from '@/lib/grants'
+import { currentSeason as currentPassSeason, passPointsKey } from '@/lib/season'
 import { CLAN_MIN_CONTRIBUTION, currentClanSeason } from '@/lib/clans'
 
 const schema = z.object({ rewardId: z.number().int().positive() })
@@ -71,11 +72,12 @@ export async function POST(request: Request) {
         }),
       ])
     } else {
+      const passSeason = reward.rewardType === 'xp' ? await currentPassSeason() : null
       const grant = planGrant(userId, user, {
         coins: reward.rewardType === 'coins' ? reward.rewardValue : 0,
         gems: reward.rewardType === 'gems' ? reward.rewardValue : 0,
         xp: reward.rewardType === 'xp' ? reward.rewardValue : 0,
-      })
+      }, { seasonKey: passPointsKey(passSeason) })
       await prisma.$transaction([claim, ...grant.ops])
     }
   } catch {

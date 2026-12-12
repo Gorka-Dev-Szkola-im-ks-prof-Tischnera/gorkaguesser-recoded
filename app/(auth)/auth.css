@@ -1,0 +1,213 @@
+/* ── Auth screens (app/(auth)) ───────────────────────────────────────────
+   The login, register, password and verify screens: a big die-cut sticker
+   card slapped onto a night photo of the school, the way a game puts its
+   account screen over its title art.
+
+   Imported by app/(auth)/layout.tsx only. Global CSS stays loaded once a page
+   has used it, so every selector here carries the `gg-auth-` prefix.
+
+   Plain CSS, outside any cascade layer: a rule here beats a Tailwind utility
+   on the same element, so these classes do not mix with utilities that set
+   the same property.
+
+   Motion: the card lands, the step stickers pop in, a disclosure slides
+   open. All of it is CSS and all of it is decoration, so it switches off
+   under `prefers-reduced-motion` and the in-app "mniej ruchu" switch
+   (`:root[data-a11y-motion]`), both at the bottom of this file. The global
+   kill switches in app/globals.css would collapse it anyway; these rules say
+   so out loud and also drop the decorative offsets the animations start from.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* The wall: the whole viewport, padded clear of the notch and home bar. */
+.gg-auth-wall {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: #140b20;
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+}
+
+/* The school at night, fixed behind everything. The <Image> inside fills it. */
+.gg-auth-photo {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+}
+
+/* Purple night grade over the photo plus the design's grid paper, so the card
+   reads on any part of the picture and the photo still says "our school". */
+.gg-auth-tint {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 50% at 15% 0%, rgb(255 61 154 / 0.22), transparent 70%),
+    radial-gradient(80% 45% at 100% 30%, rgb(123 47 242 / 0.3), transparent 70%),
+    linear-gradient(180deg, rgb(20 11 32 / 0.25) 0%, rgb(20 11 32 / 0.62) 38%, rgb(20 11 32 / 0.9) 100%);
+}
+.gg-auth-tint::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* The logo is a square file with a lot of air around the lettering; the
+   negative block margins trim that air so a phone keeps its height for the
+   card. */
+.gg-auth-logo {
+  display: block;
+  width: min(210px, 54vw);
+  height: auto;
+  margin-block: calc(min(210px, 54vw) * -0.17) calc(min(210px, 54vw) * -0.21);
+  filter: drop-shadow(0 10px 16px rgb(0 0 0 / 0.5));
+}
+@media (min-width: 640px) {
+  .gg-auth-logo {
+    width: 280px;
+    margin-block: -56px -60px;
+  }
+}
+
+/* Small cream tape for labels on the wall and on cards. 11 px minimum, so it
+   stays readable on a phone; the shared `gg-tape` is 9 px. */
+.gg-auth-tape {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 2px solid var(--gg-edge);
+  padding: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  box-shadow: 2px 2px 0 rgb(0 0 0 / 0.4);
+  rotate: -2deg;
+}
+
+/* "← Start" on the wall: a real 44 px target around a small tape. */
+.gg-auth-back {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  text-decoration: none;
+}
+.gg-auth-back > span {
+  transition: translate 0.15s;
+}
+.gg-auth-back:hover > span,
+.gg-auth-back:focus-visible > span {
+  translate: 0 -2px;
+}
+
+/* ── The card ─────────────────────────────────────────────────────────── */
+
+/* Slapped onto the wall: drops in a touch too big, squashes, settles. The
+   individual `scale`/`translate` properties, not `transform`, so the
+   Tailwind `rotate-*` tilt on the same element is left alone. */
+@keyframes gg-auth-slap {
+  0% { opacity: 0; scale: 1.1; translate: 0 -18px; }
+  55% { opacity: 1; scale: 0.985; translate: 0 2px; }
+  100% { opacity: 1; scale: 1; translate: 0 0; }
+}
+.gg-auth-card {
+  animation: gg-auth-slap 460ms cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+}
+
+/* Two strips of masking tape holding the card to the wall. */
+.gg-auth-card-tape {
+  position: absolute;
+  top: -12px;
+  width: 74px;
+  height: 22px;
+  background: rgb(243 236 222 / 0.78);
+  border: 1px solid rgb(20 17 24 / 0.25);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.18);
+  pointer-events: none;
+  z-index: 2;
+}
+.gg-auth-card-tape[data-side='left'] { left: -18px; rotate: -32deg; }
+.gg-auth-card-tape[data-side='right'] { right: -18px; rotate: 32deg; }
+
+/* ── Steps ────────────────────────────────────────────────────────────── */
+
+/* Each numbered step pops in after the card has landed, one after another.
+   `--i` is the step's index, set inline. */
+@keyframes gg-auth-pop {
+  0% { opacity: 0; scale: 0.7; }
+  70% { opacity: 1; scale: 1.04; }
+  100% { opacity: 1; scale: 1; }
+}
+.gg-auth-pop {
+  animation: gg-auth-pop 380ms cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards;
+  animation-delay: calc(260ms + var(--i, 0) * 90ms);
+}
+
+/* ── Disclosure ("Mam stare konto GórkaGuesser") ──────────────────────── */
+
+/* Height from 0 to its content without measuring it: a one-row grid whose
+   track goes from 0fr to 1fr. The inner box carries a padded, negatively
+   margined clip area so the hard offset shadows of the fields and the
+   submit button are not cut off while it is open. */
+.gg-auth-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+.gg-auth-reveal[data-open] {
+  grid-template-rows: 1fr;
+}
+.gg-auth-reveal > div {
+  min-height: 0;
+  overflow: hidden;
+  margin: -6px -12px -14px -8px;
+  padding: 6px 12px 14px 8px;
+}
+.gg-auth-reveal:not([data-open]) > div {
+  visibility: hidden;
+  transition: visibility 0s 280ms;
+}
+
+.gg-auth-chevron {
+  transition: rotate 0.2s;
+}
+[aria-expanded='true'] .gg-auth-chevron {
+  rotate: 180deg;
+}
+
+/* ── Calm mode ────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .gg-auth-card,
+  .gg-auth-pop {
+    animation: none;
+  }
+  .gg-auth-reveal,
+  .gg-auth-reveal > div,
+  .gg-auth-chevron,
+  .gg-auth-back > span {
+    transition: none;
+  }
+}
+:root[data-a11y-motion] .gg-auth-card,
+:root[data-a11y-motion] .gg-auth-pop {
+  animation: none;
+}
+:root[data-a11y-motion] .gg-auth-reveal,
+:root[data-a11y-motion] .gg-auth-reveal > div,
+:root[data-a11y-motion] .gg-auth-chevron,
+:root[data-a11y-motion] .gg-auth-back > span {
+  transition: none;
+}

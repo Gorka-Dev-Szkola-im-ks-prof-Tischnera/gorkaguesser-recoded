@@ -35,6 +35,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true })
   } catch (err) {
     console.error('admin send-email error', err)
-    return NextResponse.json({ error: 'Błąd wysyłania — sprawdź konfigurację SMTP' }, { status: 500 })
+    return NextResponse.json({ error: 'Błąd wysyłania: sprawdź konfigurację SMTP' }, { status: 500 })
   }
 }

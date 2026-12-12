@@ -1,16 +1,22 @@
 'use client'
 
 import { ggArt, ggIcon } from '@/lib/ggAssets'
-import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
+import { MODIFIERS } from '@/lib/gameSettings'
+import { isEliminationMode, type SettingsSuggestion } from '@/lib/versusTypes'
+import { COOP_LEVELS, modeRules } from '@/lib/versusModes'
 import { ArenaGridBG, VsDivider } from '@/features/versus/VersusDecor'
 import { PlayerLobbyCard } from '@/features/versus/PlayerLobbyCard'
-import { CreateRoomModal } from '@/features/versus/CreateRoomModal'
+import { CreateRoomModal, type RoomFormValues } from '@/features/versus/CreateRoomModal'
+import { ReconnectOverlay } from '@/features/versus/ReconnectOverlay'
 import { BanModal, LeaveConfirmModal } from '@/features/versus/VersusConfirmModals'
 import { ChatPanel } from '@/features/versus/ChatPanel'
 import { LobbyCountdown } from '@/features/versus/LobbyCountdown'
-import { GAMEMODE_META, ModIcon, RESTRICTION_META } from '@/features/versus/versusMeta'
-import { CARD, SKETCH, TAPE } from '@/features/versus/versusTheme'
-import type { ChatMsg, RoomState } from '@/features/versus/versusTypes'
+import { ModIcon, RESTRICTION_META, gamemodeMeta } from '@/features/versus/versusMeta'
+import { LobbyModeHeader, StartBlockerNote, TeamPicker, groupByTeam, roomGemBonus } from '@/features/versus/LobbyModePanel'
+import { CARD, SKETCH, TAPE, plural } from '@/features/versus/versusTheme'
+import { PowerUpsLobby } from '@/features/versus/PowerUpsLobby'
+import { InviteFriendsButton } from '@/components/realtime/InviteFriendsButton'
+import type { ChatMsg, Player, RoomState } from '@/features/versus/versusTypes'
 
 /* eslint-disable @next/next/no-img-element -- the design's flat icon art is
    served straight from /public at fixed sizes; the optimiser would add a
@@ -28,8 +34,10 @@ import type { ChatMsg, RoomState } from '@/features/versus/versusTypes'
  * Who can do what here: the host changes settings and kicks/mutes players;
  * everyone else can suggest settings (the host accepts or ignores), toggle
  * ready and chat. Admins and moderators also get a ban action in the player
- * menu. When everyone is ready the server starts a short countdown
- * (lobbyCountdownEndsAt) and then the game.
+ * menu. With two or more ready the server starts a 15 s countdown
+ * (lobbyCountdownEndsAt); with everyone ready it cuts to a 3.5 s pre-round
+ * countdown, so the 3, 2, 1 always plays before round one. Dropping under two
+ * players cancels the countdown.
  */
 
 interface VersusLobbyScreenProps {
@@ -50,7 +58,8 @@ interface VersusLobbyScreenProps {
   handleBanPlayer: (days: number | null, reason: string) => void
   showSettingsModal: boolean
   setShowSettingsModal: (v: boolean) => void
-  onSettingsSubmit: (opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; restriction: string; rounds: number; timePerRound: number; modifiers: ModifierKey[]; guessStress: boolean; guessStressPercent: number }) => void
+  /** `changed` holds only the fields that differ from the room's settings. */
+  onSettingsSubmit: (values: RoomFormValues, changed: Partial<RoomFormValues>) => void
   copied: boolean
   copyCode: () => void
   showChat: boolean
@@ -58,18 +67,24 @@ interface VersusLobbyScreenProps {
   chat: ChatMsg[]
   sendChat: (text: string) => void
   socketDisconnected: boolean
+  /** Leave for the room list from the reconnect overlay. */
+  onGiveUp?: () => void
   showLeaveConfirm: boolean
   setShowLeaveConfirm: (v: boolean) => void
   leaveRoom: () => void
   error: string
   isMutedByHost: boolean
-  settingsSuggestion: { fromUsername: string; settings: Partial<Pick<RoomState['settings'], 'gamemode' | 'rounds' | 'timePerRound' | 'modifiers'>> } | null
+  settingsSuggestion: SettingsSuggestion | null
   setSettingsSuggestion: (v: null) => void
   handleAcceptSuggestion: () => void
   lobbyCountdownEndsAt: number | null
+  /** Full length of the running countdown, for the bar. */
+  lobbyCountdownMs?: number
   xpBonus: number
   handleReady: (ready: boolean) => void
   showHp: boolean
+  /** `class_teams`: play for this class. */
+  onSetTeam?: (team: string) => void
 }
 
 export function VersusLobbyScreen({
@@ -78,50 +93,92 @@ export function VersusLobbyScreen({
   banModalTarget, setBanModalTarget, handleBanPlayer,
   showSettingsModal, setShowSettingsModal, onSettingsSubmit,
   copied, copyCode, showChat, setShowChat, chat, sendChat,
-  socketDisconnected, showLeaveConfirm, setShowLeaveConfirm, leaveRoom,
+  socketDisconnected, onGiveUp, showLeaveConfirm, setShowLeaveConfirm, leaveRoom,
   error, isMutedByHost, settingsSuggestion, setSettingsSuggestion, handleAcceptSuggestion,
-  lobbyCountdownEndsAt, xpBonus, handleReady, showHp,
+  lobbyCountdownEndsAt, lobbyCountdownMs, xpBonus, handleReady, showHp, onSetTeam,
 }: VersusLobbyScreenProps) {
   const players = room?.players ?? []
   const maxPlayers = room?.settings?.maxPlayers ?? 8
   const isTwoPlayer = maxPlayers === 2
   const readyCount = players.filter((p) => p.ready).length
+  const everyoneReady = players.length >= 2 && readyCount === players.length
   const roomGamemode = room?.settings?.gamemode ?? 'standard'
-  const modeMeta = GAMEMODE_META[roomGamemode as keyof typeof GAMEMODE_META] ?? GAMEMODE_META.standard
+  const roomKind = room?.kind ?? 'custom'
+  const modeMeta = gamemodeMeta(roomGamemode)
+  const rules = modeRules(roomGamemode)
+  // Węglarz's seat in `coop` is on top of `maxPlayers`: count people only.
+  const humans = rules.coop ? players.filter((p) => !p.isBot) : players
+  const coopBot = rules.coop ? players.find((p) => p.isBot) : undefined
   const restrictionKey = (room?.settings?.restriction ?? 'none') as keyof typeof RESTRICTION_META
   const restrictMeta = RESTRICTION_META[restrictionKey] ?? RESTRICTION_META.none
-  const emptySlots = Math.max(0, maxPlayers - players.length)
-  const roundsLabel = `${room?.settings?.rounds ?? 5} rund`
-  const timeLabel = room?.settings?.timePerRound
-    ? (room.settings.timePerRound >= 60 ? `${room.settings.timePerRound / 60} min / runda` : `${room.settings.timePerRound} s / runda`)
-    : 'bez limitu czasu'
+  const emptySlots = Math.max(0, maxPlayers - humans.length)
+  const roundsSetting = room?.settings?.rounds ?? 5
+  const roundsLabel = isEliminationMode(roomGamemode)
+    ? (roundsSetting > 0 ? `limit ${roundsSetting} ${plural(roundsSetting, 'runda', 'rundy', 'rund')}` : 'bez limitu rund')
+    : `${roundsSetting} ${plural(roundsSetting, 'runda', 'rundy', 'rund')}`
+  const timeLabel = rules.fixedTime
+    ? `${rules.fixedTime} s / runda, stałe`
+    : room?.settings?.timePerRound
+      ? (room.settings.timePerRound >= 60 ? `${room.settings.timePerRound / 60} min / runda` : `${room.settings.timePerRound} s / runda`)
+      : 'bez limitu czasu'
+  const startBlocker = room?.startBlocker ?? null
   const myEntry = room?.players.find((p) => p.username === username)
+  const readyHint = players.length < 2
+    ? null
+    : startBlocker && readyCount >= 2
+      ? 'Gra ruszy dopiero, gdy zniknie ostrzeżenie wyżej.'
+      : everyoneReady
+      ? 'Wszyscy gotowi, startujemy.'
+      : readyCount >= 2
+        ? 'Gra ruszy po odliczaniu albo od razu, gdy wszyscy będą gotowi.'
+        : 'Gdy 2 osoby są gotowe, rusza 15-sekundowe odliczanie. Gdy gotowi są wszyscy, gra startuje od razu.'
+
+  /** One seat's card in the grid, with the menu actions this viewer may use. */
+  function renderSeat(p: Player, i: number) {
+    const other = p.username !== username
+    return (
+      <PlayerLobbyCard
+        key={p.socketId}
+        player={p}
+        index={i}
+        playerIsHost={p.username === room?.hostUsername}
+        isCurrentUser={!other}
+        isHost={isHost}
+        isAdminOrMod={!!(isAdmin || isModerator)}
+        isMuted={localMutes.has(p.username)}
+        showHp={showHp}
+        showTeam={rules.teams}
+        hpMax={room?.settings?.startHp}
+        openMenuFor={openMenuFor}
+        setOpenMenuFor={setOpenMenuFor}
+        onKick={isHost && !p.isBot && other ? () => handleKickPlayer(p.username) : undefined}
+        onGlobalMute={isHost && !p.isBot && other ? () => handleMutePlayer(p.username) : undefined}
+        onLocalMute={other && !p.isBot ? () => handleLocalMutePlayer(p.username) : undefined}
+        onBan={(isAdmin || isModerator) && other && !p.isBot ? () => setBanModalTarget(p.username) : undefined}
+      />
+    )
+  }
 
   return (
-    <div className="gg-swap-in relative flex flex-col bg-[var(--gg-paper)]" style={{ height: 'calc(100dvh - 3.5rem)' }}>
+    <div className="gg-swap-in relative flex flex-col bg-[var(--gg-paper)]" style={{ height: 'var(--gg-stage-h)' }}>
       <ArenaGridBG />
-      {socketDisconnected && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgb(11_7_19_/_0.8)]">
-          <div className={`flex flex-col items-center gap-2 px-8 py-6 text-center ${CARD} -rotate-1`}>
-            <img src={ggArt('blobBroken')} alt="" aria-hidden draggable={false} className="w-16" />
-            <div className="font-display text-lg uppercase tracking-[1px] text-[var(--gg-pink)]">Utracono połączenie</div>
-            <span className="gg-meta">Trwa ponowne łączenie…</span>
-          </div>
-        </div>
-      )}
+      {socketDisconnected && <ReconnectOverlay onGiveUp={onGiveUp} />}
       {showLeaveConfirm && (
         <LeaveConfirmModal onLeave={leaveRoom} onStay={() => setShowLeaveConfirm(false)} />
       )}
       {banModalTarget && (
         <BanModal targetUsername={banModalTarget} onConfirm={handleBanPlayer} onCancel={() => setBanModalTarget(null)} />
       )}
-      {showSettingsModal && (
+      {showSettingsModal && roomKind !== 'quick' && (
         <CreateRoomModal
           onClose={() => setShowSettingsModal(false)}
           title={isHost ? 'Ustawienia pokoju' : 'Zaproponuj ustawienia'}
           submitLabel={isHost ? 'Zapisz' : 'Zaproponuj hostowi'}
-          onCreate={(opts) => {
-            onSettingsSubmit(opts)
+          variant="edit"
+          initial={room?.settings}
+          lockMode={roomKind === 'bot'}
+          onSubmit={(values, changed) => {
+            onSettingsSubmit(values, changed)
             setShowSettingsModal(false)
           }}
         />
@@ -145,21 +202,39 @@ export function VersusLobbyScreen({
             >
               {copied ? 'Skopiowano!' : `Kod: ${roomCode}`}
             </button>
-            <span className="inline-flex items-center gap-1.5 border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
-              <img src={ggIcon('object', 'lock')} alt="" aria-hidden draggable={false} className="w-3.5" />
-              Pokój prywatny
-            </span>
+            {roomKind === 'quick' ? (
+              <span className="inline-flex items-center gap-1.5 border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
+                Szybki mecz
+              </span>
+            ) : roomKind === 'bot' ? (
+              <span className="inline-flex items-center gap-1.5 border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
+                Mecz z botem
+              </span>
+            ) : room?.isPrivate ? (
+              <span className="inline-flex items-center gap-1.5 border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
+                <img src={ggIcon('object', 'lock')} alt="" aria-hidden draggable={false} className="w-3.5" />
+                Pokój prywatny
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
+                Pokój publiczny
+              </span>
+            )}
             <span className="flex-1" />
             <span className="inline-flex items-center gap-1.5 font-num text-[15px] text-[var(--gg-ink)]">
               <img src={ggIcon('emoji', 'smiley')} alt="" aria-hidden draggable={false} className="w-[18px]" />
-              {players.length}/{maxPlayers}
+              {humans.length}/{maxPlayers}
+              {coopBot && <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">+ {coopBot.displayName}</span>}
             </span>
             <span className="font-num text-[15px] text-[var(--gg-ink)]">{readyCount}/{players.length} gotowych</span>
+            {/* Online friends and recent rivals, invited by name (components/realtime).
+                A full room has no seat to offer (an accepted duel is 2/2). */}
+            {roomKind === 'custom' && emptySlots > 0 && <InviteFriendsButton roomCode={roomCode} />}
             <button
               onClick={copyCode}
-              className="cursor-pointer border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3.5 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+              className="cursor-pointer border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
             >
-              {copied ? 'Skopiowano!' : 'Zaproś'}
+              {copied ? 'Skopiowano!' : roomKind === 'custom' ? 'Kopiuj link' : 'Zaproś'}
             </button>
             <button
               onClick={() => setShowChat(!showChat)}
@@ -189,6 +264,7 @@ export function VersusLobbyScreen({
           <div className={`grid items-start gap-6 ${showChat ? 'lg:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
             {/* ── Main column ── */}
             <div className="flex flex-col gap-5">
+              {room?.settings && <LobbyModeHeader settings={room.settings} />}
 
               {isMutedByHost && (
                 <div className={`flex items-center gap-2.5 px-4 py-3 ${CARD} -rotate-[0.3deg]`}>
@@ -207,15 +283,27 @@ export function VersusLobbyScreen({
                   <div className="flex flex-wrap gap-2">
                     {settingsSuggestion.settings.gamemode && (
                       <span className={`${TAPE} bg-[var(--gg-yellow)] text-[#141118]`}>
-                        Tryb: {GAMEMODE_META[settingsSuggestion.settings.gamemode as keyof typeof GAMEMODE_META]?.label ?? settingsSuggestion.settings.gamemode}
+                        Tryb: {gamemodeMeta(settingsSuggestion.settings.gamemode).label}
                       </span>
                     )}
-                    {settingsSuggestion.settings.rounds && (
-                      <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>Rundy: {settingsSuggestion.settings.rounds}</span>
+                    {settingsSuggestion.settings.coopLevel && (
+                      <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>
+                        Węglarz: {COOP_LEVELS[settingsSuggestion.settings.coopLevel]?.label ?? settingsSuggestion.settings.coopLevel}
+                      </span>
+                    )}
+                    {settingsSuggestion.settings.rounds !== undefined && (
+                      <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>
+                        Rundy: {settingsSuggestion.settings.rounds > 0 ? settingsSuggestion.settings.rounds : 'bez limitu'}
+                      </span>
                     )}
                     {settingsSuggestion.settings.timePerRound !== undefined && (
                       <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>
-                        Czas: {settingsSuggestion.settings.timePerRound > 0 ? `${settingsSuggestion.settings.timePerRound}s` : '∞'}
+                        Czas: {settingsSuggestion.settings.timePerRound > 0 ? `${settingsSuggestion.settings.timePerRound}s` : 'bez limitu'}
+                      </span>
+                    )}
+                    {settingsSuggestion.settings.startHp !== undefined && (
+                      <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>
+                        Start HP: {settingsSuggestion.settings.startHp}
                       </span>
                     )}
                     {settingsSuggestion.settings.modifiers?.length ? (
@@ -227,13 +315,13 @@ export function VersusLobbyScreen({
                   <div className="flex gap-3 pt-1">
                     <button
                       onClick={handleAcceptSuggestion}
-                      className="cursor-pointer border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5"
+                      className="cursor-pointer border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5"
                     >
                       Zastosuj
                     </button>
                     <button
                       onClick={() => setSettingsSuggestion(null)}
-                      className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+                      className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
                     >
                       Odrzuć
                     </button>
@@ -241,26 +329,28 @@ export function VersusLobbyScreen({
                 </div>
               )}
 
-              {lobbyCountdownEndsAt && <LobbyCountdown endsAt={lobbyCountdownEndsAt} />}
+              {lobbyCountdownEndsAt && <LobbyCountdown endsAt={lobbyCountdownEndsAt} durationMs={lobbyCountdownMs} />}
 
               {players.length >= 2 && (
                 <div className={`flex items-center gap-3 px-4 py-3 ${CARD} rotate-[0.3deg]`}>
                   <img src={ggIcon('fun', 'gift')} alt="" aria-hidden draggable={false} className="w-7 shrink-0" />
                   <div className="min-w-0 flex-1">
                     {(() => {
-                      const rMeta = RESTRICTION_META[room?.settings?.restriction as keyof typeof RESTRICTION_META]
-                      const gMeta = GAMEMODE_META[room?.settings?.gamemode as keyof typeof GAMEMODE_META]
-                      const tpr = room?.settings?.timePerRound ?? 60
-                      const timeBonus = tpr > 0 && tpr <= 15 ? 50 : tpr > 0 && tpr <= 30 ? 30 : tpr > 0 && tpr <= 45 ? 15 : 0
-                      const gemBonus = (rMeta?.gemBonus ?? 0) + ('gemBonus' in (gMeta ?? {}) ? (gMeta as { gemBonus?: number }).gemBonus ?? 0 : 0) + timeBonus
+                      // The same functions the server pays with (lib/gems.ts).
+                      const gems = room?.settings ? roomGemBonus(room.settings) : { total: 0, modeShare: 0, winnersOnly: false }
                       return (
                         <p className="m-0 font-ui text-[13px] font-bold text-[var(--gg-ink)]">
-                          {players.length} graczy · <span className="text-[var(--gg-pink)]">+{xpBonus}% XP</span>
-                          {gemBonus > 0 && <span className="text-[var(--gg-cyan)]"> · +{gemBonus}% 💎</span>}
+                          {humans.length} graczy · <span className="text-[var(--gg-pink)]">+{xpBonus}% XP</span>
+                          {gems.total > 0 && <span className="text-[var(--gg-cyan)]"> · +{gems.total}% 💎</span>}
+                          {gems.winnersOnly && gems.modeShare > 0 && <span className="text-[var(--gg-cyan)]"> · +{gems.modeShare}% 💎 dla zwycięzców</span>}
                         </p>
                       )
                     })()}
-                    <span className="gg-meta mt-0.5">Zaproś znajomych — zarabiaj więcej!</span>
+                    {/* Its own line, balanced, so a phone breaks it in the middle
+                        instead of leaving "WIĘCEJ!" alone; 11 px, not gg-meta's 9. */}
+                    <span className="mt-0.5 block text-balance font-mono text-[11px] font-bold uppercase leading-[1.25] tracking-[1px] text-[var(--gg-muted)]">
+                      Zaproś znajomych i zarabiaj więcej!
+                    </span>
                   </div>
                   <img src={ggArt('gem')} alt="" aria-hidden draggable={false} className="w-5 shrink-0" />
                 </div>
@@ -268,7 +358,7 @@ export function VersusLobbyScreen({
 
               {/* Section header */}
               <div className="flex items-center gap-3">
-                <span className="gg-meta">Skład · {players.length}/{maxPlayers}</span>
+                <span className="gg-meta">{rules.coop ? 'Drużyna' : 'Skład'} · {humans.length}/{maxPlayers}</span>
                 {isHost && (
                   <span className={`${TAPE} -rotate-1 bg-[var(--gg-yellow)] text-[#141118]`}>
                     <img src={ggIcon('object', 'hat')} alt="" aria-hidden draggable={false} className="w-3.5" />
@@ -290,6 +380,8 @@ export function VersusLobbyScreen({
                       isAdminOrMod={!!(isAdmin || isModerator)}
                       isMuted={localMutes.has(players[0]?.username ?? '')}
                       showHp={showHp}
+                      showTeam={rules.teams}
+                      hpMax={room?.settings?.startHp}
                       openMenuFor={openMenuFor}
                       setOpenMenuFor={setOpenMenuFor}
                       index={0}
@@ -310,6 +402,8 @@ export function VersusLobbyScreen({
                       isAdminOrMod={!!(isAdmin || isModerator)}
                       isMuted={localMutes.has(players[1]?.username ?? '')}
                       showHp={showHp}
+                      showTeam={rules.teams}
+                      hpMax={room?.settings?.startHp}
                       openMenuFor={openMenuFor}
                       setOpenMenuFor={setOpenMenuFor}
                       index={1}
@@ -323,33 +417,36 @@ export function VersusLobbyScreen({
                 </div>
               )}
 
-              {/* Multi-player grid */}
+              {/* `class_teams`: which class you play for */}
+              {rules.teams && onSetTeam && (
+                <TeamPicker me={myEntry} players={players} onSetTeam={onSetTeam} />
+              )}
+
+              {/* Multi-player grid. In `class_teams` one block per class, so
+                  the sides are visible before the start; in `coop` the team,
+                  then Węglarz on his own. */}
+              {!isTwoPlayer && rules.teams && groupByTeam(players).map((group, gi) => (
+                <div key={group.team ?? '-'} className="flex flex-col gap-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className={`${TAPE} ${gi % 2 === 0 ? '-rotate-1' : 'rotate-1'} ${group.team ? 'bg-[#B18FE0] text-[#141118]' : 'bg-[var(--gg-paper)] text-[var(--gg-muted)]'}`}>
+                      {group.team ? `Klasa ${group.team}` : 'Bez klasy'}
+                    </span>
+                    <span className="gg-meta">{group.players.length} {plural(group.players.length, 'osoba', 'osoby', 'osób')}</span>
+                    <span className="gg-rule flex-1" />
+                  </div>
+                  <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
+                    {group.players.map((p, i) => renderSeat(p, i))}
+                  </div>
+                </div>
+              ))}
               {!isTwoPlayer && (
                 <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
-                  {players.map((p, i) => (
-                    <PlayerLobbyCard
-                      key={p.socketId}
-                      player={p}
-                      index={i}
-                      playerIsHost={p.username === room?.hostUsername}
-                      isCurrentUser={p.username === username}
-                      isHost={isHost}
-                      isAdminOrMod={!!(isAdmin || isModerator)}
-                      isMuted={localMutes.has(p.username)}
-                      showHp={showHp}
-                      openMenuFor={openMenuFor}
-                      setOpenMenuFor={setOpenMenuFor}
-                      onKick={isHost && !p.isBot && p.username !== username ? () => handleKickPlayer(p.username) : undefined}
-                      onGlobalMute={isHost && !p.isBot && p.username !== username ? () => handleMutePlayer(p.username) : undefined}
-                      onLocalMute={p.username !== username ? () => handleLocalMutePlayer(p.username) : undefined}
-                      onBan={(isAdmin || isModerator) && p.username !== username ? () => setBanModalTarget(p.username) : undefined}
-                    />
-                  ))}
+                  {!rules.teams && humans.map((p, i) => renderSeat(p, i))}
                   {Array.from({ length: emptySlots }).map((_, i) => (
                     <PlayerLobbyCard
                       key={`empty-${i}`}
                       player={null}
-                      index={players.length + i}
+                      index={humans.length + i}
                       isCurrentUser={false}
                       isHost={isHost}
                       isAdminOrMod={false}
@@ -361,6 +458,17 @@ export function VersusLobbyScreen({
                   ))}
                 </div>
               )}
+              {coopBot && (
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex items-center gap-3">
+                    <span className="gg-meta">Przeciwnik drużyny</span>
+                    <span className="gg-rule flex-1" />
+                  </div>
+                  <div className="max-w-[260px]">{renderSeat(coopBot, 0)}</div>
+                </div>
+              )}
+
+              {startBlocker && players.length >= 2 && <StartBlockerNote text={startBlocker} />}
 
               {players.length < 2 && (
                 <div className={`flex items-center gap-2.5 px-4 py-3 ${SKETCH} bg-[var(--gg-card)]`}>
@@ -373,19 +481,33 @@ export function VersusLobbyScreen({
               <div className={`overflow-hidden ${CARD} -rotate-[0.3deg]`}>
                 <div className="gg-panel-head">
                   <span className="font-num text-[13px] tracking-[2px] text-white">Ustawienia pokoju</span>
-                  <button
-                    onClick={() => setShowSettingsModal(true)}
-                    className="cursor-pointer border-2 border-[#141118] bg-[var(--gg-yellow)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)] transition-transform duration-150 hover:-translate-y-0.5"
-                  >
-                    {isHost ? 'Zmień ustawienia' : 'Zaproponuj'}
-                  </button>
+                  {/* Quick-match settings come from the queue and the server
+                      refuses changes there (lobbySettingsHandlers.ts). */}
+                  {roomKind === 'quick' ? (
+                    <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-white/80">Szybki mecz</span>
+                  ) : (
+                    <button
+                      onClick={() => setShowSettingsModal(true)}
+                      className="inline-flex min-h-11 cursor-pointer items-center border-2 border-[#141118] bg-[var(--gg-yellow)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)] transition-transform duration-150 hover:-translate-y-0.5"
+                    >
+                      {isHost ? 'Zmień ustawienia' : 'Zaproponuj'}
+                    </button>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2.5 px-4 py-3.5">
                   <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>{roundsLabel}</span>
                   <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>{timeLabel}</span>
+                  {rules.hp && (
+                    <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>Start {room?.settings?.startHp ?? 1000} HP</span>
+                  )}
+                  {rules.coop && (
+                    <span className={`${TAPE} bg-[var(--gg-paper)] text-[var(--gg-ink)]`}>
+                      Węglarz: {COOP_LEVELS[room?.settings?.coopLevel ?? 'normal'].label}
+                    </span>
+                  )}
                   <span
                     className={`${TAPE} -rotate-1`}
-                    style={{ background: modeMeta.color, color: '#141118' }}
+                    style={{ background: modeMeta.color, color: modeMeta.ink }}
                   >
                     <img src={modeMeta.icon} alt="" aria-hidden draggable={false} className="w-3.5" />
                     Tryb: {modeMeta.label}
@@ -406,16 +528,30 @@ export function VersusLobbyScreen({
                       </span>
                     ))
                   ) : (
-                    <span className="inline-flex items-center border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                    <span className="inline-flex items-center border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
                       Bez modyfikatorów
                     </span>
                   )}
                 </div>
                 <p className="m-0 px-4 pb-3.5 font-ui text-xs text-[var(--gg-meta)]">
-                  {isHost
-                    ? 'Jesteś hostem — zmień ustawienia, zanim wszyscy klikną „Gotowy”.'
-                    : 'Nie jesteś hostem? Kliknij „Zaproponuj”, aby zasugerować zmiany.'}
+                  {roomKind === 'quick'
+                    ? 'Szybki mecz ma stałe ustawienia kolejki, bez power-upów.'
+                    : isHost
+                      ? 'Jesteś hostem: zmień ustawienia, zanim wszyscy klikną „Gotowy”.'
+                      : 'Nie jesteś hostem? Kliknij „Zaproponuj”, aby zasugerować zmiany.'}
                 </p>
+                {room?.settings && (
+                  <PowerUpsLobby
+                    settings={room.settings}
+                    kind={roomKind}
+                    isHost={isHost}
+                    // Quick-match settings are fixed (the server refuses changes).
+                    onToggle={roomKind === 'quick' ? undefined : (next) => onSettingsSubmit(
+                      { ...room.settings, name: '', isPrivate: room.isPrivate ?? false, powerUps: next },
+                      { powerUps: next },
+                    )}
+                  />
+                )}
               </div>
 
               {/* ── Ready ── */}
@@ -435,18 +571,21 @@ export function VersusLobbyScreen({
                   ✓ Gotowy · {readyCount}/{players.length}
                 </button>
               )}
-              {isHost && players.length >= 2 && (
-                <span className="gg-meta text-center">
-                  Jako host: zaznacz gotowość, żeby rozpocząć 60-sekundowe odliczanie
-                </span>
+              {readyHint && (
+                <span className="gg-meta text-center">{readyHint}</span>
               )}
             </div>
 
-            {/* ── Chat aside (lg+) ── */}
+            {/* ── Chat aside (lg+) ──
+                The aside only has a min height, so the panel's own h-full
+                resolves to auto there and its message log (absolutely
+                positioned in a flex-1 box) collapsed to 0 px: the panel has
+                to grow as a flex item instead. */}
             {showChat && (
-              <aside className={`hidden min-h-[480px] overflow-hidden rotate-[0.4deg] lg:flex lg:flex-col ${CARD}`}>
+              <aside className={`hidden min-h-[480px] overflow-hidden rotate-[0.4deg] lg:flex lg:flex-col [&>*]:min-h-0 [&>*]:flex-1 ${CARD}`}>
                 <ChatPanel
                   messages={chat.filter((m) => !localMutes.has(m.username))}
+                  hiddenUsers={localMutes}
                   onSend={sendChat}
                   username={username}
                   canChat={!/#guest$/.test(username)}
@@ -457,10 +596,11 @@ export function VersusLobbyScreen({
         </div>
       </div>
 
-      {/* Mobile/tablet chat overlay */}
+      {/* Mobile/tablet chat overlay. It starts under the HUD (sticky, z-50):
+          from inset-0 the HUD hid the panel head and its close button. */}
       {showChat && (
-        <div className="fixed inset-0 z-40 flex flex-col bg-[var(--gg-card)] lg:hidden">
-          <ChatPanel messages={chat.filter((m) => !localMutes.has(m.username))} onSend={sendChat} username={username} onClose={() => setShowChat(false)} canChat={!/#guest$/.test(username)} />
+        <div className="fixed inset-x-0 bottom-[var(--gg-dock-h)] top-[var(--gg-hud-h)] z-40 flex flex-col bg-[var(--gg-card)] lg:hidden">
+          <ChatPanel messages={chat.filter((m) => !localMutes.has(m.username))} hiddenUsers={localMutes} onSend={sendChat} username={username} onClose={() => setShowChat(false)} canChat={!/#guest$/.test(username)} />
         </div>
       )}
     </div>

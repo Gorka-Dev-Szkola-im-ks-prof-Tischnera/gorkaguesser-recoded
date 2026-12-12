@@ -14,9 +14,11 @@ import { recordAccountSignals } from '@/lib/accountSignals'
  *      the session id plus an opaque image URL for round 1. The client never
  *      learns a panorama id, file path or coordinate (see lib/panoramaToken.ts).
  *   2. POST /api/game/guess   once per round, strictly in order. The server
- *      looks up the real location, scores it with lib/scoreUtils.ts, stores a
- *      GameRound row, and only then reveals the answer plus the next round's
- *      image URL.
+ *      looks up the real location, scores it with lib/scoreUtils.ts (zero if
+ *      the round's time limit plus grace has passed), stores a GameRound row,
+ *      and only then reveals the answer.
+ *      POST /api/game/round      when the player leaves the result screen:
+ *      hands out the next round's image URL and starts that round's clock.
  *   3. POST /api/game/finish  sums the stored round scores (never a client
  *      total), applies modifier and boost multipliers, pays coins, gems and XP,
  *      advances streaks, quests and clan points in one transaction, and runs
@@ -75,6 +77,9 @@ export async function POST(request: Request) {
         panoramaIds: JSON.stringify(panoramaIds),
         roundCount: selected.length,
         timePerRound,
+        // Round 1's panorama goes out with this response, so its clock starts
+        // now. Later rounds are stamped by /api/game/round.
+        roundHandedOutAt: new Date(),
       },
     })
 

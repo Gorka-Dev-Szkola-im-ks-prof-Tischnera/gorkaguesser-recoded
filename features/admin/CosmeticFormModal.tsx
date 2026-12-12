@@ -116,10 +116,10 @@ export default function CosmeticFormModal({
               </select>
             </label>
             <label className="col-span-2 flex flex-col gap-1.5">
-              <span className="gg-meta">OBRAZ (PNG/GIF — OPCJONALNIE)</span>
+              <span className="gg-meta">OBRAZ (PNG/GIF, OPCJONALNIE)</span>
               {cosImagePreview && <img src={cosImagePreview} alt="" className="h-16 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] object-contain p-1" />}
               {!cosImagePreview && editingCosmetic?.imageUrl && <img src={editingCosmetic.imageUrl} alt="" className="h-16 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] object-contain p-1" />}
-              <input ref={cosFileRef} type="file" accept="image/*" className={`${FIELD} cursor-pointer file:mr-3 file:cursor-pointer file:border-2 file:border-[var(--gg-edge)] file:bg-[var(--gg-yellow)] file:px-3 file:py-1 file:font-mono file:text-[10px] file:font-bold file:uppercase file:tracking-[1px] file:text-[#141118]`} onChange={(e) => {
+              <input ref={cosFileRef} type="file" accept="image/*" className={`${FIELD} cursor-pointer file:mr-3 file:cursor-pointer file:border-2 file:border-[var(--gg-edge)] file:bg-[var(--gg-yellow)] file:px-3 file:py-1 file:font-mono file:text-[11px] file:font-bold file:uppercase file:tracking-[1px] file:text-[#141118]`} onChange={(e) => {
                 const f = e.target.files?.[0]
                 if (f) setCosImagePreview(URL.createObjectURL(f))
               }} />
@@ -132,7 +132,6 @@ export default function CosmeticFormModal({
                 <option value="rare">Rzadki</option>
                 <option value="epic">Epicki</option>
                 <option value="legendary">Legendarny</option>
-                <option value="limited">Limited Edition</option>
               </select>
             </label>
             {cosCategory === 'title' && (
@@ -161,10 +160,10 @@ export default function CosmeticFormModal({
               </div>
             </div>
             <label className="col-span-2 flex flex-col gap-1.5">
-              <span className="gg-meta">OBRAZ CZĄSTECZEK (PNG — OPCJONALNIE)</span>
+              <span className="gg-meta">OBRAZ CZĄSTECZEK (PNG, OPCJONALNIE)</span>
               {cosParticlePreview && <img src={cosParticlePreview} alt="" className="h-8 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] object-contain p-1" />}
               {!cosParticlePreview && editingCosmetic?.particleImageUrl && <img src={editingCosmetic.particleImageUrl} alt="" className="h-8 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] object-contain p-1" />}
-              <input ref={cosParticleFileRef} type="file" accept="image/png,image/gif,image/webp" className={`${FIELD} cursor-pointer file:mr-3 file:cursor-pointer file:border-2 file:border-[var(--gg-edge)] file:bg-[var(--gg-yellow)] file:px-3 file:py-1 file:font-mono file:text-[10px] file:font-bold file:uppercase file:tracking-[1px] file:text-[#141118]`} onChange={(e) => {
+              <input ref={cosParticleFileRef} type="file" accept="image/png,image/gif,image/webp" className={`${FIELD} cursor-pointer file:mr-3 file:cursor-pointer file:border-2 file:border-[var(--gg-edge)] file:bg-[var(--gg-yellow)] file:px-3 file:py-1 file:font-mono file:text-[11px] file:font-bold file:uppercase file:tracking-[1px] file:text-[#141118]`} onChange={(e) => {
                 const f = e.target.files?.[0]
                 if (f) setCosParticlePreview(URL.createObjectURL(f))
               }} />

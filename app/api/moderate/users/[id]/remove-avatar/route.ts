@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireAdminOrMod, canModerateTarget } from '@/lib/adminAuth'
 import { prisma } from '@/lib/prisma'
+import { invalidateCosmetics } from '@/lib/cosmetics'
 import { createNotification } from '@/lib/notifications'
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -17,6 +18,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   }
 
   await prisma.user.update({ where: { id: userId }, data: { avatarUrl: null } })
+  invalidateCosmetics(userId)
 
   await createNotification(
     userId,

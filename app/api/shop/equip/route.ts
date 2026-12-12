@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { CATEGORY_TO_FIELD, getEquippedId } from '@/lib/equipCategory'
+import { CATEGORY_TO_FIELD, EQUIPPED_SELECT, getEquippedId } from '@/lib/equipCategory'
+import { invalidateCosmetics } from '@/lib/cosmetics'
 
 const schema = z.object({ itemId: z.number().int().positive() })
 
@@ -26,6 +27,9 @@ export async function POST(request: Request) {
     if (!inv) return NextResponse.json({ error: 'Nie posiadasz tego przedmiotu' }, { status: 403 })
     if (!item) return NextResponse.json({ error: 'Przedmiot nie istnieje' }, { status: 404 })
 
+    if (item.category === 'sticker') {
+      return NextResponse.json({ error: 'Naklejki się nie zakłada: wysyłasz ją na czacie.' }, { status: 400 })
+    }
     const userField = CATEGORY_TO_FIELD[item.category]
     if (!userField) return NextResponse.json({ error: 'Tego przedmiotu nie można założyć' }, { status: 400 })
 
@@ -55,9 +59,11 @@ export async function POST(request: Request) {
 
     const updatedUser = await prisma.user.findUnique({
       where: { id: userId },
-      select: { equippedFrameId: true, equippedThemeId: true, equippedTitleId: true, equippedFontId: true, equippedPinId: true },
+      select: EQUIPPED_SELECT,
     })
 
+    // Every chip, chat seat and ranking row reads the look through this cache.
+    invalidateCosmetics(userId)
     return NextResponse.json({ success: true, ...updatedUser })
   } catch (err) {
     console.error('[shop equip]', err)

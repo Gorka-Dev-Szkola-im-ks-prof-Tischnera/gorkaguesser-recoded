@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
-import { GGButton, GGIcon, GGMeta, GGSurface } from '@/components/gg'
+import { GGButton, GGIcon, GGSurface } from '@/components/gg'
 import { GorkaApiButton } from '@/features/auth/gorkaapi/GorkaApiButton'
+import { LinkGorkaApiBanner } from '@/features/auth/LinkGorkaApiBanner'
 import { gorkaApiErrorMessage } from '@/features/auth/gorkaapi/messages'
 import type { GorkaApiPopupResult } from '@/features/auth/gorkaapi/openGorkaApiPopup'
 import type { GorkaApiLinkView } from '@/lib/gorkaapi/types'
@@ -20,10 +21,12 @@ const NO_PASSWORD_HINT = 'Najpierw ustaw hasło, żeby nie stracić dostępu do 
 /**
  * Attaching a school GorkaAPI identity to an account that already exists.
  *
- * This is the other half of the "masz już konto z tym adresem e-mail" dead end
- * on the login screen: the flow never links two accounts by matching e-mail on
- * its own, so the only way to merge them is for the signed-in player to say so
- * here.
+ * This is the other half of the `email_taken` dead end on the login screen
+ * ("ten szkolny mail ma już konto"): the flow never links two accounts by
+ * matching e-mail on its own, so the only way to merge them is for the
+ * signed-in player to say so here. The "Połącz z GorkaAPI" banner on top
+ * (features/auth/LinkGorkaApiBanner.tsx) is the same action, louder, for an
+ * account that is not linked yet.
  */
 export function GorkaApiSection({
   profile,
@@ -34,7 +37,12 @@ export function GorkaApiSection({
   setProfile: Dispatch<SetStateAction<Profile | null>>
   cardStyle: React.CSSProperties | undefined
 }) {
-  const [open, setOpen] = useState(false)
+  // Opens itself when the full-page flow came back here with a failure. The
+  // profile renders this section only once its data has loaded, on the client,
+  // so reading the address during the first render is safe.
+  const [open, setOpen] = useState(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('gorkaapi'),
+  )
   const [unlinking, setUnlinking] = useState(false)
 
   // The profile page fetches everything once on mount, so the freshly linked
@@ -65,7 +73,6 @@ export function GorkaApiSection({
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get('gorkaapi')
     if (!code) return
-    setOpen(true)
     toast.error(gorkaApiErrorMessage(code))
     window.history.replaceState(null, '', window.location.pathname)
   }, [])
@@ -100,6 +107,17 @@ export function GorkaApiSection({
 
   return (
     <>
+      {/* The loud version of the row below, for an account that is not linked
+          yet. It hides itself once linked or for a week after "Nie teraz";
+          the row stays either way. */}
+      {!link && (
+        <LinkGorkaApiBanner
+          linked={false}
+          enabled={profile.gorkaApi.enabled}
+          returnTo="/profile"
+          onLinked={() => void refreshLink()}
+        />
+      )}
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -111,7 +129,7 @@ export function GorkaApiSection({
         <span className="flex-1 font-ui text-sm font-bold text-[var(--gg-ink)]">
           Migruj do GorkaAPI{' '}
           {link && (
-            <span className="font-mono text-[10px] font-normal text-[var(--gg-lime)]">
+            <span className="font-mono text-[11px] font-normal text-[var(--gg-lime)]">
               (połączone)
             </span>
           )}
@@ -123,7 +141,9 @@ export function GorkaApiSection({
         <GGSurface style={cardStyle} className="p-4">
           {link ? (
             <div className="flex flex-col gap-3">
-              <GGMeta>POŁĄCZONE KONTO SZKOLNE</GGMeta>
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                Połączone konto szkolne
+              </span>
               <p className="m-0 font-ui text-sm text-[var(--gg-ink)]">
                 @{link.username}
                 {link.class && ` · klasa ${link.class}`} · połączono{' '}
@@ -138,7 +158,7 @@ export function GorkaApiSection({
                 size="sm"
                 onClick={handleUnlink}
                 disabled={unlinking || !profile.hasPassword}
-                className="self-start text-sm"
+                className="min-h-11 self-start text-sm"
               >
                 {unlinking && <Loader2 className="h-4 w-4 animate-spin" />}
                 Odłącz

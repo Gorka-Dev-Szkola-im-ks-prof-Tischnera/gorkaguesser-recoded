@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { requireAdmin } from '@/lib/adminAuth'
+import { requireAdminOrMod } from '@/lib/adminAuth'
 import { prisma } from '@/lib/prisma'
 import { AREA_SHAPES, ROOM_TYPES } from '@/lib/mapAreas'
 import { MAP_SIZE_PX } from '@/lib/constants'
@@ -9,6 +9,11 @@ export const dynamic = 'force-dynamic'
 
 /**
  * Authoring the school map.
+ *
+ * Admins and moderators, the same audience as panorama editing and the walk
+ * links ("Połączenia"), which proxy.ts already lets through to
+ * /admin/lern-map. It used to answer a moderator with 403 here, so the page
+ * the proxy opened for them stayed empty.
  *
  * The whole feature is gated on content nobody has written yet — roughly thirty
  * short Polish descriptions — so the editor's job is to make writing thirty of
@@ -38,7 +43,7 @@ const areaSchema = z.object({
 
 /** Everything, published or not — this is the admin view. */
 export async function GET() {
-  if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!(await requireAdminOrMod())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const areas = await prisma.mapArea.findMany({
     orderBy: [{ orderIndex: 'asc' }, { id: 'asc' }],
@@ -47,7 +52,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!(await requireAdminOrMod())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const parsed = areaSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) {
@@ -64,7 +69,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!(await requireAdminOrMod())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const body = await request.json().catch(() => null)
   const parsed = z
@@ -85,7 +90,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!(await requireAdminOrMod())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const parsed = z
     .object({ id: z.number().int().positive() })

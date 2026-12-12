@@ -61,7 +61,7 @@ export default async function Image({ params }: { params: Promise<{ username: st
       <OgCard
         eyebrow="Profil gracza"
         title={user.displayName || user.username}
-        subtitle="Zgadnij, gdzie w Górce zrobiono zdjęcie — solo albo w pojedynku 1v1."
+        subtitle="Zgadnij, gdzie w Górce zrobiono zdjęcie: solo albo w pojedynku 1v1."
         stats={[
           { label: 'Poziom', value: String(user.level), tone: 'purple' },
           { label: 'Punkty', value: nf.format(user.totalScore), tone: 'yellow' },

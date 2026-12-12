@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { planGrant } from '@/lib/grants'
+import { currentSeason, passPointsKey } from '@/lib/season'
 import { summariseDrops, type Drop } from '@/lib/chestRoll'
 
 export const dynamic = 'force-dynamic'
@@ -52,7 +53,9 @@ export async function POST(request: Request) {
 
   // Chest payouts are deliberately UNBOOSTED — see lib/grants.ts. Boosting them
   // would reward stockpiling chests and opening them all under one potion.
-  const grant = planGrant(userId, user, { coins, gems, xp })
+  // XP from a chest also earns battle-pass points (lib/season.ts).
+  const season = await currentSeason()
+  const grant = planGrant(userId, user, { coins, gems, xp }, { seasonKey: passPointsKey(season) })
 
   try {
     await prisma.$transaction([

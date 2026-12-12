@@ -100,7 +100,7 @@ export default function DailyChestCard({ className }: { className?: string }) {
     <div
       className={`relative rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-4 shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)] ${className ?? ''}`}
     >
-      <span className="absolute -top-3 left-3 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+      <span className="absolute -top-3 left-3 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
         Dzienna skrzynka
       </span>
 
@@ -114,7 +114,7 @@ export default function DailyChestCard({ className }: { className?: string }) {
             style={{ width: 14, height: 'auto' }}
           />
           <span className="font-num text-[13px] leading-none text-[#141118]">{daily.streak}</span>
-          <span className="font-mono text-[8px] font-bold uppercase tracking-[1px] text-[#141118]">dni</span>
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118]">dni</span>
         </span>
       )}
 
@@ -139,22 +139,22 @@ export default function DailyChestCard({ className }: { className?: string }) {
 
           {pending ? (
             <p className="m-0 mt-0.5 font-ui text-[12px] text-[var(--gg-muted)]">
-              Masz nieodebraną skrzynkę — dokończ otwieranie.
+              Masz nieodebraną skrzynkę: dokończ otwieranie.
             </p>
           ) : daily.available ? (
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               {daily.bonusPct > 0 && (
-                <span className="inline-flex items-center gap-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-1.5 py-[1px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118]">
+                <span className="inline-flex items-center gap-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-1.5 py-[1px] font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118]">
                   +{daily.bonusPct}% za serię
                 </span>
               )}
               {daily.milestoneGems > 0 ? (
-                <span className="inline-flex items-center gap-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-1.5 py-[1px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118]">
+                <span className="inline-flex items-center gap-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-1.5 py-[1px] font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118]">
                   <img src={ggArt('gem')} alt="" aria-hidden draggable={false} style={{ width: 11, height: 'auto' }} />
                   +{daily.milestoneGems} gemów!
                 </span>
               ) : (
-                <span className="font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
                   Gemy za {daily.daysToMilestone} dni
                 </span>
               )}
@@ -167,7 +167,7 @@ export default function DailyChestCard({ className }: { className?: string }) {
           )}
 
           {ownedCount > 0 && (
-            <p className="m-0 mt-1 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+            <p className="m-0 mt-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
               W plecaku: {ownedCount}
             </p>
           )}
@@ -202,7 +202,7 @@ export default function DailyChestCard({ className }: { className?: string }) {
               type="button"
               disabled={busy}
               onClick={() => void openChest('shop', o.inventoryId)}
-              className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-50"
             >
               <img src={ggIcon('fun', 'treasure-chest')} alt="" aria-hidden draggable={false} style={{ width: 13, height: 'auto' }} />
               {o.name} ×{o.quantity}

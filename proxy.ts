@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { DEVICE_COOKIE } from '@/lib/accountSignals'
+import { NOINDEX_HEADER, siteNoindex } from '@/lib/siteIndexing'
 
 // '/lern-map' is public deliberately: its audience is a new student who does
 // not have an account yet and is trying to find their form room. Gating that
@@ -40,7 +41,14 @@ const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/cookies', '
 // Redirecting it to /login would leave the popup showing a login form and the
 // opener waiting forever for a result nobody sent. The page carries no data of
 // its own, only the query string the callback put there.
-const PUBLIC_EXACT = ['/branding', '/shop', '/leaderboard', '/search', '/api/shop', '/api/leaderboard', '/api/seasons', '/api/search', '/gorkaapi/done']
+//
+// '/contact' and '/api/contact' are public because every legal page, the
+// footer and /verify-required send logged-out visitors there, and the form was
+// always written for guests (name + e-mail). Exact, so the thread routes under
+// /api/contact/threads stay behind auth. The API route checks the rest itself:
+// GET still needs a session, and a guest POST needs a Turnstile token on top
+// of the per-IP rate limit.
+const PUBLIC_EXACT = ['/branding', '/shop', '/leaderboard', '/search', '/api/shop', '/api/leaderboard', '/api/seasons', '/api/search', '/gorkaapi/done', '/contact', '/api/contact']
 
 // Public read-only *sub*-trees. The trailing slash matters: '/profile/' opens
 // '/profile/someone' (another player's public card) while leaving '/profile'
@@ -60,6 +68,53 @@ const PUBLIC_PREFIX = ['/profile/', '/api/users/', '/versus/']
 const ALWAYS_PROTECTED = ['/api/shop/buy', '/api/shop/equip', '/api/shop/unequip', '/api/shop/daily-free']
 
 const ADMIN_PATHS = ['/admin', '/api/admin']
+// The parts of the admin area a moderator may open: the admin home, panorama
+// editing, the Eksploruj map editor and its walk links ("Połączenia"). Matched
+// as a whole path segment, so '/admin/lern-map' never opens a sibling such as
+// '/admin/lern-mapx'. This only lets the request through: every route handler
+// still checks the role itself (requireAdminOrMod or requireAdmin).
+const MOD_EXACT = ['/admin']
+const MOD_PREFIX = ['/api/admin/panoramas', '/admin/lern-map', '/api/admin/lern-map', '/api/admin/panorama-links']
+// Every top-level page segment under app/ (route groups stripped). A guest on
+// an address outside this list gets a real 404 instead of the /login
+// redirect, which crawlers read as a soft 404. Fail-closed on purpose: a new
+// top-level page missing here answers guests with a 404, never with the page.
+// Regenerate with:
+//   find app -name 'page.ts*' | sed -E 's#^app/##; s#\([^)]*\)/##g; s#/?page\.tsx?$##' | cut -d/ -f1 | sort -u
+const PAGE_SEGMENTS = new Set([
+  '', 'admin', 'banned', 'branding', 'changelog', 'confirm-email', 'contact', 'cookies', 'dostepnosc', 'earn',
+  'forgot-password', 'game', 'gorkaapi', 'guest-game', 'home', 'klasy', 'leaderboard', 'lern-map', 'level-rewards',
+  'link', 'login', 'moderate', 'privacy', 'profile', 'puzzle', 'queue', 'referrals', 'register', 'regulamin',
+  'reset-password', 'search', 'shop', 'submit-location', 'verify-email', 'verify-required', 'versus', 'znajomi',
+])
+
+/** An internal path no route answers: rewriting to it renders app/not-found.tsx with a 404. */
+const NOT_FOUND_PATH = '/__nie-ma-takiej-strony'
+
+function notFoundRewrite(request: NextRequest): NextResponse {
+  return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url))
+}
+
+/**
+ * '/profile/<nick>' for a nick nobody has (or a banned account, treated the
+ * same, as the metadata does): a real 404. The page loads the profile in the
+ * browser and inside a streaming boundary, so by the time it knows, the 200
+ * is already sent; a broken escape such as '%E0%A4%A' used to be a 500.
+ */
+async function missingProfile(path: string): Promise<boolean> {
+  const m = /^\/profile\/([^/]+)$/.exec(path)
+  if (!m) return false
+  let username: string
+  try {
+    username = decodeURIComponent(m[1])
+  } catch {
+    return true
+  }
+  if (!username || username.length > 64 || /[\u0000-\u001f]/.test(username)) return true
+  const user = await prisma.user.findUnique({ where: { username }, select: { isBanned: true } })
+  return !user || user.isBanned
+}
+
 // Paths accessible even after grace period expires (soft-lock bypass)
 const VERIFY_BYPASS = ['/verify-required', '/api/auth', '/api/profile/email', '/api/auth/send-verify']
 
@@ -84,6 +139,9 @@ function withDeviceId(request: NextRequest, response: NextResponse): NextRespons
 
 export async function proxy(request: NextRequest) {
   const res = await route(request)
+  // A test deploy (SITE_NOINDEX=1) tells crawlers to drop every URL, pages,
+  // images and API answers alike. See lib/siteIndexing.ts.
+  if (siteNoindex()) res.headers.set('X-Robots-Tag', NOINDEX_HEADER)
   // Static files and Next internals skip it: they never reach a game route.
   return request.nextUrl.pathname.includes('.') ? res : withDeviceId(request, res)
 }
@@ -107,6 +165,7 @@ async function route(request: NextRequest): Promise<NextResponse> {
       PUBLIC_PREFIX.some((p) => path.startsWith(p)) ||
       PUBLIC_PATHS.some((p) => path.startsWith(p)))
   ) {
+    if (await missingProfile(path)) return notFoundRewrite(request)
     return NextResponse.next()
   }
 
@@ -125,6 +184,26 @@ async function route(request: NextRequest): Promise<NextResponse> {
   const session = await auth()
 
   if (!session) {
+    // /home is the game's main menu, and guests get it too: the same screen
+    // with the account-only modes locked and a "Zaloguj szkolnym kontem" on
+    // each (app/(app)/home/page.tsx renders that variant when there is no
+    // session). Opened HERE rather than in PUBLIC_EXACT on purpose: the public
+    // lists return before the ban and e-mail-grace checks below, and a signed-in
+    // player who is banned or past the grace period must still be sent away
+    // from the menu.
+    if (path === '/home') return NextResponse.next()
+
+    // A guest who follows a "Zagraj" link (or an old bookmark) to the solo
+    // game gets the guest game in place, not a login wall. A rewrite, not a
+    // redirect: the address bar keeps /game, so signing in later and
+    // reloading lands in the real solo game.
+    if (path === '/game') {
+      return NextResponse.rewrite(new URL('/guest-game', request.url))
+    }
+    // No page lives here at all: a real 404, not a trip to /login.
+    if (!path.startsWith('/api/') && !PAGE_SEGMENTS.has(path.split('/')[1] ?? '')) {
+      return notFoundRewrite(request)
+    }
     const loginUrl = new URL('/login', request.url)
     // The query string is part of the destination, not decoration. '/link/discord'
     // without its ?token= is a dead page, so signing in mid-flow has to come back
@@ -152,10 +231,13 @@ async function route(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  // Admin-only paths (moderators may access panorama editing)
+  // Admin-only paths (moderators may reach the MOD_* parts listed above)
   if (ADMIN_PATHS.some((p) => pathname.startsWith(p)) && !session.user.isAdmin) {
     const modAllowed = session.user.isModerator && (
-      pathname === '/admin' || pathname.startsWith('/api/admin/panoramas')
+      MOD_EXACT.includes(path) ||
+      // '/api/admin/panoramas' keeps its old bare-prefix match.
+      pathname.startsWith('/api/admin/panoramas') ||
+      MOD_PREFIX.some((p) => path === p || path.startsWith(`${p}/`))
     )
     if (!modAllowed) return NextResponse.redirect(new URL('/', request.url))
   }

@@ -82,7 +82,7 @@ export default function PublicError({
         <p className="m-0 -rotate-2 font-hand text-[26px] text-[var(--gg-yellow)]">zaraz wracamy!</p>
 
         <p className="m-0 font-ui text-[15px] leading-[1.55] text-[#E7DBFA]">
-          Coś poszło nie tak po naszej stronie. Twoje postępy są bezpieczne — spróbuj załadować stronę
+          Coś poszło nie tak po naszej stronie. Twoje postępy są bezpieczne. Spróbuj załadować stronę
           jeszcze raz.
         </p>
 

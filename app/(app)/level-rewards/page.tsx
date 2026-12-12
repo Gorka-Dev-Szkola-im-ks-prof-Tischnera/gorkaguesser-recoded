@@ -15,22 +15,30 @@ import {
 } from '@/components/gg'
 import { ggRewardToast } from '@/components/gg/GGRewardToast'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
+import { SEASON_TRACK_LENGTH } from '@/lib/seasonPass'
+import { StyledName } from '@/components/names/StyledName'
+import { CHAT_STICKERS_LIVE, chatStickerSrc } from '@/lib/chatStickers'
 
 /*
  * /level-rewards: the season battle pass ("Karnet") and the quest board.
  *
- * Data: GET /api/level-rewards (the track, one LevelReward per level, each
- * with claimed/claimable flags) and GET /api/quests. Claiming POSTs the
- * reward id to /api/level-rewards, which re-checks level and pays out once.
+ * Data: GET /api/level-rewards (the live season from the database, the
+ * player's pass progress, and the track: one LevelReward per level, each with
+ * claimed/claimable flags) and GET /api/quests. Claiming POSTs the reward id
+ * to /api/level-rewards, which re-checks the pass tier and pays out once.
+ *
+ * The pass tier is not the account level: it comes from the season points
+ * (User.seasonXp) earned next to every XP award and reset each season
+ * (lib/seasonPass.ts passProgress). The account level is lifetime.
  *
  * Each tier card is in one of four states (getTierState):
  *   empty      no reward seeded for that level yet
- *   locked     the player's level is below it
+ *   locked     the player's pass tier is below it
  *   claimable  unlocked and not taken
- *   claimed    already taken this season (cleared by the admin season reset)
+ *   claimed    already taken (each season has its own rows)
  *
- * The track length is hardcoded twice: MAX_TIER here and TRACK_LENGTH in
- * prisma/seedSummerRewards.ts. Change both together.
+ * The track length lives in lib/seasonPass.ts (SEASON_TRACK_LENGTH): MAX_TIER
+ * here and the season seeds (prisma/seedSeasonPlanLekcji.ts) all read it.
  */
 
 // ── Quest types ────────────────────────────────────────────────────
@@ -62,7 +70,7 @@ interface QuestsResponse {
 const DIFFICULTY_CONFIG = {
   easy:   { label: 'Łatwe',   tape: 'bg-[var(--gg-lime)] text-[#141118]' },
   medium: { label: 'Średnie', tape: 'bg-[var(--gg-yellow)] text-[#141118]' },
-  hard:   { label: 'Trudne',  tape: 'bg-[var(--gg-pink)] text-white' },
+  hard:   { label: 'Trudne',  tape: 'bg-[var(--gg-pink)] text-[#141118]' },
 }
 
 const QUEST_TYPE_CONFIG = {
@@ -135,20 +143,20 @@ function QuestCard({ quest, onClaim, claiming }: { quest: QuestData; onClaim: (i
         <span className="flex-1" />
 
         {quest.claimed ? (
-          <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-[3px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118] -rotate-2">
+          <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-[3px] font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] -rotate-2">
             ✓ Odebrano
           </span>
         ) : quest.completed ? (
           <button
             onClick={() => onClaim(quest.id)}
             disabled={isClaiming}
-            className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-3.5 py-[7px] font-display text-[13px] uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-3.5 py-[7px] font-display text-[13px] uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isClaiming ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
             Odbierz
           </button>
         ) : (
-          <span className="inline-flex items-center border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-[7px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+          <span className="inline-flex items-center border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-[7px] font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
             W trakcie · {pct}%
           </span>
         )}
@@ -182,7 +190,11 @@ interface BattlePassReward {
   frameEffect: string | null
   titleEffect: string | null
   pinEffect: string | null
-  /** The granted item's own name/art — see the comment in the API route. */
+  /** lib/nameStyles.ts id, for a nickname style reward. */
+  nameEffect: string | null
+  /** lib/chatStickers.ts id, for a chat sticker reward. */
+  stickerId: string | null
+  /** The granted item's own name/art; see the comment in the API route. */
   itemName: string | null
   itemIcon: string | null
   itemImageUrl: string | null
@@ -193,16 +205,42 @@ interface BattlePassReward {
   claimable: boolean
 }
 
+interface SeasonData {
+  key: string
+  name: string
+  /** "Sezon „Plan lekcji”" */
+  label: string
+  startsAt: string
+  /** Exclusive end; the last day is the day before. */
+  endsAt: string | null
+  daysLeft: number | null
+  preview: boolean
+}
+
+interface PassData {
+  level: number
+  xpInLevel: number
+  xpForNext: number
+  pct: number
+  seasonXp: number
+  maxed: boolean
+}
+
 interface PageData {
+  season: SeasonData
+  pass: PassData
   rewards: BattlePassReward[]
+  /** Pass tier (the number the track compares against). */
   userLevel: number
+  /** Lifetime account level. */
+  accountLevel: number
   userXP: number
 }
 
 type TierState = 'empty' | 'locked' | 'claimable' | 'claimed'
 
-/** Keep in step with TRACK_LENGTH in prisma/seedSummerRewards.ts. */
-const MAX_TIER = 100
+/** Same constant as TRACK_LENGTH in prisma/seedSummerRewards.ts. */
+const MAX_TIER = SEASON_TRACK_LENGTH
 /** The season's midpoint gets its own plate: it is a long way to 100. */
 const HALF_TIER = MAX_TIER / 2
 const TIERS = Array.from({ length: MAX_TIER }, (_, i) => i + 1)
@@ -210,9 +248,30 @@ const TIERS = Array.from({ length: MAX_TIER }, (_, i) => i + 1)
 const CHAPTER = 10
 const CHAPTERS = Array.from({ length: MAX_TIER / CHAPTER }, (_, i) => i * CHAPTER + 1)
 
-// Season dates — the whole 2026/2027 school year
-const SEASON_START = 'Wrzesień 2026'
-const SEASON_END = 'Czerwiec 2027'
+/** "1 sty 2027" in Polish, on the Warsaw calendar. */
+function seasonDate(iso: string): string {
+  return new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Warsaw' })
+    .format(new Date(iso))
+}
+
+/** The season's span for the banner: start to last day (endsAt is exclusive). */
+function seasonSpan(season: SeasonData): string | null {
+  if (!season.endsAt) return `Od ${seasonDate(season.startsAt)}`
+  const lastDay = new Date(new Date(season.endsAt).getTime() - 1).toISOString()
+  return `${seasonDate(season.startsAt)} → ${seasonDate(lastDay)}`
+}
+
+/** "Zostało 12 dni" for the banner chip. */
+function daysLeftText(days: number | null): string | null {
+  if (days === null) return null
+  if (days <= 0) return 'Sezon dobiega końca'
+  if (days === 1) return 'Ostatni dzień sezonu'
+  // "Zostały 3 dni", "Zostało 5 dni", "Zostały 22 dni".
+  const n10 = days % 10
+  const n100 = days % 100
+  const verb = n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14) ? 'Zostały' : 'Zostało'
+  return `${verb} ${days} dni`
+}
 
 function getTierState(reward: BattlePassReward | undefined): TierState {
   if (!reward) return 'empty'
@@ -276,6 +335,35 @@ function RewardIcon({ reward, tier, dim, size }: { reward: BattlePassReward; tie
         <UserAvatar username="GG" size={px} frameEffect={reward.frameEffect} />
       </div>
     )
+  }
+  // Nickname style: a sample nick drawn in it.
+  if (reward.itemCategory === 'name_style' && reward.nameEffect) {
+    return (
+      <span
+        className={`flex items-center justify-center font-display uppercase leading-none ${dim ? 'opacity-45' : ''}`}
+        style={{ height: px, fontSize: Math.round(px * 0.42) }}
+      >
+        <StyledName styleId={reward.nameEffect}>Nick</StyledName>
+      </span>
+    )
+  }
+  // Chat sticker: the sticker itself.
+  if (reward.itemCategory === 'sticker' && reward.stickerId) {
+    const src = chatStickerSrc(reward.stickerId)
+    if (src) {
+      return (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={src}
+          alt=""
+          aria-hidden
+          draggable={false}
+          width={px}
+          height={px}
+          className={`select-none object-contain ${dim ? 'opacity-45' : ''}`}
+        />
+      )
+    }
   }
   // Cosmetic background → a swatch of the theme.
   if (reward.itemCategory === 'profile_theme' && reward.themeName) {
@@ -353,7 +441,7 @@ function TierNode({
       {/* Tier plate */}
       <span
         className={`border-2 border-[var(--gg-edge)] px-2 py-0.5 font-num text-[11px] tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] ${
-          tierHighlighted ? 'bg-[var(--gg-purple)] text-white' : 'bg-[var(--gg-card)] text-[var(--gg-muted)]'
+          tierHighlighted ? 'bg-[var(--gg-purple)] text-white' : 'bg-[var(--gg-card)] text-[var(--gg-ink)]'
         }`}
       >
         {banner ?? `Poziom ${tier}`}
@@ -379,25 +467,25 @@ function TierNode({
         <button
           onClick={(e) => { e.stopPropagation(); onClaim(reward) }}
           disabled={claiming === reward.id}
-          className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-3 py-[5px] font-display text-xs uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-3 py-[5px] font-display text-xs uppercase tracking-[1px] text-[#141118] shadow-[2px_3px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {claiming === reward.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
           Odbierz
         </button>
       ) : state === 'claimed' ? (
-        <span className="-rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-[7px] py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] text-[#141118]">
+        <span className="-rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-[7px] py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118]">
           ✓ Odebrano
         </span>
       ) : isMax ? (
-        <span className="border-2 border-dashed border-[var(--gg-yellow)] px-[7px] py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] text-[var(--gg-yellow)]">
+        <span className="border-2 border-dashed border-[var(--gg-yellow)] px-[7px] py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-yellow)]">
           ★ Finał
         </span>
       ) : tier === HALF_TIER ? (
-        <span className="border-2 border-dashed border-[var(--gg-pink)] px-[7px] py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)]">
+        <span className="border-2 border-dashed border-[var(--gg-pink)] px-[7px] py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)]">
           ½ Półmetek
         </span>
       ) : (
-        <span className="border-2 border-dashed border-[var(--gg-sketch)] px-[7px] py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+        <span className="border-2 border-dashed border-[var(--gg-sketch)] px-[7px] py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
           Osiągnij poziom {tier}
         </span>
       )}
@@ -443,12 +531,12 @@ function PreviewModal({
               Poziom {tier}
             </span>
             {tier === MAX_TIER && (
-              <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118] -rotate-2">
-                ★ Max — finał sezonu
+              <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] -rotate-2">
+                ★ Max · finał sezonu
               </span>
             )}
             {tier === HALF_TIER && (
-              <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-white -rotate-2">
+              <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] -rotate-2">
                 ½ Półmetek sezonu
               </span>
             )}
@@ -500,8 +588,12 @@ function PreviewModal({
                 )}
                 {reward.rewardType === 'item' && (
                   <span className="font-ui text-sm text-[var(--gg-muted)]">
-                    {reward.frameEffect ? 'Ramka awatara — trafia do ekwipunku' :
-                     reward.itemCategory === 'profile_theme' ? 'Motyw profilu — trafia do ekwipunku' :
+                    {reward.frameEffect ? 'Ramka awatara: trafia do ekwipunku' :
+                     reward.itemCategory === 'profile_theme' ? 'Motyw profilu: trafia do ekwipunku' :
+                     reward.itemCategory === 'name_style' ? 'Styl nicku: trafia do ekwipunku' :
+                     reward.itemCategory === 'sticker' ? (CHAT_STICKERS_LIVE ? 'Naklejka: od razu do wysłania na czacie' : 'Naklejka do czatu: wysyłanie ruszy wkrótce') :
+                     reward.itemCategory === 'title' ? 'Tytuł: trafia do ekwipunku' :
+                     reward.itemCategory === 'guess_pin' ? 'Pinezka: trafia do ekwipunku' :
                      'Przedmiot trafia do twojego ekwipunku'}
                   </span>
                 )}
@@ -509,13 +601,13 @@ function PreviewModal({
 
               {/* Status */}
               {state === 'claimed' && (
-                <span className="inline-flex -rotate-2 items-center gap-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118]">
+                <span className="inline-flex -rotate-2 items-center gap-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118]">
                   ✓ Odebrano
                 </span>
               )}
               {state === 'locked' && (
-                <span className="inline-flex items-center gap-2 border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
-                  <GGIcon group="object" name="lock" size={14} /> Osiągnij poziom {reward.requiredLevel}
+                <span className="inline-flex items-center gap-2 border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                  <GGIcon group="object" name="lock" size={14} /> Osiągnij poziom karnetu {reward.requiredLevel}
                 </span>
               )}
               {state === 'claimable' && (
@@ -666,10 +758,15 @@ export default function BattlePassPage() {
     : {}
 
   const userLevel = data?.userLevel ?? 1
+  const pass = data?.pass ?? null
+  const season = data?.season ?? null
   const claimableCount = data?.rewards.filter((r) => r.claimable).length ?? 0
   const claimedCount = data?.rewards.filter((r) => r.claimed).length ?? 0
   const totalRewards = data?.rewards.length ?? 0
-  const progressPct = Math.min((userLevel / MAX_TIER) * 100, 100)
+  // Tier plus the share of the tier in progress, on the same scale as the ticks.
+  const progressPct = pass?.maxed ? 100 : Math.min(((userLevel + (pass?.pct ?? 0) / 100) / MAX_TIER) * 100, 100)
+  const daysLeft = season ? daysLeftText(season.daysLeft) : null
+  const span = season ? seasonSpan(season) : null
   const scrollTargetTier = data?.rewards.find((r) => r.claimable)?.requiredLevel ?? userLevel
 
   return (
@@ -694,20 +791,38 @@ export default function BattlePassPage() {
 
             {/* Left: season info */}
             <div className="min-w-0 flex-1">
-              <span className="inline-block -rotate-2 border-2 border-[#141118] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
-                Sezon: 2026/2027 · {MAX_TIER} poziomów
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-block -rotate-2 border-2 border-[#141118] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
+                  {season?.label ?? 'Sezon'} · {MAX_TIER} poziomów
+                </span>
+                {daysLeft && (
+                  <span className="inline-block rotate-1 border-2 border-[#141118] bg-[var(--gg-yellow)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
+                    {daysLeft}
+                  </span>
+                )}
+                {season?.preview && (
+                  // On the dark plate the grain behind it can turn bright pink,
+                  // where lavender on nothing could not be read.
+                  <span className="inline-block border-2 border-dashed border-[#CDB9F2] bg-[#140B20]/80 px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#E4D8F7]">
+                    Podgląd
+                  </span>
+                )}
+              </div>
               <h1 className="mt-3 font-display text-[clamp(1.75rem,3.6vw,2.625rem)] uppercase leading-none tracking-[1px] text-white" style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}>
                 Karnet
               </h1>
-              <p className="mt-2 font-ui text-sm text-[#F1E7FF]">Zdobywaj XP i nagrody za aktywność</p>
-              <p className="mt-1 font-mono text-[10px] font-bold uppercase tracking-[2px] text-[#9587AE]">
-                {SEASON_START} → {SEASON_END} · GórkaGuesser — oficjalna premiera
-              </p>
+              <p className="mt-2 font-ui text-sm text-[#F1E7FF]">Każdy XP z gry to też punkt karnetu</p>
+              {span && (
+                <p className="mt-1 font-mono text-[11px] font-bold uppercase tracking-[2px] text-[#F1E7FF]" style={{ textShadow: '1px 1px 0 rgb(0 0 0 / 0.55)' }}>
+                  {span}
+                </p>
+              )}
 
               {/* Progress */}
-              <div className="mt-4 flex max-w-[420px] flex-col gap-1.5">
-                <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#CDB9F2]">
+              {/* A dark plate under the small print: the grain behind it can run
+                  light pink, and #CDB9F2 on that was close to unreadable. */}
+              <div className="mt-4 flex max-w-[420px] flex-col gap-1.5 rounded-[6px] bg-[#140B20]/75 px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#CDB9F2]">
                   <span>Poziom {userLevel} / {MAX_TIER}</span>
                   {totalRewards > 0 && <span>{claimedCount}/{totalRewards} odebrano</span>}
                 </div>
@@ -734,6 +849,13 @@ export default function BattlePassPage() {
                     )
                   })}
                 </div>
+                {pass && (
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#E4D8F7]">
+                    {pass.maxed
+                      ? `Karnet ukończony · ${pass.seasonXp.toLocaleString('pl-PL')} pkt`
+                      : `${pass.xpInLevel.toLocaleString('pl-PL')} / ${pass.xpForNext.toLocaleString('pl-PL')} pkt do poziomu ${pass.level + 1}`}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -752,7 +874,7 @@ export default function BattlePassPage() {
                   </button>
                 </>
               ) : (
-                <span className="-rotate-3 font-hand text-2xl text-[#CDB9F2]">graj dalej po kolejny poziom</span>
+                <span className="-rotate-3 font-hand text-2xl text-[#F1E7FF]" style={{ textShadow: '2px 2px 0 rgb(0 0 0 / 0.45)' }}>graj dalej po kolejny poziom</span>
               )}
             </div>
           </div>
@@ -781,9 +903,9 @@ export default function BattlePassPage() {
                   key={start}
                   onClick={() => chapterRefs.current[start]?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' })}
                   title={`Poziomy ${start}–${end}`}
-                  className={`cursor-pointer border-2 px-2 py-[3px] font-num text-[11px] tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 ${
+                  className={`inline-flex min-h-11 cursor-pointer items-center border-2 px-2 py-[3px] font-num text-[11px] sm:min-h-8 tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5 ${
                     isHere
-                      ? 'border-[var(--gg-edge)] bg-[var(--gg-pink)] text-white'
+                      ? 'border-[var(--gg-edge)] bg-[var(--gg-pink)] text-[#141118]'
                       : reached
                       ? 'border-[var(--gg-edge)] bg-[var(--gg-card)] text-[var(--gg-ink)]'
                       : 'border-dashed border-[var(--gg-sketch)] bg-transparent text-[var(--gg-meta)]'
@@ -838,7 +960,7 @@ export default function BattlePassPage() {
                       className="flex w-9 flex-none flex-col items-center justify-center gap-2 self-stretch"
                     >
                       <span className="h-full w-[3px] flex-1 bg-[var(--gg-sketch)]" />
-                      <span className="whitespace-nowrap font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)] [writing-mode:vertical-rl]">
+                      <span className="whitespace-nowrap font-mono text-[11px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)] [writing-mode:vertical-rl]">
                         {tier}–{tier + CHAPTER - 1}
                       </span>
                       <span className="h-full w-[3px] flex-1 bg-[var(--gg-sketch)]" />

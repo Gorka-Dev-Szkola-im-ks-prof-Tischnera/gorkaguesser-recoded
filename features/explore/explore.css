@@ -1,0 +1,419 @@
+/*
+ * The walk through the 360s (/lern-map): the chevrons on the floor, the
+ * checkpoints on the plan and the phone's mini map.
+ *
+ * Every animation here is decoration on top of a state that reads without it
+ * (a lit arrow is pink whether or not it pulses), and all of them stop under
+ * both the OS setting and the in-app "mniej ruchu" switch, at the end of the
+ * file.
+ */
+
+/* ── The chevrons ──────────────────────────────────────────────────────────── */
+
+/* Over the sphere and the same size as it. Lets drags through to the viewer:
+   only the arrows themselves take the pointer. */
+.gg-walk-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+
+/* Laid out for the camera at least once: before that every arrow sits at 0,0. */
+.gg-walk-stage[data-ready] {
+  opacity: 1;
+}
+
+/* Walking: the arrows you did not take step back while the camera turns. */
+.gg-walk-stage[data-busy] .gg-walk-arrow:not([data-lit]) {
+  opacity: 0.25;
+}
+
+.gg-walk-arrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  pointer-events: auto;
+  /* The glyph's middle sits on the spot; the JS writes `transform` only. */
+  translate: -50% -32px;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  transition: opacity 160ms ease-out;
+}
+
+.gg-walk-arrow:disabled {
+  cursor: default;
+}
+
+/* 64 px: well over the 44 px a thumb needs, and big enough to read as a way on. */
+.gg-walk-glyph {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  transform-origin: 50% 50%;
+  transform: rotate(var(--dir, 0rad)) perspective(260px) rotateX(46deg);
+  transition: scale 140ms ease-out, filter 140ms ease-out;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.55));
+}
+
+.gg-walk-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.gg-walk-chevron {
+  fill: #fff;
+  stroke: #141118;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.gg-walk-shadow {
+  fill: rgb(0 0 0 / 0.35);
+}
+
+/* The name, flat and upright whatever the chevron does. */
+.gg-walk-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 11rem;
+  padding: 3px 8px;
+  border: 2px solid #141118;
+  border-radius: 3px;
+  background: rgb(11 7 19 / 0.84);
+  box-shadow: 2px 2px 0 rgb(0 0 0 / 0.45);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+
+.gg-walk-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gg-walk-icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+/* A fallback arrow, worked out from the plan rather than set by hand. */
+.gg-walk-auto {
+  flex: none;
+  padding: 0 4px;
+  border: 1px dashed currentColor;
+  border-radius: 2px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #c2b2d8;
+}
+
+.gg-walk-arrow[data-auto] .gg-walk-chevron {
+  fill: rgb(255 255 255 / 0.72);
+  stroke-dasharray: 9 6;
+}
+
+/* Hover and keyboard focus: bigger, lime-edged, the label lit. */
+@media (hover: hover) {
+  .gg-walk-arrow:not(:disabled):hover .gg-walk-glyph {
+    scale: 1.12;
+    filter: drop-shadow(0 0 6px rgb(143 212 31 / 0.85)) drop-shadow(0 2px 2px rgb(0 0 0 / 0.55));
+  }
+  .gg-walk-arrow:not(:disabled):hover .gg-walk-label {
+    border-color: var(--gg-lime, #8fd41f);
+  }
+}
+
+.gg-walk-arrow:focus-visible .gg-walk-glyph {
+  scale: 1.12;
+  filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 5px var(--gg-lime, #8fd41f));
+}
+
+.gg-walk-arrow:focus-visible .gg-walk-label {
+  border-color: var(--gg-lime, #8fd41f);
+  outline: 3px solid var(--gg-lime, #8fd41f);
+  outline-offset: 2px;
+}
+
+.gg-walk-arrow:active:not(:disabled) .gg-walk-glyph {
+  scale: 0.94;
+}
+
+/* The next step of a route: pink, with a slow breath so it is found first. */
+.gg-walk-arrow[data-next] .gg-walk-chevron {
+  fill: var(--gg-pink, #ff3d9a);
+  stroke: #fff;
+}
+
+.gg-walk-arrow[data-next] .gg-walk-label {
+  border-color: var(--gg-pink, #ff3d9a);
+  background: rgb(70 10 44 / 0.92);
+}
+
+.gg-walk-arrow[data-next] .gg-walk-glyph {
+  animation: gg-walk-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes gg-walk-breathe {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.14; }
+}
+
+/* The one being walked through. */
+.gg-walk-arrow[data-lit] .gg-walk-chevron {
+  fill: var(--gg-lime, #8fd41f);
+}
+
+.gg-walk-arrow[data-lit] .gg-walk-glyph {
+  animation: none;
+  scale: 1.16;
+}
+
+/* Out of view: a tab on the edge, pointing the way to turn. Flat, not tilted. */
+.gg-walk-arrow[data-place='edge'] {
+  flex-direction: row;
+  gap: 4px;
+  translate: -50% -50%;
+}
+
+.gg-walk-arrow[data-place='edge'] .gg-walk-glyph {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 6px;
+  border: 2px solid #141118;
+  background: rgb(11 7 19 / 0.78);
+  transform: rotate(var(--dir, 0rad));
+}
+
+.gg-walk-arrow[data-side='left'] {
+  translate: -22px -50%;
+}
+
+.gg-walk-arrow[data-side='right'] {
+  flex-direction: row-reverse;
+  translate: calc(-100% + 22px) -50%;
+}
+
+/* ── Checkpoints on the plan ───────────────────────────────────────────────── */
+
+/* A dot you can stand on. The button is the hit area, the dot is drawn inside. */
+.gg-checkpoint {
+  width: 28px;
+  height: 28px;
+}
+
+@media (pointer: coarse) {
+  .gg-checkpoint {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.gg-checkpoint-dot {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #1fa9e0;
+  box-shadow: 0 0 0 1.5px #141118, 0 2px 3px rgb(0 0 0 / 0.35);
+  transition: scale 150ms ease-out;
+}
+
+.gg-checkpoint:hover .gg-checkpoint-dot,
+.gg-checkpoint:focus-visible .gg-checkpoint-dot {
+  scale: 1.3;
+}
+
+.gg-checkpoint:focus-visible {
+  outline: 3px solid var(--gg-pink, #ff3d9a);
+  outline-offset: -4px;
+  border-radius: 50%;
+}
+
+/* Stood in already: paler, with a tick. */
+.gg-checkpoint[data-visited] .gg-checkpoint-dot {
+  background: #9fdcf3;
+  border-color: #1fa9e0;
+}
+
+.gg-checkpoint[data-visited] .gg-checkpoint-dot::after {
+  content: '';
+  display: block;
+  width: 5px;
+  height: 3px;
+  margin: 2px auto 0;
+  border-left: 2px solid #141118;
+  border-bottom: 2px solid #141118;
+  rotate: -45deg;
+}
+
+/* One arrow away from where you stand: a tap there is a step, not a jump. */
+.gg-checkpoint[data-adjacent] .gg-checkpoint-dot {
+  box-shadow: 0 0 0 1.5px #141118, 0 0 0 5px rgb(143 212 31 / 0.55), 0 2px 3px rgb(0 0 0 / 0.35);
+}
+
+/* On the route. */
+.gg-checkpoint[data-route] .gg-checkpoint-dot {
+  background: var(--gg-pink, #ff3d9a);
+}
+
+/* The step number on a route dot. */
+.gg-route-step {
+  position: absolute;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 2px solid #141118;
+  border-radius: 9px;
+  background: var(--gg-pink, #ff3d9a);
+  color: #fff;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  pointer-events: none;
+  translate: 6px -22px;
+}
+
+.gg-route-line {
+  fill: none;
+  stroke: var(--gg-pink, #ff3d9a);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gg-route-line-under {
+  fill: none;
+  stroke: #141118;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
+
+/* The way still to go moves along, so the line reads as a direction. */
+.gg-route-line[data-ahead] {
+  stroke-dasharray: 10 8;
+  animation: gg-route-march 900ms linear infinite;
+}
+
+@keyframes gg-route-march {
+  to { stroke-dashoffset: -18; }
+}
+
+/* The goal at the end of the route. */
+.gg-route-goal {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 3px solid #141118;
+  border-radius: 50% 50% 50% 0;
+  background: var(--gg-yellow, #ffd02e);
+  rotate: -45deg;
+  translate: -50% -100%;
+  pointer-events: none;
+  box-shadow: 2px 2px 0 rgb(0 0 0 / 0.35);
+}
+
+/* ── The phone's mini map ──────────────────────────────────────────────────── */
+
+.gg-minimap {
+  position: relative;
+  display: block;
+  width: 136px;
+  height: 112px;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid var(--gg-edge, #141118);
+  border-radius: 6px;
+  background-color: var(--gg-paper, #f6f2e7);
+  background-repeat: no-repeat;
+  box-shadow: 0 0 0 2px var(--gg-halo, #fff), 3px 4px 0 rgb(0 0 0 / 0.45);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.gg-minimap:focus-visible {
+  outline: 3px solid var(--gg-lime, #8fd41f);
+  outline-offset: 2px;
+}
+
+.gg-minimap-svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.gg-minimap-hint {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 1px 4px;
+  background: rgb(11 7 19 / 0.8);
+  color: #fff;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-walk-stage,
+  .gg-walk-arrow,
+  .gg-walk-glyph,
+  .gg-walk-label,
+  .gg-checkpoint-dot {
+    transition: none;
+  }
+  .gg-walk-arrow[data-next] .gg-walk-glyph,
+  .gg-route-line[data-ahead] {
+    animation: none;
+  }
+}
+
+:root[data-a11y-motion] .gg-walk-stage,
+:root[data-a11y-motion] .gg-walk-arrow,
+:root[data-a11y-motion] .gg-walk-glyph,
+:root[data-a11y-motion] .gg-walk-label,
+:root[data-a11y-motion] .gg-checkpoint-dot {
+  transition: none;
+}
+
+:root[data-a11y-motion] .gg-walk-arrow[data-next] .gg-walk-glyph,
+:root[data-a11y-motion] .gg-route-line[data-ahead] {
+  animation: none;
+}

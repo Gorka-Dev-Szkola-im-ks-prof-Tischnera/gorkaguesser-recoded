@@ -8,7 +8,8 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 import { GGEmptyState, GGGrain, GGHeading, GGMeta, GGNum } from '@/components/gg'
-import { UserAvatar } from '@/components/UserAvatar'
+import { PlayerChip } from '@/components/player'
+import type { PlayerCosmetics } from '@/lib/playerCosmetics'
 import TitleBadge from '@/components/TitleBadge'
 import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
 import JoinClanModal from '@/features/clans/JoinClanModal'
@@ -31,6 +32,8 @@ interface Reward {
 
 interface ClanDetail {
   season: number
+  /** "Sezon „Plan lekcji”", from the Season table. */
+  seasonLabel: string
   clan: { id: number; slug: string; name: string; color: string; motto: string; isActive: boolean }
   total: number
   tier: number
@@ -38,7 +41,7 @@ interface ClanDetail {
   memberCount: number
   me: { isMember: boolean; myPoints: number; eligible: boolean; minContribution: number }
   rewards: Reward[]
-  top: { rank: number; points: number; id: number; username: string; displayName: string; avatarUrl: string | null; stillMember: boolean; isMe: boolean }[]
+  top: { rank: number; points: number; id: number; username: string; displayName: string; avatarUrl: string | null; stillMember: boolean; isMe: boolean; cosmetics?: PlayerCosmetics }[]
 }
 
 const nf = (n: number) => n.toLocaleString('pl-PL')
@@ -116,7 +119,7 @@ function TierCard({ r, color, eligible, isMember, claiming, onClaim }: {
       </span>
       <span className="font-ui text-xs font-bold leading-[1.25]">{r.name}</span>
       {state === 'claimed' && (
-        <span className="-rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-[7px] py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] text-[#141118]">
+        <span className="-rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-[7px] py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118]">
           ✓ Odebrano
         </span>
       )}
@@ -132,12 +135,12 @@ function TierCard({ r, color, eligible, isMember, claiming, onClaim }: {
         </button>
       )}
       {state === 'unlocked' && (
-        <span className="border-2 border-dashed border-[var(--gg-pink)] px-[7px] py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)]">
+        <span className="border-2 border-dashed border-[var(--gg-pink)] px-[7px] py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)]">
           {isMember && !eligible ? 'Odblokowane · daj klasie więcej pkt' : 'Odblokowane'}
         </span>
       )}
       {state === 'locked' && (
-        <span className="border-2 border-dashed border-[var(--gg-sketch)] px-[7px] py-0.5 font-mono text-[8px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+        <span className="border-2 border-dashed border-[var(--gg-sketch)] px-[7px] py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
           {nf(r.pointsNeeded)} pkt klasy
         </span>
       )}
@@ -237,15 +240,15 @@ export default function ClassPage() {
               {clan.name}
             </span>
             <div className="min-w-0 flex-1">
-              <span className="inline-block -rotate-2 border-2 border-[#141118] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
-                Karnet klasy · sezon {data.season} · {data.memberCount} {data.memberCount === 1 ? 'osoba' : 'osób'}
+              <span className="inline-block -rotate-2 border-2 border-[#141118] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
+                Karnet klasy · {data.seasonLabel} · {data.memberCount} {data.memberCount === 1 ? 'osoba' : 'osób'}
               </span>
               <h1 className="mt-3 font-display text-[clamp(1.75rem,3.6vw,2.625rem)] uppercase leading-none tracking-[1px] text-white" style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}>
                 Klasa {clan.name}
               </h1>
               {clan.motto && <p className="mt-1.5 font-ui text-sm italic text-[#F1E7FF]">„{clan.motto}”</p>}
               <div className="mt-4 flex max-w-[480px] flex-col gap-1.5">
-                <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#CDB9F2]">
+                <div className="flex items-center justify-between font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#CDB9F2]">
                   <span>{nf(data.total)} pkt · {data.tier}/10 nagród</span>
                   <span>{next ? `do nagrody ${next.tier}: ${nf(next.pointsNeeded - data.total)}` : 'komplet!'}</span>
                 </div>
@@ -321,7 +324,7 @@ export default function ClassPage() {
         <div className="-rotate-[0.3deg] overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_2px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]">
           <div className="flex items-center justify-between border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-4 py-2.5">
             <span className="font-num text-[13px] tracking-[2px] text-white">KTO NAJWIĘCEJ DAŁ KLASIE</span>
-            <span className="font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#9587AE]">sezon {data.season}</span>
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#9587AE]">{data.seasonLabel}</span>
           </div>
           {data.top.length === 0 ? (
             <div className="p-6">
@@ -338,11 +341,17 @@ export default function ClassPage() {
                 )}
               >
                 <GGNum className={cn('w-8 flex-none text-sm', t.isMe ? 'text-[#141118]' : 'text-[var(--gg-muted)]')}>#{t.rank}</GGNum>
-                <UserAvatar avatarUrl={t.avatarUrl} username={t.username} size={32} />
-                <span className={cn('min-w-0 flex-1 truncate font-ui text-[14px] font-bold', t.isMe ? 'text-[#141118]' : 'text-[var(--gg-ink)]')}>
-                  {t.displayName || t.username}
-                  {!t.stillMember && <span className="ml-2 font-mono text-[9px] font-bold uppercase tracking-[1px] opacity-60">zmienił klasę</span>}
-                </span>
+                {/* The row is the link; the chip inside is just the player. */}
+                <PlayerChip
+                  player={t}
+                  size="sm"
+                  href={null}
+                  avatarSize={32}
+                  meta={t.stillMember ? undefined : 'zmienił klasę'}
+                  className="flex-1"
+                  nameClassName={t.isMe ? 'text-[#141118]' : undefined}
+                  metaClassName={t.isMe ? 'text-[#141118]/70' : undefined}
+                />
                 <GGNum className={cn('text-[15px]', t.isMe ? 'text-[#141118]' : 'text-[var(--gg-ink)]')}>{nf(t.points)}</GGNum>
               </Link>
             ))

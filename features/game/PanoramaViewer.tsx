@@ -89,7 +89,7 @@ export interface PanoramaInstance {
   /**
    * PSV's renderer service. Its `renderer` field is the live `THREE.WebGLRenderer`:
    * marked `private` in the published types, but a plain runtime property, and the
-   * only route to the drawing buffer that doesn't hijack `setCustomRenderer` — which
+   * only route to the drawing buffer that doesn't hijack `setCustomRenderer`, which
    * Eksploruj's markers plugin needs for hit-testing.
    */
   renderer?: { renderer?: unknown }
@@ -119,7 +119,7 @@ export interface PanoramaInstance {
 /**
  * The constructor options we pass. photo-sphere-viewer's own `ViewerConfig` is
  * stricter than the runtime accepts (it rejects `loadingImg: undefined`), so
- * this narrow shape is what the component actually relies on — it keeps the
+ * this narrow shape is what the component actually relies on, which keeps the
  * call site type-checked without an `any` cast.
  */
 interface PanoramaConfig {
@@ -134,7 +134,13 @@ interface PanoramaConfig {
   touchmoveTwoFingers: boolean
   mousemove: boolean
   mousewheel: boolean
-  keyboard: boolean
+  /**
+   * photo-sphere-viewer only understands `'always'` and `'fullscreen'` here.
+   * `true` is not parsed into either, so it silently left the keys off.
+   */
+  keyboard: false | 'always' | 'fullscreen'
+  /** e.key patterns to PSV action names (ROTATE_UP, ZOOM_IN, ...). */
+  keyboardActions?: Record<string, string>
   /**
    * Plugin constructors, or [constructor, config] pairs, exactly as
    * photo-sphere-viewer takes them. `unknown[]` rather than the real type for
@@ -145,10 +151,17 @@ interface PanoramaConfig {
 
 type PanoramaCtor = new (config: PanoramaConfig) => PanoramaInstance
 
+/** photo-sphere-viewer's cancellable `key-press` event, as much as we read. */
+interface PsvKeypressEvent {
+  key: string
+  originalEvent?: KeyboardEvent
+  preventDefault: () => void
+}
+
 /** Stable placeholder, so parking the re-apply callback never re-renders anything. */
 const noop = () => {}
 
-/** Imperative handle — `ref.current.resetView()` flies back to the round's start. */
+/** Imperative handle: `ref.current.resetView()` flies back to the round's start. */
 export interface PanoramaViewerHandle {
   /** Wraca kamerą do pozycji startowej rundy. */
   resetView: () => void
@@ -169,7 +182,7 @@ interface Props {
    * Extra photo-sphere-viewer plugins. Eksploruj passes the markers plugin to
    * anchor its labels; the game passes nothing and so never loads it.
    *
-   * Must be referentially stable — it is a dependency of the init effect, and a
+   * Must be referentially stable: it is a dependency of the init effect, and a
    * fresh array every render would tear the viewer down on every render.
    */
   plugins?: unknown[]
@@ -187,8 +200,45 @@ interface Props {
   swapZoom?: number
   /** A swap has finished fading in. */
   onSwapped?: (path: string) => void
-  /** React 19 ref-as-prop — gives the parent `resetView()`. */
+  /** React 19 ref-as-prop, gives the parent `resetView()`. */
   ref?: Ref<PanoramaViewerHandle>
+  /**
+   * Whether the arrow, WASD and +/- keys turn and zoom the sphere. A game
+   * screen turns this off while the map, the key help or the countdown is up,
+   * so the same keys can drive those instead. Default true.
+   */
+  keysEnabled?: boolean
+}
+
+/**
+ * PSV's defaults (arrows, PageUp/PageDown, + and -) plus WASD for turning,
+ * the way lib/gameHotkeys.ts lists them. Patterns match `e.key`, with Shift
+ * spelled out, so caps lock and a held Shift both still turn.
+ */
+const KEYBOARD_ACTIONS: Record<string, string> = {
+  ArrowUp: 'ROTATE_UP',
+  ArrowDown: 'ROTATE_DOWN',
+  ArrowRight: 'ROTATE_RIGHT',
+  ArrowLeft: 'ROTATE_LEFT',
+  PageUp: 'ZOOM_IN',
+  PageDown: 'ZOOM_OUT',
+  Plus: 'ZOOM_IN',
+  Minus: 'ZOOM_OUT',
+  ...Object.fromEntries(
+    (
+      [
+        ['w', 'ROTATE_UP'],
+        ['s', 'ROTATE_DOWN'],
+        ['d', 'ROTATE_RIGHT'],
+        ['a', 'ROTATE_LEFT'],
+      ] as const
+    ).flatMap(([k, action]) => [
+      [k, action],
+      [k.toUpperCase(), action],
+      [`Shift+${k}`, action],
+      [`Shift+${k.toUpperCase()}`, action],
+    ]),
+  ),
 }
 
 export default function PanoramaViewer({
@@ -204,11 +254,12 @@ export default function PanoramaViewer({
   swapZoom,
   onSwapped,
   ref,
+  keysEnabled = true,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mountRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<PanoramaInstance | null>(null)
-  /** Where the camera started this round — what "reset view" returns to. */
+  /** Where the camera started this round: what "reset view" returns to. */
   const startPosRef = useRef<{ yaw: number; pitch: number; zoom: number | null } | null>(null)
   /** The randomised yaw, remembered per panorama so a re-init keeps the same start. */
   const randomYawRef = useRef<{ path: string; yaw: number } | null>(null)
@@ -216,6 +267,9 @@ export default function PanoramaViewer({
   useEffect(() => { onReadyRef.current = onReady }, [onReady])
   const onSwappedRef = useRef(onSwapped)
   useEffect(() => { onSwappedRef.current = onSwapped }, [onSwapped])
+  // Read by the key-press listener the viewer was built with.
+  const keysEnabledRef = useRef(keysEnabled)
+  useEffect(() => { keysEnabledRef.current = keysEnabled }, [keysEnabled])
   // Through a ref so a parent passing a fresh arrow every render cannot cancel a fade.
   const onSwapErrorRef = useRef(onError)
   useEffect(() => { onSwapErrorRef.current = onError }, [onError])
@@ -299,16 +353,37 @@ export default function PanoramaViewer({
           touchmoveTwoFingers: false,
           mousemove: !noMove,
           mousewheel: !noZoom,
-          keyboard: !noMove,
+          // 'always', not `true`: PSV only enables keys for the string values
+          // (index.module.js checks `keyboard === 'always'`), and with
+          // `navbar: false` there is no fullscreen button for 'fullscreen'.
+          keyboard: noMove ? false : 'always',
+          keyboardActions: KEYBOARD_ACTIONS,
           ...(plugins?.length ? { plugins } : {}),
         })
+
+        // With 'always' PSV listens on the whole window and calls
+        // preventDefault on arrows and +/-. Cancel its own key-press event
+        // (which skips the action but leaves the DOM event alone) whenever the
+        // player is typing: the versus chat box, an admin form, any input.
+        // Zoom keys are dropped too when the round forbids zooming.
+        viewer.addEventListener('key-press', ((ev: PsvKeypressEvent) => {
+          const target = ev.originalEvent?.target
+          const typing =
+            target instanceof HTMLElement &&
+            (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+          const zoomKey = ev.key === '+' || ev.key === '-' || ev.key === 'PageUp' || ev.key === 'PageDown'
+          // Another layer took the key first (the open floor plan zooms on
+          // +/-), or the screen has parked the sphere's keys for now.
+          const taken = ev.originalEvent?.defaultPrevented === true
+          if (typing || taken || !keysEnabledRef.current || (noZoom && zoomKey)) ev.preventDefault()
+        }) as (event: never) => void)
 
         viewer.addEventListener('ready', () => {
           if (destroyed) return
           setIsLoading(false)
           // The WebGL canvas is built from the container size at construction time.
           // Inside a flex parent that box is often still collapsing, so re-measure
-          // once the browser has laid the round out — otherwise the sphere is
+          // once the browser has laid the round out, otherwise the sphere is
           // letterboxed with black bars.
           try {
             viewer.autoSize()
@@ -317,7 +392,7 @@ export default function PanoramaViewer({
           try {
             const start = startPosRef.current
             if (start && start.zoom === null) start.zoom = viewer.getZoomLevel()
-          } catch { /* zoom unavailable — reset falls back to rotate() */ }
+          } catch { /* zoom unavailable: reset falls back to rotate() */ }
           setReadyViewer(viewer)
           onReadyRef.current?.(viewer)
         }, { once: true })
@@ -380,7 +455,7 @@ export default function PanoramaViewer({
     return () => { cancelled = true }
   }, [swapMode, readyViewer, panoramaPath])
 
-  // Keep the canvas glued to the box we were given — the outer element can be
+  // Keep the canvas glued to the box we were given: the outer element can be
   // resized by a flex sibling growing or the paper panel below reflowing.
   useEffect(() => {
     const el = containerRef.current
@@ -509,14 +584,14 @@ export default function PanoramaViewer({
 
   return (
     <div ref={containerRef} className={`relative h-full w-full overflow-hidden bg-[#1B1524] ${className}`}>
-      {/* Dot wall — visible in the gaps while the sphere paints in */}
+      {/* Dot wall: visible in the gaps while the sphere paints in */}
       <span aria-hidden className="gg-dots pointer-events-none absolute inset-0" />
 
       {/*
         One layer per modifier, and the nesting never changes shape: a layer whose
         modifier is off simply carries no style, so React never has to move `mountRef`
         and tear the sphere down. Collapsing these back into a single element is what
-        broke mobile — a filter list with one unresolvable reference is dropped whole,
+        broke mobile: a filter list with one unresolvable reference is dropped whole,
         so the dead pixelate filter took grayscale and inverted down with it.
         Crop outermost, so the window stays screen-fixed rather than flipping with the
         mirror; the mirror innermost, closest to the canvas it flips.
@@ -552,7 +627,7 @@ export default function PanoramaViewer({
         </svg>
       )}
 
-      {/* Fog of War overlay — a sibling of the modifier layers, so it isn't pixelated */}
+      {/* Fog of War overlay: a sibling of the modifier layers, so it isn't pixelated */}
       {showFog && (
         <div
           className="absolute inset-0 pointer-events-none"
@@ -563,7 +638,7 @@ export default function PanoramaViewer({
         />
       )}
 
-      {/* Vignette — the design frames every panorama with an inset ink glow */}
+      {/* Vignette: the design frames every panorama with an inset ink glow */}
       <span
         aria-hidden
         className="pointer-events-none absolute inset-0"

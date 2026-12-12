@@ -1,17 +1,44 @@
 import { prisma } from '@/lib/prisma'
-import { calculateRoundScore } from '@/lib/scoreUtils'
-import { getBot } from '@/lib/bots/roster'
 import { computeBotGuess, botThinkDelay, pickTaunt, tauntBucketForScore } from '@/lib/bots/botGuess'
-import type { PlayerRoundResult } from '@/lib/versusTypes'
 import { ROUND_GAP_MS, FINISH_GAP_MS } from '@/lib/versusTypes'
 import { panoramaImageUrl } from '@/lib/panoramaToken'
+import { mintVersusPreload, versusPreloadKey } from '@/lib/versusPreload'
 import { io } from './io'
-import { rooms, roomIsAbandoned, destroyRoom, MAX_ROUNDS } from './roomState'
-import { pickRandomPanoramaIds } from './panoramaPool'
+import {
+  rooms,
+  roomIsAbandoned,
+  destroyRoom,
+  MAX_ROUNDS,
+  serverState,
+  DRAINING_MESSAGE,
+  connectedHumanCount,
+} from './roomState'
+import { pickRandomPanoramaIds, loadRoundPanorama } from './panoramaPool'
 import { isValidCoord } from './sanitize'
-import { getRoomState } from './roomView'
+import { getRoomState, roundCap } from './roomView'
 import { finishGame } from './matchFinish'
+import { getMode } from './modes'
+import { parseValidFloors, scoreRoundCore } from './modes/engine'
+import {
+  announceRoundPowerUps,
+  awardPowerUps,
+  beginRoundPowerUps,
+  canStillGuess,
+  emitPowerUpStates,
+  latestExtendedDeadline,
+  markPowerUpUse,
+  refreshPowerUpPrefs,
+  resetPowerUpsForMatch,
+  shiftExtendedDeadlines,
+} from './powerUps'
 import type { RoomData, PlayerState } from './types'
+
+/**
+ * How long a round start waits when every human in the room is mid-reconnect.
+ * Their seats are held (playerCleanup.ts), so instead of playing a round to an
+ * empty room the start is retried until someone is back or the grace ends.
+ */
+const START_RETRY_MS = 2000
 
 // ── Round Management ───────────────────────────────────────────────────────────
 
@@ -34,6 +61,9 @@ export async function applyGuess(
 ): Promise<boolean> {
   if (room.status !== 'playing') return false
   if (player.guess || player.eliminated) return false
+  // Past this seat's deadline: the room's, or its own with +15 s. Only
+  // reachable while a +15 s seat holds the round open past the room's clock.
+  if (!canStillGuess(room, player)) return false
 
   if (!isValidCoord(guessedX) || !isValidCoord(guessedY)) return false
   if (
@@ -46,74 +76,195 @@ export async function applyGuess(
   player.guess = { x: guessedX, y: guessedY, floor: guessedFloor, submittedAt: Date.now() }
 
   // A seat inside its reconnect grace still owes a guess, so it must not hold
-  // the round open — it simply times out with everyone else.
+  // the round open: it simply times out with everyone else. With every human
+  // mid-reconnect (a bot guessing into an empty room) the timer decides.
+  const now = Date.now()
   const activePlayers = Array.from(room.players.values()).filter(
     (p) => !p.eliminated && p.disconnectedAt === null,
   )
-  if (activePlayers.every((p) => p.guess)) {
+  // Who the round still waits for. Before the room's clock runs out that is
+  // everyone without a guess; after it, only a +15 s seat inside its own time.
+  const pending = activePlayers.filter((p) => !p.guess && canStillGuess(room, p, now))
+  if (pending.length === 0 && connectedHumanCount(room) > 0) {
     clearTimeout(room.guessTimeout)
     await resolveRound(room, code)
-  } else if (room.settings.guessStress && room.roundEndsAt) {
-    const remaining = room.roundEndsAt - Date.now()
+  } else if (room.settings.guessStress && room.roundEndsAt && now < room.roundEndsAt) {
+    const remaining = room.roundEndsAt - now
     const reduced = Math.max(1000, remaining * (1 - room.settings.guessStressPercent / 100))
     clearTimeout(room.guessTimeout)
-    const newEndsAt = Date.now() + reduced
+    const newEndsAt = now + reduced
     room.roundEndsAt = newEndsAt
-    room.guessTimeout = setTimeout(() => resolveRound(room, code), reduced)
-    io!.to(code).emit('round_timer_updated', { endsAt: newEndsAt })
+    room.guessTimeout = setTimeout(() => { roundClockExpired(room, code) }, reduced)
+    io!.to(code).emit('round_timer_updated', { endsAt: newEndsAt, serverNow: Date.now() })
+    // A +15 s seat keeps its 15 s on top of the squeezed clock.
+    shiftExtendedDeadlines(room, newEndsAt)
   }
   return true
 }
 
+/**
+ * The room's round clock ran out. A seat on +15 s that is still inside its
+ * own time holds the round open until it guesses or its time is up (the
+ * others can no longer guess, see canStillGuess); otherwise the round
+ * resolves now, as it always did.
+ */
+export function roundClockExpired(room: RoomData, code: string): void {
+  room.guessTimeout = undefined
+  if (room.status === 'playing') {
+    const next = latestExtendedDeadline(room)
+    if (next !== null) {
+      room.guessTimeout = setTimeout(() => { roundClockExpired(room, code) }, Math.max(0, next - Date.now()) + 1)
+      return
+    }
+  }
+  void resolveRound(room, code)
+}
+
 export async function startRound(room: RoomData, code: string) {
-  // Bail out if the room is gone or everyone has disconnected — this is what
-  // stops the resolveRound→startRound timer chain from looping on a dead room.
+  // Bail out if the room is gone or everyone has left for good. This is what
+  // stops the resolveRound -> startRound timer chain from looping on a dead room.
   if (!rooms.has(code) || roomIsAbandoned(room)) { destroyRoom(code); return }
+  if (room.status === 'playing') return
+
+  const isFirstRound = room.currentRound === 0
+
+  // A deploy is draining the process: a running match may finish, a new one
+  // may not start, it would only be cut off.
+  if (isFirstRound && serverState.draining) {
+    room.players.forEach((p) => { if (!p.bot) p.ready = false })
+    io?.to(code).emit('error', DRAINING_MESSAGE)
+    io?.to(code).emit('room_updated', getRoomState(room))
+    return
+  }
+
+  const mode = getMode(room.settings.gamemode)
+  const active = Array.from(room.players.values()).filter((p) => !p.eliminated)
+  // Between rounds a leaver can end the match: the last seat standing, or
+  // (`class_teams`) the last class at the table.
+  if (!isFirstRound && (active.length <= 1 || mode.isGameOver(room, room.currentRound))) {
+    void finishGame(room, code)
+    return
+  }
+  // The mode's own start rule (two classes, two people against Węglarz, at
+  // most two in a duel) is checked again here: the lobby countdown was armed
+  // before the last change that could have broken it.
+  const blocker = isFirstRound ? mode.startBlocker(room) : null
+  if (isFirstRound && (room.players.size < 2 || blocker)) {
+    room.players.forEach((p) => { if (!p.bot) p.ready = false })
+    if (blocker) io?.to(code).emit('error', blocker)
+    io?.to(code).emit('room_updated', getRoomState(room))
+    return
+  }
+
+  // Everyone human is inside their reconnect grace: hold the round until
+  // someone is back rather than playing it to an empty room.
+  if (connectedHumanCount(room) === 0) {
+    if (room.resolveTimer) clearTimeout(room.resolveTimer)
+    room.resolveTimer = setTimeout(() => { room.resolveTimer = undefined; void startRound(room, code) }, START_RETRY_MS)
+    return
+  }
+
   // Safety ceiling so a runaway elimination game can't loop forever.
-  if (room.currentRound >= MAX_ROUNDS) { finishGame(room, code); return }
+  if (room.currentRound >= MAX_ROUNDS) { void finishGame(room, code); return }
+
+  if (isFirstRound) {
+    // A preload left over from an earlier match in this room is not ours.
+    room.nextPreload = undefined
+    // Nor is the last match's podium: sync_state stops replaying it.
+    room.lastFinished = undefined
+    // A new match: every seat starts from the room's HP and nobody is out.
+    room.players.forEach((p) => {
+      p.score = 0
+      p.hp = room.settings.startHp
+      p.eliminated = false
+      p.eliminatedAtRound = null
+    })
+    room.modeState = {}
+    mode.beginMatch(room)
+    // Power-ups are earned in the match and gone at its end.
+    resetPowerUpsForMatch(room)
+  }
 
   room.currentRound++
   room.status = 'playing'
+  room.lastResults = undefined
   prisma.room.update({ where: { code }, data: { status: 'playing' } }).catch(() => {})
 
   room.players.forEach((p) => { p.guess = undefined })
 
-  const isEliminationMode = room.settings.gamemode === 'health_loss' || room.settings.gamemode === 'best_score'
-
-  // For elimination modes that ran out of pre-selected panoramas, pick a new random one
-  if (room.currentRound > room.panoramaIds.length && isEliminationMode) {
-    const extra = await pickRandomPanoramaIds(1)
-    if (extra.length > 0) room.panoramaIds.push(extra[0])
+  // An elimination game that runs past its first batch tops up one at a time,
+  // never repeating a panorama this match has already shown.
+  if (room.currentRound > room.panoramaIds.length && mode.rules.roundsAreCap) {
+    try {
+      const extra = await pickRandomPanoramaIds(1, room.panoramaIds)
+      if (extra.length > 0) room.panoramaIds.push(extra[0])
+    } catch { /* handled below as a missing panorama */ }
   }
+
+  // The room may have been torn down, or resolved, during that await.
+  if (rooms.get(code) !== room || room.status !== 'playing') return
 
   const panoramaId = room.panoramaIds[room.currentRound - 1]
   const sharedYaw = Math.random() * Math.PI * 2
-  const panorama = await prisma.panorama.findUnique({ where: { id: panoramaId } })
+  const [panorama] = await Promise.all([
+    panoramaId !== undefined ? loadRoundPanorama(panoramaId).catch(() => null) : null,
+    // Each person's own power-up switch, read again per match (never throws).
+    isFirstRound ? refreshPowerUpPrefs(room) : undefined,
+  ])
+  if (rooms.get(code) !== room || room.status !== 'playing') return
   if (!panorama) {
-    io!.to(code).emit('error', 'Nie można załadować panoramy — przerywam rundę')
+    io!.to(code).emit('error', 'Nie można załadować panoramy, przerywam grę')
     room.status = 'lobby'
+    room.currentRound = 0
+    room.currentPanoramaId = undefined
+    room.roundInfo = undefined
+    room.players.forEach((p) => { if (!p.bot) p.ready = false })
+    io!.to(code).emit('room_updated', getRoomState(room))
     return
   }
 
+  room.currentPanoramaId = panorama.id
+  const imageUrl = panoramaImageUrl(panorama.id)
+  room.roundInfo = { imageUrl, initialYaw: sharedYaw }
+
+  if (room.guessTimeout) { clearTimeout(room.guessTimeout); room.guessTimeout = undefined }
+  // Last round's +15 s, hint and clear view are spent.
+  beginRoundPowerUps(room)
+  // The server's clock for this round: `blitz` scores speed from here.
+  room.roundStartedAt = Date.now()
   if (room.settings.timePerRound > 0) {
     const timeoutMs = room.settings.timePerRound * 1000
     room.roundEndsAt = Date.now() + timeoutMs
-    room.guessTimeout = setTimeout(() => resolveRound(room, code), timeoutMs)
+    room.guessTimeout = setTimeout(() => { roundClockExpired(room, code) }, timeoutMs)
   } else {
     room.roundEndsAt = undefined
   }
 
+  // The clock is running from here, so the sealed preload's key may go out
+  // with the round (lib/versusPreload.ts). Only for the panorama it sealed.
+  const preload = room.nextPreload
+  room.nextPreload = undefined
+  const preloadKey = preload && preload.round === room.currentRound && preload.panoramaId === panorama.id
+    ? versusPreloadKey(preload.nonce).toString('base64url')
+    : undefined
+
   io!.to(code).emit('game_started', {
-    panorama: { imageUrl: panoramaImageUrl(panorama.id) },
+    panorama: { imageUrl },
     roundNumber: room.currentRound,
-    totalRounds: isEliminationMode ? 0 : room.panoramaIds.length,
+    totalRounds: roundCap(room),
     gamemode: room.settings.gamemode,
     restriction: room.settings.restriction,
     timePerRound: room.settings.timePerRound,
     modifiers: room.settings.modifiers,
     roundEndsAt: room.roundEndsAt ?? 0,
     initialYaw: sharedYaw,
+    gapMs: ROUND_GAP_MS,
+    preloadKey,
+    serverNow: Date.now(),
   })
+  if (isFirstRound) io!.to(code).emit('room_updated', getRoomState(room))
+  // Each person's own tray for this round (lib/socket/powerUps.ts).
+  emitPowerUpStates(room)
 
   // A bot in the room now takes its turn on a timer.
   scheduleBotGuess(room, code, panorama)
@@ -136,10 +287,12 @@ function scheduleBotGuess(
   code: string,
   panorama: { x: number; y: number; floor: number; validFloors: string },
 ): void {
-  const match = room.botMatch
+  // A rated bot match, or the co-op Węglarz: both seed from a matchRef and
+  // keep their pending timer on the same kind of holder.
+  const match = room.botMatch ?? room.coopBot
   if (!match) return
 
-  const seat = Array.from(room.players.values()).find((p) => p.bot)
+  const seat = Array.from(room.players.values()).find((p) => p.bot && !p.eliminated)
   if (!seat?.bot) return
 
   const round = room.currentRound
@@ -152,13 +305,8 @@ function scheduleBotGuess(
     const live = rooms.get(code)
     if (!live || live.currentRound !== round || live.status !== 'playing') return
 
-    let validFloors: number[] = []
-    try {
-      const parsed: unknown = JSON.parse(panorama.validFloors || '[]')
-      if (Array.isArray(parsed)) validFloors = parsed.filter((f): f is number => typeof f === 'number')
-    } catch {
-      /* JSON-as-TEXT column; a malformed value just means "only the true floor" */
-    }
+    // JSON-as-TEXT column; a malformed value just means "only the true floor".
+    const validFloors = parseValidFloors(panorama.validFloors)
 
     const guess = computeBotGuess({
       bot: seat.bot!,
@@ -175,16 +323,16 @@ function scheduleBotGuess(
   }, botThinkDelay(seat.bot, match.matchRef, round))
 }
 
-/** Say something in character, if this room has a bot in it. */
+/** Say something in character, if this room has a bot in it (bot match or co-op). */
 function emitBotTaunt(
   room: RoomData,
   code: string,
   bucket: 'intro' | 'roundGood' | 'roundBad' | 'win' | 'loss',
   salt = 0,
 ): void {
-  const match = room.botMatch
+  const match = room.botMatch ?? room.coopBot
   if (!match) return
-  const bot = getBot(match.botKey)
+  const bot = Array.from(room.players.values()).find((p) => p.bot)?.bot
   if (!bot) return
   const text = pickTaunt(bot.taunts[bucket], match.matchRef, room.currentRound, salt)
   if (!text) return
@@ -199,113 +347,96 @@ export async function resolveRound(room: RoomData, code: string) {
   room.status = 'results'
   if (room.guessTimeout) { clearTimeout(room.guessTimeout); room.guessTimeout = undefined }
 
-  const panorama = await prisma.panorama.findUnique({ where: { id: room.panoramaIds[room.currentRound - 1] } })
+  const panoramaId = room.currentPanoramaId ?? room.panoramaIds[room.currentRound - 1]
+  const panorama = panoramaId !== undefined
+    ? await loadRoundPanorama(panoramaId).catch(() => null)
+    : null
+  if (rooms.get(code) !== room) return
   if (!panorama) {
-    // Don't leave the room frozen in 'results' with no timer armed — that would
+    // Don't leave the room frozen in 'results' with no timer armed: that would
     // strand it in the rooms map forever. Reset to lobby so it can recover (and
     // become eligible for the janitor sweep once empty).
     if (room.resolveTimer) { clearTimeout(room.resolveTimer); room.resolveTimer = undefined }
     room.status = 'lobby'
     room.currentRound = 0
-    io!.to(code).emit('error', 'Nie można załadować panoramy — przerywam rundę')
+    room.currentPanoramaId = undefined
+    room.roundInfo = undefined
+    room.players.forEach((p) => { if (!p.bot) p.ready = false })
+    io!.to(code).emit('error', 'Nie można załadować panoramy, przerywam grę')
     io!.to(code).emit('room_updated', getRoomState(room))
     return
   }
 
-  const results: PlayerRoundResult[] = []
-  const activePlayers = Array.from(room.players.values()).filter((p) => !p.eliminated)
+  const round = room.currentRound
 
-  // HP loss: threshold = 500 * 1.1^(round-1)
-  const hpThreshold = Math.round(500 * Math.pow(1.1, room.currentRound - 1))
+  // Scoring, HP, eliminations and team totals are the mode's (lib/socket/modes):
+  // the same engine the parity check and the strategy tests drive.
+  const { results, info, gameOver, eliminated, shielded } = scoreRoundCore(
+    room,
+    round,
+    { floor: panorama.floor, x: panorama.x, y: panorama.y },
+    parseValidFloors(panorama.validFloors),
+  )
+  // Power-ups: the "użył power-upa" marker on the rows (never which one),
+  // then what this round earned.
+  markPowerUpUse(room, round, results)
+  const grants = awardPowerUps(room, results, gameOver)
+  for (const player of eliminated) io!.to(code).emit('player_eliminated', player.username)
 
-  const roundScores = new Map<string, number>()
+  const nextInMs = gameOver ? FINISH_GAP_MS : ROUND_GAP_MS
+  const panoramaPoint = { floor: panorama.floor, x: panorama.x, y: panorama.y }
+  const hpInfo = info.hpThreshold
 
-  activePlayers.forEach((player) => {
-    let score = 0
-    let distance: number | null = null
-    let wrongFloor = false
-
-    if (player.guess) {
-      const panoValidFloors: number[] = (() => {
-        try { return JSON.parse((panorama as typeof panorama & { validFloors?: string }).validFloors ?? '[]') } catch { return [] }
-      })()
-      const result = calculateRoundScore(
-        player.guess.floor, player.guess.x, player.guess.y,
-        panorama.floor, panorama.x, panorama.y,
-        panoValidFloors.length > 0 ? panoValidFloors : undefined,
-      )
-      score = result.score
-      distance = result.distance === Infinity ? null : Math.round(result.distance)
-      wrongFloor = result.wrongFloor
-    }
-
-    player.score += score
-    roundScores.set(player.username, score)
-
-    // HP loss mode
-    if (room.settings.gamemode === 'health_loss' && score < hpThreshold) {
-      player.hp = Math.max(0, player.hp - (hpThreshold - score))
-      if (player.hp <= 0) {
-        player.eliminated = true
-        io!.to(code).emit('player_eliminated', player.username)
-      }
-    }
-
-    results.push({
-      username: player.username,
-      displayName: player.displayName,
-      avatarUrl: player.avatarUrl,
-      frameEffect: player.frameEffect,
-      title: player.title,
-      pinEffect: player.pinEffect,
-      score, distance, wrongFloor,
-      totalScore: player.score, hp: player.hp, eliminated: player.eliminated,
-      guessX: player.guess?.x, guessY: player.guess?.y, guessFloor: player.guess?.floor,
-    })
-  })
-
-  // Best score: eliminate lowest scorer (keeping at least 1 alive)
-  if (room.settings.gamemode === 'best_score' && activePlayers.length > 1) {
-    const minScore = Math.min(...Array.from(roundScores.values()))
-    const losers = activePlayers.filter((p) => (roundScores.get(p.username) ?? 0) === minScore)
-    // Only eliminate if it won't kill everyone
-    if (losers.length < activePlayers.length) {
-      losers.forEach((p) => {
-        p.eliminated = true
-        io!.to(code).emit('player_eliminated', p.username)
-        const r = results.find((r) => r.username === p.username)
-        if (r) r.eliminated = true
-      })
-    }
+  // The next round's panorama is already picked (unless an elimination game
+  // has run past its batch, which tops up at round start), so the clients can
+  // download it, sealed, while they read these results. The key follows with
+  // `game_started`. The first client to ask also makes the ?w= copy its
+  // screen needs, so a phone no longer waits for that resize at round start.
+  const nextPanoramaId = gameOver ? undefined : room.panoramaIds[round]
+  room.nextPreload = undefined
+  let preload: { ticket: string; round: number } | undefined
+  if (nextPanoramaId !== undefined) {
+    const minted = mintVersusPreload(nextPanoramaId, round + 1)
+    room.nextPreload = { panoramaId: minted.panoramaId, round: minted.round, nonce: minted.nonce }
+    preload = { ticket: minted.ticket, round: minted.round }
   }
 
-  // Include already-eliminated players in results list
-  room.players.forEach((player) => {
-    if (player.eliminated && !results.find((r) => r.username === player.username)) {
-      results.push({ username: player.username, displayName: player.displayName, avatarUrl: player.avatarUrl, frameEffect: player.frameEffect, title: player.title, score: 0, distance: null, wrongFloor: false, totalScore: player.score, hp: 0, eliminated: true })
-    }
-  })
+  room.lastResults = {
+    roundNumber: round,
+    results,
+    panorama: panoramaPoint,
+    nextInMs,
+    nextAt: Date.now() + nextInMs,
+    final: gameOver,
+    hpThreshold: hpInfo,
+    mode: info,
+    preload,
+  }
 
   io!.to(code).emit('round_results', {
     results,
-    panorama: { floor: panorama.floor, x: panorama.x, y: panorama.y },
+    panorama: panoramaPoint,
+    nextInMs,
+    final: gameOver,
+    hpThreshold: hpInfo,
+    mode: info,
+    preload,
   })
   room.status = 'results'
+  // To the owners only: grants, shield blocks, the new tray.
+  announceRoundPowerUps(room, round, grants, shielded)
 
   // React to how the bot's own round went.
-  if (room.botMatch) {
+  if (room.botMatch || room.coopBot) {
     const botSeat = Array.from(room.players.values()).find((p) => p.bot)
     const botResult = results.find((r) => r.username === botSeat?.username)
     if (botResult) emitBotTaunt(room, code, tauntBucketForScore(botResult.score), 1)
   }
 
-  const stillActive = Array.from(room.players.values()).filter((p) => !p.eliminated)
-  const isEliminationMode = room.settings.gamemode === 'health_loss' || room.settings.gamemode === 'best_score'
-  const gameOver = stillActive.length <= 1 || (!isEliminationMode && room.currentRound >= room.panoramaIds.length)
-
+  if (room.resolveTimer) clearTimeout(room.resolveTimer)
   if (gameOver) {
-    room.resolveTimer = setTimeout(() => { room.resolveTimer = undefined; finishGame(room, code) }, FINISH_GAP_MS)
+    room.resolveTimer = setTimeout(() => { room.resolveTimer = undefined; void finishGame(room, code) }, FINISH_GAP_MS)
   } else {
-    room.resolveTimer = setTimeout(() => { room.resolveTimer = undefined; startRound(room, code) }, ROUND_GAP_MS)
+    room.resolveTimer = setTimeout(() => { room.resolveTimer = undefined; void startRound(room, code) }, ROUND_GAP_MS)
   }
 }

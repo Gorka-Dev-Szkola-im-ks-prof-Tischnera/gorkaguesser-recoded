@@ -1,0 +1,91 @@
+/* The versus chat (features/versus/ChatPanel.tsx).
+   `rotate`, `scale` and `translate` on leaves only, never `transform` on a
+   wrapper: the panel sits inside the lobby's and the round's fixed drawers.
+   Every animation collapses under prefers-reduced-motion and the in-app
+   "mniej ruchu" switch (html[data-a11y-motion]). */
+
+/* A new line lands with a small hop. */
+.gg-chat-pop {
+  animation: gg-chat-pop 220ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes gg-chat-pop {
+  from {
+    translate: 0 6px;
+    scale: 0.94;
+    opacity: 0;
+  }
+  to {
+    translate: 0 0;
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+/* A sticker is slapped on: a bigger overshoot and a settle into its tilt. */
+.gg-chat-slap {
+  animation: gg-chat-slap 320ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes gg-chat-slap {
+  from {
+    scale: 1.35;
+    rotate: -14deg;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    rotate: var(--gg-chat-tilt, -3deg);
+    opacity: 1;
+  }
+}
+
+/* The "Nowe wiadomości" pill bobs once when it appears. */
+.gg-chat-pill {
+  animation: gg-chat-pill 260ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes gg-chat-pill {
+  from {
+    translate: 0 10px;
+    opacity: 0;
+  }
+  to {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+
+/* A reaction chip is drawn 30 px high but answers a 44 px tap. */
+.gg-chat-hit {
+  position: relative;
+}
+.gg-chat-hit::after {
+  content: '';
+  position: absolute;
+  inset: -7px -2px;
+}
+
+/* The quick-line strip scrolls sideways without a bar. */
+.gg-chat-strip {
+  scrollbar-width: none;
+}
+.gg-chat-strip::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-chat-pop,
+  .gg-chat-slap,
+  .gg-chat-pill {
+    animation: none;
+  }
+  .gg-chat-slap {
+    rotate: var(--gg-chat-tilt, -3deg);
+  }
+}
+:root[data-a11y-motion] .gg-chat-pop,
+:root[data-a11y-motion] .gg-chat-slap,
+:root[data-a11y-motion] .gg-chat-pill {
+  animation: none;
+}
+:root[data-a11y-motion] .gg-chat-slap {
+  rotate: var(--gg-chat-tilt, -3deg);
+}

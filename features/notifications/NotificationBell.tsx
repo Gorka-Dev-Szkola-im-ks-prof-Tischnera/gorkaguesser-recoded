@@ -11,7 +11,7 @@ interface Props {
 }
 
 export default function NotificationBell({ initialUnreadCount }: Props) {
-  const { notifications, unreadCount, markAllRead, markOneRead, clearAll } = useNotifications(initialUnreadCount)
+  const { notifications, unreadCount, markAllRead, markOneRead, clearAll, refresh } = useNotifications(initialUnreadCount)
   const [open, setOpen] = useState(false)
   const [shake, setShake] = useState(false)
   const prevUnread = useRef(initialUnreadCount)
@@ -47,7 +47,11 @@ export default function NotificationBell({ initialUnreadCount }: Props) {
   function handleToggle() {
     if (!open) {
       setOpen(true)
-      if (unreadCount > 0) markAllRead()
+      // The list polls once a minute: opening the bell fetches it now, so a
+      // friend request sent a moment ago is already there.
+      void refresh().then((fresh) => {
+        if ((fresh ?? unreadCount) > 0) markAllRead()
+      })
     } else {
       setOpen(false)
     }
@@ -73,7 +77,7 @@ export default function NotificationBell({ initialUnreadCount }: Props) {
           style={{ filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.4))' }}
         />
         {unreadCount > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-1 font-mono text-[10px] font-bold leading-none text-white">
+          <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-1 font-mono text-[11px] font-bold leading-none text-white">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}

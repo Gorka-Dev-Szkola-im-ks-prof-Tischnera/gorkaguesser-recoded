@@ -1,30 +1,54 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { ggIcon } from '@/lib/ggAssets'
+import '@/components/site/site.css'
 
-type Consent = 'accepted' | 'rejected'
+export type Consent = 'accepted' | 'rejected'
 type GtagFn = (cmd: string, ...args: unknown[]) => void
+
+/**
+ * The storage key every consent writer shares: this banner, the panel on
+ * /cookies and /privacy (components/CookiePreferences.tsx), and the boot
+ * script in app/layout.tsx, which reads the literal 'gdpr_consent'. Listed in
+ * lib/legalRegistry.ts; `npm run legal:check` keeps the three spellings honest.
+ */
+export const CONSENT_STORAGE_KEY = 'gdpr_consent'
+
+/** The two answers, worded the same on the banner and the panel. */
+export const CONSENT_LABELS: Readonly<Record<Consent, string>> = {
+  rejected: 'Tylko niezbędne',
+  accepted: 'Akceptuj',
+}
 
 function callGtag(cmd: string, ...args: unknown[]) {
   const w = window as typeof window & { gtag?: GtagFn; dataLayer?: unknown[] }
   if (typeof w.gtag === 'function') {
     w.gtag(cmd, ...args)
   } else {
-    // dataLayer was initialised by the inline script in layout.tsx —
-    // push the command directly if gtag() isn't available yet
+    // dataLayer was initialised by the inline script in layout.tsx: push the
+    // command directly if gtag() isn't available yet.
     w.dataLayer = w.dataLayer ?? []
     w.dataLayer.push([cmd, ...args])
   }
 }
 
+/**
+ * "Akceptuj": Google may store its ad cookies (frequency capping, fraud
+ * checks, measurement). That is the whole of what the banner asks for, so
+ * that is the whole of what this grants:
+ *  - `ad_personalization` stays denied: every ad on the site is requested as
+ *    non-personalised (components/ads/AdBanner.tsx).
+ *  - `analytics_storage` stays denied: the site runs no analytics tag, and the
+ *    banner never asked about analytics.
+ */
 export function grantConsent() {
   callGtag('consent', 'update', {
     ad_storage: 'granted',
     ad_user_data: 'granted',
-    ad_personalization: 'granted',
-    analytics_storage: 'granted',
+    ad_personalization: 'denied',
+    analytics_storage: 'denied',
   })
 }
 
@@ -37,6 +61,7 @@ export function denyConsent() {
   })
 }
 
+/** Ask AdSense for non-personalised ads. Set on every path: the site never shows any other kind. */
 export function applyNpa() {
   type AdsArray = { requestNonPersonalizedAds?: number } & unknown[]
   const w = window as typeof window & { adsbygoogle?: AdsArray }
@@ -44,135 +69,130 @@ export function applyNpa() {
   w.adsbygoogle.requestNonPersonalizedAds = 1
 }
 
-/**
- * Drop the non-personalised-ads flag.
- *
- * `delete` on the live `adsbygoogle` object is not safe: the AdSense script owns
- * it, and deleting a non-configurable property throws in strict mode — which is
- * every module here. That throw used to abort the accept handler before it could
- * dismiss the banner. Swallow it: failing to clear a flag on a third-party
- * object is not a reason to break the caller.
- */
-export function removeNpa() {
-  type AdsArray = { requestNonPersonalizedAds?: number } & unknown[]
-  const w = window as typeof window & { adsbygoogle?: AdsArray }
+/* ── The stored choice, as an external store ──────────────────────────────
+   Read with useSyncExternalStore rather than an effect that copies it into
+   state: localStorage IS the store, the server snapshot ("unknown") keeps the
+   banner out of the server HTML, and a choice made in another tab (the
+   `storage` event) or on the /cookies panel (CHANGE_EVENT) closes this banner
+   and updates every panel on the page.
+
+   `memoryChoice` covers private mode and blocked storage: the write throws,
+   but the visitor has still answered, so this tab must not ask again. */
+const CHANGE_EVENT = 'gg-consent-change'
+let memoryChoice: Consent | null = null
+
+export function readConsent(): Consent | null {
+  if (memoryChoice) return memoryChoice
   try {
-    if (w.adsbygoogle) delete w.adsbygoogle.requestNonPersonalizedAds
+    const v = localStorage.getItem(CONSENT_STORAGE_KEY)
+    return v === 'accepted' || v === 'rejected' ? v : null
   } catch {
-    /* non-configurable property on the live ads object */
+    /* storage blocked: treat as a first visit and ask */
+    return null
   }
 }
 
-export default function CookieConsent() {
-  const [visible, setVisible] = useState(false)
-
-  useEffect(() => {
-    let stored: Consent | null = null
-    try {
-      stored = localStorage.getItem('gdpr_consent') as Consent | null
-    } catch {
-      /* storage blocked — treat as a first visit and ask again */
-    }
-    if (!stored) {
-      setVisible(true)
-    } else if (stored === 'rejected') {
-      // Returning visitor who previously rejected — re-apply NPA in case
-      // adsbygoogle was re-initialised (e.g. SPA navigation)
-      applyNpa()
-    }
-  }, [])
-
-  /**
-   * Record the choice, then dismiss, then tell Google.
-   *
-   * The order is load-bearing. `removeNpa()` deletes a property from the live
-   * `window.adsbygoogle` object, which the AdSense script owns — and module code
-   * is strict mode, so `delete` on a non-configurable property throws. When that
-   * happened the banner never dismissed, because `setVisible(false)` sat after
-   * the throw. "Tylko niezbędne" worked the whole time purely because
-   * `applyNpa()` is a plain assignment and cannot throw.
-   *
-   * So: the banner closes first and the ad-side effects run last, inside a
-   * `try`. Consent is stored either way, which is the part that actually
-   * matters — a failure to reconfigure a third-party script must never trap the
-   * player behind a banner they have already answered.
-   */
-  function decide(consent: Consent) {
-    try {
-      localStorage.setItem('gdpr_consent', consent)
-    } catch {
-      /* private mode / storage disabled — the session still gets its choice */
-    }
-    setVisible(false)
-    try {
-      if (consent === 'accepted') {
-        grantConsent()
-        removeNpa()
-      } else {
-        denyConsent()
-        applyNpa()
-      }
-    } catch {
-      /* gtag or adsbygoogle not co-operating; the banner is already closed */
-    }
+export function subscribeConsent(onChange: () => void): () => void {
+  window.addEventListener('storage', onChange)
+  window.addEventListener(CHANGE_EVENT, onChange)
+  return () => {
+    window.removeEventListener('storage', onChange)
+    window.removeEventListener(CHANGE_EVENT, onChange)
   }
+}
 
-  if (!visible) return null
+/**
+ * Record a choice from the banner or the panel, tell every reader, then tell
+ * Google.
+ *
+ * The order is load-bearing: consent is stored and the UI updates before any
+ * third-party call runs, and those calls sit inside a `try`. A failure to
+ * reconfigure an ad script must never trap the visitor behind a banner they
+ * have already answered, or leave the panel looking like it ignored a click.
+ */
+export function decideConsent(consent: Consent) {
+  memoryChoice = consent
+  try {
+    localStorage.setItem(CONSENT_STORAGE_KEY, consent)
+  } catch {
+    /* private mode or storage disabled: memoryChoice still holds it */
+  }
+  window.dispatchEvent(new Event(CHANGE_EVENT))
+  try {
+    if (consent === 'accepted') grantConsent()
+    else denyConsent()
+    applyNpa()
+  } catch {
+    /* gtag or adsbygoogle not co-operating; the choice is already recorded */
+  }
+}
 
-  /* Taped across the foot of the wall: hard ink edge, flat ink fill, no blur.
-     `--gg-deep` is dark in both colour schemes, so the light type on it is
-     stated literally the same way the footer states it. */
+/** `undefined` on the server and during hydration: render nothing yet. */
+const serverSnapshot = (): Consent | null | undefined => undefined
+
+/** The stored choice: `undefined` before hydration, `null` when undecided. */
+export function useConsent(): Consent | null | undefined {
+  return useSyncExternalStore<Consent | null | undefined>(subscribeConsent, readConsent, serverSnapshot)
+}
+
+export default function CookieConsent() {
+  const stored = useConsent()
+
+  // A returning visitor, whatever they chose: re-apply the NPA flag in case
+  // adsbygoogle was re-initialised (ads here are never personalised). A side
+  // effect on a third-party object, not state, so an effect is the right place.
+  useEffect(() => {
+    if (stored) applyNpa()
+  }, [stored])
+
+  if (stored !== null) return null
+
+  /* z-[130] (in .gg-cookie) sits above every game layer (full-screen game
+     screens are z-100, the guest game's sign-up bar is z-120), or a visitor
+     who lands straight on /guest-game could neither see nor answer it. It
+     stays under modals (z-250), which are things the player opened on
+     purpose. */
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[60] border-t-4 border-[var(--gg-edge)] bg-[var(--gg-deep)]">
-      <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-5">
-        <div className="flex items-start gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={ggIcon('fun', 'cake')}
-            alt=""
-            aria-hidden
-            draggable={false}
-            className="w-9 flex-none -rotate-6"
-          />
-          <div className="min-w-0">
-            <p className="m-0 font-ui text-sm font-bold text-white">Ta strona używa plików cookie</p>
-            <p className="m-0 mt-1 font-ui text-xs leading-relaxed text-[#B7A8C9]">
-              Korzystamy z <strong className="text-white">niezbędnych</strong> plików cookie (sesja logowania)
-              oraz opcjonalnych plików cookie <strong className="text-white">Google AdSense</strong> do
-              wyświetlania reklam. Odrzucenie spowoduje wyświetlanie wyłącznie reklam niespersonalizowanych.{' '}
-              <Link
-                href="/privacy#cookies"
-                className="font-bold text-[var(--gg-yellow)] underline decoration-wavy underline-offset-2"
-              >
-                Polityka prywatności
-              </Link>
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-end">
-          <p className="m-0 font-mono text-[10px] uppercase tracking-[1px] text-[#9587AE] sm:mr-auto">
-            Możesz zmienić decyzję w{' '}
-            <Link href="/privacy#cookies" className="text-[#C2B2D8] underline decoration-dashed underline-offset-2">
-              polityce prywatności
+    <section className="gg-cookie -rotate-[0.6deg]" aria-labelledby="gg-cookie-title">
+      <div className="flex items-start gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={ggIcon('fun', 'cake')}
+          alt=""
+          aria-hidden
+          draggable={false}
+          width={44}
+          height={44}
+          className="w-11 flex-none -rotate-6"
+        />
+        <div className="min-w-0">
+          <h2
+            id="gg-cookie-title"
+            className="m-0 font-display text-[20px] uppercase leading-tight tracking-[1px] text-[var(--gg-ink)]"
+          >
+            Ciasteczka?
+          </h2>
+          <p className="m-0 mt-1 font-ui text-[14px] leading-snug text-[var(--gg-muted)]">
+            Niezbędne pliki trzymają Cię zalogowanym. Za zgodą Google AdSense zapisze też swoje, do
+            liczenia i limitu reklam. Reklamy są zawsze niespersonalizowane.{' '}
+            <Link
+              href="/cookies"
+              className="font-bold text-[var(--gg-link)] underline decoration-dashed underline-offset-2"
+            >
+              Szczegóły
             </Link>
-            .
           </p>
-          <button
-            onClick={() => decide('rejected')}
-            className="cursor-pointer border-2 border-dashed border-[var(--gg-sketch)] bg-transparent px-4 py-2 font-ui text-[13px] font-bold uppercase tracking-[0.5px] text-[#C2B2D8] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
-          >
-            Tylko niezbędne
-          </button>
-          <button
-            onClick={() => decide('accepted')}
-            className="-rotate-1 cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-5 py-2 font-display text-sm uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
-            style={{ textShadow: '2px 2px 0 var(--gg-pink-deep)' }}
-          >
-            Zaakceptuj wszystkie
-          </button>
         </div>
       </div>
-    </div>
+
+      <div className="mt-3.5 flex gap-2.5">
+        <button type="button" onClick={() => decideConsent('rejected')} className="gg-cookie-btn gg-cookie-btn--quiet">
+          {CONSENT_LABELS.rejected}
+        </button>
+        <button type="button" onClick={() => decideConsent('accepted')} className="gg-cookie-btn gg-cookie-btn--accept">
+          {CONSENT_LABELS.accepted}
+        </button>
+      </div>
+    </section>
   )
 }

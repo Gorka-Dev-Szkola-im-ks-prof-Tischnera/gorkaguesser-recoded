@@ -89,7 +89,7 @@ export function BannerCropModal({
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+            className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
           >
             Anuluj
           </button>
@@ -113,7 +113,7 @@ export function BannerCropModal({
             className="h-4 w-4 accent-[var(--gg-pink)]"
           />
           <span className="font-ui text-sm font-bold text-[var(--gg-ink)]">Rozmyte tło</span>
-          <GGMeta className="inline">— POKAŻ CAŁE ZDJĘCIE Z ROZMYTYM WYPEŁNIENIEM PO BOKACH</GGMeta>
+          <GGMeta className="inline">· POKAŻ CAŁE ZDJĘCIE Z ROZMYTYM WYPEŁNIENIEM PO BOKACH</GGMeta>
         </label>
       </div>
     </GGModal>

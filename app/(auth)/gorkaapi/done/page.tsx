@@ -1,12 +1,19 @@
+import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { gorkaApiErrorMessage } from '@/features/auth/gorkaapi/messages'
 import type { GorkaApiPopupMessage } from '@/lib/gorkaapi/types'
 import { safeReturnTo } from '@/lib/gorkaapi/returnTo'
+import { GGSticker } from '@/components/gg'
 import { AuthCard, AuthHeading, AuthText } from '../../_components/AuthKit'
 import { DoneNotifier } from './DoneNotifier'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata: Metadata = {
+  title: 'GorkaAPI',
+  robots: { index: false, follow: false },
+}
 
 /**
  * The last stop of the GorkaAPI flow.
@@ -54,7 +61,11 @@ export default async function GorkaApiDonePage({ searchParams }: Props) {
   if (query.display === 'redirect') {
     if (ok) redirect(returnTo)
     const code = encodeURIComponent(query.code ?? 'unknown')
-    redirect(query.intent === 'link' ? `/profile?gorkaapi=${code}` : `/login?gorkaapi=${code}`)
+    if (query.intent === 'link') redirect(`/profile?gorkaapi=${code}`)
+    // Keep where the player was headed, so a retry from the login screen
+    // (say, after "Zaloguj się hasłem" for an email_taken) still lands there.
+    const back = returnTo !== '/' ? `&callbackUrl=${encodeURIComponent(returnTo)}` : ''
+    redirect(`/login?gorkaapi=${code}${back}`)
   }
 
   // The code is passed through rather than validated against the union: the
@@ -68,16 +79,30 @@ export default async function GorkaApiDonePage({ searchParams }: Props) {
     run: query.run ?? '',
   }
 
+  // The popup's last screen: a big sticker saying how it went, while the
+  // notifier hands the verdict back and tries to close the window. The
+  // detailed help (email_taken and friends) is shown by the tab that opened
+  // the popup, which is where the player goes next.
   return (
     <AuthCard
       label="GorkaAPI"
       tone={ok ? 'lime' : 'pink'}
-      blob={ok ? 'blobCelebrate' : 'blobShocked'}
       tilt="rotate-[0.5deg]"
+      bodyClassName="items-center text-center"
     >
-      <AuthHeading tone={ok ? 'lime' : 'pink'}>{ok ? 'Gotowe!' : 'Nie udało się'}</AuthHeading>
+      <GGSticker
+        art={ok ? 'blobCelebrate' : 'blobShocked'}
+        rotate={ok ? -6 : 5}
+        float={ok ? 3.4 : undefined}
+        className="w-28"
+      />
+      <AuthHeading tone={ok ? 'lime' : 'pink'}>
+        {ok ? (query.intent === 'link' ? 'Połączone!' : 'Gotowe!') : 'Nie udało się'}
+      </AuthHeading>
       <AuthText>
-        {ok ? 'Wracamy do gry w drugiej karcie.' : gorkaApiErrorMessage(query.code)}
+        {ok
+          ? 'Wracamy do gry w drugiej karcie. To okno zaraz się zamknie.'
+          : gorkaApiErrorMessage(query.code)}
       </AuthText>
       <DoneNotifier message={message} returnTo={returnTo} />
     </AuthCard>

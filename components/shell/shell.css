@@ -1,0 +1,1181 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   GAME SHELL
+   The HUD, the dock, the sheets, route transitions, the loading screen and
+   the /home main menu. Imported once from app/layout.tsx, after globals.css.
+
+   Plain CSS on purpose (no Tailwind directives), so it can live outside
+   globals.css. Motion rules:
+     - Every animation here is CSS, so the two global kill switches in
+       globals.css (`prefers-reduced-motion` and `:root[data-a11y-motion]`)
+       collapse it without knowing any class by name.
+     - The `::view-transition-*` pseudo-elements are NOT matched by `*` in
+       those blocks, so they get their own collapse at the bottom of this file.
+     - Nothing animates `transform`, `filter` or `will-change` on an element
+       that has `position: fixed` descendants. Movement uses the independent
+       `translate` / `scale` / `rotate` properties on leaves.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Geometry ─────────────────────────────────────────────────────────────
+   The HUD is 56 px + its 4 px rule, the dock bar 68 px. Both grow by the safe-area insets the root viewport opts
+   into with `viewportFit: 'cover'`. A screen that fills the view between
+   the HUD and the dock (the versus browser and lobby, the puzzle) sets
+   `height: var(--gg-stage-h)`: the viewport minus the HUD and minus <main>'s
+   bottom padding, so it fits exactly with the dock shown or hidden.
+   ─────────────────────────────────────────────────────────────────────────── */
+:root {
+  /* Must match THEME_COLOR_LIGHT/DARK in components/shell/ThemeColorSync.tsx. */
+  --gg-hud-bg: #fdfbf6;
+  --gg-hud-h: calc(3.75rem + env(safe-area-inset-top, 0px));
+  --gg-dock-bar: 4.25rem;
+  --gg-dock-h: calc(var(--gg-dock-bar) + env(safe-area-inset-bottom, 0px));
+  /* <main>'s bottom padding. +1.5rem: GRAJ pokes about 22 px above the bar. */
+  --gg-main-pb: calc(var(--gg-dock-h) + 1.5rem);
+  --gg-stage-h: calc(100dvh - var(--gg-hud-h) - var(--gg-main-pb));
+}
+.dark {
+  --gg-hud-bg: #0b0713;
+}
+@media (min-width: 768px) {
+  :root {
+    /* The floating strip sits 12 px off the bottom edge. */
+    --gg-dock-h: calc(var(--gg-dock-bar) + 12px + env(safe-area-inset-bottom, 0px));
+  }
+}
+:root[data-gg-no-dock] {
+  --gg-dock-h: 0px;
+  --gg-main-pb: 0px;
+}
+:root[data-gg-no-hud] {
+  --gg-hud-h: 0px;
+}
+
+.gg-hud[hidden],
+.gg-dock[hidden] {
+  display: none !important;
+}
+
+/* The (app) <main>: room for the dock, so the last row is never under it. */
+.gg-shell-main {
+  padding-bottom: var(--gg-main-pb);
+}
+
+/* A screen whose backdrop should run on under the dock (the puzzle, the solo
+   summary): it takes over <main>'s bottom padding, so no strip of the page
+   background shows between its backdrop and the dock. Only inside the shell:
+   the same component on a page without <main class="gg-shell-main"> (the
+   guest game) keeps its own flow. */
+.gg-shell-main .gg-bleed-bottom {
+  margin-bottom: calc(-1 * var(--gg-main-pb));
+  padding-bottom: var(--gg-main-pb);
+}
+
+/* AppDocks' bottom-right stack (Gorek, the versus dock) rides above the dock,
+   clear of a landscape notch on the right (beats the right-3 / lg:right-4
+   utilities: this file is unlayered). The offset is a variable so Gorek's
+   peek tab can reach back out to the screen edge from inside the stack. */
+.gg-dock-stack {
+  --gg-dock-stack-right: max(0.75rem, calc(env(safe-area-inset-right, 0px) + 0.5rem));
+  bottom: calc(var(--gg-dock-h) + 1.25rem);
+  right: var(--gg-dock-stack-right);
+}
+@media (min-width: 1024px) {
+  .gg-dock-stack {
+    --gg-dock-stack-right: max(1rem, calc(env(safe-area-inset-right, 0px) + 0.5rem));
+  }
+}
+
+/* ── Gorek (components/mascot/GorekDock.tsx) ─────────────────────────────
+   Talking (bubble open), and at rest on a tall enough /home, he is the full
+   mascot above the dock: 78 px, 52 px on a phone and when set to "Gorek
+   cicho". Everywhere else at rest he is a peek tab (data-peek): a yellow tab
+   stuck to the right screen edge with him leaning in from off screen, 40 px
+   showing inside a 44 x 52 px button. The tab stays in the dock stack, so it
+   always sits above the versus dock; negative margins take it out to the
+   edge and up: on a phone (and below 1024 px) 5rem above the stack's
+   bottom, clear of sticky bars placed at --gg-main-pb, and from 1024 px in
+   the lower third of the screen. Never over the dock or the HUD.
+
+   Motion: the tab slides in from the edge each time he goes back to rest,
+   he slides out of it when he opens, and the resting face leans out now and
+   then. All of it is CSS animation (the `translate` property) on the tab,
+   the open box, the face or the art, which the two global kill switches in
+   globals.css collapse to the end state. No transform, filter or
+   will-change on the dock layer or the stack; none of the moving boxes
+   holds a fixed descendant. */
+.gg-gorek-poke {
+  display: block;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.gg-gorek-poke:focus-visible {
+  outline: 3px solid var(--gg-pink);
+  outline-offset: 2px;
+}
+.gg-gorek-face {
+  display: block;
+}
+.gg-gorek-art {
+  display: block;
+  width: 78px;
+  height: auto;
+  filter: drop-shadow(4px 5px 0 rgb(0 0 0 / 0.3));
+  animation: ggfloat 4.2s ease-in-out infinite;
+}
+.gg-gorek-art[data-size='sm'] {
+  width: 52px;
+}
+@media (max-width: 639.98px) {
+  .gg-gorek-art {
+    width: 52px;
+  }
+}
+
+/* Opening from the peek tab: he slides out from the screen edge into his
+   spot above the dock (on a tall /home he is already there: data-full).
+   The open box holds only the bubble and the button, nothing fixed. */
+.gg-gorek-dock[data-open]:not([data-full]) {
+  animation: gg-gorek-out 260ms cubic-bezier(0.2, 1.1, 0.4, 1) both;
+}
+@keyframes gg-gorek-out {
+  from {
+    opacity: 0;
+    translate: 48px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* At rest: the peek tab. */
+.gg-gorek-dock[data-peek] {
+  margin-right: calc(env(safe-area-inset-right, 0px) - var(--gg-dock-stack-right, 0.75rem));
+  margin-bottom: 5rem;
+}
+@media (min-width: 1024px) {
+  .gg-gorek-dock[data-peek] {
+    margin-bottom: max(0px, calc(22vh - var(--gg-dock-h) - 1.25rem));
+  }
+}
+.gg-gorek-dock[data-peek] .gg-gorek-poke {
+  position: relative;
+  width: 44px;
+  height: 52px;
+  overflow: hidden;
+  animation: gg-gorek-peek-in 320ms cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.gg-gorek-dock[data-peek] .gg-gorek-poke:focus-visible {
+  outline-offset: -3px;
+}
+/* 48 px wide with 8 of it past the edge, so it can lean out on hover and
+   focus without opening a gap at the screen edge. 44 px tall, with room in
+   the button under and left of it for its hard shadow. */
+.gg-gorek-dock[data-peek] .gg-gorek-face {
+  position: absolute;
+  top: 2px;
+  right: -8px;
+  bottom: 6px;
+  width: 48px;
+  overflow: hidden;
+  border: 3px solid var(--gg-edge);
+  border-radius: 12px 0 0 12px;
+  background: var(--gg-yellow);
+  box-shadow: -3px 4px 0 var(--gg-shadow);
+  transition: translate 0.15s;
+}
+.gg-gorek-dock[data-peek] .gg-gorek-poke:hover .gg-gorek-face,
+.gg-gorek-dock[data-peek] .gg-gorek-poke:focus-visible .gg-gorek-face {
+  translate: -3px 0;
+}
+.gg-gorek-dock[data-peek] .gg-gorek-art {
+  position: absolute;
+  bottom: -5px;
+  left: 3px;
+  width: 50px;
+  rotate: -14deg;
+  filter: none;
+  animation: gg-gorek-peek-look 6s ease-in-out infinite;
+}
+@keyframes gg-gorek-peek-in {
+  from {
+    translate: 100% 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes gg-gorek-peek-look {
+  0%, 72%, 100% {
+    translate: 0 0;
+  }
+  80%, 90% {
+    translate: -4px -3px;
+  }
+}
+
+/* Below 1024 px Gorek fades out while the page scrolls down
+   (components/shell/scrollTuck.ts), peek tab or full mascot, unless his
+   bubble is open or he holds keyboard focus. Opacity and visibility only:
+   the box is inside the fixed dock layer and must not become a containing
+   block. */
+@media (max-width: 1023.98px) {
+  .gg-gorek-dock {
+    transition: opacity 160ms ease, visibility 0s linear 0s;
+  }
+  :root[data-gg-tucked] .gg-gorek-dock:not([data-open]):not(:focus-within) {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 160ms ease, visibility 0s linear 160ms;
+  }
+}
+/* Only the full mascot at rest on /home sets data-gg-mascot (the peek tab
+   sits at the screen edge and needs no band). While it is set, <main> keeps
+   a band free under him: 1.25rem gap + 52 px = 4.5rem, or + 78 px from sm
+   up, so the page's last row ends above him. --gg-stage-h follows. Not with
+   the dock hidden: there the band stays 0. */
+:root[data-gg-mascot]:not([data-gg-no-dock]) {
+  --gg-main-pb: calc(var(--gg-dock-h) + 4.5rem);
+}
+@media (min-width: 640px) {
+  :root[data-gg-mascot='md']:not([data-gg-no-dock]) {
+    --gg-main-pb: calc(var(--gg-dock-h) + 6.25rem);
+  }
+}
+
+/* ── HUD ──────────────────────────────────────────────────────────────────── */
+.gg-hud {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  background: var(--gg-hud-bg);
+  border-bottom: 4px solid var(--gg-edge);
+  /* Held still above the sliding page during a route transition. */
+  view-transition-name: gg-hud;
+}
+.dark .gg-hud {
+  box-shadow: 0 2px 0 rgb(255 255 255 / 0.06);
+}
+
+/* 44 px hit area around a 36 px die-cut face. */
+.gg-hud-btn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.gg-hud-btn-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--gg-edge);
+  border-radius: 4px;
+  background: var(--gg-card);
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+  transition: rotate 0.15s, translate 0.1s, box-shadow 0.1s;
+}
+.gg-hud-btn:hover .gg-hud-btn-face {
+  rotate: 7deg;
+}
+.gg-hud-btn:active .gg-hud-btn-face {
+  translate: 1px 2px;
+  box-shadow: 0 0 0 var(--gg-shadow);
+}
+.gg-hud-btn:focus-visible {
+  outline: 3px solid var(--gg-pink);
+  outline-offset: -2px;
+}
+.gg-burger {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 18px;
+}
+.gg-burger i {
+  display: block;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--gg-ink);
+}
+.gg-burger i:nth-child(2) {
+  width: 70%;
+}
+
+/* NotificationBell is not ours to restyle; this only gives it a 44 px target. */
+.gg-hud-bell {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+.gg-hud-bell button[aria-label='Powiadomienia'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+/* "● 3 online" next to the bell (components/realtime/OnlineHudButton.tsx):
+   the online count and the way into the "Online" sheet. A 44 px target
+   around a small die-cut sticker; only the sticker tilts, the HUD never
+   gets a transform. Below `sm` it is the dot and the number only. */
+.gg-hud-online {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gg-ink);
+  cursor: pointer;
+}
+.gg-hud-online-face {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 6px;
+  border: 2px solid var(--gg-edge);
+  border-radius: 4px;
+  background: var(--gg-card);
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+  rotate: 2deg;
+  transition: rotate 0.15s, translate 0.1s, box-shadow 0.1s;
+}
+.gg-hud-online:hover .gg-hud-online-face {
+  rotate: -4deg;
+}
+.gg-hud-online:active .gg-hud-online-face {
+  translate: 1px 2px;
+  box-shadow: 0 0 0 var(--gg-shadow);
+}
+.gg-hud-online:focus-visible {
+  outline: 3px solid var(--gg-pink);
+  outline-offset: -2px;
+}
+.gg-hud-online-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--gg-edge);
+  border-radius: 50%;
+  background: var(--gg-lime);
+}
+.gg-hud-online-num {
+  font-family: var(--font-num);
+  font-size: 14px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.gg-hud-online-word {
+  display: none;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+@media (min-width: 640px) {
+  .gg-hud-online-word {
+    display: inline;
+  }
+}
+/* Below 420 px the row is avatar, wallet, streak and four 44 px targets
+   (online, bell, gear, menu) on as little as 360 px. Each target already
+   carries its own air around the sticker inside, so the gaps between them
+   and the side padding go instead of anything losing its 44 px. Measured
+   at 360 px: 99 999 coins, 99 999 gems, a 365-day streak and 128 online
+   still fit with the menu button on screen. */
+@media (max-width: 419.98px) {
+  .gg-hud-row {
+    gap: 0;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+  .gg-hud-online-face {
+    gap: 3px;
+    padding: 0 4px;
+  }
+}
+
+/* On a phone the bell's panel is a fixed sheet pinned under the HUD by
+   `top-[calc(var(--gg-hud-h)+8px)]` in features/notifications/NotificationPanel.tsx,
+   so it clears the notch inset as well. */
+
+/* Avatar: the frame is a bought cosmetic, so only the box around it wiggles. */
+.gg-hud-avatar {
+  min-height: 44px;
+}
+.gg-hud-avatar-art {
+  display: block;
+  transition: rotate 0.15s;
+}
+.gg-hud-avatar:hover .gg-hud-avatar-art {
+  rotate: -8deg;
+}
+.gg-hud-avatar:focus-visible {
+  outline: 3px solid var(--gg-pink);
+  outline-offset: 2px;
+}
+
+/* Level ring: conic XP progress around the level number. */
+.gg-level-ring {
+  position: absolute;
+  right: -9px;
+  bottom: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--gg-edge);
+  border-radius: 50%;
+  background: conic-gradient(var(--gg-pink) 0 var(--gg-xp, 0%), var(--gg-track) var(--gg-xp, 0%) 100%);
+  box-shadow: 1px 2px 0 var(--gg-shadow);
+}
+.gg-level-ring-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 2px;
+  border: 1.5px solid var(--gg-edge);
+  border-radius: 10px;
+  background: var(--gg-purple);
+  color: #fff;
+  font-family: var(--font-num);
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* Wallet: coins and gems as one two-tone sticker. Ink text on accent fills
+   reads the same in both schemes. */
+.gg-wallet-pill {
+  display: flex;
+  height: 32px;
+  overflow: hidden;
+  border: 2px solid var(--gg-edge);
+  border-radius: 4px;
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+  rotate: -1deg;
+  transition: translate 0.12s;
+}
+.gg-wallet-half {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  color: #141118;
+}
+.gg-wallet-half + .gg-wallet-half {
+  border-left: 2px solid var(--gg-edge);
+}
+.gg-wallet:hover .gg-wallet-pill {
+  translate: 0 -2px;
+}
+/* A 390 px phone cannot fit avatar, wallet, streak and three 44 px buttons
+   in one row with the two currencies side by side, so below `sm` they stack:
+   a two-row sticker as wide as the longer number. */
+@media (max-width: 639px) {
+  .gg-wallet-pill {
+    flex-direction: column;
+    height: auto;
+  }
+  .gg-wallet-half {
+    height: 19px;
+    gap: 3px;
+    padding: 0 5px;
+  }
+  .gg-wallet-half + .gg-wallet-half {
+    border-left: 0;
+    border-top: 2px solid var(--gg-edge);
+  }
+  .gg-wallet-half img {
+    width: 14px;
+  }
+  .gg-wallet-half > span {
+    font-size: 13px;
+  }
+}
+.gg-wallet:focus-visible {
+  outline: 3px solid var(--gg-pink);
+  outline-offset: 2px;
+}
+
+/* ── Dock ─────────────────────────────────────────────────────────────────── */
+.gg-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  background: var(--gg-hud-bg);
+  border-top: 4px solid var(--gg-edge);
+  view-transition-name: gg-dock;
+}
+@media (min-width: 768px) {
+  /* A floating strip: centred by auto margins, never by a transform. */
+  .gg-dock {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    width: min(600px, calc(100% - 2rem));
+    margin-inline: auto;
+    padding-bottom: 0;
+    border: 3px solid var(--gg-edge);
+    border-radius: 6px;
+    box-shadow:
+      0 0 0 3px var(--gg-halo),
+      6px 7px 0 var(--gg-shadow);
+  }
+}
+.gg-dock-bar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: stretch;
+  height: var(--gg-dock-bar);
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.gg-dock-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 44px;
+  color: var(--gg-muted);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.gg-dock-slot:hover {
+  color: var(--gg-ink);
+}
+.gg-dock-slot:focus-visible,
+.gg-dock-play:focus-visible {
+  outline: 3px solid var(--gg-pink);
+  outline-offset: -3px;
+}
+.gg-dock-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 30px;
+}
+.gg-dock-icon img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  opacity: 0.72;
+  transition: translate 0.15s, scale 0.15s, opacity 0.15s;
+}
+.gg-dock-slot:hover .gg-dock-icon img {
+  opacity: 1;
+  translate: 0 -2px;
+}
+.gg-dock-label {
+  padding: 1px 5px;
+  border: 2px solid transparent;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  /* 0.5px, not the usual 1px: "RANKING" has to fit a 72 px slot on a 360 px phone. */
+  letter-spacing: 0.5px;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: var(--gg-muted);
+  white-space: nowrap;
+}
+.gg-dock-slot.is-active .gg-dock-icon img {
+  opacity: 1;
+  scale: 1.12;
+  translate: 0 -2px;
+  filter: drop-shadow(2px 3px 0 rgb(0 0 0 / 0.35));
+}
+.gg-dock-slot.is-active .gg-dock-label {
+  border-color: var(--gg-edge);
+  background: var(--gg-pink);
+  color: #fff;
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+  rotate: -3deg;
+}
+.gg-dock-dot {
+  position: absolute;
+  top: -1px;
+  right: 1px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--gg-edge);
+  border-radius: 50%;
+  background: var(--gg-pink);
+  animation: ggpulse 1.6s infinite;
+}
+
+/* GRAJ: the big sticker button that pokes out over the bar. */
+.gg-dock-play {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.gg-dock-play-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 14px;
+  border: 4px solid var(--gg-edge);
+  border-radius: 50%;
+  background: var(--gg-pink);
+  box-shadow:
+    0 0 0 4px var(--gg-halo),
+    4px 6px 0 var(--gg-shadow);
+  rotate: -5deg;
+  transition: translate 0.12s, box-shadow 0.12s;
+  animation: gg-play-breathe 2.8s ease-in-out infinite;
+}
+.gg-dock-play-pin {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  filter: drop-shadow(2px 2px 0 rgb(0 0 0 / 0.35));
+  animation: gg-play-pin 2.8s ease-in-out infinite;
+}
+.gg-dock-play-label {
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 2px 2px 0 var(--gg-pink-deep);
+}
+.gg-dock-play:hover .gg-dock-play-btn {
+  translate: -1px -3px;
+  box-shadow:
+    0 0 0 4px var(--gg-halo),
+    6px 9px 0 var(--gg-shadow);
+}
+.gg-dock-play:active .gg-dock-play-btn {
+  translate: 2px 3px;
+  box-shadow:
+    0 0 0 4px var(--gg-halo),
+    1px 2px 0 var(--gg-shadow);
+}
+.gg-dock-play.is-active .gg-dock-play-btn {
+  background: var(--gg-purple);
+}
+.gg-dock-play-pend {
+  bottom: 2px;
+}
+@keyframes gg-play-breathe {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.05; }
+}
+@keyframes gg-play-pin {
+  0%, 70%, 100% { translate: 0 0; }
+  80% { translate: 0 -5px; }
+  90% { translate: 0 1px; }
+}
+
+/* ── Link pending (useLinkStatus) ─────────────────────────────────────────
+   Always in the DOM, shown by `data-pending`, and only after 120 ms so a hop
+   that lands at once never flashes it. Reduced motion collapses the delay and
+   the bounce: the hint just appears.
+   ─────────────────────────────────────────────────────────────────────────── */
+@keyframes gg-pend-show {
+  from { opacity: 0; }
+}
+@keyframes gg-pend-bounce {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -4px; }
+}
+.gg-pend-dots {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  display: flex;
+  gap: 3px;
+  margin-left: -11px;
+  opacity: 0;
+  pointer-events: none;
+}
+.gg-pend-dots i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gg-pink);
+}
+.gg-pend-dots[data-pending] {
+  opacity: 1;
+  animation: gg-pend-show 0.15s ease-out 0.12s backwards;
+}
+.gg-pend-dots[data-pending] i {
+  animation: gg-pend-bounce 0.6s ease-in-out infinite;
+}
+.gg-pend-dots[data-pending] i:nth-child(2) {
+  animation-delay: 0.1s;
+}
+.gg-pend-dots[data-pending] i:nth-child(3) {
+  animation-delay: 0.2s;
+}
+.gg-dock-slot:has(.gg-pend-dots[data-pending]) .gg-dock-icon img {
+  opacity: 0.45;
+}
+
+.gg-pend-tile {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(11 7 19 / 0.5);
+  opacity: 0;
+  pointer-events: none;
+}
+.gg-pend-tile[data-pending] {
+  opacity: 1;
+  animation: gg-pend-show 0.18s ease-out 0.12s backwards;
+}
+.gg-pend-tape {
+  padding: 6px 18px;
+  border: 3px solid var(--gg-edge);
+  background: repeating-linear-gradient(-45deg, var(--gg-yellow) 0 14px, #ffe27a 14px 28px);
+  box-shadow: 3px 4px 0 rgb(0 0 0 / 0.45);
+  rotate: -4deg;
+}
+.gg-pend-tile[data-pending] .gg-pend-tape {
+  animation: gg-tape-crawl 0.7s linear infinite;
+}
+@keyframes gg-tape-crawl {
+  to { background-position: 39.6px 0; }
+}
+
+/* ── Sheet ────────────────────────────────────────────────────────────────── */
+@keyframes gg-sheet-up {
+  from { translate: 0 100%; }
+}
+@keyframes gg-sheet-pop {
+  0% { translate: 0 28px; scale: 0.95; opacity: 0; }
+  100% { translate: 0 0; scale: 1; opacity: 1; }
+}
+.gg-sheet-in {
+  animation: gg-sheet-up 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+@media (min-width: 640px) {
+  .gg-sheet-in {
+    animation: gg-sheet-pop 0.28s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+  }
+}
+.gg-sheet-grab {
+  display: block;
+  flex: none;
+  height: 8px;
+  border-bottom: 2px solid var(--gg-edge);
+  background: repeating-linear-gradient(90deg, var(--gg-sheet-accent, var(--gg-pink)) 0 18px, var(--gg-yellow) 18px 36px);
+}
+.gg-more-tile {
+  transition: translate 0.12s, box-shadow 0.12s;
+}
+.gg-more-tile:hover {
+  translate: 0 -3px;
+  box-shadow: 3px 5px 0 var(--gg-shadow);
+}
+.gg-switch-knob {
+  transition: left 0.16s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.gg-switch:focus-visible {
+  outline: 3px solid var(--gg-pink);
+  outline-offset: 0;
+}
+
+/* ── Route transitions ────────────────────────────────────────────────────
+   app/(app)/template.tsx wraps every (app) page in a <ViewTransition>; the
+   classes below are what its enter/exit maps name. The dock and GRAJ links
+   tag their navigations (navItems.ts `dockTransition`), mode tiles slam in,
+   anything untagged gets a short fade-and-rise.
+
+   The HUD and dock are named and pinned on top, so the page slides UNDER the
+   chrome instead of over it.
+   ─────────────────────────────────────────────────────────────────────────── */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(gg-hud),
+::view-transition-group(gg-dock) {
+  z-index: 100;
+  animation: none;
+}
+::view-transition-old(gg-hud),
+::view-transition-old(gg-dock) {
+  display: none;
+}
+::view-transition-new(gg-hud),
+::view-transition-new(gg-dock) {
+  animation: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.18s;
+}
+
+@keyframes gg-vt-fade-out {
+  to { opacity: 0; }
+}
+@keyframes gg-vt-fade-in {
+  from { opacity: 0; }
+}
+@keyframes gg-vt-slide-out {
+  to { translate: var(--gg-vt-dx, 0) 0; }
+}
+@keyframes gg-vt-slide-in {
+  from { translate: var(--gg-vt-dx, 0) 0; }
+}
+@keyframes gg-vt-rise {
+  from { translate: 0 12px; }
+}
+@keyframes gg-vt-sink {
+  to { opacity: 0; scale: 0.94; }
+}
+@keyframes gg-vt-slam {
+  0% { opacity: 0; scale: 1.12; rotate: -1.5deg; }
+  60% { opacity: 1; scale: 0.985; rotate: 0.4deg; }
+  100% { opacity: 1; scale: 1; rotate: 0deg; }
+}
+
+/* Tab to the right: old page leaves left, new one arrives from the right. */
+::view-transition-old(.gg-vt-out-left) {
+  --gg-vt-dx: -56px;
+  animation:
+    gg-vt-fade-out 0.16s ease-in both,
+    gg-vt-slide-out 0.28s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+::view-transition-new(.gg-vt-in-right) {
+  --gg-vt-dx: 56px;
+  animation:
+    gg-vt-fade-in 0.2s ease-out 0.06s both,
+    gg-vt-slide-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+/* Tab to the left: the mirror image. */
+::view-transition-old(.gg-vt-out-right) {
+  --gg-vt-dx: 56px;
+  animation:
+    gg-vt-fade-out 0.16s ease-in both,
+    gg-vt-slide-out 0.28s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+::view-transition-new(.gg-vt-in-left) {
+  --gg-vt-dx: -56px;
+  animation:
+    gg-vt-fade-in 0.2s ease-out 0.06s both,
+    gg-vt-slide-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+/* GRAJ and the mode tiles: the menu sinks, the mode lands like a sticker. */
+::view-transition-old(.gg-vt-out-sink) {
+  animation: gg-vt-sink 0.2s ease-in both;
+}
+::view-transition-new(.gg-vt-in-slam) {
+  animation: gg-vt-slam 0.38s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+/* Everything else. */
+::view-transition-old(.gg-vt-out-fade) {
+  animation: gg-vt-fade-out 0.12s ease-in both;
+}
+::view-transition-new(.gg-vt-in-rise) {
+  animation:
+    gg-vt-fade-in 0.2s ease-out both,
+    gg-vt-rise 0.24s ease-out both;
+}
+/* The loading screen bowing out when the page streams in. */
+::view-transition-old(.gg-vt-load-out) {
+  animation:
+    gg-vt-fade-out 0.18s ease-in both,
+    gg-vt-sink 0.18s ease-in both;
+}
+
+/* ── Loading screen (components/gg/GGLoadingScreen.tsx) ───────────────────
+   Always the dark wall, like every game screen. The inner stack appears after
+   150 ms so a fast hop shows nothing; under reduced motion it is instant and
+   still (the hop, crawl and fill all collapse to their end state).
+   ─────────────────────────────────────────────────────────────────────────── */
+.gg-load {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  min-height: var(--gg-stage-h);
+  overflow: hidden;
+  padding: 2rem 1rem 2.5rem;
+  background: #140b20;
+  color: #fff;
+}
+.gg-load-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 440px;
+  text-align: center;
+  animation: gg-load-appear 0.22s ease-out 0.15s backwards;
+}
+@keyframes gg-load-appear {
+  from { opacity: 0; translate: 0 10px; }
+}
+.gg-load-tip {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  animation: gg-load-appear 0.22s ease-out 0.35s backwards;
+}
+.gg-load-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 7vw, 2.6rem);
+  line-height: 1;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #fff;
+  rotate: -2deg;
+}
+.gg-load-mascot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 150px;
+  justify-content: flex-end;
+}
+.gg-load-blob {
+  width: 118px;
+  height: auto;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(4px 6px 0 rgb(0 0 0 / 0.35));
+  animation: gg-load-hop 0.95s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+}
+.gg-load-shadow {
+  width: 84px;
+  height: 12px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.45);
+  animation: gg-load-shadow 0.95s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+}
+@keyframes gg-load-hop {
+  0%, 100% { translate: 0 0; scale: 1.08 0.9; }
+  12% { translate: 0 0; scale: 0.95 1.07; }
+  48% { translate: 0 -30px; scale: 1 1; }
+  80% { translate: 0 0; scale: 0.98 1.03; }
+}
+@keyframes gg-load-shadow {
+  0%, 100% { scale: 1.05 1; opacity: 1; }
+  48% { scale: 0.6 1; opacity: 0.5; }
+}
+.gg-load-track {
+  position: relative;
+  width: min(300px, 78vw);
+  height: 24px;
+  overflow: hidden;
+  border: 3px solid var(--gg-edge);
+  border-radius: 4px;
+  background: #241b33;
+  box-shadow:
+    0 0 0 3px var(--gg-halo),
+    4px 5px 0 rgb(0 0 0 / 0.45);
+  rotate: -1deg;
+}
+.gg-load-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 92%;
+  border-right: 3px solid var(--gg-edge);
+  background: repeating-linear-gradient(-45deg, var(--gg-load-tone, var(--gg-yellow)) 0 10px, #141118 10px 20px);
+  animation:
+    gg-load-fill 3.2s cubic-bezier(0.15, 0.7, 0.2, 1) both,
+    gg-load-crawl 0.6s linear infinite;
+}
+@keyframes gg-load-fill {
+  from { width: 6%; }
+}
+@keyframes gg-load-crawl {
+  to { background-position: 28.3px 0; }
+}
+.gg-load-status {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #d9c9f2;
+}
+.gg-load-status i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 2px;
+  background: currentColor;
+  animation: gg-pend-bounce 0.7s ease-in-out infinite;
+}
+.gg-load-status i:nth-child(2) { animation-delay: 0.12s; }
+.gg-load-status i:nth-child(3) { animation-delay: 0.24s; }
+
+/* ── /home main menu ──────────────────────────────────────────────────────
+   Mode tiles land one after another like stickers slapped on a wall (the
+   `--gg-i` stagger), each on its own tilt.
+   ─────────────────────────────────────────────────────────────────────────── */
+.gg-menu {
+  position: relative;
+  min-height: var(--gg-stage-h);
+}
+@keyframes gg-tile-in {
+  from { opacity: 0; scale: 0.86; translate: 0 18px; }
+}
+.gg-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  border: 3px solid var(--gg-edge);
+  border-radius: 4px;
+  background: #0d060f;
+  box-shadow:
+    0 0 0 3px var(--gg-halo),
+    6px 7px 0 var(--gg-shadow);
+  color: #fff;
+  text-decoration: none;
+  rotate: var(--gg-tilt, 0deg);
+  transition: translate 0.14s, box-shadow 0.14s;
+  animation: gg-tile-in 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+  animation-delay: calc(var(--gg-i, 0) * 60ms);
+  -webkit-tap-highlight-color: transparent;
+}
+.gg-tile:hover {
+  color: #fff;
+  translate: -2px -4px;
+  box-shadow:
+    0 0 0 3px var(--gg-halo),
+    9px 11px 0 var(--gg-shadow);
+}
+.gg-tile:active {
+  translate: 2px 3px;
+  box-shadow:
+    0 0 0 3px var(--gg-halo),
+    2px 3px 0 var(--gg-shadow);
+}
+.gg-tile:focus-visible {
+  outline: 4px solid var(--gg-pink);
+  outline-offset: 4px;
+}
+.gg-tile-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 0.4s ease-out;
+}
+.gg-tile:hover .gg-tile-bg {
+  scale: 1.06;
+}
+.gg-tile.is-locked .gg-tile-bg {
+  filter: grayscale(0.9) brightness(0.6);
+}
+.gg-tile-title {
+  font-family: var(--font-display);
+  line-height: 0.95;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #fff;
+}
+.gg-tile-art {
+  position: absolute;
+  pointer-events: none;
+  filter: drop-shadow(4px 5px 0 rgb(0 0 0 / 0.35));
+}
+
+/* The "Dziś" strip: a rail on a phone, a column on a desktop. */
+/* Horizontal bleed (negative margin + padding) comes from the page's own
+   gutter classes; this only sets the rail and room for the tilted shadows. */
+.gg-today {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 12px;
+  scrollbar-width: none;
+  padding-block: 10px 14px;
+}
+.gg-today::-webkit-scrollbar {
+  display: none;
+}
+.gg-today > * {
+  scroll-snap-align: start;
+  flex: none;
+}
+@media (min-width: 1024px) {
+  .gg-today {
+    flex-direction: column;
+    overflow: visible;
+    padding-block: 8px 4px;
+  }
+}
+
+/* ── Reduced motion for view transitions ──────────────────────────────────
+   globals.css stills every element with `*`, which does not reach these
+   pseudo-elements. Without animation the swap is instant, the browser's own
+   behaviour.
+   ─────────────────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+:root[data-a11y-motion]::view-transition-group(*),
+:root[data-a11y-motion]::view-transition-old(*),
+:root[data-a11y-motion]::view-transition-new(*) {
+  animation: none !important;
+}

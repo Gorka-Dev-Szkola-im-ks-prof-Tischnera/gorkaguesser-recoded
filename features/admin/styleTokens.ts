@@ -10,21 +10,21 @@
    ─────────────────────────────────────────────────────────────────────── */
 
 /** Mono micro-caption; `gg-meta` where the copy is already upper-case. */
-export const META_LINE = 'font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-meta)]'
+export const META_LINE = 'font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-meta)]'
 
 /** Table column head inside a `gg-panel-head` bar. */
-export const TH = 'font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#9587AE]'
+export const TH = 'font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#9587AE]'
 
 /** A table row: dashed tape rule underneath, nothing else. */
 export const ROW = 'flex items-center gap-3 border-b-2 border-dashed border-[var(--gg-rule)] px-4 py-2.5 last:border-b-0'
 
 /** Status tape — hard colour block, black edge, offset shadow. */
 export const TAPE =
-  'inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]'
+  'inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]'
 
 /** Micro action button in a dense row. Pair with a background + ink class. */
 export const MICRO_BTN =
-  'inline-flex cursor-pointer items-center gap-1 border-2 border-[var(--gg-edge)] font-mono text-[9px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-px hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-40'
+  'inline-flex cursor-pointer items-center gap-1 border-2 border-[var(--gg-edge)] font-mono text-[11px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-px hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-40'
 
 /** Dashed outline button — the design's IMPORT CSV / EKSPORT voice. */
 export const SKETCH_BTN =

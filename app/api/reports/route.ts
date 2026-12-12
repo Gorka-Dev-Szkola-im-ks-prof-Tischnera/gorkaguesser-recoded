@@ -22,14 +22,17 @@ export async function GET() {
         },
       },
       reported: {
-        select: { id: true, username: true, warnCount: true, isBanned: true },
+        select: { id: true, username: true, warnCount: true, isBanned: true, mutedUntil: true },
       },
       reviewedBy: { select: { username: true } },
     },
   })
 
+  const now = Date.now()
   const data = reports.map((r) => ({
     ...r,
+    // Only a chat mute still running (the panel shows "Czat: blokada").
+    reported: { ...r.reported, mutedUntil: r.reported.mutedUntil && r.reported.mutedUntil.getTime() > now ? r.reported.mutedUntil : null },
     reporter: {
       id: r.reporter.id,
       username: r.reporter.username,

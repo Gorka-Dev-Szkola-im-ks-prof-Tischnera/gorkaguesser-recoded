@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { utcDayKey } from '@/lib/dayUtils'
 import { calculateRoundScore } from '@/lib/scoreUtils'
 import { planGrant } from '@/lib/grants'
+import { currentSeason, passPointsKey } from '@/lib/season'
 import { planStreakTouch, STREAK_SELECT } from '@/lib/streak'
 import { ensureQuestWindows } from '@/lib/questWindows'
 import { clanPoints, planClanPoints } from '@/lib/clans'
@@ -151,11 +152,13 @@ export async function POST(req: Request) {
 
   // Unboosted by contract: an XP potion multiplies gameplay, not daily claims.
   // See lib/grants.ts.
+  // The XP also earns battle-pass points (lib/season.ts).
+  const season = await currentSeason()
   const grant = planGrant(userId, { level: user.level, experience: user.experience }, {
     coins: reward.coins,
     gems: reward.gems,
     xp: reward.xp,
-  })
+  }, { seasonKey: passPointsKey(season) })
 
   // A solved puzzle counts as activity for the one unified streak. There is
   // deliberately no separate puzzle streak — see the migration's header.

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { requireSameOrigin } from '@/lib/originCheck'
 
 async function getActorAndThread(id: number) {
   const session = await auth()
@@ -13,7 +14,7 @@ async function getActorAndThread(id: number) {
   return { userId, isAdmin: user?.isAdmin ?? false, isModerator: user?.isModerator ?? false, thread }
 }
 
-// GET /api/contact/threads/[id] — full thread with messages
+// GET /api/contact/threads/[id]: full thread with messages
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const ctx = await getActorAndThread(parseInt(id))
@@ -33,8 +34,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   return NextResponse.json(thread)
 }
 
-// PATCH /api/contact/threads/[id] — change status (open/closed/solved)
+// PATCH /api/contact/threads/[id]: change status (open/closed/solved)
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const bad = requireSameOrigin(request)
+  if (bad) return bad
   const { id } = await params
   const ctx = await getActorAndThread(parseInt(id))
   if ('error' in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })

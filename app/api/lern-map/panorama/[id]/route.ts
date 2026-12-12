@@ -12,10 +12,13 @@ export const dynamic = 'force-dynamic'
  * panorama in the school to draw one sphere. This is fetched when a sphere is
  * opened, and again on every step of the walk.
  *
- * The walk arrows are not here. The page already holds every placed panorama
- * and every room from `/api/lern-map`, so it lays the arrows out itself
- * (`neighboursOf` in lib/mapAreas.ts) the moment an arrow is clicked, instead
- * of waiting on this round trip before the next sphere can start loading.
+ * The walk arrows are not here. `/api/lern-map` already sent every visible
+ * panorama, the stored PanoramaLink rows that still fit the plan, and the
+ * wall-aware fallback arrows for the 360s without them (its `auto`, from
+ * app/api/lern-map/_lib/autoArrows.ts), so the page builds the whole walk
+ * graph itself (features/explore/walkGraph.ts) and draws the next arrows the
+ * moment one is clicked, instead of waiting on this round trip before the
+ * next sphere can start loading.
  *
  * Public for the same reason the map is (see `/api/lern-map`).
  */

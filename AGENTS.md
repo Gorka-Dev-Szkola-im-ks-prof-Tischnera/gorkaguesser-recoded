@@ -34,10 +34,14 @@ existing effect. Give the new cosmetic a shape nothing else on the roster has.
 
 | Cosmetic | Add it here | Also needs |
 |---|---|---|
-| Avatar frame | `FRAMES` in `components/avatarFrames.tsx` | a `DecorKind` renderer in the same file, and its `gg-fx-*` keyframes in `app/globals.css` |
+| Avatar frame | `FRAMES` in `components/avatarFrames.tsx` | a `DecorKind` renderer, and its `gg-fx-*` keyframes. Older frames keep both in `avatarFrames.tsx` and `app/globals.css`; new ones put the renderer in `components/frames/*.tsx`, the keyframes in `components/frames/frames.css`, and the shop label in `components/frames/catalog.ts` |
 | Profile theme | `THEMES` in `lib/profileThemes.ts` | a matching `gg-bg-*` class in `app/globals.css` — the still `backgroundStyle` is the swatch, the class is what the profile mounts, and the two must paint the same thing |
 | Title | `prisma/seedTitles.ts` or the season seed | a `titleEffect` `components/TitleBadge.tsx` renders |
-| Font | `prisma/shopSeed.ts` | an entry in `lib/shopFonts.ts` |
+| Font | `prisma/shopSeed.ts` | an entry in `lib/shopFonts.ts`; a season font also needs its loader in `lib/shopFontFaces.ts` (`SEASON_FONT_VARIABLES` sits on `<html>`) |
+| Title tag style | `components/tags/tagStyles.ts` | its CSS in `components/tags/tags.css`; `TitleBadge` renders it, and titles are capped by `TITLE_MAX_CHARS` |
+| Nickname style | `lib/nameStyles.ts` | its `gg-name-*` class in `components/names/names.css`, drawn by `components/names/StyledName.tsx` |
+| Guess pin | `components/pins/catalog.ts` | its drawing in `components/guessPins.tsx` and motion in `components/pins/pins.css` |
+| Chat sticker | `lib/chatStickers.ts` | the art file listed in `CODEX_STICKER_FILES` |
 
 Frame decor is SVG on a 150×150 viewBox with the avatar as the circle at
 (75, 75) r = 50, so one set of numbers works at every size. Animate it with CSS
@@ -47,10 +51,26 @@ driven from a rAF loop silently ignores both.
 
 ## Putting a cosmetic on the battle pass
 
-`prisma/seedSummerRewards.ts` owns the season track (100 levels; `TRACK_LENGTH`
-there and `MAX_TIER` in `app/(app)/level-rewards/page.tsx` must agree). The seed
-is idempotent and matches rows by `requiredLevel` so claim history survives a
-re-run — keep it that way, and retire rows with `retireReward` rather than
-deleting them. Frames, themes and titles listed there are created as shop items
-too, so they are buyable as well as earnable; boosts, chests, fonts and unlocks
-are looked up by `ShopItem.name` and skipped with a warning if missing.
+Each season owns its own 100-level track: `LevelReward` rows keyed by
+`(season, requiredLevel)`, where `season` is `Season.key`. The live season is
+read from the `Season` table by date (`lib/season.ts`, `currentSeason()`), so
+never hardcode a season name or date; `SEASON_PREVIEW=<key>` forces one on a
+test server. The current track is `prisma/seedSeasonPlanLekcji.ts` (season
+"Plan lekcji", `npm run db:seed:season`); the previous one,
+`prisma/seedSummerRewards.ts`, stays as season `2026-2027`. The track length is
+`SEASON_TRACK_LENGTH` in `lib/seasonPass.ts`, which the seeds and `MAX_TIER` in
+`app/(app)/level-rewards/page.tsx` all read. The pass unlocks by season points
+(`User.seasonXp`, earned next to every XP award), not by the account level.
+
+Both seeds use `prisma/seasonTrack.ts`: `ensureSeason`, `upsertCosmetic` and
+`writeTrack`. They are idempotent and write rows in place by
+`(season, requiredLevel)`, so claim history survives a re-run; keep it that
+way, and retire rows with `retireReward` rather than deleting them. Never touch
+another season's rows.
+
+No exclusives: every cosmetic on a track is also an ordinary shop item
+(`upsertCosmetic` makes it one, never a limited edition), priced by rarity, and
+it comes and goes with the daily rotation (`lib/shopRotation.ts`). Only the
+"Stała oferta" (`ShopItem.isPermanent`, set in `prisma/shopSeed.ts`) never
+rotates. Boosts, chests, fonts and unlocks the shop already sells are looked up
+by `ShopItem.name` and fall back to currency with a warning if missing.

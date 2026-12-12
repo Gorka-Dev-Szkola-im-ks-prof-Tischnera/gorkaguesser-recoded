@@ -47,10 +47,11 @@ const CARD =
 const FIELD =
   'w-full border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] text-[var(--gg-ink)] px-2.5 py-1.5 font-ui text-[13px] text-[var(--gg-ink)] outline-none focus:border-[var(--gg-pink)]'
 /* No colour here: every caller pairs it with a background, and the ink has to
-   follow that background rather than being hardcoded dark. */
+   follow that background rather than being hardcoded dark. min-h-11: the
+   floor and tool buttons were 32 px tall, under the 44 px touch target. */
 const BTN =
-  'cursor-pointer border-[3px] border-[var(--gg-edge)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] disabled:cursor-not-allowed disabled:opacity-50'
-const LABEL = 'w-[86px] flex-none font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]'
+  'inline-flex min-h-11 cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] disabled:cursor-not-allowed disabled:opacity-50'
+const LABEL = 'w-[86px] flex-none font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]'
 
 /** A saved area, or a new one that has no id yet. */
 type Draft = Omit<MapAreaDTO, 'id'> & { id: number | null }
@@ -117,7 +118,12 @@ export default function AdminLernMapPage() {
     }
   }, [])
 
-  useEffect(() => { void load() }, [load])
+  // The first load starts from a timer callback rather than the effect body,
+  // so no setState runs synchronously inside the effect.
+  useEffect(() => {
+    const t = setTimeout(() => { void load() }, 0)
+    return () => clearTimeout(t)
+  }, [load])
 
   /**
    * What the map draws: the saved areas with the draft standing in for the one
@@ -219,7 +225,10 @@ export default function AdminLernMapPage() {
             {areas.length} znaczników · {published} widocznych · wybierz narzędzie i kliknij plan
           </GGMeta>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/lern-map/polaczenia" className={`${BTN} bg-[var(--gg-lime)] text-[#141118] no-underline`}>
+            Połączenia
+          </Link>
           <Link href="/lern-map" className={`${BTN} bg-[var(--gg-cyan)] text-[#141118] no-underline`}>
             Podgląd
           </Link>
@@ -295,7 +304,7 @@ export default function AdminLernMapPage() {
               <p className="m-0 font-ui text-[13px] text-[var(--gg-muted)]">
                 Wybierz narzędzie u góry i kliknij plan, albo kliknij istniejący znacznik, żeby go edytować.
               </p>
-              <label className="flex cursor-pointer items-center gap-2 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+              <label className="flex cursor-pointer items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
                 <input
                   type="checkbox"
                   checked={onlyThisFloor}
@@ -322,12 +331,12 @@ export default function AdminLernMapPage() {
                       {a.orderIndex}. {a.name}
                     </span>
                     {!onlyThisFloor && (
-                      <span className="flex-none font-mono text-[8px] font-bold uppercase text-[var(--gg-meta)]">
+                      <span className="flex-none font-mono text-[11px] font-bold uppercase text-[var(--gg-meta)]">
                         {floorLabel(a.building as Building, a.floor as Floor)}
                       </span>
                     )}
                     {!a.isPublished && (
-                      <span className="flex-none font-mono text-[8px] font-bold uppercase text-[var(--gg-pink)]">
+                      <span className="flex-none font-mono text-[11px] font-bold uppercase text-[var(--gg-pink)]">
                         ukryty
                       </span>
                     )}
@@ -426,7 +435,7 @@ export default function AdminLernMapPage() {
               )}
 
               <label className="flex flex-col gap-1">
-                <span className="font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
                   Widok 360 (opcjonalnie)
                 </span>
                 <select
@@ -436,7 +445,7 @@ export default function AdminLernMapPage() {
                     setDraft({ ...draft, panoramaId: e.target.value ? Number(e.target.value) : null })
                   }
                 >
-                  <option value="">— brak —</option>
+                  <option value="">(brak)</option>
                   {panoramas
                     .filter((p) => p.building === draft.building && p.floor === draft.floor)
                     .map((p) => (

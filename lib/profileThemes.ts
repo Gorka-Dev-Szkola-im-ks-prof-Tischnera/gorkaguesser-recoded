@@ -22,6 +22,14 @@ export interface ProfileThemeConfig {
   backgroundStyle: CSSProperties
   /** Optional CSS class that adds pseudo-element animations to the background layer */
   animatedBgClass?: string
+  /**
+   * Whether the theme is a light surface (paper) or a dark one. Every theme
+   * before the "Plan lekcji" season is dark, which is the default. The page
+   * that mounts a theme should set the text tokens from `themeInkVars()` on
+   * the themed wrapper, so the name and meta line drawn straight on the
+   * background follow the theme instead of the app's light/dark scheme.
+   */
+  tone?: 'light' | 'dark'
   cardBg: string
   cardBorder: string
   innerBg: string
@@ -31,8 +39,25 @@ export interface ProfileThemeConfig {
   avatarRingColor: string
   avatarOutlineRing: string
   xpColor: string
+  /**
+   * Username colour where it sits on a plain app card instead of the theme
+   * (the leaderboard rows), so it has to read on both the light and the dark
+   * card. Defaults to `xpColor`; set it when that colour is too pale or too
+   * dark for one of the two cards.
+   */
+  nameColor?: string
   accentBg: string
   accentText: string
+}
+
+/**
+ * Still swatch for a season theme: the theme's animated layer(s) at rest over
+ * its base picture, all read from the custom properties in app/globals.css.
+ * `fxLayers` is 2 for a theme whose class animates both pseudo-elements.
+ */
+function seasonSwatch(id: string, fxLayers: 1 | 2 = 1): CSSProperties {
+  const fx = fxLayers === 2 ? `var(--gg-bg-${id}-fx), var(--gg-bg-${id}-fx2)` : `var(--gg-bg-${id}-fx)`
+  return { background: `${fx}, var(--gg-bg-${id})` }
 }
 
 const DEFAULT: ProfileThemeConfig = {
@@ -512,9 +537,248 @@ const THEMES: Record<string, ProfileThemeConfig> = {
     accentBg: '#a16207',
     accentText: '#fffbeb',
   },
+
+  /* ── Season "Plan lekcji" ─────────────────────────────────────────────────
+     The swatch and the mounted class read the SAME custom properties
+     (`--gg-bg-<id>` for the still picture, `--gg-bg-<id>-fx` for the layer the
+     class animates), defined once in the marked section at the end of
+     app/globals.css. The class's moving layer rests exactly where the swatch
+     draws it, so the two cannot drift apart. */
+
+  'Zeszyt w kratkę': {
+    backgroundStyle: seasonSwatch('zeszyt'),
+    animatedBgClass: 'gg-bg-zeszyt',
+    tone: 'light',
+    cardBg: 'rgba(253,251,244,0.95)',
+    cardBorder: 'rgba(91,141,214,0.5)',
+    innerBg: '#eef2fb',
+    bannerGradient: 'linear-gradient(to right,rgba(43,79,201,0.95),rgba(91,141,214,0.85),rgba(229,72,77,0.8))',
+    badgeBg: '#2b4fc9',
+    badgeText: '#ffffff',
+    avatarRingColor: 'rgba(43,79,201,0.6)',
+    avatarOutlineRing: '#fbf9f1',
+    xpColor: '#2b4fc9',
+    nameColor: '#4f74f0',
+    accentBg: '#e5484d',
+    accentText: '#ffffff',
+  },
+
+  'Tablica kredowa': {
+    backgroundStyle: seasonSwatch('tablica'),
+    animatedBgClass: 'gg-bg-tablica',
+    tone: 'dark',
+    cardBg: 'rgba(24,40,30,0.94)',
+    cardBorder: 'rgba(242,240,230,0.3)',
+    innerBg: 'rgba(38,65,47,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(38,65,47,0.95),#18281e,rgba(154,106,58,0.6))',
+    badgeBg: '#f2f0e6',
+    badgeText: '#26412f',
+    avatarRingColor: 'rgba(242,240,230,0.55)',
+    avatarOutlineRing: '#18281e',
+    xpColor: '#f2f0e6',
+    nameColor: '#3a9a62',
+    accentBg: '#9a6a3a',
+    accentText: '#fdf6e8',
+  },
+
+  'Pracownia chemiczna': {
+    backgroundStyle: seasonSwatch('chemia'),
+    animatedBgClass: 'gg-bg-chemia',
+    tone: 'dark',
+    cardBg: 'rgba(8,28,30,0.94)',
+    cardBorder: 'rgba(143,212,31,0.42)',
+    innerBg: 'rgba(14,42,44,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(34,201,224,0.5),#0e2a2c,rgba(143,212,31,0.5))',
+    badgeBg: '#8fd41f',
+    badgeText: '#0e2a2c',
+    avatarRingColor: 'rgba(143,212,31,0.6)',
+    avatarOutlineRing: '#0e2a2c',
+    xpColor: '#8fd41f',
+    accentBg: '#22c9e0',
+    accentText: '#06181a',
+  },
+
+  'Boisko': {
+    backgroundStyle: seasonSwatch('boisko', 2),
+    animatedBgClass: 'gg-bg-boisko',
+    tone: 'dark',
+    cardBg: 'rgba(14,42,20,0.93)',
+    cardBorder: 'rgba(255,255,255,0.38)',
+    innerBg: 'rgba(30,80,38,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(44,117,54,0.95),#14381b,rgba(255,255,255,0.25))',
+    badgeBg: '#ffffff',
+    badgeText: '#1d5a27',
+    avatarRingColor: 'rgba(255,255,255,0.6)',
+    avatarOutlineRing: '#14381b',
+    xpColor: '#ffd02e',
+    accentBg: '#ffd02e',
+    accentText: '#141118',
+  },
+
+  'Biblioteka': {
+    backgroundStyle: seasonSwatch('biblioteka'),
+    animatedBgClass: 'gg-bg-biblioteka',
+    tone: 'dark',
+    cardBg: 'rgba(26,17,11,0.94)',
+    cardBorder: 'rgba(233,216,176,0.32)',
+    innerBg: 'rgba(48,32,20,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(122,46,46,0.9),#1a110b,rgba(140,109,46,0.6))',
+    badgeBg: '#7a2e2e',
+    badgeText: '#f3e6c4',
+    avatarRingColor: 'rgba(233,216,176,0.5)',
+    avatarOutlineRing: '#1a110b',
+    xpColor: '#d9b25f',
+    accentBg: '#8c6d2e',
+    accentText: '#fff8e6',
+  },
+
+  'Pracownia komputerowa': {
+    backgroundStyle: seasonSwatch('komputerowa'),
+    animatedBgClass: 'gg-bg-komputerowa',
+    tone: 'dark',
+    cardBg: 'rgba(4,14,18,0.94)',
+    cardBorder: 'rgba(92,242,168,0.36)',
+    innerBg: 'rgba(10,28,34,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(255,61,154,0.45),#061016,rgba(92,242,168,0.5))',
+    badgeBg: '#5cf2a8',
+    badgeText: '#061016',
+    avatarRingColor: 'rgba(92,242,168,0.55)',
+    avatarOutlineRing: '#061016',
+    xpColor: '#5cf2a8',
+    accentBg: '#22c9e0',
+    accentText: '#061016',
+  },
+
+  'Mapa świata': {
+    backgroundStyle: seasonSwatch('mapa'),
+    animatedBgClass: 'gg-bg-mapa',
+    tone: 'dark',
+    cardBg: 'rgba(9,26,50,0.94)',
+    cardBorder: 'rgba(232,214,168,0.36)',
+    innerBg: 'rgba(18,48,90,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(18,48,90,0.95),#0b1f3a,rgba(232,214,168,0.45))',
+    badgeBg: '#e8d6a8',
+    badgeText: '#0b1f3a',
+    avatarRingColor: 'rgba(232,214,168,0.6)',
+    avatarOutlineRing: '#0b1f3a',
+    xpColor: '#e8d6a8',
+    accentBg: '#ff3d9a',
+    accentText: '#ffffff',
+  },
+
+  'Korytarz nocą': {
+    backgroundStyle: seasonSwatch('korytarz'),
+    animatedBgClass: 'gg-bg-korytarz',
+    tone: 'dark',
+    cardBg: 'rgba(11,15,26,0.94)',
+    cardBorder: 'rgba(169,196,255,0.32)',
+    innerBg: 'rgba(27,36,54,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(31,157,85,0.5),#0b0f1a,rgba(169,196,255,0.35))',
+    badgeBg: '#1f9d55',
+    badgeText: '#eafff2',
+    avatarRingColor: 'rgba(169,196,255,0.5)',
+    avatarOutlineRing: '#0b0f1a',
+    xpColor: '#a9c4ff',
+    accentBg: '#1f9d55',
+    accentText: '#eafff2',
+  },
+
+  'Zimowa Górka': {
+    backgroundStyle: seasonSwatch('gorka'),
+    animatedBgClass: 'gg-bg-gorka',
+    tone: 'dark',
+    cardBg: 'rgba(10,22,48,0.93)',
+    cardBorder: 'rgba(230,238,247,0.36)',
+    innerBg: 'rgba(31,58,99,0.9)',
+    bannerGradient: 'linear-gradient(to right,rgba(31,58,99,0.95),#0a1630,rgba(255,210,122,0.45))',
+    badgeBg: '#e6eef7',
+    badgeText: '#13284d',
+    avatarRingColor: 'rgba(230,238,247,0.6)',
+    avatarOutlineRing: '#0a1630',
+    xpColor: '#ffd27a',
+    accentBg: '#ffd27a',
+    accentText: '#13284d',
+  },
+
+  'Świadectwo': {
+    backgroundStyle: seasonSwatch('swiadectwo'),
+    animatedBgClass: 'gg-bg-swiadectwo',
+    tone: 'light',
+    cardBg: 'rgba(253,249,236,0.95)',
+    cardBorder: 'rgba(176,141,87,0.6)',
+    innerBg: '#f3ead0',
+    bannerGradient: 'linear-gradient(to right,rgba(176,141,87,0.95),rgba(217,178,95,0.85),rgba(200,16,46,0.85))',
+    badgeBg: '#c8102e',
+    badgeText: '#fff8ec',
+    avatarRingColor: 'rgba(176,141,87,0.7)',
+    avatarOutlineRing: '#fbf6e4',
+    xpColor: '#c8102e',
+    accentBg: '#2f6b52',
+    accentText: '#fff8ec',
+  },
 }
 
 export function getProfileTheme(themeName?: string | null): ProfileThemeConfig {
   if (!themeName) return DEFAULT
   return THEMES[themeName] ?? DEFAULT
 }
+
+/* Text tokens for each tone: the app's own light and dark scheme values from
+   app/globals.css, except `--gg-meta`, one step stronger in both, because the
+   small meta line sits straight on a patterned background here. */
+const TONE_VARS: Record<'light' | 'dark', Record<string, string>> = {
+  light: {
+    '--gg-ink': '#141118',
+    '--gg-muted': '#5c5448',
+    '--gg-meta': '#6e6455',
+    '--gg-link': '#7b2ff2',
+    '--gg-rule': '#b7ab98',
+    '--gg-card': '#fdfbf6',
+    '--gg-paper': '#f6f2e7',
+    '--gg-track': '#efe9dc',
+  },
+  dark: {
+    '--gg-ink': '#f5edff',
+    '--gg-muted': '#c2b2d8',
+    '--gg-meta': '#a99bc2',
+    '--gg-link': '#c9a6ff',
+    '--gg-rule': '#5e4f7c',
+    '--gg-card': '#241b33',
+    '--gg-paper': '#150f21',
+    '--gg-track': '#352849',
+  },
+}
+
+/**
+ * Text and surface tokens that keep copy readable on a themed background,
+ * whichever light/dark scheme the app is in. Spread it into the style of the
+ * wrapper that holds the profile content (the sibling of the themed
+ * background layer). Themes without a `tone` (every one before the "Plan
+ * lekcji" season) get `{}`, so their pages render exactly as before.
+ */
+export function themeInkVars(theme: ProfileThemeConfig): CSSProperties {
+  if (!theme.tone) return {}
+  return { ...TONE_VARS[theme.tone] } as CSSProperties
+}
+
+/** Shop data for the season themes, for the season seed (phase 3a). `name` is
+ *  the ShopItem name and the THEMES key above; keep them in step. */
+export interface SeasonThemeEntry {
+  name: string
+  icon: string
+  description: string
+  rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
+}
+
+export const SEASON_THEMES: readonly SeasonThemeEntry[] = [
+  { name: 'Zeszyt w kratkę', icon: '📓', rarity: 'common', description: 'Kratka, margines i bazgroły długopisem z nudnej lekcji.' },
+  { name: 'Tablica kredowa', icon: '🧑‍🏫', rarity: 'common', description: 'Zielona tablica z niedotartymi wzorami. Gąbka właśnie przechodzi.' },
+  { name: 'Pracownia chemiczna', icon: '⚗️', rarity: 'uncommon', description: 'Kafelki, cząsteczki na ścianie i bąbelki z kolby.' },
+  { name: 'Boisko', icon: '⚽', rarity: 'uncommon', description: 'Świeżo skoszona murawa, linie boiska i reflektory po zmroku.' },
+  { name: 'Biblioteka', icon: '📚', rarity: 'rare', description: 'Regały pełne grzbietów i smuga światła z okna. Cisza, proszę.' },
+  { name: 'Pracownia komputerowa', icon: '💻', rarity: 'rare', description: 'Kod na monitorze, linie skanowania i odświeżanie ekranu.' },
+  { name: 'Mapa świata', icon: '🗺️', rarity: 'rare', description: 'Szkolna mapa z siatką i różą wiatrów. Kontynenty płyną powoli.' },
+  { name: 'Korytarz nocą', icon: '🚪', rarity: 'epic', description: 'Szafki, księżyc w oknach i zielone WYJŚCIE. Jarzeniówka mruga.' },
+  { name: 'Zimowa Górka', icon: '🛷', rarity: 'epic', description: 'Nocna górka za szkołą, ślady sanek i padający śnieg.' },
+  { name: 'Świadectwo', icon: '📜', rarity: 'legendary', description: 'Gilosz, biało-czerwony pasek i złota pieczęć. Z wyróżnieniem.' },
+]

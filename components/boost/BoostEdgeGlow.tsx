@@ -7,7 +7,7 @@
  * `transform`, `filter`, `backdrop-filter`, `will-change`, `perspective`,
  * `contain` or `container-type` anywhere on it or its ancestors would make it
  * the containing block for every descendant `position: fixed` box — silently
- * re-anchoring the sticky Navbar, every GGModal, the versus map drawer and the
+ * re-anchoring the fixed GameDock, every GGModal, the versus map drawer and the
  * flight layer. So the glow is an inset `box-shadow` on a plain fixed box, and
  * the only animated property is `opacity`.
  *

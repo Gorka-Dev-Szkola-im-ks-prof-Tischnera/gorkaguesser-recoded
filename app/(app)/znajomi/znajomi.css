@@ -1,0 +1,70 @@
+/* /znajomi: the friends page. Imported by FriendsHub.tsx. Motion is CSS
+   only, and every animation here collapses under prefers-reduced-motion and
+   the in-app "mniej ruchu" switch (html[data-a11y-motion]). `translate` and
+   `scale`, never `transform`, so a tilted card keeps its tilt and no fixed
+   sheet ever ends up inside a transformed ancestor. */
+
+/* A row deals in like a card: a short drop, staggered by --i. */
+.gg-fr-in {
+  animation: gg-fr-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 35ms);
+}
+@keyframes gg-fr-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* The waiting-requests count on its tab: one wiggle when it appears. */
+.gg-fr-ping {
+  animation: gg-fr-ping 700ms ease-out 1;
+}
+@keyframes gg-fr-ping {
+  0%,
+  100% {
+    rotate: -6deg;
+  }
+  25% {
+    rotate: 10deg;
+    scale: 1.2;
+  }
+  50% {
+    rotate: -10deg;
+  }
+  75% {
+    rotate: 4deg;
+  }
+}
+
+/* The QR card lands like a sticker slapped on the page. */
+.gg-fr-slap {
+  animation: gg-fr-slap 380ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+@keyframes gg-fr-slap {
+  from {
+    opacity: 0;
+    scale: 1.15;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-fr-in,
+  .gg-fr-ping,
+  .gg-fr-slap {
+    animation: none;
+  }
+}
+:root[data-a11y-motion] .gg-fr-in,
+:root[data-a11y-motion] .gg-fr-ping,
+:root[data-a11y-motion] .gg-fr-slap {
+  animation: none;
+}

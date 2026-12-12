@@ -16,6 +16,13 @@ import { createLoginTicket } from '@/lib/gorkaapi/tickets'
 import { DONE_PATH } from '@/lib/gorkaapi/types'
 import { absoluteUrl } from '@/lib/siteUrl'
 import type { GorkaApiErrorCode } from '@/lib/gorkaapi/types'
+import { prisma } from '@/lib/prisma'
+import {
+  REFERRAL_COOKIE_NAME,
+  applyReferral,
+  readReferralCookie,
+  referralCookieOptions,
+} from '../_shared/referral'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -104,7 +111,17 @@ export async function GET(request: NextRequest) {
       return done('ok')
     }
 
+    // A referral only counts for an account this very login creates, so look
+    // before `resolveLoginUser` whether the identity is already known. Only
+    // when there is a code to apply: everyone else skips the extra read.
+    const referral = readReferralCookie(jar.get(REFERRAL_COOKIE_NAME)?.value)
+    const knownBefore = referral
+      ? (await prisma.gorkaApiLink.findUnique({ where: { sub: claims.sub }, select: { id: true } })) !== null
+      : true
+
     const userId = await resolveLoginUser(claims)
+    if (referral && !knownBefore) await applyReferral(userId, referral)
+
     const ticket = await createLoginTicket(userId)
 
     try {
@@ -169,5 +186,11 @@ function doneRedirect(
   // Expired rather than deleted, and with the same attributes it was written
   // with: a Set-Cookie whose path does not match the original clears nothing.
   response.cookies.set(FLOW_COOKIE_NAME, '', { ...flowCookieOptions(), maxAge: 0 })
+  // The referral code has had its one chance: it was applied to a new account
+  // or it never will be. A sign-in that failed and is retried from an invite
+  // page parks it again on the next start.
+  if (request.cookies.has(REFERRAL_COOKIE_NAME)) {
+    response.cookies.set(REFERRAL_COOKIE_NAME, '', { ...referralCookieOptions(), maxAge: 0 })
+  }
   return response
 }

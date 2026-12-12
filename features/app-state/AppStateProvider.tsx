@@ -5,7 +5,8 @@
  *
  * WHY
  * The (app) layout is a server component, so the numbers it renders into the
- * Navbar (coins, gems, level) are frozen at the moment that layout last ran.
+ * GameHud (coins, gems, level and the XP inside it) are frozen at the moment
+ * that layout last ran.
  * Layouts do NOT re-run on client-side navigation between sibling pages, so
  * after a purchase, a claimed chest or a finished round the bar kept showing
  * stale values until a hard reload. This context keeps one client-side copy
@@ -25,14 +26,15 @@
  * This provider renders `children` and nothing else — no wrapper element. That
  * is deliberate: any element between the layout and the navs would be a chance
  * for someone to add `transform` / `filter` / `will-change` and silently
- * re-anchor the sticky Navbar and every `position: fixed` modal below it.
+ * re-anchor the fixed GameDock and every `position: fixed` modal below it.
  *
  * FLY TARGETS
- * The Navbar's coin and gem pills carry `data-gg-fly-target="coins" | "gems"`.
- * A reward-flight animation can resolve them with
- * `document.querySelector('[data-gg-fly-target="coins"]')`. They are
- * `hidden sm:flex`, so on narrow viewports the element exists but measures
- * 0×0 — callers must fall back to a screen-edge anchor.
+ * The GameHud's wallet halves and level ring carry
+ * `data-gg-fly-target="coins" | "gems" | "xp"`. A reward-flight animation can
+ * resolve them with `document.querySelector('[data-gg-fly-target="coins"]')`.
+ * They show at every width, but a screen can hide the whole HUD
+ * (`<HideShellChrome hud />`), and then they measure 0×0: callers must still
+ * fall back to a screen-edge anchor.
  */
 
 import {
@@ -65,6 +67,8 @@ export interface AppStateSeed {
   coins: number
   gems: number
   level: number
+  /** XP inside the current level (`User.experience`), for the HUD's level ring. */
+  experience: number
   /** Daily-login streak (`dailyStreak`). */
   streak: number
   xpBoostEndsAt: number | null
@@ -91,6 +95,8 @@ export interface AppStateDelta {
   coins?: number
   gems?: number
   level?: number
+  /** XP inside the level. Send it with `level` after a level-up: it does not roll over by itself. */
+  experience?: number
   streak?: number
 }
 
@@ -98,6 +104,8 @@ export interface AppStateValue {
   coins: number
   gems: number
   level: number
+  /** XP inside the current level; pair it with `level` (lib/levelUtils xpProgress). */
+  experience: number
   streak: number
   xpBoost: GGBoost
   coinsBoost: GGBoost
@@ -116,6 +124,7 @@ interface Counters {
   coins: number
   gems: number
   level: number
+  experience: number
   streak: number
   xpEndsAt: number | null
   xpMultiplier: number
@@ -128,6 +137,7 @@ function seedToCounters(seed: AppStateSeed): Counters {
     coins: seed.coins,
     gems: seed.gems,
     level: seed.level,
+    experience: seed.experience,
     streak: seed.streak,
     xpEndsAt: seed.xpBoostEndsAt,
     xpMultiplier: seed.xpBoostMultiplier,
@@ -141,6 +151,7 @@ function sameCounters(a: Counters, b: Counters): boolean {
     a.coins === b.coins &&
     a.gems === b.gems &&
     a.level === b.level &&
+    a.experience === b.experience &&
     a.streak === b.streak &&
     a.xpEndsAt === b.xpEndsAt &&
     a.xpMultiplier === b.xpMultiplier &&
@@ -176,6 +187,7 @@ export default function AppStateProvider({
     coins: seedCoins,
     gems: seedGems,
     level: seedLevel,
+    experience: seedExperience,
     streak: seedStreak,
     xpBoostEndsAt,
     xpBoostMultiplier,
@@ -193,32 +205,27 @@ export default function AppStateProvider({
 
   // Re-seed whenever the server hands down different numbers (a hard load, a
   // route change that re-runs the layout, a router.refresh()). The server is
-  // authoritative there, so it wins over any optimistic bump. Bails out when
-  // nothing actually changed, so this costs no extra render on mount.
-  useEffect(() => {
-    setCounters((prev) => {
-      const next: Counters = {
-        coins: seedCoins,
-        gems: seedGems,
-        level: seedLevel,
-        streak: seedStreak,
-        xpEndsAt: xpBoostEndsAt,
-        xpMultiplier: xpBoostMultiplier,
-        coinsEndsAt: coinsBoostEndsAt,
-        coinsMultiplier: coinsBoostMultiplier,
-      }
-      return sameCounters(prev, next) ? prev : next
-    })
-  }, [
-    seedCoins,
-    seedGems,
-    seedLevel,
-    seedStreak,
-    xpBoostEndsAt,
-    xpBoostMultiplier,
-    coinsBoostEndsAt,
-    coinsBoostMultiplier,
-  ])
+  // authoritative there, so it wins over any optimistic bump or sync. Done
+  // during render, React's "adjust state when a prop changes" pattern, rather
+  // than in an effect that would paint the stale numbers once first. Compared
+  // against the last seed, not the live counters, so a re-render with the same
+  // seed never undoes a bump; on mount the two are equal and nothing happens.
+  const seeded: Counters = {
+    coins: seedCoins,
+    gems: seedGems,
+    level: seedLevel,
+    experience: seedExperience,
+    streak: seedStreak,
+    xpEndsAt: xpBoostEndsAt,
+    xpMultiplier: xpBoostMultiplier,
+    coinsEndsAt: coinsBoostEndsAt,
+    coinsMultiplier: coinsBoostMultiplier,
+  }
+  const [lastSeed, setLastSeed] = useState<Counters>(seeded)
+  if (!sameCounters(lastSeed, seeded)) {
+    setLastSeed(seeded)
+    setCounters(seeded)
+  }
 
   // One timer, armed only while a boost is still running, that fires once at
   // the earliest expiry. No polling, and it stops as soon as nothing is live.
@@ -242,6 +249,7 @@ export default function AppStateProvider({
       coins: Math.max(0, prev.coins + (delta.coins ?? 0)),
       gems: Math.max(0, prev.gems + (delta.gems ?? 0)),
       level: Math.max(1, prev.level + (delta.level ?? 0)),
+      experience: Math.max(0, prev.experience + (delta.experience ?? 0)),
       streak: Math.max(0, prev.streak + (delta.streak ?? 0)),
     }))
   }, [])
@@ -264,6 +272,7 @@ export default function AppStateProvider({
         coins: asNumber(data.coins, prev.coins),
         gems: asNumber(data.gems, prev.gems),
         level: asNumber(data.level, prev.level),
+        experience: asNumber(data.experience, prev.experience),
         // Not part of the profile payload today; keep the seeded value.
         streak: asNumber(data.dailyStreak, prev.streak),
         xpEndsAt: asEndsAt(data.xpBoostActiveUntil, prev.xpEndsAt),
@@ -286,6 +295,7 @@ export default function AppStateProvider({
       coins: counters.coins,
       gems: counters.gems,
       level: counters.level,
+      experience: counters.experience,
       streak: counters.streak,
       xpBoost: {
         active: xpActive,
@@ -318,7 +328,7 @@ export function useAppState(): AppStateValue {
 
 /**
  * Same, but returns null outside the provider — for shared chrome that can also
- * render in layouts without it (the Navbar falls back to its server props).
+ * render in layouts without it (GameHud falls back to its server props).
  */
 export function useAppStateOptional(): AppStateValue | null {
   return useContext(AppStateContext)

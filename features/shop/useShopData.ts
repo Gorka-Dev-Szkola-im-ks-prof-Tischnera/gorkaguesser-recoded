@@ -1,245 +1,313 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { ggRewardToast } from '@/components/gg/GGRewardToast'
-import { LOGIN_HREF } from '@/features/shop/GuestCTAs'
 import { burstAt } from '@/features/rewards/burstAt'
+import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
+import { LOGIN_HREF } from '@/features/shop/GuestCTAs'
 import { effectivePrice, isConsumable } from '@/features/shop/shopCatalog'
-import { useCountdown } from '@/features/shop/shopUi'
-import type { GiftResult } from '@/features/gifting/types'
-import type { Balance, ShopData, ShopItem, UserStats } from '@/features/shop/types'
+import { lookFromWardrobe } from '@/features/shop/look'
+import type { Balance, EquipSlot, ShopBundle, ShopData, ShopItem, Wardrobe } from '@/features/shop/types'
+import { useShopSeed } from '@/features/shop/ShopSeed'
+
+/** Who is shopping, for the try-on and the card art. Null for a guest. */
+export interface ShopIdentity {
+  name: string
+  username: string
+  avatarUrl: string | null
+  level: number
+}
+
+async function getJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url, { cache: 'no-store' })
+    if (!res.ok) return null
+    return (await res.json()) as T
+  } catch {
+    return null
+  }
+}
+
+async function postJson(url: string, body?: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
+    return { ok: res.ok, data }
+  } catch {
+    return { ok: false, data: { error: 'Brak połączenia. Spróbuj jeszcze raz.' } }
+  }
+}
+
+function errorText(data: Record<string, unknown>): string {
+  return typeof data.error === 'string' ? data.error : 'Coś poszło nie tak. Spróbuj jeszcze raz.'
+}
+
+/** A small celebratory burst from the middle of the screen; burstAt skips it under reduced motion. */
+function celebrate() {
+  if (typeof window === 'undefined') return
+  burstAt(window.innerWidth / 2, window.innerHeight / 2, { count: 8, distance: 70 })
+}
 
 /**
- * Session/guest detection, shop+profile+wishlist fetching with rotation-reset
- * auto-refresh, and the four server mutations (wishlist toggle, buy, claim,
- * equip) — plus the item-preview-modal state those mutations write into.
+ * Everything the shop reads and writes.
+ *
+ * Reads: GET /api/shop (public), and for a signed-in player GET
+ * /api/shop/wardrobe (balance, identity, owned and equipped) and GET
+ * /api/wishlist. A guest never calls the authed endpoints, so the page never
+ * collects a 401.
+ *
+ * Writes go to the existing routes, which compute every price on the server:
+ * buy, bundle, equip, unequip, daily-free, wishlist. After each, the numbers
+ * are patched locally at once, the HUD is bumped, and then everything is
+ * re-read quietly so the screen ends on the server's truth.
  */
 export function useShopData() {
   const router = useRouter()
-  const { data: session, status } = useSession()
-  // `status` settles on 'authenticated' | 'unauthenticated'; guests get the full
-  // catalogue with every action swapped for a login CTA.
+  const app = useAppStateOptional()
+  const { status } = useSession()
   const guest = status === 'unauthenticated'
-  const [shopData, setShopData] = useState<ShopData | null>(null)
-  const [balance, setBalance] = useState<Balance>({ coins: 0, gems: 0 })
-  const [loading, setLoading] = useState(true)
-  const [buying, setBuying] = useState<number | null>(null)
-  const [wishlistIds, setWishlistIds] = useState<Set<number>>(new Set())
-  const [previewItem, setPreviewItem] = useState<ShopItem | null>(null)
-  const [modalStartConfirm, setModalStartConfirm] = useState(false)
-  const [userStats, setUserStats] = useState<UserStats | null>(null)
-  const [giftItem, setGiftItem] = useState<ShopItem | null>(null)
+  const signedIn = status === 'authenticated'
 
-  function openModal(item: ShopItem, confirm = false) {
-    setPreviewItem(item)
-    setModalStartConfirm(confirm)
-  }
+  // A guest's listing arrives with the HTML (app/(app)/shop/layout.tsx).
+  const seed = useShopSeed()
+  const [data, setData] = useState<ShopData | null>(seed)
+  const [wardrobe, setWardrobe] = useState<Wardrobe | null>(null)
+  const [wishlistIds, setWishlistIds] = useState<Set<number>>(() => new Set())
+  const [failed, setFailed] = useState(false)
+  /** 'item:12', 'bundle:chemik', 'equip:12' while a request runs. */
+  const [busy, setBusy] = useState<string | null>(null)
+  const loadSeq = useRef(0)
+  const hasData = useRef(seed !== null)
 
-  /**
-   * Start the gift flow for a tile. Deliberately free of any `owned` check —
-   * buying an item for a friend has nothing to do with owning one yourself,
-   * and pretending otherwise was the bug this flow replaces.
-   */
-  function openGift(item: ShopItem) {
-    if (!session) {
-      router.push(LOGIN_HREF)
-      return
+  const load = useCallback(async (authed: boolean) => {
+    const seq = ++loadSeq.current
+    const [shop, ward, wish] = await Promise.all([
+      getJson<ShopData>('/api/shop'),
+      authed ? getJson<Wardrobe>('/api/shop/wardrobe') : Promise.resolve(null),
+      authed ? getJson<{ id: number }[]>('/api/wishlist') : Promise.resolve(null),
+    ])
+    if (seq !== loadSeq.current) return
+    if (shop && Array.isArray(shop.items)) {
+      hasData.current = true
+      setData(shop)
+      setFailed(false)
+    } else if (!hasData.current) {
+      setFailed(true)
     }
-    // The preview and the gift dialog are both modals; only one at a time.
-    setPreviewItem(null)
-    setGiftItem(item)
-  }
-
-  function closeGift() {
-    setGiftItem(null)
-  }
-
-  /** The gift is already paid for server-side; just settle the local counters. */
-  function handleGifted(gift: GiftResult) {
-    setBalance(gift.balance)
-  }
-
-  // ESC key closes modal
-  useEffect(() => {
-    if (!previewItem) return
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setPreviewItem(null) }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [previewItem])
-
-  const resetAt = shopData?.resetAt ?? new Date(Date.now() + 86400000).toISOString()
-  const countdown = useCountdown(resetAt)
-
-  // /api/shop is public; /api/profile and /api/wishlist stay behind auth, so a
-  // guest never requests them — one failing fetch would empty the whole grid.
-  const loadData = useCallback((authed: boolean) => {
-    Promise.all([
-      fetch('/api/shop').then((r) => r.json()).catch(() => null),
-      authed ? fetch('/api/profile').then((r) => r.json()).catch(() => null) : Promise.resolve(null),
-      authed ? fetch('/api/wishlist').then((r) => r.json()).catch(() => null) : Promise.resolve(null),
-    ]).then(([sd, profileData, wishlistData]) => {
-      if (sd && Array.isArray(sd.items)) {
-        setShopData(sd)
-        if (authed && sd.userStats) setUserStats(sd.userStats)
-      }
-      if (profileData) setBalance({ coins: profileData.coins ?? 0, gems: profileData.gems ?? 0 })
-      if (Array.isArray(wishlistData)) {
-        setWishlistIds(new Set(wishlistData.map((i: { id: number }) => i.id)))
-      }
-      setLoading(false)
-    }).catch(() => setLoading(false))
+    if (ward && ward.user) setWardrobe(ward)
+    if (Array.isArray(wish)) setWishlistIds(new Set(wish.map((w) => w.id)))
   }, [])
 
   useEffect(() => {
     if (status === 'loading') return
-    loadData(status === 'authenticated')
-  }, [status, loadData])
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fire-on-mount fetch; load() only sets state after its awaits, as in features/profile/FriendsPanel.tsx
+    void load(status === 'authenticated')
+  }, [status, load])
 
-  // Auto-refresh when the daily rotation resets
+  // A new shelf at the rotation: re-read a second after it turns over.
+  const resetAt = data?.rotation?.resetAt ?? data?.resetAt ?? null
   useEffect(() => {
-    if (!shopData?.resetAt) return
-    const ms = new Date(shopData.resetAt).getTime() - Date.now()
-    if (ms <= 0) return
-    const id = setTimeout(() => loadData(status === 'authenticated'), ms + 1000)
+    if (!resetAt) return
+    const ms = new Date(resetAt).getTime() - Date.now()
+    if (!Number.isFinite(ms) || ms <= 0 || ms > 2_000_000_000) return
+    const id = setTimeout(() => { void load(signedIn) }, ms + 1000)
     return () => clearTimeout(id)
-  }, [shopData?.resetAt, loadData, status])
+  }, [resetAt, load, signedIn])
 
-  const items = shopData?.items ?? []
+  const retry = useCallback(() => {
+    setFailed(false)
+    void load(signedIn)
+  }, [load, signedIn])
 
-  async function toggleWishlist(e: React.MouseEvent, item: ShopItem) {
-    e.stopPropagation()
-    if (!session) {
-      router.push(LOGIN_HREF)
+  const refresh = useCallback(() => {
+    void load(signedIn)
+    router.refresh()
+  }, [load, signedIn, router])
+
+  const balance: Balance = useMemo(
+    () => (wardrobe ? { coins: wardrobe.user.coins, gems: wardrobe.user.gems } : { coins: 0, gems: 0 }),
+    [wardrobe],
+  )
+
+  const me: ShopIdentity | null = useMemo(() => {
+    if (!wardrobe) return null
+    const u = wardrobe.user
+    return { name: u.displayName || u.username, username: u.username, avatarUrl: u.avatarUrl, level: u.level }
+  }, [wardrobe])
+
+  const baseLook = useMemo(() => lookFromWardrobe(wardrobe), [wardrobe])
+
+  const spend = useCallback((coins: number, gems: number) => {
+    setWardrobe((w) => (w ? { ...w, user: { ...w.user, coins: Math.max(0, w.user.coins - coins), gems: Math.max(0, w.user.gems - gems) } } : w))
+    app?.bump({ coins: -coins, gems: -gems })
+  }, [app])
+
+  const markOwned = useCallback((ids: number[]) => {
+    const set = new Set(ids)
+    setData((d) => d ? {
+      ...d,
+      items: d.items.map((i) => set.has(i.id)
+        ? { ...i, owned: true, quantity: i.quantity + (isConsumable(i) ? 1 : 0) || 1 }
+        : i),
+    } : d)
+  }, [])
+
+  const goLogin = useCallback(() => { router.push(LOGIN_HREF) }, [router])
+
+  /** Buy one item. Resolves true on success. */
+  const buy = useCallback(async (item: ShopItem): Promise<boolean> => {
+    if (!signedIn) { goLogin(); return false }
+    setBusy(`item:${item.id}`)
+    try {
+      const { ok, data: res } = await postJson('/api/shop/buy', { itemId: item.id })
+      if (!ok) { toast.error(errorText(res)); return false }
+      const cost = effectivePrice(item)
+      spend(item.currency === 'coins' ? cost : 0, item.currency === 'gems' ? cost : 0)
+      markOwned([item.id])
+      toast.success(`Kupione: ${item.name}`)
+      celebrate()
+      refresh()
+      return true
+    } finally {
+      setBusy(null)
+    }
+  }, [signedIn, goLogin, spend, markOwned, refresh])
+
+  /** Buy a bundle's missing items at the bundle price. */
+  const buyBundle = useCallback(async (bundle: ShopBundle): Promise<boolean> => {
+    if (!signedIn) { goLogin(); return false }
+    setBusy(`bundle:${bundle.id}`)
+    try {
+      const { ok, data: res } = await postJson('/api/shop/bundle', { bundleId: bundle.id })
+      if (!ok) { toast.error(errorText(res)); return false }
+      const paid = (res.price as { coins?: number; gems?: number } | undefined) ?? bundle.price
+      spend(paid.coins ?? 0, paid.gems ?? 0)
+      const ids = Array.isArray(res.itemIds) ? (res.itemIds as number[]) : bundle.itemIds
+      markOwned(ids)
+      ggRewardToast({ tape: 'Zestaw', title: 'Kupione!', item: bundle.name })
+      celebrate()
+      refresh()
+      return true
+    } finally {
+      setBusy(null)
+    }
+  }, [signedIn, goLogin, spend, markOwned, refresh])
+
+  const setEquipped = useCallback((category: string, itemId: number | null) => {
+    setData((d) => d ? {
+      ...d,
+      items: d.items.map((i) => i.category === category ? { ...i, isEquipped: itemId !== null && i.id === itemId } : i),
+    } : d)
+    setWardrobe((w) => w ? {
+      ...w,
+      equipped: { ...w.equipped, [category as EquipSlot]: itemId },
+      inventory: w.inventory.map((e) => e.item.category === category ? { ...e, isEquipped: e.itemId === itemId } : e),
+    } : w)
+  }, [])
+
+  const equip = useCallback(async (item: Pick<ShopItem, 'id' | 'name' | 'category'>): Promise<boolean> => {
+    if (!signedIn) { goLogin(); return false }
+    setBusy(`equip:${item.id}`)
+    try {
+      const { ok, data: res } = await postJson('/api/shop/equip', { itemId: item.id })
+      if (!ok) { toast.error(errorText(res)); return false }
+      setEquipped(item.category, item.id)
+      toast.success(`Założone: ${item.name}`)
+      router.refresh()
+      return true
+    } finally {
+      setBusy(null)
+    }
+  }, [signedIn, goLogin, setEquipped, router])
+
+  const unequip = useCallback(async (item: Pick<ShopItem, 'id' | 'name' | 'category'>): Promise<boolean> => {
+    if (!signedIn) { goLogin(); return false }
+    setBusy(`equip:${item.id}`)
+    try {
+      const { ok, data: res } = await postJson('/api/shop/unequip', { category: item.category })
+      if (!ok) { toast.error(errorText(res)); return false }
+      setEquipped(item.category, null)
+      toast.success(`Zdjęte: ${item.name}`)
+      router.refresh()
+      return true
+    } finally {
+      setBusy(null)
+    }
+  }, [signedIn, goLogin, setEquipped, router])
+
+  const claim = useCallback(async (item: ShopItem): Promise<boolean> => {
+    if (!signedIn) { goLogin(); return false }
+    setBusy(`item:${item.id}`)
+    try {
+      const { ok, data: res } = await postJson(`/api/shop/daily-free/${item.id}`)
+      if (!ok) { toast.error(errorText(res)); return false }
+      setData((d) => d ? {
+        ...d,
+        items: d.items.map((i) => i.id === item.id ? { ...i, dailyFreeClaimed: true, owned: true, quantity: i.quantity + 1 } : i),
+      } : d)
+      ggRewardToast({ tape: 'Gratis na dziś', title: 'Odebrane!', item: item.name })
+      refresh()
+      return true
+    } finally {
+      setBusy(null)
+    }
+  }, [signedIn, goLogin, refresh])
+
+  const toggleWishlist = useCallback(async (item: Pick<ShopItem, 'id'>) => {
+    if (!signedIn) { goLogin(); return }
+    const has = wishlistIds.has(item.id)
+    const res = await fetch(`/api/wishlist/${item.id}`, { method: has ? 'DELETE' : 'POST' }).catch(() => null)
+    if (!res || !res.ok) {
+      const j = res ? await res.json().catch(() => ({})) : {}
+      toast.error(errorText(j as Record<string, unknown>))
       return
     }
-    const inWishlist = wishlistIds.has(item.id)
-    if (inWishlist) {
-      await fetch(`/api/wishlist/${item.id}`, { method: 'DELETE' })
-      setWishlistIds((prev) => { const n = new Set(prev); n.delete(item.id); return n })
-    } else {
-      const res = await fetch(`/api/wishlist/${item.id}`, { method: 'POST' })
-      if (res.ok) {
-        setWishlistIds((prev) => new Set([...prev, item.id]))
-      } else {
-        const j = await res.json()
-        toast.error(j.error)
-      }
-    }
-  }
-
-  async function handleBuy(item: ShopItem) {
-    if (!session) {
-      router.push(LOGIN_HREF)
-      return
-    }
-    setBuying(item.id)
-    try {
-      const res = await fetch('/api/shop/buy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ itemId: item.id }),
-      })
-      const j = await res.json()
-      if (res.ok) {
-        const cost = effectivePrice(item)
-        toast.success(`Zakupiono: ${item.name}!`)
-        // Small on purpose. Buying is a frequent action, so it gets a
-        // fan a third the size of a chest's, not a ceremony.
-        burstAt(window.innerWidth / 2, window.innerHeight / 2, { count: 8, distance: 70 })
-        setPreviewItem(null)
-        setShopData((prev) => prev ? {
-          ...prev,
-          items: prev.items.map((i) => i.id === item.id
-            ? { ...i, owned: true, quantity: i.quantity + (isConsumable(i) ? 1 : 0) }
-            : i
-          ),
-        } : prev)
-        setBalance((b) => item.currency === 'coins' ? { ...b, coins: b.coins - cost } : { ...b, gems: b.gems - cost })
-        router.refresh()
-      } else {
-        toast.error(j.error)
-      }
-    } finally {
-      setBuying(null)
-    }
-  }
-
-  async function handleClaim(item: ShopItem) {
-    setBuying(item.id)
-    try {
-      const res = await fetch(`/api/shop/daily-free/${item.id}`, { method: 'POST' })
-      const j = await res.json()
-      if (res.ok) {
-        ggRewardToast({
-          tape: 'Darmowy przedmiot',
-          title: 'Odebrane!',
-          item: item.name,
-        })
-        setShopData((prev) => prev ? {
-          ...prev,
-          items: prev.items.map((i) => i.id === item.id ? { ...i, dailyFreeClaimed: true, owned: true } : i),
-        } : prev)
-      } else {
-        toast.error(j.error)
-      }
-    } finally {
-      setBuying(null)
-    }
-  }
-
-  async function handleEquip(item: ShopItem) {
-    setBuying(item.id)
-    try {
-      const res = await fetch('/api/shop/equip', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ itemId: item.id }),
-      })
-      const j = await res.json()
-      if (res.ok) {
-        toast.success(`Założono: ${item.name}!`)
-        setShopData((prev) => prev ? {
-          ...prev,
-          items: prev.items.map((i) => {
-            if (i.category === item.category) return { ...i, isEquipped: i.id === item.id }
-            return i
-          }),
-        } : prev)
-        setPreviewItem((prev) => prev ? { ...prev, isEquipped: true } : null)
-        router.refresh()
-      } else {
-        toast.error(j.error)
-      }
-    } finally {
-      setBuying(null)
-    }
-  }
+    setWishlistIds((prev) => {
+      const next = new Set(prev)
+      if (has) next.delete(item.id)
+      else next.add(item.id)
+      return next
+    })
+    toast.success(has ? 'Usunięte z listy życzeń' : 'Dodane do listy życzeń')
+  }, [signedIn, goLogin, wishlistIds])
 
   return {
+    status,
     guest,
-    shopData,
-    balance,
-    loading,
-    buying,
-    wishlistIds,
-    previewItem,
-    setPreviewItem,
-    modalStartConfirm,
-    openModal,
-    giftItem,
-    openGift,
-    closeGift,
-    handleGifted,
-    userStats,
+    signedIn,
+    loading: !data && !failed,
+    failed,
+    retry,
+    data,
+    items: data?.items ?? [],
+    bundles: data?.bundles ?? [],
+    season: data?.season ?? null,
+    newSeason: data?.newSeason ?? null,
     resetAt,
-    countdown,
-    items,
+    userStats: data?.userStats ?? null,
+    wardrobe,
+    balance,
+    me,
+    baseLook,
+    wishlistIds,
+    busy,
+    buy,
+    buyBundle,
+    equip,
+    unequip,
+    claim,
     toggleWishlist,
-    handleBuy,
-    handleClaim,
-    handleEquip,
+    goLogin,
+    /** Patch balance after a gift (GiftFlowModal already charged it). */
+    setBalance: (b: Balance) => setWardrobe((w) => (w ? { ...w, user: { ...w.user, coins: b.coins, gems: b.gems } } : w)),
   }
 }
+
+export type ShopState = ReturnType<typeof useShopData>

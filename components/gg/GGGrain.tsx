@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
-import { prefersReducedMotion } from '@/lib/reducedMotion'
+import { useReducedMotion } from '@/lib/reducedMotion'
 
 /**
  * The design's animated grainy-gradient backdrop.
@@ -145,13 +145,22 @@ export function GGGrain({
 }: GGGrainProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   // Read through a ref so a colour tweak does not tear down the GL context.
+  // Synced in an effect, not during render; the rAF loop reads it next frame.
   const opts = useRef({ colors, back, speed, softness, intensity, grain, scale })
-  opts.current = { colors, back, speed, softness, intensity, grain, scale }
+  useEffect(() => {
+    opts.current = { colors, back, speed, softness, intensity, grain, scale }
+  }, [colors, back, speed, softness, intensity, grain, scale])
+
+  // Subscribed, not read once: the in-app "mniej ruchu" switch can flip while
+  // the backdrop is on screen, and the rAF loop below must stop (or start)
+  // with it. When reduced, the canvas is not mounted at all and the static CSS
+  // gradient on the wrapper is the whole backdrop.
+  const reduced = useReducedMotion()
 
   useEffect(() => {
+    if (reduced) return
     const canvas = canvasRef.current
     if (!canvas) return
-    if (prefersReducedMotion()) return
 
     const gl = (canvas.getContext('webgl', { antialias: false, alpha: false, depth: false, stencil: false }) ??
       canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null
@@ -303,7 +312,7 @@ export function GGGrain({
       gl.deleteProgram(grainProg)
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
-  }, [])
+  }, [reduced])
 
   return (
     <div
@@ -316,7 +325,9 @@ export function GGGrain({
                      ${back}`,
       }}
     >
-      <canvas ref={canvasRef} className="block h-full w-full" />
+      {/* Keyed out rather than hidden: a context lost on cleanup cannot be
+          reused, so turning motion back on needs a fresh canvas. */}
+      {!reduced && <canvas ref={canvasRef} className="block h-full w-full" />}
     </div>
   )
 }

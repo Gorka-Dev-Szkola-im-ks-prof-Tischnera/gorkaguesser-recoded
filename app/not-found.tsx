@@ -8,7 +8,7 @@ export default function NotFound() {
   return (
     <div className="flex min-h-screen items-center justify-center px-4 py-12">
       <div className="flex max-w-[540px] flex-col items-center gap-5 text-center">
-        <h1 className="sr-only">404 — nie znaleziono strony</h1>
+        <h1 className="sr-only">404: nie znaleziono strony</h1>
 
         {/* Giant numeral with the broken blob hanging off it */}
         <div className="relative">
@@ -39,7 +39,9 @@ export default function NotFound() {
         </p>
 
         <div className="mt-1 flex flex-wrap items-center justify-center gap-3.5">
-          <GGButton as={Link} href="/home">
+          {/* '/' rather than /home: a guest can land here too, and the landing
+              page forwards a signed-in player to /home by itself. */}
+          <GGButton as={Link} href="/">
             Strona główna
           </GGButton>
           <Link

@@ -3,11 +3,17 @@
 import { useEffect, useState, useRef } from 'react'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
-import { GGIcon, GGEmptyState } from '@/components/gg'
+import { GGIcon, GGEmptyState, ggTabClass } from '@/components/gg'
+import { cn } from '@/lib/utils'
+import { CategoryTape } from '@/app/(app)/contact/CategoryTape'
+import { BugCatcherButton } from '@/components/badges/BugCatcherButton'
+import { CONTACT_CATEGORIES, parseContactCategory, type ContactCategory } from '@/app/(app)/contact/categories'
 
 interface ThreadSummary {
   id: number
   subject: string
+  /** konto | blad | pomysl | gracz | inne. What the player picked on /contact. */
+  category?: string
   status: string
   createdAt: string
   updatedAt: string
@@ -32,7 +38,7 @@ interface Thread extends ThreadSummary {
 
 /** Status tape — hard colour block, black edge, offset shadow. */
 const TAPE =
-  'inline-flex items-center border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]'
+  'inline-flex items-center border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]'
 
 const STATUS_STYLES: Record<string, string> = {
   open: 'bg-[var(--gg-lime)] text-[#141118]',
@@ -42,11 +48,25 @@ const STATUS_STYLES: Record<string, string> = {
 const STATUS_LABELS: Record<string, string> = { open: 'Otwarte', closed: 'Zamknięte', solved: 'Rozwiązane' }
 
 /** Mono micro-caption that must keep its own casing (nicks, timestamps). */
-const META_LINE = 'font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-meta)]'
+const META_LINE = 'font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-meta)]'
 
 /** Square die-cut icon control on the thread header bar. */
 const HEAD_BTN =
   'flex cursor-pointer items-center justify-center border-2 border-[var(--gg-edge)] p-1.5 shadow-[2px_2px_0_rgb(0_0_0_/_0.4)] transition-transform duration-150 hover:-translate-x-px hover:-translate-y-px disabled:opacity-50'
+
+/** Short chip labels for the category filter ("Zgłoszenie gracza" is long for a chip). */
+const FILTER_LABEL: Record<ContactCategory, string> = {
+  konto: 'Konto',
+  blad: 'Błąd',
+  pomysl: 'Pomysł',
+  gracz: 'Gracz',
+  inne: 'Inne',
+}
+
+/** A thread's category slug; anything unknown counts as 'inne', the column default. */
+function threadCategory(t: ThreadSummary): ContactCategory {
+  return parseContactCategory(t.category) ?? 'inne'
+}
 
 function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime()
@@ -61,6 +81,8 @@ function timeAgo(iso: string) {
 export default function MessagesTab({ defaultThreadId }: { defaultThreadId?: number }) {
   const [threads, setThreads] = useState<ThreadSummary[]>([])
   const [loading, setLoading] = useState(true)
+  /** Category filter for the list; null shows every thread. */
+  const [categoryFilter, setCategoryFilter] = useState<ContactCategory | null>(null)
   const [activeThread, setActiveThread] = useState<Thread | null>(null)
   const [threadLoading, setThreadLoading] = useState(false)
   const [reply, setReply] = useState('')
@@ -146,7 +168,10 @@ export default function MessagesTab({ defaultThreadId }: { defaultThreadId?: num
               <GGIcon group="ui" name="arrow-left" size={18} alt="Wróć" />
             </button>
             <div className="min-w-0">
-              <p className="truncate font-ui text-[13px] font-bold text-white">{activeThread.subject}</p>
+              <div className="flex min-w-0 items-center gap-2">
+                <CategoryTape category={activeThread.category} className="border-[#9587AE] text-[#E7DBFA]" />
+                <p className="truncate font-ui text-[13px] font-bold text-white">{activeThread.subject}</p>
+              </div>
               <p className={META_LINE}>
                 {activeThread.user ? activeThread.user.username : (activeThread.guestName ?? 'Anonim')}
                 {activeThread.guestEmail && ` · ${activeThread.guestEmail}`}
@@ -176,6 +201,7 @@ export default function MessagesTab({ defaultThreadId }: { defaultThreadId?: num
               </button>
             )}
           </div>
+          <BugCatcherButton threadId={activeThread.id} className="w-full justify-center" />
         </div>
 
         {/* Messages */}
@@ -224,41 +250,72 @@ export default function MessagesTab({ defaultThreadId }: { defaultThreadId?: num
           </div>
         ) : (
           <p className="flex-none border-t-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] py-3 text-center">
-            <span className="gg-meta">WĄTEK ZAMKNIĘTY — OTWÓRZ PONOWNIE, ABY ODPOWIEDZIEĆ</span>
+            <span className="gg-meta">WĄTEK ZAMKNIĘTY · OTWÓRZ PONOWNIE, ABY ODPOWIEDZIEĆ</span>
           </p>
         )}
       </div>
     )
   }
 
+  const visible = categoryFilter ? threads.filter((t) => threadCategory(t) === categoryFilter) : threads
+  const counts = threads.reduce<Partial<Record<ContactCategory, number>>>((acc, t) => {
+    const c = threadCategory(t)
+    acc[c] = (acc[c] ?? 0) + 1
+    return acc
+  }, {})
+
   return (
     <div className="mt-4 space-y-3">
       <div className="flex items-center justify-between gap-3">
         <span className="gg-meta">
-          <span className="font-num text-base text-[var(--gg-ink)] tabular-nums">{threads.length}</span> ZGŁOSZEŃ
+          <span className="font-num text-base text-[var(--gg-ink)] tabular-nums">{visible.length}</span> ZGŁOSZEŃ
         </span>
         <button
           onClick={fetchThreads}
-          className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+          className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
         >
           <GGIcon group="ui" name="refresh" size={13} /> Odśwież
         </button>
       </div>
 
+      {threads.length > 0 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtruj po kategorii">
+          <button
+            type="button"
+            aria-pressed={categoryFilter === null}
+            onClick={() => setCategoryFilter(null)}
+            className={cn(ggTabClass(categoryFilter === null, 'yellow', 'sm'), 'min-h-11 text-[11px]')}
+          >
+            Wszystkie <span className="tabular-nums opacity-70">{threads.length}</span>
+          </button>
+          {CONTACT_CATEGORIES.map((c) => (
+            <button
+              key={c.slug}
+              type="button"
+              aria-pressed={categoryFilter === c.slug}
+              onClick={() => setCategoryFilter(c.slug)}
+              className={cn(ggTabClass(categoryFilter === c.slug, 'yellow', 'sm'), 'min-h-11 text-[11px]')}
+            >
+              {FILTER_LABEL[c.slug]} <span className="tabular-nums opacity-70">{counts[c.slug] ?? 0}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {loading ? (
         <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-[var(--gg-pink)]" /></div>
-      ) : threads.length === 0 ? (
+      ) : visible.length === 0 ? (
         <div className="gg-sketch">
           <GGEmptyState
             className="py-12"
             icon={<GGIcon group="ui" name="bubble-dots" size={44} className="opacity-60" />}
             title="skrzynka pusta"
-            hint="BRAK WIADOMOŚCI KONTAKTOWYCH"
+            hint={categoryFilter ? `BRAK ZGŁOSZEŃ W KATEGORII ${FILTER_LABEL[categoryFilter].toUpperCase()}` : 'BRAK WIADOMOŚCI KONTAKTOWYCH'}
           />
         </div>
       ) : (
         <div className="gg-surface overflow-hidden">
-          {threads.map(t => (
+          {visible.map(t => (
             <button key={t.id} onClick={() => openThread(t.id)}
               className="block w-full cursor-pointer border-0 border-b-2 border-dashed border-[var(--gg-rule)] bg-transparent p-3.5 text-left transition-colors last:border-b-0 hover:bg-[var(--gg-paper)]">
               <div className="flex items-start justify-between gap-3">
@@ -267,6 +324,7 @@ export default function MessagesTab({ defaultThreadId }: { defaultThreadId?: num
                     <span className={`${TAPE} ${STATUS_STYLES[t.status]}`}>
                       {STATUS_LABELS[t.status]}
                     </span>
+                    <CategoryTape category={t.category} />
                     <span className="truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">{t.subject}</span>
                   </div>
                   <p className="truncate font-ui text-[12px] text-[var(--gg-muted)]">
@@ -274,7 +332,7 @@ export default function MessagesTab({ defaultThreadId }: { defaultThreadId?: num
                   </p>
                 </div>
                 <div className="flex-none text-right">
-                  <p className="font-mono text-[10px] font-bold text-[var(--gg-ink)]">{t.user?.username ?? t.guestName ?? 'Anonim'}</p>
+                  <p className="font-mono text-[11px] font-bold text-[var(--gg-ink)]">{t.user?.username ?? t.guestName ?? 'Anonim'}</p>
                   <p className={META_LINE}>{timeAgo(t.updatedAt)}</p>
                 </div>
               </div>

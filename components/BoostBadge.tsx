@@ -112,7 +112,7 @@ function Badge({
         className="w-4 shrink-0 select-none"
         style={animate ? { animation: 'ggbob 2.4s ease-in-out infinite' } : undefined}
       />
-      <span aria-hidden className="font-mono text-[9px] font-bold uppercase tracking-[1px]">
+      <span aria-hidden className="font-mono text-[11px] font-bold uppercase tracking-[1px]">
         {look.label}
       </span>
       <span aria-hidden className="font-num text-[12px] leading-none tabular-nums">

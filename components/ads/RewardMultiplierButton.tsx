@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { toast } from 'sonner'
-import RewardedAdModal from './RewardedAdModal'
+import RewardedAdModal, { rewardedAdsAvailable } from './RewardedAdModal'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 import { adSlot } from '@/lib/adSlots'
 import { GGMeta, GGNum } from '@/components/gg'
@@ -63,7 +63,9 @@ export default function RewardMultiplierButton({
     }
   }
 
-  if (claimed) return null
+  // No rewarded unit configured for this build (and not development): there
+  // is no ad to watch, so there is no button promising one.
+  if (claimed || !rewardedAdsAvailable(REWARDED_SLOT_ID)) return null
 
   if (limitReached) {
     return (
@@ -86,7 +88,7 @@ export default function RewardMultiplierButton({
           <img src={ggIcon('ui', 'play')} alt="" aria-hidden draggable={false} className="w-10 flex-none select-none" />
           <span className="min-w-0">
             <span className="block font-ui text-sm font-bold text-[var(--gg-ink)]">Pomnóż nagrody ×1.5</span>
-            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[9px] font-bold uppercase tracking-[1.5px] text-[var(--gg-meta)]">
+            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-[var(--gg-meta)]">
               {bonusCoins > 0 && (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}

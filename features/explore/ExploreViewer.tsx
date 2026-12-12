@@ -1,12 +1,32 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import './explore.css'
+
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import { MarkersPlugin, type MarkerConfig } from '@photo-sphere-viewer/markers-plugin'
 import '@photo-sphere-viewer/markers-plugin/index.css'
 import PanoramaViewer, { type PanoramaInstance } from '@/features/game/PanoramaViewer'
 import FloorArrows, { type FloorArrow } from '@/features/explore/FloorArrows'
-import ViewCone from '@/features/explore/ViewCone'
 import type { CameraStore } from '@/features/explore/cameraStore'
+import { metres, normText, type WalkArrow } from '@/features/explore/walkGraph'
+import {
+  createWarmer,
+  exploreImageUrl,
+  isWarm,
+  previewImageUrl,
+  saveDataOn,
+  trimPanoramaCache,
+} from '@/features/explore/panoramaImages'
+import { preferredPanoramaWidth } from '@/features/game/panoramaVariant'
 import { GGMeta } from '@/components/gg'
 import { ggIcon } from '@/lib/ggAssets'
 import { useReducedMotion } from '@/lib/reducedMotion'
@@ -15,13 +35,12 @@ import {
   ROOM_TYPES,
   ROOM_TYPE_META,
   angleDelta,
-  yawForBearing,
-  type ExploreNeighbourDTO,
+  bearingForYaw,
   type ExplorePanoramaDTO,
   type PanoramaHotspotDTO,
   type RoomType,
 } from '@/lib/mapAreas'
-import { MAP_PIXELS_PER_METER, floorLabel, type Building, type Floor } from '@/lib/constants'
+import { floorLabel, type Building, type Floor } from '@/lib/constants'
 
 /* eslint-disable @next/next/no-img-element -- flat design art from /public at a
    fixed size; the optimiser adds a request per glyph for no benefit. */
@@ -30,21 +49,25 @@ import { MAP_PIXELS_PER_METER, floorLabel, type Building, type Floor } from '@/l
  * Standing inside a 360, the way Street View does it.
  *
  *   header    the room you are in, as the plan names it
- *   arrows    chevrons on the floor, one per place you can walk to
+ *   arrows    chevrons on the floor, one per place you can walk to, each
+ *             with its name under it (FloorArrows)
  *   labels    what an admin wrote on the walls, anchored to a direction
+ *   slots     the route banner and the phone's mini map, from the page
  *
  * ── Walking ────────────────────────────────────────────────────────────────
- * Clicking an arrow, or the floor in its direction, turns the camera to it and
- * steps in a little, then the next sphere fades in on the same viewer facing
- * the way you were walking. The viewer is never rebuilt between steps (see
- * `swapTransitionMs` on PanoramaViewer), so there is no loading wall between
- * two photos and the walk keeps its heading.
+ * A step (an arrow, the floor in its direction, or a checkpoint on the plan
+ * one arrow away) turns the camera to the arrow and leans in, then the next
+ * sphere fades in on the same viewer facing the way you were walking. A jump
+ * (a checkpoint further away, a search hit) only fades. Under reduced motion
+ * both are instant. The viewer is never rebuilt between steps (see
+ * `swapTransitionMs` on PanoramaViewer), so there is no loading wall.
  *
- * ── Why the arrows need a calibrated panorama ──────────────────────────────
- * An arrow lies at `northYaw + bearing`, and only a panorama whose `northYaw`
- * is known can say where on its floor "towards the bistro" is. An uncalibrated
- * one gets the plain list instead, with its arrows drawn as on the plan, and an
- * admin gets the button that calibrates it in two clicks.
+ * ── Which file ─────────────────────────────────────────────────────────────
+ * The size `pickPanoramaWidth` picks for this device, through
+ * `/api/lern-map/panorama/<id>/image?w=` (panoramaImages.ts). While you look
+ * around, the 640 px copies of the 360s the arrows lead to are fetched into
+ * the viewer's cache; a step to one of those fades in from it at once and the
+ * full file replaces it a moment later, without moving the camera.
  *
  * ── Why it wraps PanoramaViewer instead of replacing it ────────────────────
  * `features/game/PanoramaViewer.tsx` already owns the parts that are easy to get
@@ -54,6 +77,25 @@ import { MAP_PIXELS_PER_METER, floorLabel, type Building, type Floor } from '@/l
  * as a prop, so the game, which does not use labels, never loads it.
  */
 
+/** How a sphere was entered, for the walk's arrival. */
+export interface WalkFrom {
+  /** Plan bearing of the walk, for facing the same way on arrival. */
+  heading: number | null
+  /** Zoom to settle back to after the step's lean. */
+  zoom: number | null
+}
+
+export interface ExploreViewerHandle {
+  /** Walk along this sphere's arrow to `toId`, the way clicking it would. False when there is none. */
+  walkTo: (toId: number) => boolean
+  /** Turn to the arrow that leads to `toId`, without taking it. False when there is none to turn to. */
+  faceTo: (toId: number) => boolean
+  /** The plan bearing the camera faces, when the sphere is calibrated. */
+  heading: () => number | null
+  /** The camera's yaw in this sphere. */
+  yaw: () => number | null
+}
+
 export interface ExploreViewerProps {
   panorama: ExplorePanoramaDTO
   /** Sphere yaw to face when this panorama is opened or walked into. */
@@ -61,12 +103,17 @@ export interface ExploreViewerProps {
   /** Zoom level to settle at after a step, so a walk does not keep zooming in. */
   arrivalZoom?: number
   hotspots: PanoramaHotspotDTO[]
-  neighbours: ExploreNeighbourDTO[]
+  /** Where you can walk from here (walkGraph.ts). */
+  arrows: readonly WalkArrow[]
+  /** Every visible 360, for the files the arrows lead to. */
+  panoramaById: ReadonlyMap<number, ExplorePanoramaDTO>
+  /** The next 360 of the route you follow; its arrow is lit. */
+  routeNextId?: number | null
   /** The room the panorama stands in, if the plan says. */
   placeName: string | null
   /** Rooms right next to it, for a 360 taken in a corridor. */
   nearby?: string[]
-  onWalk: (panoramaId: number, from: { heading: number | null; zoom: number | null }) => void
+  onWalk: (panoramaId: number, from: WalkFrom) => void
   onClose?: () => void
   /** The plan's view cone listens here. */
   camera: CameraStore
@@ -75,7 +122,7 @@ export interface ExploreViewerProps {
    * on the plan is shown in a sphere that has no `northYaw` to aim with.
    */
   lookAtLabel?: string | null
-  /** Admin only — placing a label. Absent for everyone else. */
+  /** Admin only: placing a label. Absent for everyone else. */
   onAddHotspot?: (spot: { yaw: number; pitch: number; name: string; description: string; roomType: RoomType }) => Promise<void>
   onDeleteHotspot?: (id: number) => Promise<void>
   /** Admin only: setting which way the photo faces. */
@@ -88,8 +135,11 @@ export interface ExploreViewerProps {
     /** Phone layout: bring the plan up for the click. */
     onPickOnPlan?: () => void
   }
-  /** A small plan in the corner, for the phone layout where the real one is a tab away. */
-  miniMap?: { src: string; onOpen: () => void }
+  /** Over the top of the sphere: the route banner, or the way to start one. */
+  topBar?: ReactNode
+  /** Under it, top left: the phone's mini map. */
+  corner?: ReactNode
+  ref?: Ref<ExploreViewerHandle>
   className?: string
 }
 
@@ -111,30 +161,22 @@ const FIELD =
  * Every caller now states its own background and the ink that goes with it.
  */
 const BTN =
-  'cursor-pointer border-2 border-[var(--gg-edge)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex min-h-11 cursor-pointer items-center justify-center border-2 border-[var(--gg-edge)] px-3 font-mono text-[11px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)] disabled:cursor-not-allowed disabled:opacity-50'
 
 /** Clicking the floor within this of an arrow walks along it. */
 const FLOOR_CLICK_REACH = (34 * Math.PI) / 180
 /** Below this pitch a click is on the floor rather than on a wall. */
 const FLOOR_PITCH = -0.14
-/** How long the turn towards an arrow takes, and the fade into the next sphere. */
+/** How long the turn towards an arrow takes, the fade into the next sphere, and the sharpen after a preview. */
 const TURN_MS = 380
 const FADE_MS = 520
+const SHARPEN_MS = 320
 /** How far a step zooms in before the next sphere fades in. */
 const STEP_ZOOM = 14
+/** A stairs step shorter than this on the plan has no useful bearing: keep facing the way you look. */
+const MIN_HEADING_RUN_PX = 40
 
-/** Lowercased and stripped of Polish diacritics, so "Stołówka" finds "STOLOWKA". */
-function normName(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ł/g, 'l')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-/** The marker bubble, as an HTML string — this is what the plugin renders. */
+/** The marker bubble, as an HTML string: this is what the plugin renders. */
 function markerHtml(spot: PanoramaHotspotDTO): string {
   const meta = ROOM_TYPE_META[spot.roomType] ?? ROOM_TYPE_META.other
   // Escaped because a room name is admin-written free text and this is innerHTML.
@@ -146,7 +188,7 @@ function markerHtml(spot: PanoramaHotspotDTO): string {
     `display:inline-block;white-space:nowrap;padding:3px 8px;` +
     `border:2px solid var(--gg-edge,#140B20);border-radius:3px;` +
     `background:${meta.colour};color:${meta.ink};` +
-    `font-family:var(--font-mono,monospace);font-size:10px;font-weight:700;` +
+    `font-family:var(--font-mono,monospace);font-size:11px;font-weight:700;` +
     `letter-spacing:1px;text-transform:uppercase;` +
     `box-shadow:2px 2px 0 rgb(0 0 0 / 0.45);"` +
     `>${safe}</span>` +
@@ -162,7 +204,9 @@ export default function ExploreViewer({
   arrivalYaw,
   arrivalZoom,
   hotspots,
-  neighbours,
+  arrows,
+  panoramaById,
+  routeNextId = null,
   placeName,
   nearby = [],
   onWalk,
@@ -172,7 +216,9 @@ export default function ExploreViewer({
   onAddHotspot,
   onDeleteHotspot,
   calibration,
-  miniMap,
+  topBar,
+  corner,
+  ref,
   className = '',
 }: ExploreViewerProps) {
   const viewerRef = useRef<PanoramaInstance | null>(null)
@@ -181,8 +227,40 @@ export default function ExploreViewer({
   const [draft, setDraft] = useState<HotspotDraft | null>(null)
   const [saving, setSaving] = useState(false)
   const [selected, setSelected] = useState<PanoramaHotspotDTO | null>(null)
-  /** The neighbour being walked to, from the click until the next sphere has faded in. */
-  const [walkingTo, setWalkingTo] = useState<number | null>(null)
+  /** The arrow being walked through, from the click until the next sphere has faded in. */
+  const [walkingKey, setWalkingKey] = useState<string | null>(null)
+  /** The arrow under the pointer or the focus: its files are warmed first. */
+  const [warmKey, setWarmKey] = useState<string | null>(null)
+  /** The last step was taken from the keyboard: the next sphere's arrows take the focus. */
+  const [keyboardStep, setKeyboardStep] = useState(false)
+  const focusTaken = useCallback(() => setKeyboardStep(false), [])
+
+  // The turn, the lean and the fade are driven from JS, so CSS cannot still
+  // them: ask both the OS and the in-app "mniej ruchu" switch directly.
+  const osReduced = useReducedMotion()
+  const { settings: a11y } = useAccessibility()
+  const reduced = osReduced || a11y.reduceMotion
+
+  /* ── The file on screen ─────────────────────────────────────────────────── */
+
+  /** This device's size, read once: the viewer only ever mounts in a browser. */
+  const [width] = useState(preferredPanoramaWidth)
+  const [warmer] = useState(() => createWarmer({ saveData: saveDataOn() }))
+  useEffect(() => () => warmer.dispose(), [warmer])
+
+  const fullUrl = exploreImageUrl(panorama, width)
+  /**
+   * The file this 360 starts from, decided once when it is entered: its warm
+   * preview when a step can use one, else the full file. Fixed per panorama,
+   * so a preview that turns warm mid-load never restarts the load.
+   */
+  const [source, setSource] = useState(() => ({ id: panorama.id, url: fullUrl, full: fullUrl }))
+  if (source.id !== panorama.id || source.full !== fullUrl) {
+    const preview = previewImageUrl(panorama)
+    const url = viewer && preview !== fullUrl && isWarm(preview) ? preview : fullUrl
+    setSource({ id: panorama.id, url, full: fullUrl })
+  }
+
   /**
    * The panorama whose photo is actually on screen. It trails `panorama` for as
    * long as the next file takes to load and fade in, whether that is a step or
@@ -192,33 +270,44 @@ export default function ExploreViewer({
    */
   const [shownId, setShownId] = useState<number | null>(null)
   const settled = shownId === panorama.id
-  const currentRef = useRef({ id: panorama.id, url: panorama.imageUrl })
-  useEffect(() => { currentRef.current = { id: panorama.id, url: panorama.imageUrl } }, [panorama.id, panorama.imageUrl])
+  const currentRef = useRef(source)
+  useEffect(() => { currentRef.current = source }, [source])
+
+  /** Swap the preview a step faded in from for the full file, where the camera already is. */
+  const sharpen = useCallback(() => {
+    const v = viewerRef.current
+    const { url, full } = currentRef.current
+    if (!v || url === full) return
+    v.setPanorama(full, {
+      showLoader: false,
+      transition: reduced ? false : { speed: SHARPEN_MS, rotation: false, effect: 'fade' },
+    }).catch(() => { /* the preview stays; PSV shows its own message */ })
+  }, [reduced])
 
   const calibrated = panorama.northYaw !== null
-  // The turn, the lean and the fade are driven from JS, so CSS cannot still
-  // them: ask both the OS and the in-app "mniej ruchu" switch directly.
-  const osReduced = useReducedMotion()
-  const { settings: a11y } = useAccessibility()
-  const reduced = osReduced || a11y.reduceMotion
 
   // Referentially stable, or PanoramaViewer's init effect would tear the sphere
-  // down on every render — see the `plugins` prop's note.
+  // down on every render: see the `plugins` prop's note.
   const plugins = useMemo(() => [MarkersPlugin], [])
 
   const markers = useCallback((v: PanoramaInstance) => v.getPlugin?.<MarkersPlugin>(MarkersPlugin) ?? null, [])
 
-  /** The arrows, in this sphere's own yaw. Empty until it is calibrated. */
-  const arrows = useMemo<FloorArrow[]>(() => {
-    if (panorama.northYaw === null) return []
-    const northYaw = panorama.northYaw
-    return neighbours.map((n) => ({
-      id: n.id,
-      yaw: yawForBearing(northYaw, n.bearing),
-      label: n.place ?? n.name,
-      meters: Math.max(1, Math.round(n.distance / MAP_PIXELS_PER_METER)),
-    }))
-  }, [neighbours, panorama.northYaw])
+  /** The arrows that lie on the floor: those with a spot in this sphere. */
+  const floorArrows = useMemo<FloorArrow[]>(
+    () => arrows.flatMap((a) => (a.yaw === null ? [] : [{
+      key: a.key,
+      label: a.label,
+      kind: a.kind,
+      yaw: a.yaw,
+      pitch: a.pitch,
+      auto: a.auto,
+      meters: metres(a.distance),
+      next: a.toId === routeNextId,
+    }])),
+    [arrows, routeNextId],
+  )
+  /** Arrows with no spot (an uncalibrated 360 with nothing placed by hand): listed instead. */
+  const listArrows = useMemo(() => arrows.filter((a) => a.yaw === null), [arrows])
 
   /** Repaint every label. Cheap: there are a handful per sphere. */
   const drawMarkers = useCallback(() => {
@@ -259,7 +348,8 @@ export default function ExploreViewer({
     setViewer(v)
     // A first build (or a retry) is built on the latest panorama, so that is the one on screen.
     setShownId(currentRef.current.id)
-  }, [])
+    sharpen()
+  }, [sharpen])
 
   // Redraw when the labels change: a new one saved, or a step to another sphere.
   useEffect(() => { drawMarkers() }, [drawMarkers])
@@ -279,6 +369,28 @@ export default function ExploreViewer({
   // Closing the sphere takes the cone off the plan with it.
   useEffect(() => () => camera.set(null), [camera])
 
+  /* Keep the next files warm, and the cache cut back to them. The next step
+     of a route first, then the arrow you point at, then every other arrow's
+     preview; the full files last, as they are the big ones. */
+  useEffect(() => {
+    if (!settled) return
+    const target = (key: string | null) => {
+      const a = key ? arrows.find((x) => x.key === key) : undefined
+      return a ? panoramaById.get(a.toId) ?? null : null
+    }
+    const next = routeNextId !== null ? panoramaById.get(routeNextId) ?? null : null
+    const hovered = target(warmKey)
+    const previews = [next, hovered, ...arrows.map((a) => panoramaById.get(a.toId) ?? null)]
+      .filter((p): p is ExplorePanoramaDTO => p !== null)
+      .map(previewImageUrl)
+    const fulls = [hovered, next]
+      .filter((p): p is ExplorePanoramaDTO => p !== null)
+      .map((p) => exploreImageUrl(p, width))
+    const want = [...new Set([...previews, ...fulls])]
+    warmer.want(want)
+    trimPanoramaCache(new Set([...want, source.url, source.full]))
+  }, [settled, arrows, routeNextId, warmKey, panoramaById, width, warmer, source])
+
   /* A room picked on the plan, in a sphere that cannot aim by `northYaw`: turn
      to the label that carries its name, once the labels are in. Once per
      panorama, so looking around afterwards is not undone by a re-render. */
@@ -288,8 +400,8 @@ export default function ExploreViewer({
     if (!v || !lookAtLabel || !settled) return
     const key = `${panorama.id}:${lookAtLabel}`
     if (lookedAt.current === key) return
-    const want = normName(lookAtLabel)
-    const spot = hotspots.find((h) => normName(h.name) === want)
+    const want = normText(lookAtLabel)
+    const spot = hotspots.find((h) => normText(h.name) === want)
     if (!spot) return
     lookedAt.current = key
     try {
@@ -299,33 +411,74 @@ export default function ExploreViewer({
     } catch { /* torn down */ }
   }, [hotspots, lookAtLabel, panorama.id, settled, viewer, reduced])
 
-  /** One step: turn to the arrow, lean in, hand over to the next sphere. */
-  const walk = useCallback(async (id: number) => {
+  /** The plan bearing the camera faces right now, if this sphere is calibrated. */
+  const cameraHeading = useCallback((): number | null => {
     const v = viewerRef.current
-    const n = neighbours.find((x) => x.id === id)
-    if (!n || walkingTo !== null) return
+    if (!v || panorama.northYaw === null) return null
+    try {
+      return bearingForYaw(panorama.northYaw, v.getPosition().yaw)
+    } catch {
+      return null
+    }
+  }, [panorama.northYaw])
+
+  /**
+   * One step: turn to the arrow, lean in, hand over to the next sphere.
+   * `keyboard`: taken with Enter or Space, so the next sphere's arrows take
+   * the focus (disabling these drops it to the page).
+   */
+  const walk = useCallback(async (key: string, keyboard = false) => {
+    const v = viewerRef.current
+    const a = arrows.find((x) => x.key === key)
+    if (!a || walkingKey !== null) return
     setSelected(null)
     setPlacing(false)
-    setWalkingTo(id)
+    setWalkingKey(key)
+    setKeyboardStep(keyboard)
     let zoom: number | null = null
     try { zoom = v?.getZoomLevel() ?? null } catch { /* not ready */ }
-    if (v && panorama.northYaw !== null && !reduced) {
-      const yaw = yawForBearing(panorama.northYaw, n.bearing)
+    // Stairs right under you have no direction worth keeping on the plan:
+    // keep facing the way you were looking instead.
+    const heading = a.distance >= MIN_HEADING_RUN_PX ? a.bearing : cameraHeading()
+    if (v && a.yaw !== null && !reduced) {
       try {
         const pitch = Math.max(-0.35, Math.min(0.05, v.getPosition().pitch))
-        await v.animate({ yaw, pitch, zoom: Math.min(100, (zoom ?? 50) + STEP_ZOOM), speed: TURN_MS })
+        await v.animate({ yaw: a.yaw, pitch, zoom: Math.min(100, (zoom ?? 50) + STEP_ZOOM), speed: TURN_MS })
       } catch { /* a grab mid-turn cancels it; walk anyway */ }
     }
-    onWalk(id, { heading: n.bearing, zoom })
-  }, [neighbours, walkingTo, panorama.northYaw, onWalk, reduced])
+    onWalk(a.toId, { heading, zoom })
+  }, [arrows, walkingKey, reduced, onWalk, cameraHeading])
 
-  const preload = useCallback((id: number) => {
+  /** Turn to an arrow that is off screen, so it can be seen before it is taken. */
+  const face = useCallback((key: string) => {
     const v = viewerRef.current
-    const target = neighbours.find((n) => n.id === id)
-    if (!v || !target?.imageUrl) return
-    // Nothing waits on this: a failed warm-up just means the walk loads it itself.
-    void v.textureLoader?.preloadPanorama?.(target.imageUrl)?.catch(() => {})
-  }, [neighbours])
+    const a = arrows.find((x) => x.key === key)
+    if (!v || !a || a.yaw === null) return
+    const target = { yaw: a.yaw, pitch: Math.max(-0.5, Math.min(0.1, a.pitch + 0.3)) }
+    try {
+      if (reduced) v.rotate(target)
+      else v.animate({ ...target, speed: 420 })
+    } catch { /* torn down */ }
+  }, [arrows, reduced])
+
+  useImperativeHandle(ref, () => ({
+    walkTo: (toId: number) => {
+      const a = arrows.find((x) => x.toId === toId)
+      if (!a || !settled) return false
+      void walk(a.key)
+      return true
+    },
+    faceTo: (toId: number) => {
+      const a = arrows.find((x) => x.toId === toId)
+      if (!a || a.yaw === null || !settled) return false
+      face(a.key)
+      return true
+    },
+    heading: cameraHeading,
+    yaw: () => {
+      try { return viewerRef.current?.getPosition().yaw ?? null } catch { return null }
+    },
+  }), [arrows, settled, walk, face, cameraHeading])
 
   /* Clicking the sphere. Placing a label: open the draft at the exact spot.
      Otherwise a click on the floor walks the way it points, the way Street View
@@ -341,17 +494,17 @@ export default function ExploreViewer({
         return
       }
       if (placing || calibration?.active || data.target?.closest?.('.psv-marker')) return
-      if ((data.pitch ?? 0) > FLOOR_PITCH || arrows.length === 0) return
+      if ((data.pitch ?? 0) > FLOOR_PITCH || floorArrows.length === 0) return
       let best: FloorArrow | null = null
       let bestDelta = FLOOR_CLICK_REACH
-      for (const a of arrows) {
+      for (const a of floorArrows) {
         const d = Math.abs(angleDelta(data.yaw, a.yaw))
         if (d < bestDelta) {
           best = a
           bestDelta = d
         }
       }
-      if (best) void walk(best.id)
+      if (best) void walk(best.key)
     }
     const onSelect = (e: never) => {
       const id = (e as unknown as { marker?: { id?: string } }).marker?.id
@@ -364,14 +517,16 @@ export default function ExploreViewer({
       viewer.removeEventListener('click', onClick)
       viewer.removeEventListener('select-marker', onSelect)
     }
-  }, [viewer, placing, onAddHotspot, hotspots, arrows, walk, calibration?.active])
+  }, [viewer, placing, onAddHotspot, hotspots, floorArrows, walk, calibration?.active])
 
-  /** The next photo is in: it is now the one on screen. */
+  /** The next photo is in: it is now the one on screen. A preview then sharpens. */
   const finishStep = useCallback((path: string) => {
-    setWalkingTo(null)
-    if (path === currentRef.current.url) setShownId(currentRef.current.id)
-  }, [])
-  const stepFailed = useCallback(() => setWalkingTo(null), [])
+    setWalkingKey(null)
+    if (path !== currentRef.current.url) return
+    setShownId(currentRef.current.id)
+    sharpen()
+  }, [sharpen])
+  const stepFailed = useCallback(() => setWalkingKey(null), [])
 
   async function saveDraft() {
     if (!draft || !onAddHotspot || !draft.name.trim()) return
@@ -386,6 +541,8 @@ export default function ExploreViewer({
 
   const floorName = floorLabel(panorama.building as Building, panorama.floor as Floor)
   const title = placeName ?? panorama.name
+  const walkingTo = walkingKey ? arrows.find((a) => a.key === walkingKey) ?? null : null
+  const showWalk = settled && !placing && !draft && !calibration?.active
 
   return (
     <div className={`relative flex flex-col overflow-hidden border-[3px] border-[var(--gg-edge)] bg-[#1B1524] ${className}`}>
@@ -396,7 +553,7 @@ export default function ExploreViewer({
           <p className="m-0 truncate font-display text-[16px] uppercase tracking-[1px] text-white">
             {title}
           </p>
-          <p className="m-0 mt-0.5 truncate font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#9587AE]">
+          <p className="m-0 mt-0.5 truncate font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#9587AE]">
             {placeName ? `${panorama.name} · ` : ''}{panorama.building} · {floorName}
             {!placeName && nearby.length > 0 ? ` · obok: ${nearby.join(', ')}` : ''}
           </p>
@@ -406,13 +563,22 @@ export default function ExploreViewer({
             </p>
           )}
         </div>
+        {onAddHotspot && !draft && !calibration?.active && (
+          <button
+            type="button"
+            onClick={() => setPlacing((v) => !v)}
+            className={`${BTN} flex-none px-2 text-[#141118] ${placing ? 'bg-[var(--gg-yellow)]' : 'bg-[var(--gg-lime)]'}`}
+          >
+            {placing ? 'Anuluj' : '+ Etykieta'}
+          </button>
+        )}
         {calibration && (
           <button
             type="button"
             onClick={calibration.onToggle}
             aria-pressed={calibration.active}
             title="Ustaw, w którą stronę planu patrzy to zdjęcie"
-            className={`${BTN} mt-0.5 flex-none px-2 ${calibration.active ? 'bg-[var(--gg-yellow)] text-[#141118]' : calibrated ? 'bg-[var(--gg-card)] text-[var(--gg-ink)]' : 'bg-[var(--gg-pink)] text-white'}`}
+            className={`${BTN} flex-none px-2 ${calibration.active ? 'bg-[var(--gg-yellow)] text-[#141118]' : calibrated ? 'bg-[var(--gg-card)] text-[var(--gg-ink)]' : 'bg-[var(--gg-pink)] text-white'}`}
           >
             {calibration.active ? 'Gotowe' : calibrated ? 'Kierunek' : 'Ustaw kierunek'}
           </button>
@@ -421,8 +587,8 @@ export default function ExploreViewer({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Zamknij podgląd"
-            className="h-9 w-9 flex-none cursor-pointer border-2 border-[var(--gg-sketch)] bg-transparent font-mono text-[13px] font-bold text-[#C2B2D8] hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)] sm:h-7 sm:w-7 sm:text-[11px]"
+            aria-label="Zamknij widok 360"
+            className="flex h-11 w-11 flex-none cursor-pointer items-center justify-center border-2 border-[var(--gg-sketch)] bg-transparent font-mono text-[14px] font-bold text-[#C2B2D8] hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
           >
             ✕
           </button>
@@ -431,7 +597,7 @@ export default function ExploreViewer({
 
       <div className="relative min-h-0 flex-1">
         <PanoramaViewer
-          panoramaPath={panorama.imageUrl}
+          panoramaPath={source.url}
           initialYaw={arrivalYaw}
           plugins={plugins}
           onReady={handleReady}
@@ -446,57 +612,47 @@ export default function ExploreViewer({
             it; from the moment the next sphere is asked for until its photo is
             on screen there are none, because they would already be the next
             sphere's arrows laid over the last one's floor. */}
-        {calibrated && settled && !placing && !draft && !calibration?.active && (
-          <FloorArrows viewer={viewer} arrows={arrows} busyId={walkingTo} onWalk={(id) => void walk(id)} onPreload={preload} />
+        {showWalk && (
+          <FloorArrows
+            viewer={viewer}
+            arrows={floorArrows}
+            busyKey={walkingKey}
+            onWalk={(key, keyboard) => void walk(key, keyboard)}
+            onWarm={setWarmKey}
+            onFace={face}
+            takeFocus={keyboardStep}
+            onFocusTaken={focusTaken}
+          />
+        )}
+
+        {/* The page's slots: the route banner, then the phone's mini map. */}
+        {(topBar || corner) && !calibration?.active && !draft && (
+          <div className="pointer-events-none absolute inset-x-2 top-2 z-20 flex flex-col items-start gap-2">
+            {topBar}
+            {corner}
+          </div>
         )}
 
         {viewer && !settled && (
           <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center">
-            <span className="gg-tape bg-[var(--gg-lime)] text-[#141118]">{walkingTo !== null ? 'Idę…' : 'Wczytywanie…'}</span>
+            <span className="gg-tape bg-[var(--gg-lime)] text-[#141118]">
+              {walkingTo ? `Idę: ${walkingTo.label}…` : 'Wczytywanie…'}
+            </span>
           </div>
         )}
 
-        {/* No direction yet: the list, with arrows drawn the way the plan points. */}
-        {!calibrated && settled && neighbours.length > 0 && walkingTo === null && !draft && !selected && (
-          <div className="absolute inset-x-2 bottom-2 z-10 flex flex-col gap-1.5">
-            <span className="self-start border-2 border-[var(--gg-edge)] bg-[rgb(11_7_19_/_0.82)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#C2B2D8]">
-              Dokąd dalej · strzałki jak na planie
-            </span>
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-              {neighbours.map((n) => (
-                <button
-                  key={n.id}
-                  type="button"
-                  onClick={() => void walk(n.id)}
-                  onPointerEnter={() => preload(n.id)}
-                  className="flex flex-none cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[rgb(11_7_19_/_0.86)] px-2.5 py-2 text-left shadow-[2px_2px_0_rgb(0_0_0_/_0.45)] hover:border-[var(--gg-lime)] sm:py-1.5"
-                >
-                  <img
-                    src={ggIcon('ui', 'arrow-left')}
-                    alt=""
-                    aria-hidden
-                    draggable={false}
-                    width={14}
-                    height={14}
-                    className="w-[14px] flex-none select-none"
-                    style={{
-                      // The glyph points left, so +90° puts 0 rad (map-up) at "ahead".
-                      transform: `rotate(${n.bearing + Math.PI / 2}rad)`,
-                      filter: 'brightness(0) saturate(100%) invert(88%) sepia(9%) saturate(600%) hue-rotate(230deg)',
-                    }}
-                  />
-                  <span className="flex flex-col">
-                    <span className="max-w-[9rem] truncate font-ui text-[12px] font-bold text-white">
-                      {n.place ?? n.name}
-                    </span>
-                    <span className="font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#9587AE]">
-                      {Math.max(1, Math.round(n.distance / MAP_PIXELS_PER_METER))} m
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+        {/* No direction for these: the list, each with an arrow drawn the way
+            the plan points. */}
+        {showWalk && listArrows.length > 0 && walkingKey === null && !selected && (
+          <ArrowList
+            arrows={listArrows}
+            routeNextId={routeNextId}
+            onWalk={(key, keyboard) => void walk(key, keyboard)}
+            onWarm={setWarmKey}
+            // Arrows on the floor, where there are any, are the ones to land on.
+            takeFocus={keyboardStep && floorArrows.length === 0}
+            onFocusTaken={focusTaken}
+          />
         )}
 
         {/* Admin: which way does this photo face? */}
@@ -547,45 +703,11 @@ export default function ExploreViewer({
         )}
 
         {placing && (
-          <div className="pointer-events-none absolute inset-x-0 top-2 z-10 flex justify-center">
+          <div className="pointer-events-none absolute inset-x-0 top-2 z-30 flex justify-center">
             <span className="gg-tape bg-[var(--gg-pink)] text-white">
               Kliknij miejsce, które chcesz opisać
             </span>
           </div>
-        )}
-
-        {onAddHotspot && !draft && !calibration?.active && (
-          <button
-            type="button"
-            onClick={() => setPlacing((v) => !v)}
-            className={`absolute right-2 top-2 z-10 ${BTN} text-[#141118] ${placing ? 'bg-[var(--gg-yellow)]' : 'bg-[var(--gg-lime)]'}`}
-          >
-            {placing ? 'Anuluj' : '+ Etykieta'}
-          </button>
-        )}
-
-        {/* The plan in the corner, on a phone, where the real one is a tab away. */}
-        {miniMap && !calibration?.active && (
-          <button
-            type="button"
-            onClick={miniMap.onOpen}
-            aria-label="Pokaż plan"
-            className="absolute left-2 top-2 z-10 h-[92px] w-[92px] cursor-pointer overflow-hidden rounded-full border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] p-0 shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_rgb(0_0_0_/_0.45)] lg:hidden"
-          >
-            <span
-              aria-hidden
-              className="absolute inset-0"
-              style={{
-                // The plan at 0.22 px per plan pixel (about 16 m across the
-                // circle), centred on where you stand.
-                backgroundImage: `url(${miniMap.src})`,
-                backgroundSize: '440px 440px',
-                backgroundPosition: `${43 - panorama.x * 0.22}px ${43 - panorama.y * 0.22}px`,
-                backgroundRepeat: 'no-repeat',
-              }}
-            />
-            <ViewCone store={camera} panoramaId={panorama.id} northYaw={panorama.northYaw} left={43} top={43} reach={36} />
-          </button>
         )}
 
         {/* A label the reader tapped. */}
@@ -606,7 +728,7 @@ export default function ExploreViewer({
                 type="button"
                 onClick={() => setSelected(null)}
                 aria-label="Zamknij"
-                className="flex-none cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--gg-ink)]"
+                className="flex h-11 w-11 flex-none cursor-pointer items-center justify-center border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] font-mono text-[13px] font-bold text-[var(--gg-ink)]"
               >
                 ✕
               </button>
@@ -668,6 +790,87 @@ export default function ExploreViewer({
             </div>
           </div>
         )}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The ways on from a sphere that cannot place them on its floor (no
+ * `northYaw` and nothing placed by hand): a row of buttons, each with an
+ * arrow drawn the way the plan points.
+ */
+function ArrowList({
+  arrows,
+  routeNextId,
+  onWalk,
+  onWarm,
+  takeFocus,
+  onFocusTaken,
+}: {
+  arrows: readonly WalkArrow[]
+  routeNextId: number | null
+  onWalk: (key: string, keyboard: boolean) => void
+  onWarm: (key: string | null) => void
+  /** The step here was taken from the keyboard: focus the next one to take. */
+  takeFocus: boolean
+  onFocusTaken: () => void
+}) {
+  const rowRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!takeFocus) return
+    const row = rowRef.current
+    const el = row?.querySelector<HTMLButtonElement>('[data-next]') ?? row?.querySelector<HTMLButtonElement>('button')
+    el?.focus({ preventScroll: true })
+    onFocusTaken()
+  }, [takeFocus, onFocusTaken])
+
+  return (
+    <div className="absolute inset-x-2 bottom-2 z-10 flex flex-col gap-1.5">
+      <span className="self-start border-2 border-[var(--gg-edge)] bg-[rgb(11_7_19_/_0.82)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#C2B2D8]">
+        Dokąd dalej · strzałki jak na planie
+      </span>
+      <div ref={rowRef} className="flex gap-1.5 overflow-x-auto pb-0.5">
+        {arrows.map((a) => {
+          const next = a.toId === routeNextId
+          return (
+            <button
+              key={a.key}
+              type="button"
+              data-next={next || undefined}
+              onClick={(e) => onWalk(a.key, e.detail === 0)}
+              onPointerEnter={() => onWarm(a.key)}
+              onFocus={() => onWarm(a.key)}
+              aria-label={`${next ? 'Następny krok trasy. ' : ''}Idź: ${a.label}, ${metres(a.distance)} m${a.auto ? ', strzałka automatyczna' : ''}`}
+              className={`flex min-h-11 flex-none cursor-pointer items-center gap-1.5 border-2 px-2.5 py-1.5 text-left shadow-[2px_2px_0_rgb(0_0_0_/_0.45)] outline-none hover:border-[var(--gg-lime)] focus-visible:border-[var(--gg-lime)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--gg-lime)] ${
+                next ? 'border-[var(--gg-pink)] bg-[rgb(70_10_44_/_0.92)]' : 'border-[var(--gg-edge)] bg-[rgb(11_7_19_/_0.86)]'
+              } ${a.auto ? 'border-dashed' : ''}`}
+            >
+              <img
+                src={ggIcon('ui', 'arrow-left')}
+                alt=""
+                aria-hidden
+                draggable={false}
+                width={14}
+                height={14}
+                className="w-[14px] flex-none select-none"
+                style={{
+                  // The glyph points left, so +90° puts 0 rad (map-up) at "ahead".
+                  transform: `rotate(${a.bearing + Math.PI / 2}rad)`,
+                  filter: 'brightness(0) saturate(100%) invert(88%) sepia(9%) saturate(600%) hue-rotate(230deg)',
+                }}
+              />
+              <span className="flex flex-col">
+                <span className="max-w-[9rem] truncate font-ui text-[12px] font-bold text-white">
+                  {a.label}
+                </span>
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#9587AE]">
+                  {metres(a.distance)} m{a.auto ? ' · auto' : ''}
+                </span>
+              </span>
+            </button>
+          )
+        })}
       </div>
     </div>
   )

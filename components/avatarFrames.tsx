@@ -1,6 +1,14 @@
 'use client'
 
 import { useId } from 'react'
+import {
+  FRAME_VIEWBOX, C, R, ORIGIN, SELF, xy, at, spoke, arc, sparkle, tongue, jag,
+} from './frames/geometry'
+import type { DecorProps } from './frames/sticker'
+import { Hoop, Flask, Globe, Compass, Microscope, Keycaps, Headphones, Palette } from './frames/schoolA'
+import { Bell, Plane, Pencil, Magnet, Chalkboard, Clock, Backpack, Certificate } from './frames/schoolB'
+import { Icicles, Chain, Raincloud, Prism } from './frames/splits'
+import './frames/frames.css'
 
 /* ───────────────────────────────────────────────────────────────────────────
    Avatar frames: the ring, its glow, and the thing that happens around it.
@@ -8,7 +16,7 @@ import { useId } from 'react'
    Every frame used to be the same object — a spinning gradient ring, and on
    four of them a scatter of identical round white dots. A solar frame and a
    void frame differed by hue and nothing else. Here each effect draws its own
-   subject instead: the sun throws tapered rays, frost grows crystal shards,
+   subject instead: the sun throws tapered rays, ice grows crystal shards,
    the void pulls tendrils inward, a prism fans light out, a phoenix beats
    wings. The ring is the setting, the decor is the character.
 
@@ -17,7 +25,8 @@ import { useId } from 'react'
    on a profile page — everything scales with the box instead of being
    recomputed per size like the old pixel-space particles were.
 
-   Motion is CSS only (`gg-fx-*`, defined in app/globals.css). That is
+   Motion is CSS only (`gg-fx-*`: the original set in app/globals.css, the
+   season "Plan lekcji" set in components/frames/frames.css). That is
    deliberate: the global `prefers-reduced-motion` block and the in-app
    "mniej ruchu" switch both collapse CSS animations, so neither needs to know
    this file exists.
@@ -29,7 +38,11 @@ import { useId } from 'react'
           (components/UserAvatar.tsx paints the ring and glow from it)
        -> DECOR[decor] near the end of this file: the SVG renderer that
           FrameDecor mounts around the avatar
-       -> `gg-fx-*` keyframes in app/globals.css that animate the renderer.
+       -> `gg-fx-*` keyframes (app/globals.css for the original frames,
+          components/frames/frames.css for new ones) that animate it.
+   New renderers live in components/frames/ (schoolA/schoolB: the sixteen
+   school objects, splits: the four frames that used to share a renderer
+   with a shop frame), with the shared geometry in frames/geometry.ts.
    An unknown key renders no frame rather than crashing. To add a frame: add
    the FRAMES entry, a new DecorKind with its renderer if no existing one
    fits, the keyframes, and the shop/season row. AGENTS.md has the rule every
@@ -37,65 +50,10 @@ import { useId } from 'react'
    ─────────────────────────────────────────────────────────────────────────── */
 
 // ── Geometry ────────────────────────────────────────────────────────────────
+// One 150×150 viewBox, avatar circle at (75, 75) r = 50. The helpers live in
+// components/frames/geometry.ts so the season renderers share them.
 
-/** viewBox side. The avatar owns the middle 100; decor lives in the margin. */
-export const FRAME_VIEWBOX = 150
-const C = FRAME_VIEWBOX / 2
-/** Avatar radius in viewBox units. Decor works between R and R + 25. */
-const R = 50
-
-/** Rotation about the avatar's centre. */
-const ORIGIN: React.CSSProperties = { transformOrigin: '75px 75px', transformBox: 'view-box' }
-/** Rotation/scale about a shape's own centre. */
-const SELF: React.CSSProperties = { transformOrigin: 'center', transformBox: 'fill-box' }
-
-/** Polar → cartesian, with 0° at twelve o'clock. */
-function xy(deg: number, r: number): [number, number] {
-  const a = (deg - 90) * (Math.PI / 180)
-  return [C + r * Math.cos(a), C + r * Math.sin(a)]
-}
-const at = (deg: number, r: number) => xy(deg, r).map((n) => n.toFixed(2)).join(' ')
-
-/** A triangle standing on the ring, tip pointing outward. */
-const spoke = (deg: number, from: number, to: number, spread: number) =>
-  `M ${at(deg - spread, from)} L ${at(deg, to)} L ${at(deg + spread, from)} Z`
-
-/** An arc of the circle at radius `r`, `sweep` degrees wide, centred on `deg`. */
-function arc(deg: number, r: number, sweep: number) {
-  return `M ${at(deg - sweep / 2, r)} A ${r} ${r} 0 ${sweep > 180 ? 1 : 0} 1 ${at(deg + sweep / 2, r)}`
-}
-
-/** The four-point sparkle: a star with concave sides, not a dot. */
-function sparkle(cx: number, cy: number, r: number, waist = 0.2) {
-  const w = (r * waist).toFixed(2)
-  const [x, y] = [cx.toFixed(2), cy.toFixed(2)]
-  const n = (v: number) => v.toFixed(2)
-  return (
-    `M ${x} ${n(cy - r)} Q ${n(cx + +w)} ${n(cy - +w)} ${n(cx + r)} ${y} ` +
-    `Q ${n(cx + +w)} ${n(cy + +w)} ${x} ${n(cy + r)} ` +
-    `Q ${n(cx - +w)} ${n(cy + +w)} ${n(cx - r)} ${y} ` +
-    `Q ${n(cx - +w)} ${n(cy - +w)} ${x} ${n(cy - r)} Z`
-  )
-}
-
-/** A tapered leaf/flame body standing on the ring. */
-function tongue(deg: number, from: number, height: number, spread: number) {
-  return (
-    `M ${at(deg, from)} Q ${at(deg - spread, from + height * 0.45)} ${at(deg, from + height)} ` +
-    `Q ${at(deg + spread * 0.85, from + height * 0.4)} ${at(deg, from)} Z`
-  )
-}
-
-/** A jagged polyline running outward from the ring — lightning, a crack. */
-function jag(deg: number, from: number, to: number, steps: number, wobble: number) {
-  const pts: string[] = []
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps
-    const off = i === 0 || i === steps ? 0 : (i % 2 ? wobble : -wobble)
-    pts.push(at(deg + off, from + (to - from) * t))
-  }
-  return `M ${pts.join(' L ')}`
-}
+export { FRAME_VIEWBOX }
 
 // ── The registry ────────────────────────────────────────────────────────────
 
@@ -104,6 +62,11 @@ export type DecorKind =
   | 'orbit' | 'tube' | 'ribbons' | 'dust' | 'sparks' | 'leaves' | 'embers'
   | 'tendrils' | 'rays' | 'petals' | 'cracks' | 'waves' | 'runes' | 'quantum'
   | 'wings' | 'crown' | 'corona'
+  // Split off a shop frame that drew the same thing (frost, gold_lux, storm, prism)
+  | 'icicles' | 'chain' | 'raincloud' | 'prism'
+  // Season "Plan lekcji": school objects
+  | 'hoop' | 'flask' | 'globe' | 'compass' | 'microscope' | 'keycaps' | 'headphones' | 'palette'
+  | 'bell' | 'plane' | 'pencil' | 'magnet' | 'chalkboard' | 'clock' | 'backpack' | 'certificate'
 
 export interface FrameSpec {
   /** Paint of the ring band itself. */
@@ -215,7 +178,8 @@ export const FRAMES: Record<string, FrameSpec> = {
     tint: ['#eff6ff', '#3b82f6'],
     pulse: 3.6,
     weight: 0.046,
-    decor: 'crystals',
+    /* Used to be 'crystals', the shop's ice frame drawn twice. */
+    decor: 'icicles',
   },
   starfield: {
     ring: 'conic-gradient(from 0deg, #020617, #1e293b, #64748b, #e2e8f0, #475569, #020617)',
@@ -230,7 +194,8 @@ export const FRAMES: Record<string, FrameSpec> = {
     tint: ['#fffbeb', '#f59e0b'],
     pulse: 2.4,
     weight: 0.05,
-    decor: 'glints',
+    /* Used to be 'glints', the shop's gold frame drawn twice. */
+    decor: 'chain',
   },
   crimson_flare: {
     ring: 'conic-gradient(from -40deg, #450a0a, #dc2626, #f97316, #fbbf24, #dc2626, #450a0a)',
@@ -260,7 +225,8 @@ export const FRAMES: Record<string, FrameSpec> = {
     tint: ['#ffffff', '#a855f7'],
     spin: 5.5,
     weight: 0.05,
-    decor: 'beams',
+    /* Used to be 'beams', the shop's rainbow frame drawn twice. */
+    decor: 'prism',
   },
   solar: {
     ring: 'conic-gradient(from 0deg, #7c2d12, #ea580c, #f59e0b, #fde047, #fffbeb, #f59e0b, #7c2d12)',
@@ -284,7 +250,8 @@ export const FRAMES: Record<string, FrameSpec> = {
     glow: '0 0 18px 6px rgba(250,204,21,0.5)',
     tint: ['#fef08a', '#38bdf8'],
     spin: 9,
-    decor: 'bolts',
+    /* Used to be 'bolts', the shop's energy frame drawn twice. */
+    decor: 'raincloud',
   },
   bloom: {
     ring: 'conic-gradient(from 0deg, #500724, #db2777, #f9a8d4, #fce7f3, #f472b6, #500724)',
@@ -344,6 +311,113 @@ export const FRAMES: Record<string, FrameSpec> = {
     weight: 0.058,
     decor: 'crown',
   },
+
+  // ── Season "Plan lekcji": school objects ─────────────────────────────────
+  // Keys, names and icons for the seed: components/frames/catalog.ts. Each one
+  // is a thing from the school, drawn as a die-cut sticker round the avatar;
+  // the ring under it is that thing's material, not a glow.
+  koszykowka: {
+    ring: 'linear-gradient(135deg, #fdba74 0%, #f97316 42%, #c2410c 100%)',
+    glow: '0 0 12px 3px rgba(249,115,22,0.45)',
+    tint: ['#fb923c', '#9a3412'],
+    weight: 0.05,
+    decor: 'hoop',
+  },
+  kolba: {
+    ring: 'linear-gradient(135deg, #f0f9ff 0%, #bae6fd 40%, #7dd3fc 62%, #f0f9ff 100%)',
+    glow: '0 0 12px 3px rgba(163,230,53,0.45)',
+    tint: ['#a3e635', '#3f6212'],
+    pulse: 3.2,
+    decor: 'flask',
+  },
+  globus: {
+    ring: 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 45%, #38bdf8 100%)',
+    glow: '0 0 12px 3px rgba(56,189,248,0.45)',
+    tint: ['#4ade80', '#1d4ed8'],
+    decor: 'globe',
+  },
+  cyrkiel: {
+    ring: 'linear-gradient(135deg, #1e293b 0%, #94a3b8 42%, #e2e8f0 58%, #475569 100%)',
+    glow: '0 0 10px 2px rgba(148,163,184,0.45)',
+    tint: ['#e2e8f0', '#334155'],
+    decor: 'compass',
+  },
+  mikroskop: {
+    ring: 'linear-gradient(135deg, #0e7490 0%, #22d3ee 50%, #0e7490 100%)',
+    glow: '0 0 12px 3px rgba(34,211,238,0.45)',
+    tint: ['#22d3ee', '#0e7490'],
+    pulse: 3,
+    decor: 'microscope',
+  },
+  klawiatura: {
+    ring: 'linear-gradient(135deg, #111827 0%, #4b5563 50%, #111827 100%)',
+    glow: '0 0 12px 3px rgba(255,61,154,0.4)',
+    tint: ['#ff3d9a', '#7b2ff2'],
+    decor: 'keycaps',
+  },
+  sluchawki: {
+    ring: 'linear-gradient(135deg, #27272a 0%, #ff3d9a 50%, #27272a 100%)',
+    glow: '0 0 12px 3px rgba(255,61,154,0.45)',
+    tint: ['#ff3d9a', '#9c0055'],
+    pulse: 0.9,
+    decor: 'headphones',
+  },
+  paleta: {
+    ring: 'linear-gradient(135deg, #92400e 0%, #d97706 45%, #fbbf24 60%, #92400e 100%)',
+    glow: '0 0 12px 3px rgba(255,61,154,0.35)',
+    tint: ['#ff3d9a', '#22c9e0'],
+    decor: 'palette',
+  },
+  dzwonek: {
+    ring: 'linear-gradient(135deg, #713f12 0%, #eab308 40%, #fef08a 55%, #a16207 100%)',
+    glow: '0 0 12px 3px rgba(234,179,8,0.45)',
+    tint: ['#facc15', '#a16207'],
+    decor: 'bell',
+  },
+  samolocik: {
+    ring: 'linear-gradient(135deg, #bfdbfe 0%, #ffffff 50%, #93c5fd 100%)',
+    glow: '0 0 12px 3px rgba(59,130,246,0.4)',
+    tint: ['#ffffff', '#3b82f6'],
+    decor: 'plane',
+  },
+  olowek: {
+    ring: 'linear-gradient(135deg, #3f3f46 0%, #71717a 50%, #3f3f46 100%)',
+    glow: '0 0 12px 3px rgba(250,204,21,0.45)',
+    tint: ['#facc15', '#3f3f46'],
+    decor: 'pencil',
+  },
+  magnes: {
+    ring: 'linear-gradient(135deg, #7f1d1d 0%, #ef4444 45%, #e5e7eb 58%, #6b7280 100%)',
+    glow: '0 0 12px 3px rgba(239,68,68,0.45)',
+    tint: ['#ef4444', '#22c9e0'],
+    decor: 'magnet',
+  },
+  tablica: {
+    ring: 'linear-gradient(135deg, #e7e5e4 0%, #fafaf9 50%, #d6d3d1 100%)',
+    glow: '0 0 10px 2px rgba(30,91,68,0.5)',
+    tint: ['#f5f5f4', '#1e5b44'],
+    decor: 'chalkboard',
+  },
+  zegar: {
+    ring: 'linear-gradient(135deg, #141118 0%, #52525b 50%, #141118 100%)',
+    glow: '0 0 10px 2px rgba(225,29,72,0.35)',
+    tint: ['#fdfbf6', '#e11d48'],
+    decor: 'clock',
+  },
+  plecak: {
+    ring: 'linear-gradient(135deg, #4c1d95 0%, #7b2ff2 50%, #22c9e0 100%)',
+    glow: '0 0 12px 3px rgba(123,47,242,0.45)',
+    tint: ['#7b2ff2', '#22c9e0'],
+    weight: 0.046,
+    decor: 'backpack',
+  },
+  swiadectwo: {
+    /* White over red on the diagonal, the stripe's own colours. */
+    ring: 'linear-gradient(135deg, #ffffff 0%, #ffffff 48%, #dc2626 52%, #dc2626 100%)',
+    glow: '0 0 12px 3px rgba(220,38,38,0.4)',
+    tint: ['#fdfbf6', '#dc2626'],
+    decor: 'certificate',
+  },
 }
 
 /** Every frame key the app knows, for seeds and admin tooling. */
@@ -355,17 +429,6 @@ export function getFrame(effect?: string | null): FrameSpec | null {
 }
 
 // ── Decor ───────────────────────────────────────────────────────────────────
-
-interface DecorProps {
-  /** Unique prefix for gradient ids — one avatar's defs must not steal another's. */
-  id: string
-  /** False on small avatars: fewer, chunkier elements so the art still reads. */
-  dense: boolean
-  /** Bright colour. */
-  a: string
-  /** Deep colour. */
-  b: string
-}
 
 /** Fades a decor outward, from the ring edge to the outer margin. */
 function OutwardFade({ id, a, b, hard = 0.66 }: { id: string; a: string; b: string; hard?: number }) {
@@ -1165,6 +1228,11 @@ const DECOR: Record<DecorKind, (p: DecorProps) => React.ReactElement> = {
   dust: Dust, sparks: Sparks, leaves: Leaves, embers: Embers, tendrils: Tendrils,
   rays: Rays, petals: Petals, cracks: Cracks, waves: Waves, runes: Runes,
   quantum: Quantum, wings: Wings, crown: Crown, corona: Corona,
+  icicles: Icicles, chain: Chain, raincloud: Raincloud, prism: Prism,
+  hoop: Hoop, flask: Flask, globe: Globe, compass: Compass, microscope: Microscope,
+  keycaps: Keycaps, headphones: Headphones, palette: Palette, bell: Bell, plane: Plane,
+  pencil: Pencil, magnet: Magnet, chalkboard: Chalkboard, clock: Clock, backpack: Backpack,
+  certificate: Certificate,
 }
 
 /**

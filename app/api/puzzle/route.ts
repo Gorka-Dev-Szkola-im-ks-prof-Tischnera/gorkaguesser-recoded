@@ -5,6 +5,7 @@ import { utcDayKey, nextUtcMidnight } from '@/lib/dayUtils'
 import { getFriendIds } from '@/lib/friends'
 import { PUZZLE_MAX_GUESSES, PUZZLE_SOLVE_THRESHOLD } from '@/lib/puzzle'
 import { bestGuess, buildReveal, REVEAL_SELECT } from '@/lib/puzzleReveal'
+import { loadCosmetics } from '@/lib/cosmetics'
 
 export const dynamic = 'force-dynamic'
 
@@ -99,10 +100,14 @@ export async function GET() {
     }),
   ])
 
+  // Frames, name styles and tags for both boards in one query.
+  const looks = await loadCosmetics([...board, ...todayBoard].map((r) => r.userId))
+
   const toRow = (row: (typeof board)[number]) => ({
     username: row.user.username,
     displayName: row.user.displayName,
     avatarUrl: row.user.avatarUrl,
+    cosmetics: looks.get(row.userId) ?? null,
     isMe: row.userId === userId,
     totalMs: row.totalMs,
     bestScore: row.bestScore,

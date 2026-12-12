@@ -16,14 +16,16 @@
  *            GG_CEREMONY_OVER_MODAL_CLASS rather than another bare z-[260].
  *   z-[250]  page modals — GGModal, and the admin panorama viewer. Above
  *            everything here on purpose: a dialog must cover the docks.
- *   z-[60]   FLIGHT layer — reward pips flying into the navbar currency pills.
- *            Must clear the navs (z-50) to land on them. pointer-events-none,
- *            aria-hidden: pure decoration that must never eat a click.
- *   z-50     Navbar (sticky) and MobileNav (fixed) — the app chrome. Several
- *            page-level overlays also sit at z-50.
+ *   z-[60]   FLIGHT layer — reward pips flying into the HUD's coin, gem and
+ *            level targets. Must clear the chrome (z-50) to land on them.
+ *            pointer-events-none, aria-hidden: pure decoration that must
+ *            never eat a click.
+ *   z-50     GameHud (sticky top) and GameDock (fixed bottom), the game
+ *            shell's chrome (components/shell). Several page-level overlays
+ *            also sit at z-50.
  *   z-[45]   CEREMONY scrim — dims the page for a chest/level ceremony while
- *            leaving the chrome legible: inset below the navbar and above the
- *            mobile nav.
+ *            leaving the chrome legible: inset below the HUD and above the
+ *            dock.
  *   z-40     DOCKS — versus dock, mascot, boost edge glow. The container is
  *            pointer-events-none; each dock re-enables `pointer-events-auto`
  *            on its own box so the page underneath stays clickable.
@@ -34,10 +36,13 @@ export const GG_DOCK_LAYER_ID = 'gg-dock-layer'
 export const GG_FLIGHT_LAYER_ID = 'gg-flight-layer'
 
 /**
- * The ceremony scrim's geometry — below the navbar (h-14), above the mobile nav
- * (main's pb-16), full height once the mobile nav goes away at lg.
+ * The ceremony scrim's geometry: between the game shell's HUD and its dock, at
+ * every width (the dock shows on desktop too now). Both heights come from
+ * components/shell/shell.css, include the safe-area insets, and drop to 0px
+ * while a screen hides that piece of chrome.
  */
-export const GG_CEREMONY_SCRIM_CLASS = 'fixed inset-x-0 top-14 bottom-16 z-[45] lg:bottom-0'
+export const GG_CEREMONY_SCRIM_CLASS =
+  'fixed inset-x-0 top-[var(--gg-hud-h)] bottom-[var(--gg-dock-h)] z-[45]'
 
 /**
  * The other ceremony geometry: full-bleed and above page modals.

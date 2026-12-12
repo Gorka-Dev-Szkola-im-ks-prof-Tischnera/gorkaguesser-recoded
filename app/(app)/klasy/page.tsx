@@ -22,6 +22,8 @@ interface ClanRow {
 
 interface ClansResponse {
   season: number
+  /** "Sezon „Plan lekcji”", from the Season table. */
+  seasonLabel: string
   rules: { dailyCap: number; minContribution: number; switchCooldownDays: number; tierPoints: number[] }
   mine: {
     clanId: number
@@ -95,8 +97,8 @@ export default function ClassesPage() {
             style={{ ['--r' as string]: '-8deg', transform: 'rotate(-8deg)', filter: 'drop-shadow(5px 7px 0 rgb(0 0 0 / 0.35))', animation: 'ggfloat 3.8s ease-in-out infinite' }}
           />
           <div className="relative flex flex-col gap-3 p-7 sm:pr-[180px]">
-            <span className="inline-block w-fit -rotate-2 border-2 border-[#141118] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
-              {data ? `Sezon ${data.season} · ${data.clans.length} ${data.clans.length === 1 ? 'klasa' : 'klas'}` : 'Klasy szkolne'}
+            <span className="inline-block w-fit -rotate-2 border-2 border-[#141118] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)]">
+              {data ? `${data.seasonLabel} · ${data.clans.length} ${data.clans.length === 1 ? 'klasa' : 'klas'}` : 'Klasy szkolne'}
             </span>
             <h1 className="m-0 font-display text-[clamp(1.9rem,4vw,2.8rem)] uppercase leading-none tracking-[1px] text-white" style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}>
               Klasy
@@ -160,7 +162,7 @@ export default function ClassesPage() {
               <div className="gg-track mt-2" style={{ height: 14 }}>
                 <span className="gg-track-fill" style={{ width: `calc(${Math.max(tierPct, 2)}% - 6px)` }} />
               </div>
-              <span className="mt-1.5 block font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+              <span className="mt-1.5 block font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
                 {nextTierPoints ? `do nagrody ${myClan.tier + 1}: ${nf(nextTierPoints - myClan.points)} pkt` : 'cały karnet odblokowany'}
                 {' · '}Ty: {nf(mine.myPoints)} pkt · dziś {nf(mine.todayPoints)}/{nf(data.rules.dailyCap)}
               </span>
@@ -226,14 +228,14 @@ export default function ClassesPage() {
                       <Link href={`/klasy/${c.slug}`} className="font-ui text-[15px] font-bold text-inherit no-underline hover:underline">
                         Klasa {c.name}
                       </Link>
-                      <span className="block truncate font-mono text-[10px] font-bold uppercase tracking-[1px] opacity-70">
+                      <span className="block truncate font-mono text-[11px] font-bold uppercase tracking-[1px] opacity-70">
                         {c.members} {c.members === 1 ? 'osoba' : 'osób'}{c.motto ? ` · ${c.motto}` : ''}
                       </span>
                     </div>
                     <TierPips tier={c.tier} color={c.color} />
                     <GGNum className="w-24 flex-none text-right text-lg">{nf(c.points)}</GGNum>
                     {isMine ? (
-                      <span className="w-[92px] flex-none -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] py-1 text-center font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118]">
+                      <span className="w-[92px] flex-none -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] py-1 text-center font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118]">
                         Twoja
                       </span>
                     ) : (
@@ -253,7 +255,7 @@ export default function ClassesPage() {
             </div>
           )}
           {mine && !canSwitch && (
-            <p className="mt-3 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+            <p className="mt-3 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
               Klasę możesz zmienić od {new Date(mine.switchOpensAt).toLocaleDateString('pl-PL')}
             </p>
           )}

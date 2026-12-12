@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { calculateRoundScore } from '@/lib/scoreUtils'
-import { panoramaImageUrl } from '@/lib/panoramaToken'
+import { soloRoundDeadlineMs } from '@/lib/gameSettings'
 
 const schema = z.object({
   sessionId: z.number().int().positive(),
@@ -61,6 +61,30 @@ export async function POST(request: Request) {
     const panorama = await prisma.panorama.findUnique({ where: { id: panoramaId } })
     if (!panorama) return NextResponse.json({ error: 'Panorama not found' }, { status: 404 })
 
+    // The server's own round clock, from when this round's panorama was
+    // handed out to now. Round 1 is handed out by /api/game/start and every
+    // later round by /api/game/round, which stamps `roundHandedOutAt`; the
+    // previous guess (or the session start) is the floor, so a stale stamp
+    // from an earlier round never counts. The image load and the intro curtain
+    // run on this clock, so it can only ever be longer than the real thinking
+    // time. lib/antiBot.ts reads it, and the time limit below is checked
+    // against it.
+    const previousDoneAt = gameSession.rounds.reduce(
+      (latest, r) => (r.completedAt > latest ? r.completedAt : latest),
+      gameSession.createdAt,
+    )
+    const handedOutAt =
+      gameSession.roundHandedOutAt && gameSession.roundHandedOutAt > previousDoneAt
+        ? gameSession.roundHandedOutAt
+        : previousDoneAt
+    const serverElapsedMs = Math.max(0, Date.now() - handedOutAt.getTime())
+
+    // The per-round limit pays a gem bonus in /finish, so it is enforced here
+    // and not only by the client's countdown. The grace covers the download,
+    // the curtain and the request itself (lib/gameSettings.ts).
+    const deadlineMs = soloRoundDeadlineMs(gameSession.timePerRound)
+    const timedOut = deadlineMs !== null && serverElapsedMs > deadlineMs
+
     let score = 0, distance: number | null = null, wrongFloor = false
 
     if (!skipped) {
@@ -68,20 +92,11 @@ export async function POST(request: Request) {
       const modifiers: string[] = JSON.parse(gameSession.modifiers || '[]')
       const tighterGuess = modifiers.includes('tighter_guess')
       const result = calculateRoundScore(guessedFloor, guessedX, guessedY, panorama.floor, panorama.x, panorama.y, validFloors, tighterGuess)
-      score = result.score
+      // A late guess still learns how far off it was; it just earns nothing.
+      score = timedOut ? 0 : result.score
       distance = result.distance === Infinity ? null : result.distance
       wrongFloor = result.wrongFloor
     }
-
-    // The server's own round clock, from when this round was handed out (the
-    // previous guess's response, or the start of the session) to now. It runs
-    // through the result screen and the image load, so it can only ever be
-    // longer than the real thinking time. lib/antiBot.ts reads it.
-    const handedOutAt = gameSession.rounds.reduce(
-      (latest, r) => (r.completedAt > latest ? r.completedAt : latest),
-      gameSession.createdAt,
-    )
-    const serverElapsedMs = Math.max(0, Date.now() - handedOutAt.getTime())
 
     // Persist round. The check above ran on a stale read, so parallel requests
     // for the same round all pass it; the unique (sessionId, roundNumber) index
@@ -111,32 +126,23 @@ export async function POST(request: Request) {
 
     const isLastRound = roundNumber === panoramaIds.length
 
-    // The next round's image, as an opaque reference — no id, no file path, so
-    // it cannot be matched against an Eksploruj pin (lib/panoramaToken.ts).
-    let nextPanorama: { imageUrl: string; roundNumber: number } | null = null
-    if (!isLastRound) {
-      const nextId = panoramaIds[roundNumber]
-      const next = await prisma.panorama.findUnique({
-        where: { id: nextId },
-        select: { id: true },
-      })
-      if (next) {
-        nextPanorama = { imageUrl: panoramaImageUrl(next.id), roundNumber: roundNumber + 1 }
-      }
-    }
+    // The next round's image is NOT in this response any more. It is handed
+    // out by POST /api/game/round when the player leaves the result screen,
+    // which is also when that round's clock starts: handing it out here would
+    // start the clock while the player is still reading this result.
 
     return NextResponse.json({
       score,
       distance: distance !== null ? Math.round(distance) : null,
       wrongFloor,
       skipped: skipped ?? false,
+      timedOut,
       correctX: panorama.x,
       correctY: panorama.y,
       correctFloor: panorama.floor,
       correctBuilding: panorama.building,
       correctName: panorama.name,
       isLastRound,
-      nextPanorama,
     })
   } catch {
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })

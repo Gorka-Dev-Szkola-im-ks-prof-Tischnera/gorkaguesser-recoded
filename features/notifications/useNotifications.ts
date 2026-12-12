@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import type { PlayerChipData } from '@/lib/playerCosmetics'
 
 export interface NotificationItem {
   id: number
@@ -10,6 +11,9 @@ export interface NotificationItem {
   link: string | null
   read: boolean
   createdAt: string
+  /** The player this is about (friend request, gift), with their look; null for system notifications. */
+  actorId?: number | null
+  actor?: PlayerChipData | null
 }
 
 export function useNotifications(initialUnreadCount: number) {
@@ -18,15 +22,18 @@ export function useNotifications(initialUnreadCount: number) {
   const [loading, setLoading] = useState(false)
   const fetchedRef = useRef(false)
 
-  const fetchNotifications = useCallback(async () => {
+  /** Loads the list; resolves to the unread count, or null when it failed. */
+  const fetchNotifications = useCallback(async (): Promise<number | null> => {
     try {
       const res = await fetch('/api/notifications')
-      if (!res.ok) return
+      if (!res.ok) return null
       const data = await res.json()
       setNotifications(data.notifications)
       setUnreadCount(data.unreadCount)
+      return typeof data.unreadCount === 'number' ? data.unreadCount : null
     } catch {
       // silently ignore network errors
+      return null
     }
   }, [])
 
@@ -80,5 +87,5 @@ export function useNotifications(initialUnreadCount: number) {
     }
   }, [])
 
-  return { notifications, unreadCount, loading, markAllRead, markOneRead, clearAll }
+  return { notifications, unreadCount, loading, markAllRead, markOneRead, clearAll, refresh: fetchNotifications }
 }

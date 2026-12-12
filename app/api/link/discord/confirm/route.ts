@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     }
 
     if (link.expiresAt.getTime() < Date.now()) {
-      return NextResponse.json({ error: 'Kod wygasł — użyj /link ponownie' }, { status: 410 })
+      return NextResponse.json({ error: 'Kod wygasł, użyj /link ponownie' }, { status: 410 })
     }
 
     const owner = await ownerOfDiscordId(link.discordId)

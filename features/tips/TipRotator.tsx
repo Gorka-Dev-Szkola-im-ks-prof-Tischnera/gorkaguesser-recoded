@@ -139,10 +139,12 @@ export default function TipRotator({ category, intervalMs = 6000, className }: T
           {tip?.icon && <GGIcon group={tip.icon.group} name={tip.icon.name} size={22} />}
         </span>
 
+        {/* Room for four lines on a phone and three from sm up, so a long tip
+            does not change the strip's height and nudge the loader around. */}
         <p
           aria-live="polite"
           aria-atomic="true"
-          className="m-0 min-h-[3.4em] font-ui text-[13px] leading-relaxed text-[var(--gg-ink)] sm:text-[13.5px]"
+          className="m-0 min-h-[6.5em] font-ui text-[13px] leading-relaxed text-[var(--gg-ink)] sm:min-h-[4.9em] sm:text-[13.5px]"
           style={{
             opacity: visible ? 1 : 0,
             transition: reduced ? undefined : `opacity ${FADE_MS}ms ease-in-out`,

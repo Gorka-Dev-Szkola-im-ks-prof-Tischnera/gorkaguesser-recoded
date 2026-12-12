@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { handleLevelUp } from '@/lib/levelUtils'
 import { planStreakTouch } from '@/lib/streak'
 import { utcDayKey } from '@/lib/dayUtils'
+import { currentSeason, seasonXpSyncOps } from '@/lib/season'
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth()
@@ -31,6 +32,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   // Claiming a quest counts as activity for the daily streak.
   const now = new Date()
   const streakPlan = planStreakTouch(user, now)
+  // Quest XP is battle-pass points too (lib/season.ts).
+  const passSeason = await currentSeason()
 
   try {
     await prisma.$transaction([
@@ -40,11 +43,13 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
         where: { id: userQuestId, claimedAt: null },
         data: { claimedAt: new Date() },
       }),
+      ...seasonXpSyncOps(userId, passSeason),
       prisma.user.update({
         where: { id: userId },
         data: {
           level: newLevel,
           experience: newXP,
+          seasonXp: { increment: quest.rewardXp },
           coins: { increment: quest.rewardCoins },
           gems: { increment: quest.rewardGems },
           dailyStreak: streakPlan.streak,

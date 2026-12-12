@@ -85,10 +85,10 @@ export default function AdminPage() {
         >
           {isModOnly ? 'Panel moderatora' : 'Panel admina'}
         </h1>
-        <span className="rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2 py-0.5 font-mono text-[9px] font-bold tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">
+        <span className="rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2 py-0.5 font-mono text-[11px] font-bold tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">
           {isModOnly ? 'MOD' : 'ADMIN'}
         </span>
-        <span className="ml-auto inline-flex items-center gap-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+        <span className="ml-auto inline-flex items-center gap-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
           <span aria-hidden className="h-2 w-2 rounded-full bg-[#141118]" style={{ animation: 'ggpulse 1.6s infinite' }} />
           <span className="font-num text-[13px] tabular-nums">{stats?.activeToday ?? 0}</span> AKTYWNYCH DZIŚ
         </span>
@@ -98,25 +98,24 @@ export default function AdminPage() {
           Both are content editors rather than dashboards, and neither belongs
           inside this file: it is already 2,300 lines across eight tabs, and a
           ninth would make every future diff here unreviewable. They sit under
-          the same /admin prefix, so the same guard in proxy.ts covers them. */}
-      {!isModOnly && (
-        <div className="flex flex-wrap gap-2.5">
+          the same /admin prefix, so the same guard in proxy.ts covers them.
+          Moderators get the plan editor (proxy.ts MOD_PREFIX) but not puzzles. */}
+      <div className="flex flex-wrap gap-2.5">
           <Link
             href="/admin/lern-map"
             className="inline-flex items-center gap-2 -rotate-[0.5deg] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-3.5 py-2 font-display text-[13px] uppercase tracking-[1px] text-[#141118] no-underline shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5"
           >
             <GGIcon group="fun" name="target" size={16} />
-            Plan szkoły — edytor
+            Plan szkoły · edytor
           </Link>
-          <Link
+          {!isModOnly && <Link
             href="/admin/puzzle"
             className="inline-flex items-center gap-2 rotate-[0.5deg] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3.5 py-2 font-display text-[13px] uppercase tracking-[1px] text-[#141118] no-underline shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-y-0.5"
           >
             <GGIcon group="fun" name="dice" size={16} />
             Puzzle dnia
-          </Link>
-        </div>
-      )}
+          </Link>}
+      </div>
 
       <Tabs defaultValue="panoramas">
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-none border-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] p-1.5 shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_var(--gg-shadow)] group-data-horizontal/tabs:h-auto">

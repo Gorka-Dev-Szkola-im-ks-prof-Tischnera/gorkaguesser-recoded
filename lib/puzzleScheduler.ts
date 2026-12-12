@@ -54,7 +54,7 @@ async function runGenerator(args: string[]): Promise<void> {
   // Serialised on purpose: two concurrent decodes is the memory spike this
   // whole arrangement exists to avoid.
   if (running) {
-    console.log('[puzzle-cron] a run is already in flight — skipping')
+    console.log('[puzzle-cron] a run is already in flight, skipping')
     return
   }
   running = true
@@ -92,7 +92,7 @@ async function catchUp(): Promise<void> {
       select: { generatedAt: true },
     })
     if (today?.generatedAt) return
-    console.log(`[puzzle-cron] ${date} is missing — generating now`)
+    console.log(`[puzzle-cron] ${date} is missing, generating now`)
   } catch (err) {
     console.error('[puzzle-cron] could not check today:', err instanceof Error ? err.message : err)
     return

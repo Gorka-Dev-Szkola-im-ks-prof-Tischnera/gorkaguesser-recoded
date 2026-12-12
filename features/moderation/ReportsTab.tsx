@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { GGIcon, GGEmptyState, ggTabClass } from '@/components/gg'
+import { CHAT_MUTE_OPTIONS, formatMuteUntil } from '@/lib/chatMute'
 
 interface ReportData {
   id: number
@@ -13,7 +14,7 @@ interface ReportData {
   status: string
   createdAt: string
   reporter: { id: number; username: string; goodReports: number; badReports: number }
-  reported: { id: number; username: string; warnCount: number; isBanned: boolean }
+  reported: { id: number; username: string; warnCount: number; isBanned: boolean; mutedUntil?: string | null }
   reviewedBy?: { username: string } | null
 }
 
@@ -22,27 +23,29 @@ const REASON_LABELS: Record<string, string> = {
   offensive_username: 'Obraźliwa nazwa',
   cheating: 'Oszustwo',
   harassment: 'Nękanie',
+  chat: 'Czat',
   other: 'Inne',
 }
 
 /** Mono micro-caption that must keep its own casing (nicks, timestamps). */
-const META_LINE = 'font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-meta)]'
+const META_LINE = 'font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-meta)]'
 
 /** The design's status tape: a hard colour block, black edge, offset shadow. */
 const TAPE =
-  'inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]'
+  'inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]'
 
 const REASON_TAPE: Record<string, string> = {
   spam: 'bg-[var(--gg-yellow)] text-[#141118]',
   offensive_username: 'bg-[var(--gg-pink)] text-white',
   cheating: 'bg-[var(--gg-purple)] text-white',
   harassment: 'bg-[var(--gg-pink)] text-white',
+  chat: 'bg-[var(--gg-cyan)] text-[#141118]',
   other: 'bg-[var(--gg-track)] text-[var(--gg-ink)]',
 }
 
 /** The design's row action buttons — hard tape blocks in the accent colours. */
 const ACT_BTN =
-  'inline-flex cursor-pointer items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] transition-transform duration-150 hover:-translate-x-px hover:-translate-y-px disabled:opacity-50'
+  'inline-flex cursor-pointer items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] transition-transform duration-150 hover:-translate-x-px hover:-translate-y-px disabled:opacity-50'
 /** Solid tape action; pair with a background + ink class. */
 const ACT_SOLID = `${ACT_BTN} border-[var(--gg-edge)] shadow-[2px_2px_0_var(--gg-shadow)]`
 /** Dashed pink action for the destructive content wipes. */
@@ -54,6 +57,9 @@ function ActionRow({ report, onUpdate }: { report: ReportData; onUpdate: (id: nu
   const [banInput, setBanInput] = useState('')
   const [showWarn, setShowWarn] = useState(false)
   const [showBan, setShowBan] = useState(false)
+  const [showMute, setShowMute] = useState(false)
+  const [muteInput, setMuteInput] = useState('')
+  const [muteMinutes, setMuteMinutes] = useState<number>(CHAT_MUTE_OPTIONS[1].minutes)
   const [removingAvatar, setRemovingAvatar] = useState(false)
   const [removingBanner, setRemovingBanner] = useState(false)
 
@@ -102,7 +108,7 @@ function ActionRow({ report, onUpdate }: { report: ReportData; onUpdate: (id: nu
       const j = await res.json()
       if (res.ok) {
         onUpdate(report.id, { reported: { ...report.reported, warnCount: j.warnCount, isBanned: j.isBanned } })
-        toast.success(`Ostrzeżenie wysłane (${j.warnCount}/3)${j.isBanned ? ' — użytkownik zbanowany!' : ''}`)
+        toast.success(`Ostrzeżenie wysłane (${j.warnCount}/3)${j.isBanned ? ' · użytkownik zbanowany!' : ''}`)
         setShowWarn(false); setWarnInput('')
       } else { toast.error(j.error) }
     } finally { setActing(null) }
@@ -126,7 +132,28 @@ function ActionRow({ report, onUpdate }: { report: ReportData; onUpdate: (id: nu
     } finally { setActing(null) }
   }
 
+  /** Chat mute (User.mutedUntil); `minutes: 0` lifts it. */
+  async function mute(minutes: number) {
+    if (minutes > 0 && !muteInput.trim()) return
+    setActing('mute')
+    try {
+      const res = await fetch(`/api/moderate/users/${report.reported.id}/mute`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(minutes > 0 ? { minutes, reason: muteInput.trim() } : { minutes: 0 }),
+      })
+      const j = await res.json()
+      if (res.ok) {
+        onUpdate(report.id, { reported: { ...report.reported, mutedUntil: j.mutedUntil } })
+        toast.success(j.mutedUntil ? `Czat zablokowany do ${formatMuteUntil(j.mutedUntil)}` : 'Blokada czatu zdjęta')
+        setShowMute(false); setMuteInput('')
+      } else { toast.error(j.error) }
+    } finally { setActing(null) }
+  }
+
   const isPending = report.status === 'pending'
+  // The API sends only a mute that is still running.
+  const mutedUntil = report.reported.mutedUntil ?? null
 
   return (
     <div className="mt-3 space-y-2.5">
@@ -171,7 +198,7 @@ function ActionRow({ report, onUpdate }: { report: ReportData; onUpdate: (id: nu
         {!report.reported.isBanned && (
           <>
             <button
-              onClick={() => { setShowWarn(!showWarn); setShowBan(false) }}
+              onClick={() => { setShowWarn(!showWarn); setShowBan(false); setShowMute(false) }}
               aria-expanded={showWarn}
               className={`${ACT_SOLID} bg-[var(--gg-orange)] text-[#141118]`}
             >
@@ -179,7 +206,15 @@ function ActionRow({ report, onUpdate }: { report: ReportData; onUpdate: (id: nu
               Ostrzeżenie
             </button>
             <button
-              onClick={() => { setShowBan(!showBan); setShowWarn(false) }}
+              onClick={() => { setShowMute(!showMute); setShowWarn(false); setShowBan(false) }}
+              aria-expanded={showMute}
+              className={`${ACT_SOLID} bg-[var(--gg-cyan)] text-[#141118]`}
+            >
+              <GGIcon group="ui" name="bubble-dots" size={13} />
+              {mutedUntil ? 'Czat: blokada' : 'Wycisz czat'}
+            </button>
+            <button
+              onClick={() => { setShowBan(!showBan); setShowWarn(false); setShowMute(false) }}
               aria-expanded={showBan}
               className={`${ACT_SOLID} bg-[var(--gg-pink)] text-white`}
             >
@@ -223,6 +258,54 @@ function ActionRow({ report, onUpdate }: { report: ReportData; onUpdate: (id: nu
           >
             {acting === 'warn' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Wyślij'}
           </button>
+        </div>
+      )}
+
+      {showMute && (
+        <div className="space-y-2">
+          {mutedUntil && (
+            <p className={META_LINE}>
+              Blokada czatu do {formatMuteUntil(mutedUntil)}.{' '}
+              <button
+                type="button"
+                onClick={() => mute(0)}
+                disabled={!!acting}
+                className="inline-flex min-h-11 cursor-pointer items-center font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-link)] underline underline-offset-2 disabled:opacity-50"
+              >
+                Zdejmij blokadę
+              </button>
+            </p>
+          )}
+          <div role="radiogroup" aria-label="Na jak długo" className="flex flex-wrap gap-2">
+            {CHAT_MUTE_OPTIONS.map((o) => (
+              <button
+                key={o.minutes}
+                type="button"
+                role="radio"
+                aria-checked={muteMinutes === o.minutes}
+                onClick={() => setMuteMinutes(o.minutes)}
+                className={`${ACT_BTN} border-[var(--gg-edge)] ${muteMinutes === o.minutes ? 'bg-[var(--gg-cyan)] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]' : 'border-dashed bg-transparent text-[var(--gg-ink)]'}`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <input
+              value={muteInput}
+              onChange={(e) => setMuteInput(e.target.value)}
+              placeholder="POWÓD BLOKADY CZATU…"
+              aria-label="Powód blokady czatu"
+              className="min-w-0 flex-1 border-[3px] border-dashed border-[var(--gg-cyan)] bg-[var(--gg-paper)] px-3 py-2 font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-ink)] outline-none placeholder:text-[var(--gg-meta)] focus:border-solid"
+            />
+            <button
+              onClick={() => mute(muteMinutes)}
+              disabled={!!acting || !muteInput.trim()}
+              className={`${ACT_SOLID} bg-[var(--gg-cyan)] text-[#141118]`}
+            >
+              {acting === 'mute' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Wycisz'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -319,7 +402,7 @@ export default function ReportsTab() {
               <div className="gg-graph-lite space-y-0.5 border-2 border-dashed border-[var(--gg-sketch)] p-2.5">
                 <span className="gg-meta">ZGŁASZA</span>
                 <Link href={`/profile/${r.reporter.username}`} className="block font-ui text-[13px] font-bold text-[var(--gg-ink)] no-underline hover:text-[var(--gg-pink)]">{r.reporter.username}</Link>
-                <p className="font-mono text-[10px]">
+                <p className="font-mono text-[11px]">
                   <span className="text-[var(--gg-lime)]">{r.reporter.goodReports} trafnych</span>
                   <span className="text-[var(--gg-meta)]"> · </span>
                   <span className="text-[var(--gg-pink)]">{r.reporter.badReports} fałszywych</span>

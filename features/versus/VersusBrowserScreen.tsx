@@ -7,12 +7,12 @@ import { ggArt, ggIcon } from '@/lib/ggAssets'
 import { GGGrain } from '@/components/gg'
 import BotPicker from '@/features/versus/BotPicker'
 import { ArenaGridBG } from '@/features/versus/VersusDecor'
-import { CreateRoomModal } from '@/features/versus/CreateRoomModal'
+import { CreateRoomModal, type RoomFormValues } from '@/features/versus/CreateRoomModal'
 import { QuickMatchPanel } from '@/features/versus/QuickMatchPanel'
 import { RoomCard } from '@/features/versus/RoomCard'
 import { CARD, GHOST_BTN, SKETCH, SOLID_BTN, PINK_TEXT_SHADOW } from '@/features/versus/versusTheme'
 import type { Phase, RoomInfo } from '@/features/versus/versusTypes'
-import type { ModifierKey } from '@/lib/gameSettings'
+import type { Gamemode, QuickMatchMode } from '@/lib/versusTypes'
 
 /* eslint-disable @next/next/no-img-element -- the design's flat icon art is
    served straight from /public at fixed sizes; the optimiser would add a
@@ -25,7 +25,9 @@ interface VersusBrowserScreenProps {
   session: Session | null
   showCreateModal: boolean
   setShowCreateModal: (v: boolean) => void
-  createRoom: (opts: { name: string; maxPlayers: number; isPrivate: boolean; gamemode: string; restriction: string; rounds: number; timePerRound: number; modifiers: ModifierKey[]; guessStress: boolean; guessStressPercent: number }) => void
+  createRoom: (values: RoomFormValues) => void
+  /** A create is in flight: the modal's button waits for the ack. */
+  creatingRoom?: boolean
   quickMatchQueueCount: number
   handleCancelQuickMatch: () => void
   handleQuickMatchBot: () => void
@@ -35,7 +37,8 @@ interface VersusBrowserScreenProps {
   suggestedBotKey: string | null
   botPickerReason: string | null
   botBusy: boolean
-  handlePickBot: (botKey: string) => void
+  /** `gamemode`: Klasyk or Pojedynek, picked in the bot sheet. */
+  handlePickBot: (botKey: string, gamemode?: Gamemode) => void
   error: string
   setError: (v: string) => void
   roomCodeInputRef: RefObject<HTMLInputElement | null>
@@ -45,19 +48,22 @@ interface VersusBrowserScreenProps {
   availableRooms: RoomInfo[]
   copied: boolean
   setCopied: (v: boolean) => void
-  handleQuickMatch: () => void
+  /** Queue for a quick match in Klasyk or Blitz. */
+  handleQuickMatch: (mode?: QuickMatchMode) => void
+  /** The queue this tab is waiting in, while `phase` is 'quick-match'. */
+  quickMode?: QuickMatchMode
   openBotPicker: (reason?: string) => void
 }
 
 export function VersusBrowserScreen({
-  phase, session, showCreateModal, setShowCreateModal, createRoom,
+  phase, session, showCreateModal, setShowCreateModal, createRoom, creatingRoom = false,
   quickMatchQueueCount, handleCancelQuickMatch, handleQuickMatchBot,
   showBotPicker, setShowBotPicker, playerElo, suggestedBotKey, botPickerReason, botBusy, handlePickBot,
   error, setError, roomCodeInputRef, joinRoom, fetchRooms, loadingRooms, availableRooms,
-  copied, setCopied, handleQuickMatch, openBotPicker,
+  copied, setCopied, handleQuickMatch, quickMode = 'standard', openBotPicker,
 }: VersusBrowserScreenProps) {
   return (
-    <div className="gg-swap-in relative overflow-hidden bg-[var(--gg-paper)]" style={{ height: 'calc(100dvh - 3.5rem)' }}>
+    <div className="gg-swap-in relative overflow-hidden bg-[var(--gg-paper)]" style={{ height: 'var(--gg-stage-h)' }}>
       {/* `gg-swap-in` is a one-shot 200 ms opacity fade on mount, which is how a
           phase change reads as a transition rather than a cut. It is on the
           screen's own root and not on a wrapper in versus/page.tsx on purpose:
@@ -65,10 +71,18 @@ export function VersusBrowserScreen({
           stacking context at z-0, and the fullscreen screens inside it would
           spend those 200 ms painting underneath the z-50 navbar. */}
       <ArenaGridBG />
-      {showCreateModal && <CreateRoomModal onClose={() => setShowCreateModal(false)} onCreate={createRoom} />}
+      {showCreateModal && (
+        <CreateRoomModal
+          onClose={() => setShowCreateModal(false)}
+          onSubmit={(values) => createRoom(values)}
+          busy={creatingRoom}
+        />
+      )}
       {phase === 'quick-match' && (
         <QuickMatchPanel
           queueCount={quickMatchQueueCount}
+          mode={quickMode}
+          onSwitchMode={(m) => handleQuickMatch(m)}
           onCancel={handleCancelQuickMatch}
           onPlayBot={handleQuickMatchBot}
         />
@@ -116,19 +130,28 @@ export function VersusBrowserScreen({
                 Versus
               </h1>
               <p className="mt-1.5 font-ui text-[15px] text-[var(--gg-muted)]">
-                Multiplayer na żywo · do 10 graczy w pokoju
+                Multiplayer na żywo · 8 trybów · do 10 graczy w pokoju
               </p>
             </div>
             <div className="flex flex-wrap gap-3.5">
-              <button onClick={handleQuickMatch} className={`${SOLID_BTN} px-5 py-2.5 text-[15px]`} style={PINK_TEXT_SHADOW}>
+              <button onClick={() => handleQuickMatch('standard')} className={`${SOLID_BTN} min-h-11 px-5 py-2.5 text-[15px]`} style={PINK_TEXT_SHADOW}>
                 <img src={ggIcon('ui', 'lightning-bolt')} alt="" aria-hidden draggable={false} className="mr-2 inline-block w-4" />
                 Szybka gra
               </button>
-              <button onClick={() => openBotPicker()} className={`${GHOST_BTN} px-4 py-2.5`}>
+              {/* Blitz has its own queue: 20 s rounds, the speed factor. */}
+              <button
+                onClick={() => handleQuickMatch('blitz')}
+                className={`${GHOST_BTN} min-h-11 px-4 py-2.5`}
+                title="Szybka gra w trybie Blitz: rundy po 20 s, szybszy strzał to więcej punktów"
+              >
+                <img src={ggIcon('nature', 'lightning')} alt="" aria-hidden draggable={false} className="mr-2 inline-block w-4" />
+                Szybki Blitz
+              </button>
+              <button onClick={() => openBotPicker()} className={`${GHOST_BTN} min-h-11 px-4 py-2.5`}>
                 <img src={ggArt('vs')} alt="" aria-hidden draggable={false} className="mr-2 inline-block w-4" />
                 Graj z botem
               </button>
-              <button onClick={() => setShowCreateModal(true)} className="gg-chrome cursor-pointer px-5 py-2.5 font-display text-sm uppercase tracking-[2px]">
+              <button onClick={() => setShowCreateModal(true)} className="gg-chrome min-h-11 cursor-pointer px-5 py-2.5 font-display text-sm uppercase tracking-[2px]">
                 Stwórz pokój
               </button>
             </div>
@@ -190,7 +213,7 @@ export function VersusBrowserScreen({
                 <div className={`flex flex-col items-center gap-2.5 px-5 py-12 text-center ${SKETCH} bg-[var(--gg-card)]`}>
                   <img src={ggIcon('emoji', 'ghost')} alt="" aria-hidden draggable={false} className="w-16 opacity-75" />
                   <span className="font-hand text-[26px] text-[var(--gg-muted)]">pusto tu…</span>
-                  <span className="gg-meta">Brak aktywnych pokoi — stwórz swój lub spróbuj szybkiej gry!</span>
+                  <span className="gg-meta">Brak aktywnych pokoi. Stwórz swój i wybierz tryb albo spróbuj szybkiej gry!</span>
                 </div>
               ) : (
                 availableRooms.map((r, i) => <RoomCard key={r.code} room={r} onJoin={joinRoom} index={i} />)
@@ -211,7 +234,7 @@ export function VersusBrowserScreen({
                   style={{ filter: 'drop-shadow(4px 5px 0 rgb(0 0 0 / 0.35))', animation: 'ggfloat 4s ease-in-out infinite' }}
                 />
                 <div className="relative p-5">
-                  <span className="font-mono text-[9px] font-bold uppercase tracking-[2px] text-[#CDB9F2]">Arena · na żywo</span>
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-[#CDB9F2]">Arena · na żywo</span>
                   <div className="my-2 font-display text-[26px] uppercase tracking-[1px] text-white" style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}>
                     Versus
                   </div>
@@ -220,13 +243,13 @@ export function VersusBrowserScreen({
                       <div className="font-num text-[26px] leading-none text-[var(--gg-yellow)]" style={{ textShadow: '2px 2px 0 rgb(0 0 0 / 0.4)' }}>
                         {availableRooms.length}
                       </div>
-                      <div className="mt-1 font-ui text-[10px] text-[#E7DBFA]">pokoi aktywnych</div>
+                      <div className="mt-1 font-ui text-[11px] text-[#E7DBFA]">pokoi aktywnych</div>
                     </div>
                     <div>
                       <div className="font-num text-[26px] leading-none text-[var(--gg-lime)]" style={{ textShadow: '2px 2px 0 rgb(0 0 0 / 0.4)' }}>
                         {availableRooms.reduce((s, r) => s + r.currentPlayers, 0)}
                       </div>
-                      <div className="mt-1 font-ui text-[10px] text-[#E7DBFA]">graczy online</div>
+                      <div className="mt-1 font-ui text-[11px] text-[#E7DBFA]">graczy w pokojach</div>
                     </div>
                   </div>
                 </div>
@@ -247,9 +270,9 @@ export function VersusBrowserScreen({
                     <span className="font-hand text-[22px] text-[var(--gg-pink)]">Zaproś ziomka!</span>
                   </div>
                   <p className="m-0 mb-3 font-ui text-xs leading-relaxed text-[var(--gg-muted)]">
-                    Zagrajcie razem — za każde zaproszenie wpada +50 🪙 i +10 💎.
+                    Zagrajcie razem: za każde zaproszenie wpada +50 🪙 i +10 💎.
                   </p>
-                  <div className="mb-3 truncate select-all border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-2 py-1.5 font-mono text-[10px] text-[var(--gg-muted)]">
+                  <div className="mb-3 truncate select-all border-2 border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-2 py-1.5 font-mono text-[11px] text-[var(--gg-muted)]">
                     {typeof window !== 'undefined' ? window.location.origin : ''}/register/referral/{session.user.name}
                   </div>
                   <button
@@ -267,7 +290,7 @@ export function VersusBrowserScreen({
                   </button>
                   <Link
                     href="/referrals"
-                    className="mt-2.5 block text-center font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-link)] no-underline hover:text-[var(--gg-pink)]"
+                    className="mt-2.5 block text-center font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-link)] no-underline hover:text-[var(--gg-pink)]"
                   >
                     Zobacz program poleceń →
                   </Link>

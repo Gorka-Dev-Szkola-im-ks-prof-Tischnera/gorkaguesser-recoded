@@ -160,7 +160,7 @@ export function AccountSecuritySection({
       >
         <GGIcon group="object" name="book" size={24} />
         <span className="flex-1 font-ui text-sm font-bold text-[var(--gg-ink)]">
-          Zmień adres e-mail <span className="font-mono text-[10px] font-normal text-[var(--gg-meta)]">(kod 6-cyfrowy)</span>
+          Zmień adres e-mail <span className="font-mono text-[11px] font-normal text-[var(--gg-meta)]">(kod 6-cyfrowy)</span>
         </span>
         <span className="font-mono text-[13px] text-[var(--gg-meta)]">{emailOpen ? '▴' : '▾'}</span>
       </button>
@@ -211,7 +211,7 @@ export function AccountSecuritySection({
               <button
                 type="button"
                 onClick={() => { setEmailCodeSent(false); setEmailCode('') }}
-                className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+                className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
               >
                 Wróć
               </button>

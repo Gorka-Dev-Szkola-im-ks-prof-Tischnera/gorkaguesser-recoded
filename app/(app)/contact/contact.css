@@ -1,0 +1,98 @@
+/* /contact: the category tiles and the chunky submit.
+ *
+ * Imported by ContactClient.tsx. Global CSS stays loaded after the player
+ * leaves the page, so every selector here starts with `gg-contact-`.
+ *
+ * Motion is a tilt and a lift on the picked tile, done with transitions only;
+ * both the OS setting and the in-app "mniej ruchu" switch already collapse
+ * transitions (app/globals.css), and the rules at the bottom pin the tiles flat
+ * as well so nothing is left mid-tilt.
+ */
+
+.gg-contact-tile {
+  position: relative;
+  display: flex;
+  min-height: 56px;
+  cursor: pointer;
+  align-items: center;
+  gap: 10px;
+  border: 3px dashed var(--gg-sketch);
+  border-radius: 4px;
+  background: var(--gg-card);
+  padding: 8px 12px;
+  color: var(--gg-ink);
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.gg-contact-tile:hover {
+  border-color: var(--gg-pink);
+}
+
+.gg-contact-tile[data-picked='true'] {
+  border-style: solid;
+  border-color: var(--gg-edge);
+  background: var(--gg-yellow);
+  color: #141118;
+  box-shadow:
+    0 0 0 2px var(--gg-halo),
+    4px 5px 0 var(--gg-shadow);
+  transform: rotate(-1.2deg) translateY(-2px);
+}
+
+/* The real radio is visually hidden inside the tile, so the keyboard ring has
+   to be drawn on the tile itself. */
+.gg-contact-tile:has(input:focus-visible) {
+  outline: 3px solid var(--gg-cyan);
+  outline-offset: 3px;
+}
+
+.gg-contact-tile-icon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  object-fit: contain;
+  user-select: none;
+}
+
+.gg-contact-tile[data-picked='true'] .gg-contact-tile-icon {
+  filter: drop-shadow(2px 2px 0 rgb(20 17 24 / 0.35));
+}
+
+.gg-contact-submit {
+  transition: transform 150ms ease;
+}
+
+.gg-contact-submit:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+}
+
+.gg-contact-submit:active:not(:disabled) {
+  transform: translate(2px, 2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-contact-tile,
+  .gg-contact-submit {
+    transition: none;
+  }
+  .gg-contact-tile[data-picked='true'],
+  .gg-contact-submit:hover:not(:disabled),
+  .gg-contact-submit:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+:root[data-a11y-motion] .gg-contact-tile,
+:root[data-a11y-motion] .gg-contact-submit {
+  transition: none;
+}
+
+:root[data-a11y-motion] .gg-contact-tile[data-picked='true'],
+:root[data-a11y-motion] .gg-contact-submit:hover:not(:disabled),
+:root[data-a11y-motion] .gg-contact-submit:active:not(:disabled) {
+  transform: none;
+}

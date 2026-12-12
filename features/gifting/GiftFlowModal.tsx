@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { UserAvatar } from '@/components/UserAvatar'
+import { PlayerName, PlayerTag } from '@/components/player'
 import { ItemArt } from '@/components/ItemArt'
 import {
   GGButton, GGChip, GGCurrencyIcon, GGIcon, GGMeta, GGModal, GGNum,
@@ -152,7 +153,7 @@ export default function GiftFlowModal({
     return (
       <GiftCeremony
         item={result?.item ?? item}
-        recipient={result?.receiver ?? chosen}
+        recipient={result?.receiver ? { ...chosen, ...result.receiver } : chosen}
         phase={phase}
         onDone={onClose}
       />
@@ -196,7 +197,7 @@ export default function GiftFlowModal({
           )}
 
           {loadFailed && (
-            <p className="m-0 -rotate-1 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]">
+            <p className="m-0 -rotate-1 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]">
               Nie udało się wczytać znajomych
             </p>
           )}
@@ -239,7 +240,7 @@ export default function GiftFlowModal({
                       }`}
                     >
                       <span className="relative flex-none">
-                        <UserAvatar avatarUrl={r.avatarUrl} username={r.username} size={38} />
+                        <UserAvatar avatarUrl={r.avatarUrl} username={r.username} size={38} frameEffect={r.cosmetics?.frameEffect ?? null} />
                         {r.isOnline && (
                           <span
                             aria-label="Online"
@@ -248,17 +249,23 @@ export default function GiftFlowModal({
                         )}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-ui text-sm font-bold text-[var(--gg-ink)]">
-                          {r.displayName}
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <PlayerName
+                            name={r.displayName}
+                            nameEffect={r.cosmetics?.nameEffect}
+                            fontName={r.cosmetics?.fontName}
+                            className="font-ui text-sm font-bold text-[var(--gg-ink)]"
+                          />
+                          <PlayerTag title={r.cosmetics?.title} className="max-w-[50%] flex-none" />
                         </span>
-                        <GGMeta>@{r.username}{typeof r.level === 'number' ? ` · LVL ${r.level}` : ''}</GGMeta>
+                        <GGMeta className="truncate text-[11px]">@{r.username}{typeof r.level === 'number' ? ` · LVL ${r.level}` : ''}</GGMeta>
                       </span>
                       {r.wishlisted ? (
                         <GGChip tone="lime" tilt className="flex-none">
                           <GGIcon group="fun" name="gift" size={12} /> NA LIŚCIE
                         </GGChip>
                       ) : r.blockBadge ? (
-                        <span className="flex-none border-2 border-dashed border-[var(--gg-sketch)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
+                        <span className="flex-none border-2 border-dashed border-[var(--gg-sketch)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">
                           {r.blockBadge}
                         </span>
                       ) : null}
@@ -321,10 +328,13 @@ export default function GiftFlowModal({
         {/* Recipient */}
         {chosen && (
           <div className="flex items-center gap-3 border-2 border-dashed border-[var(--gg-sketch)] px-3 py-2.5">
-            <UserAvatar avatarUrl={chosen.avatarUrl} username={chosen.username} size={36} />
+            <UserAvatar avatarUrl={chosen.avatarUrl} username={chosen.username} size={36} frameEffect={chosen.cosmetics?.frameEffect ?? null} />
             <div className="min-w-0 flex-1">
-              <GGMeta>DLA</GGMeta>
-              <p className="m-0 truncate font-ui text-sm font-bold text-[var(--gg-ink)]">{chosen.displayName}</p>
+              <GGMeta className="text-[11px]">DLA</GGMeta>
+              <p className="m-0 flex min-w-0 items-center gap-1.5 font-ui text-sm font-bold text-[var(--gg-ink)]">
+                <PlayerName name={chosen.displayName} nameEffect={chosen.cosmetics?.nameEffect} fontName={chosen.cosmetics?.fontName} />
+                <PlayerTag title={chosen.cosmetics?.title} className="max-w-[50%] flex-none" />
+              </p>
             </div>
             {chosen.wishlisted && (
               <GGChip tone="lime" tilt className="flex-none">
@@ -362,21 +372,21 @@ export default function GiftFlowModal({
 
         {/* Refusals — same wording the API would answer with. */}
         {blocked && chosen && (
-          <p className="m-0 -rotate-1 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]">
+          <p className="m-0 -rotate-1 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]">
             {chosen.blockBadge ?? 'Nie można tego podarować'}
-            {chosen.missing?.length ? ` — ${chosen.missing.join(', ')}` : ''}
+            {chosen.missing?.length ? `: ${chosen.missing.join(', ')}` : ''}
           </p>
         )}
 
         {!canAfford && balance && !blocked && (
-          <p className="m-0 -rotate-1 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">
+          <p className="m-0 -rotate-1 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">
             Niewystarczające środki
           </p>
         )}
 
         {loadFailed && (
-          <p className="m-0 -rotate-1 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]">
-            Nie udało się pobrać ceny — spróbuj ponownie
+          <p className="m-0 -rotate-1 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]">
+            Nie udało się pobrać ceny, spróbuj ponownie
           </p>
         )}
       </div>

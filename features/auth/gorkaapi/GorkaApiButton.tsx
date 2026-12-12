@@ -19,7 +19,7 @@ import type { GorkaApiPopupResult } from './openGorkaApiPopup'
  * a hard magenta offset that the button travels into as it is pressed.
  *
  * Those rings read on both themes, which is why the ink variant was the one
- * worth copying — Górka Guesser's card is cream in light mode and aubergine in
+ * worth copying: Górka Guesser's card is cream in light mode and aubergine in
  * dark, and a lime or paper button would have vanished into one of them.
  *
  * The button used to open a modal first, asking the player to confirm before
@@ -36,12 +36,23 @@ export interface GorkaApiButtonProps {
   /** Where the full-page fallback lands after a successful flow. */
   returnTo: string
   onResult: (result: GorkaApiPopupResult) => void
-  /** Resting label, e.g. "Zaloguj przez GorkaAPI". */
+  /** Resting label, e.g. "Zaloguj szkolnym kontem". */
   label: string
+  /** A second, smaller line under the label (the big auth variant only). */
+  sublabel?: string
+  /** `register` opens GorkaAPI on its sign-up screen (login intent only). */
+  screen?: 'register'
+  /**
+   * Referral code for a sign-up. Leave it out on a login and the code an
+   * invite page stored in this browser is used (features/auth/referralCode.ts).
+   */
+  referralCode?: string | null
   disabled?: boolean
   className?: string
   /** Full width on the auth screens, hugging its text in the profile. */
   block?: boolean
+  /** `lg` is the chunky main-menu button the auth screens lead with. */
+  size?: 'md' | 'lg'
 }
 
 export function GorkaApiButton({
@@ -49,25 +60,30 @@ export function GorkaApiButton({
   returnTo,
   onResult,
   label,
+  sublabel,
+  screen,
+  referralCode,
   disabled,
   className,
   block,
+  size = 'md',
 }: GorkaApiButtonProps) {
-  const gorkaApi = useGorkaApiPopup({ intent, returnTo, onResult })
+  const gorkaApi = useGorkaApiPopup({ intent, returnTo, screen, referralCode, onResult })
+  const big = size === 'lg'
 
   if (gorkaApi.pending) {
     return (
       <div className={cn('flex flex-col items-center gap-2', block && 'w-full')}>
-        <BrandButton disabled block={block} className={className}>
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          Czekam na GorkaAPI…
+        <BrandButton disabled block={block} big={big} className={className}>
+          <Loader2 className={big ? 'h-5 w-5 animate-spin' : 'h-4 w-4 animate-spin'} aria-hidden />
+          <span role="status">Czekam na GorkaAPI…</span>
         </BrandButton>
         <GGButton
           type="button"
           variant="ghost"
           size="sm"
           onClick={gorkaApi.cancel}
-          className="font-mono tracking-[1px]"
+          className="min-h-11 font-mono text-[12px] tracking-[1px]"
         >
           Anuluj
         </GGButton>
@@ -79,15 +95,30 @@ export function GorkaApiButton({
      has to run while the user gesture is still on the stack, and anything
      awaited in between turns this into a blocked popup. */
   return (
-    <BrandButton onClick={gorkaApi.start} disabled={disabled} block={block} className={className}>
-      <GorkaApiMark />
-      {label}
+    <BrandButton
+      onClick={gorkaApi.start}
+      disabled={disabled}
+      block={block}
+      big={big}
+      className={className}
+    >
+      <GorkaApiMark size={big ? 30 : 22} />
+      {big && sublabel ? (
+        <span className="flex min-w-0 flex-col items-start text-left leading-tight">
+          <span className="text-[17px] sm:text-[18px]">{label}</span>
+          <span className="font-ui text-[12px] font-normal tracking-[0.2px] text-[#f7f7f4]/75">
+            {sublabel}
+          </span>
+        </span>
+      ) : (
+        label
+      )}
     </BrandButton>
   )
 }
 
 /** The GorkaAPI logo, sized for a button row. */
-function GorkaApiMark() {
+function GorkaApiMark({ size = 22 }: { size?: number }) {
   return (
     /* eslint-disable-next-line @next/next/no-img-element */
     <img
@@ -95,9 +126,10 @@ function GorkaApiMark() {
       alt=""
       aria-hidden
       draggable={false}
-      width={22}
-      height={22}
-      className="h-[22px] w-[22px] flex-none"
+      width={size}
+      height={size}
+      className="flex-none"
+      style={{ width: size, height: size }}
     />
   )
 }
@@ -111,12 +143,14 @@ function BrandButton({
   onClick,
   disabled,
   block,
+  big,
   className,
   children,
 }: {
   onClick?: () => void
   disabled?: boolean
   block?: boolean
+  big?: boolean
   className?: string
   children: React.ReactNode
 }) {
@@ -127,7 +161,8 @@ function BrandButton({
       disabled={disabled}
       className={cn(
         'gg-gorkaapi relative inline-flex cursor-pointer select-none items-center',
-        'justify-center gap-3 px-5 py-3 font-ui text-[14px] font-bold tracking-[0.3px]',
+        'min-h-11 justify-center gap-3 font-ui font-bold tracking-[0.3px]',
+        big ? 'min-h-[64px] px-5 py-3.5 text-[17px]' : 'px-5 py-3 text-[14px]',
         'disabled:cursor-not-allowed disabled:opacity-60',
         // The shadow reaches 7px below the button and takes no layout space, so
         // whatever sits underneath needs to be pushed clear of it. The 6px to

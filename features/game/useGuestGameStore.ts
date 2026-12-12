@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import type { RoundResult } from './useGameStore'
+import { panoramaVariantUrl, preferredPanoramaWidth } from './panoramaVariant'
+import { preloadPlainPanorama } from './panoramaPreload'
 
 /*
  * Client state for the logged-out guest game (/guest-game).
@@ -13,9 +15,15 @@ import type { RoundResult } from './useGameStore'
  */
 
 interface GuestPanoramaInfo {
-  /** Opaque `/api/game/panorama/<token>` URL — see lib/panoramaToken.ts. */
+  /** Opaque `/api/game/panorama/<token>` URL, see lib/panoramaToken.ts. */
   imageUrl: string
   roundNumber: number
+  /** What the viewer loads on this device (a `?w=` size, or `imageUrl`). */
+  viewerUrl?: string
+}
+
+function withViewerUrl<T extends GuestPanoramaInfo | null | undefined>(p: T): T {
+  return (p ? { ...p, viewerUrl: panoramaVariantUrl(p.imageUrl, preferredPanoramaWidth()) } : p) as T
 }
 
 type GamePhase = 'idle' | 'loading' | 'playing' | 'round-result' | 'finished'
@@ -33,6 +41,8 @@ interface GuestGameStore {
   phase: GamePhase
   roundStartTime: number | null
   loadError: string | null
+  /** True while a guess is on its way to the server. */
+  submitting: boolean
 
   startGame: () => Promise<void>
   submitGuess: (guessedX: number, guessedY: number, guessedFloor: number) => Promise<void>
@@ -53,6 +63,7 @@ const initialState = {
   phase: 'idle' as GamePhase,
   roundStartTime: null,
   loadError: null as string | null,
+  submitting: false,
 }
 
 export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
@@ -71,7 +82,7 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
         sessionId,
         sessionToken,
         totalRounds,
-        currentPanorama: firstPanorama,
+        currentPanorama: withViewerUrl(firstPanorama as GuestPanoramaInfo),
         phase: 'playing',
         rounds: [],
         totalScore: 0,
@@ -85,9 +96,10 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
   },
 
   submitGuess: async (guessedX, guessedY, guessedFloor) => {
-    const { sessionId, sessionToken, currentRound } = get()
-    if (!sessionId || !sessionToken) return
+    const { sessionId, sessionToken, currentRound, submitting, phase } = get()
+    if (!sessionId || !sessionToken || submitting || phase !== 'playing') return
 
+    set({ submitting: true })
     try {
       const res = await fetch('/api/game/guest/guess', {
         method: 'POST',
@@ -114,17 +126,23 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => ({
         guessedY,
         guessedFloor,
         guessedBuilding: 'WF-1' as import('@/lib/constants').Building,
+        imageUrl: get().currentPanorama?.imageUrl,
       }
 
+      const nextPanorama = withViewerUrl((data.nextPanorama ?? null) as GuestPanoramaInfo | null)
       set((s) => ({
         rounds: [...s.rounds, result],
         totalScore: s.totalScore + data.score,
         phase: 'round-result',
-        nextPanorama: data.nextPanorama ?? null,
+        nextPanorama,
+        submitting: false,
       }))
+      // No clock in the guest game, so the next sphere can come down now,
+      // while the player reads this result.
+      if (nextPanorama?.viewerUrl) preloadPlainPanorama(nextPanorama.viewerUrl)
     } catch (err) {
       console.error('[guest guess]', err)
-      set({ phase: 'playing' })
+      set({ phase: 'playing', submitting: false })
     }
   },
 

@@ -19,9 +19,14 @@
 
   --gg-ink: #141118;
   --gg-muted: #5c5448;
-  --gg-meta: #8a7f6e;
+  /* 5.5:1 on the card, 4.7:1 on the track: #8a7f6e was 3.8:1 and failed
+     WCAG AA for every 11 px caption on a light surface. */
+  --gg-meta: #6f6555;
   --gg-rule: #b7ab98;
   --gg-link: #7b2ff2;
+  /* Pink for small TEXT on a light surface. The accent #ff3d9a is 3.2:1 on
+     the card, fine for fills, borders and big display type, not for 13 px. */
+  --gg-pink-text: #d6006f;
 
   --gg-edge: #141118;
   --gg-halo: #ffffff;
@@ -44,6 +49,10 @@
   --gg-lime: #8fd41f;
   --gg-lime-ink: #2f4a08;
   --gg-cyan: #22c9e0;
+  /* Number inks: the accent on paper fails contrast in light mode, so light
+     uses a darker ink and .dark puts the bright accent back. */
+  --gg-yellow-ink: #7a5600;
+  --gg-cyan-ink: #00687a;
   --gg-orange: #ff6b1a;
 
   --radius: 4px;
@@ -61,6 +70,7 @@
   --gg-meta: #9587ae;
   --gg-rule: #5e4f7c;
   --gg-link: #c9a6ff;
+  --gg-pink-text: #ff3d9a;
 
   --gg-edge: #141118;
   --gg-halo: #f3ecde;
@@ -75,6 +85,8 @@
     linear-gradient(rgb(21 13 34 / 0.8), rgb(21 13 34 / 0.8)),
     url("/gg/assets/graph-bg.jpg") center / cover, #241b33;
   --gg-cursor: url("/gg/assets/cursor-lite-32.png") 2 1, auto;
+  --gg-yellow-ink: #ffd02e;
+  --gg-cyan-ink: #22c9e0;
 }
 
 /* ── Tailwind scale remap ─────────────────────────────────────────────────
@@ -368,13 +380,6 @@
   0%, 100% { transform: rotate(-4deg); }
   50% { transform: rotate(4deg); }
 }
-/* Page enter. The transform is only live for the animation's 0.22s; see the
-   `gg-page-in` utility for why the fill mode matters so much here. */
-@keyframes ggpagein {
-  from { opacity: 0; transform: translate3d(0, 8px, 0); }
-  to { opacity: 1; transform: none; }
-}
-
 /* Boost edge glow. OPACITY ONLY, deliberately: this animates a fixed box that
    spans the viewport inside AppDocks, and any transform/filter on it would make
    it the containing block for every descendant position:fixed box. */
@@ -787,14 +792,19 @@
 }
 
 /* ── Motion utilities ─────────────────────────────────────────────────────
-   All four use `backwards`, never `both`. The reason is spelled out on
-   `gg-page-in` further down and it applies to every one of them.
+   All of them use `backwards`, never `both`. With `both` an element keeps
+   the `to` keyframe after finishing, and `transform: none` there computes to
+   an identity matrix, which is still "a transform": the element stays a
+   containing block for every descendant `position: fixed` box and quietly
+   re-anchors GGModal, the versus map drawer and the admin panorama viewer.
+   `backwards` applies the `from` state before the animation and then hands
+   the element back to its own styles. (Route changes are a <ViewTransition>
+   in app/(app)/template.tsx now; components/shell/shell.css styles them.)
    ─────────────────────────────────────────────────────────────────────────── */
 
 /* A full-bleed layer arriving: a modal scrim, a ceremony scrim, or one screen
    of the versus phase machine replacing another.
-   OPACITY ONLY, deliberately, and that is the whole point of it existing
-   separately from `gg-page-in`: a transform here would make the element the
+   OPACITY ONLY, deliberately: a transform here would make the element the
    containing block for every descendant `position: fixed` box for the length
    of the animation, and a fullscreen child would visibly jump. Put the
    movement on the content inside, which is what `gg-pop-in` is for. */
@@ -885,12 +895,13 @@
   background-size: 26px 26px, 26px 26px, auto;
 }
 
-/* Micro-label: Space Mono, uppercase, wide tracking. Used for every caption. */
+/* Micro-label: Space Mono, uppercase, wide tracking. Used for every caption.
+   11 px is the floor for any label in the game (it was 9 px). */
 @utility gg-meta {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 2px;
+  letter-spacing: 1.5px;
   text-transform: uppercase;
   color: var(--gg-meta);
 }
@@ -1020,20 +1031,6 @@
   cursor: not-allowed;
 }
 
-/* Route transition — the app should feel like one surface, not a slide deck.
-   Enter-only and CSS-only: React 19.2.4 has no ViewTransition, and patching the
-   router to know the outgoing page is a maintenance trap on a custom server. */
-@utility gg-page-in {
-  /* `backwards`, NOT `both`. With `both` the element keeps the `to` keyframe
-     after finishing, and `transform: none` there computes to an identity
-     matrix — which is still "a transform", so the element stays a containing
-     block for every descendant `position: fixed` box and quietly re-anchors
-     GGModal, the versus map drawer and the admin panorama viewer. `backwards`
-     applies the `from` state before the animation and then hands the element
-     back to its own styles, where there is no transform at all. */
-  animation: ggpagein 0.22s ease-out backwards;
-}
-
 /* Icon art is drawn for the dark wall; invert it when the wall goes light. */
 @utility gg-inkart {
   filter: var(--gg-inkart);
@@ -1079,7 +1076,7 @@
   border: 2px solid var(--gg-edge);
   padding: 3px 10px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 2px;
   text-transform: uppercase;
@@ -1247,7 +1244,7 @@
   background: var(--gg-toast-accent);
   padding: 5px 11px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -1336,7 +1333,7 @@
   background: var(--gg-yellow);
   padding: 2px 9px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 2px;
   text-transform: uppercase;
@@ -1371,7 +1368,7 @@
 .gg-reward-toast__note {
   margin: 3px 0 0;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -1404,7 +1401,7 @@
 }
 .gg-reward-toast__pill span {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -1859,4 +1856,263 @@
 }
 :root[data-a11y-zoom='150'] {
   zoom: 1.5;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Season "Plan lekcji" · profile themes (lib/profileThemes.ts)
+   Each picture is defined once, as custom properties: `--gg-bg-<id>` is the
+   still base and `--gg-bg-<id>-fx` the layer that moves. The swatch
+   (`backgroundStyle`) paints `fx` over the base, and the `.gg-bg-<id>` class
+   paints the base and animates `fx` on a pseudo-element whose resting place
+   is the swatch, so the shop picture and the mounted profile cannot drift
+   apart. Pattern art is inline SVG (data URIs), no image files.
+   ══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --gg-bg-zeszyt-fx: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='340' viewBox='0 0 300 340' %3E %3Cg fill='none' stroke='%232b4fc9' stroke-opacity='0.5' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E %3Cpath d='M70 48 L75 63 L91 63 L78 72 L83 88 L70 78 L57 88 L62 72 L49 63 L65 63 Z'/%3E %3Cpath d='M224 112 a4 4 0 1 1 6 -3 a8 8 0 1 1 -13 8 a12 12 0 1 1 21 -13 a16 16 0 1 1 -28 18'/%3E %3Cpath d='M96 268 C74 252 75 234 88 236 C92 237 95 241 96 244 C97 241 100 237 104 236 C117 234 118 252 96 268 Z'/%3E %3Cpath d='M196 300 Q226 254 262 266 M262 266 l-10 -6 M262 266 l-6 10'/%3E %3Cpath d='M146 176 q6 -9 13 -1 q2 7 -13 18 h14 M172 186 h11 M177.5 180.5 v11 M192 176 q6 -9 13 -1 q2 7 -13 18 h14 M218 183 h11 M218 189 h11 M245 172 l-9 15 h14 M242 179 v16'/%3E %3Ccircle cx='40' cy='186' r='12'/%3E%3Cpath d='M35 182 v2 M45 182 v2 M34 190 q6 6 12 0'/%3E %3C/g%3E%3C/svg%3E") 0 0 / 300px 340px;
+  --gg-bg-zeszyt: linear-gradient(90deg, transparent 52px, rgb(229 72 77 / 0.75) 52px 54px, transparent 54px) 0 0 / 100% 100% no-repeat,
+    linear-gradient(90deg, rgb(91 141 214 / 0.32) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(rgb(91 141 214 / 0.32) 1px, transparent 1px) 0 0 / 22px 22px,
+    #fbf9f1;
+  --gg-bg-tablica-fx: linear-gradient(90deg, transparent, rgb(220 235 226 / 0.06) 30%, rgb(220 235 226 / 0.1) 50%, rgb(220 235 226 / 0.06) 70%, transparent) 50% 0 / 240px 100% no-repeat;
+  --gg-bg-tablica: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='460' height='340' viewBox='0 0 460 340' %3E %3Cg fill='none' stroke='%23f2f0e6' stroke-opacity='0.22' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='16 2 7 1.5'%3E %3Cpath d='M50 170 H210 M50 170 V40 M204 165 l6 5 l-6 5 M45 46 l5 -6 l5 6'/%3E %3Cpath d='M72 58 Q130 250 188 58'/%3E %3Cpath d='M270 170 L405 170 L270 62 Z M270 154 h16 v16'/%3E %3Ccircle cx='110' cy='270' r='44'/%3E%3Cpath d='M110 270 L154 270'/%3E %3Cpath d='M286 250 h42 M297 250 v36 M318 250 v30 q2 7 9 4'/%3E %3Cpath d='M350 258 h14 M357 251 v14 M350 278 h14 M350 284 h14'/%3E %3Cpath d='M386 300 v26 M394 300 v26 M402 300 v26 M410 300 v26 M381 320 L416 304'/%3E %3C/g%3E %3Cg fill='none' stroke='%23dfeee4' stroke-opacity='0.05' stroke-width='28' stroke-linecap='round'%3E %3Cpath d='M20 230 Q160 190 300 236'/%3E%3Cpath d='M240 40 Q330 90 440 60'/%3E %3C/g%3E%3C/svg%3E") 0 0 / 460px 340px,
+    radial-gradient(60% 40% at 25% 30%, rgb(200 225 210 / 0.1), transparent 70%),
+    radial-gradient(50% 35% at 75% 72%, rgb(200 225 210 / 0.08), transparent 70%),
+    #26412f;
+  --gg-bg-chemia-fx: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='180' viewBox='0 0 140 180' %3E %3Cg fill='none' stroke='%23b4ffdc' stroke-opacity='0.42' stroke-width='1.5'%3E %3Ccircle cx='24' cy='30' r='7'/%3E%3Ccircle cx='92' cy='70' r='4'/%3E%3Ccircle cx='54' cy='118' r='9'/%3E%3Ccircle cx='118' cy='150' r='5'/%3E%3Ccircle cx='16' cy='162' r='3.5'/%3E %3C/g%3E %3Cg fill='%23e8fff4' fill-opacity='0.5'%3E %3Ccircle cx='21.5' cy='27.5' r='1.8'/%3E%3Ccircle cx='50.5' cy='114.5' r='2.2'/%3E%3Ccircle cx='116' cy='148' r='1.3'/%3E %3C/g%3E%3C/svg%3E") 0 0 / 140px 180px;
+  --gg-bg-chemia: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='240' viewBox='0 0 280 240' %3E %3Cg fill='none' stroke='%238fd41f' stroke-opacity='0.3' stroke-width='2' stroke-linejoin='round'%3E %3Cpath d='M70 40 L92 53 L92 79 L70 92 L48 79 L48 53 Z'/%3E%3Ccircle cx='70' cy='66' r='13'/%3E %3Cpath d='M92 53 L114 40 M48 79 L26 92 M70 92 L70 116'/%3E %3Cpath d='M170 150 L192 137 L214 150 L236 137 L258 150'/%3E %3Cpath d='M60 190 L82 176 L104 190'/%3E %3C/g%3E %3Cg fill='%2322c9e0' fill-opacity='0.32'%3E %3Ccircle cx='114' cy='40' r='6'/%3E%3Ccircle cx='26' cy='92' r='6'/%3E%3Ccircle cx='70' cy='116' r='6'/%3E %3Ccircle cx='170' cy='150' r='5'/%3E%3Ccircle cx='214' cy='150' r='5'/%3E%3Ccircle cx='258' cy='150' r='5'/%3E %3Ccircle cx='82' cy='176' r='9'/%3E%3Ccircle cx='60' cy='190' r='5'/%3E%3Ccircle cx='104' cy='190' r='5'/%3E %3C/g%3E%3C/svg%3E") 0 0 / 280px 240px,
+    linear-gradient(rgb(190 230 225 / 0.07) 1.5px, transparent 1.5px) 0 0 / 36px 36px,
+    linear-gradient(90deg, rgb(190 230 225 / 0.07) 1.5px, transparent 1.5px) 0 0 / 36px 36px,
+    radial-gradient(80% 60% at 50% 0%, rgb(143 212 31 / 0.12), transparent 70%),
+    #0e2a2c;
+  --gg-bg-boisko-fx: conic-gradient(from 122deg at 0% 0%, transparent 0deg, rgb(255 255 230 / 0.09) 7deg, rgb(255 255 230 / 0.15) 13deg, rgb(255 255 230 / 0.09) 19deg, transparent 26deg) 0 0 / 100% 100% no-repeat;
+  --gg-bg-boisko-fx2: conic-gradient(from 212deg at 100% 0%, transparent 0deg, rgb(255 255 230 / 0.09) 7deg, rgb(255 255 230 / 0.15) 13deg, rgb(255 255 230 / 0.09) 19deg, transparent 26deg) 0 0 / 100% 100% no-repeat;
+  --gg-bg-boisko: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='680' height='1050' viewBox='0 0 680 1050' %3E %3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.62' stroke-width='3.2'%3E %3Crect x='20' y='20' width='640' height='1010'/%3E %3Cpath d='M20 525 H660'/%3E%3Ccircle cx='340' cy='525' r='91.5'/%3E %3Crect x='138.5' y='20' width='403' height='165'/%3E%3Crect x='248.5' y='20' width='183' height='55'/%3E %3Cpath d='M266.9 185 A91.5 91.5 0 0 0 413.1 185'/%3E %3Crect x='138.5' y='865' width='403' height='165'/%3E%3Crect x='248.5' y='975' width='183' height='55'/%3E %3Cpath d='M266.9 865 A91.5 91.5 0 0 1 413.1 865'/%3E %3Cpath d='M20 30 A10 10 0 0 0 30 20 M650 20 A10 10 0 0 0 660 30 M660 1020 A10 10 0 0 0 650 1030 M30 1030 A10 10 0 0 0 20 1020'/%3E %3C/g%3E %3Cg fill='%23ffffff' fill-opacity='0.62'%3E%3Ccircle cx='340' cy='525' r='5'/%3E%3Ccircle cx='340' cy='130' r='4'/%3E%3Ccircle cx='340' cy='920' r='4'/%3E%3C/g%3E%3C/svg%3E") 50% 50% / cover no-repeat,
+    repeating-linear-gradient(180deg, #2c7536 0 64px, #327f3d 64px 128px);
+  --gg-bg-biblioteka-fx: linear-gradient(235deg, transparent 22%, rgb(255 226 160 / 0.12) 34%, rgb(255 226 160 / 0.05) 48%, transparent 58%) 0 0 / 100% 100% no-repeat;
+  --gg-bg-biblioteka: linear-gradient(rgb(12 7 3 / 0.5), rgb(12 7 3 / 0.5)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='132' viewBox='0 0 240 132' %3E%3Crect width='240' height='132' fill='%231a110b'/%3E%3Crect x='4' y='28' width='14' height='92' fill='%237a2e2e'/%3E%3Crect x='4' y='36' width='14' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='4' y='106' width='14' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='19' y='16' width='18' height='104' fill='%232d4a6b'/%3E%3Crect x='19' y='24' width='18' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='19' y='106' width='18' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='38' y='36' width='11' height='84' fill='%238c6d2e'/%3E%3Crect x='38' y='44' width='11' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='38' y='106' width='11' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='50' y='22' width='20' height='98' fill='%233d5c3a'/%3E%3Crect x='50' y='30' width='20' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='50' y='106' width='20' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='71' y='12' width='13' height='108' fill='%235a3d6b'/%3E%3Crect x='71' y='20' width='13' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='71' y='106' width='13' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='85' y='30' width='16' height='90' fill='%239a8a6a'/%3E%3Crect x='85' y='38' width='16' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='85' y='106' width='16' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='102' y='20' width='22' height='100' fill='%236b2e4a'/%3E%3Crect x='102' y='28' width='22' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='102' y='106' width='22' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='125' y='40' width='12' height='80' fill='%232d5a5a'/%3E%3Crect x='125' y='48' width='12' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='125' y='106' width='12' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='138' y='14' width='17' height='106' fill='%237a4a22'/%3E%3Crect x='138' y='22' width='17' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='138' y='106' width='17' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='157' y='26' width='14' height='94' fill='%2333415e'/%3E%3Crect x='157' y='34' width='14' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='157' y='106' width='14' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='190' y='18' width='18' height='102' fill='%235c6b2e'/%3E%3Crect x='190' y='26' width='18' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='190' y='106' width='18' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='209' y='32' width='13' height='88' fill='%238a3b3b'/%3E%3Crect x='209' y='40' width='13' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='209' y='106' width='13' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='223' y='24' width='15' height='96' fill='%234a4a6b'/%3E%3Crect x='223' y='32' width='15' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Crect x='223' y='106' width='15' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3Cg transform='rotate(16 172 120)'%3E%3Crect x='172' y='26' width='15' height='94' fill='%239a5a2e'/%3E%3Crect x='172' y='34' width='15' height='3' fill='%23e9d8b0' fill-opacity='0.35'/%3E%3C/g%3E%3Crect y='120' width='240' height='12' fill='%235e3a20'/%3E%3Crect y='120' width='240' height='2' fill='%238a5a34'/%3E%3C/svg%3E") 0 0 / 240px 132px,
+    #1a110b;
+  --gg-bg-komputerowa-fx: linear-gradient(180deg, transparent, rgb(120 255 200 / 0.05) 40%, rgb(160 255 220 / 0.09) 50%, rgb(120 255 200 / 0.05) 60%, transparent) 0 50% / 100% 180px no-repeat;
+  --gg-bg-komputerowa: radial-gradient(ellipse 90% 80% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.5)),
+    repeating-linear-gradient(180deg, rgb(120 255 200 / 0.045) 0 1px, transparent 1px 3px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='214' viewBox='0 0 260 214' %3E%3Cg fill-opacity='0.3'%3E%3Crect x='6' y='10' width='14' height='6' rx='2' fill='%233a4a55'/%3E%3Crect x='34' y='10' width='22' height='6' rx='2' fill='%23ff3d9a'/%3E%3Crect x='62' y='10' width='40' height='6' rx='2' fill='%2322c9e0'/%3E%3Crect x='108' y='10' width='12' height='6' rx='2' fill='%237d8a96'/%3E%3Crect x='6' y='29' width='14' height='6' rx='2' fill='%233a4a55'/%3E%3Crect x='52' y='29' width='30' height='6' rx='2' fill='%23ffd02e'/%3E%3Crect x='88' y='29' width='16' height='6' rx='2' fill='%237d8a96'/%3E%3Crect x='110' y='29' width='54' height='6' rx='2' fill='%235cf2a8'/%3E%3Crect x='6' y='48' width='14' height='6' rx='2' fill='%233a4a55'/%3E%3Crect x='52' y='48' width='14' height='6' rx='2' fill='%23ff3d9a'/%3E%3Crect x='72' y='48' width='62' height='6' rx='2' fill='%235cf2a8'/%3E%3Crect x='6' y='67' width='14' height='6' rx='2' fill='%233a4a55'/%3E%3Crect x='70' y='67' width='26' height='6' rx='2' fill='%2322c9e0'/%3E%3Crect x='102' y='67' width='36' height='6' rx='2' fill='%23ffd02e'/%3E%3Crect x='6' y='86' width='14' height='6' rx='2' fill='%233a4a55'/%3E%3Crect x='70' y='86' width='18' height='6' rx='2' fill='%23ff3d9a'/%3E%3Crect x='94' y='86' width='24' height='6' rx='2' fill='%237d8a96'/%3E%3Crect x='124' y='86' width='44' height='6' rx='2' fill='%235cf2a8'/%3E%3Crect x='6' y='105' width='14' height='6' rx='2' fill='%233a4a55'/%3E%3Crect x='52' y='105' width='10' height='6' rx='2' fill='%237d8a96'/%3E%3Crect x='6' y='124' width='14' height='6' rx='2' fill='%233a4a55'/%3E%3Crect x='6' y='143' width='14' height='6' rx='2' fill='%233a4a55'/%3E%3Crect x='34' y='143' width='64' height='6' rx='2' fill='%237d8a96'/%3E%3Crect x='6' y='162' width='14' height='6' rx='2' fill='%233a4a55'/%3E%3Crect x='34' y='162' width='22' height='6' rx='2' fill='%23ff3d9a'/%3E%3Crect x='62' y='162' width='34' height='6' rx='2' fill='%2322c9e0'/%3E%3Crect x='102' y='162' width='20' height='6' rx='2' fill='%23ffd02e'/%3E%3Crect x='6' y='181' width='14' height='6' rx='2' fill='%233a4a55'/%3E%3Crect x='52' y='181' width='48' height='6' rx='2' fill='%235cf2a8'/%3E%3Crect x='106' y='181' width='16' height='6' rx='2' fill='%237d8a96'/%3E%3Crect x='6' y='200' width='14' height='6' rx='2' fill='%233a4a55'/%3E%3Crect x='52' y='200' width='12' height='6' rx='2' fill='%237d8a96'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 260px 214px,
+    #061016;
+  --gg-bg-mapa-fx: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='360' viewBox='0 0 720 360' %3E %3Cg fill='%23e8d6a8' fill-opacity='0.16' stroke='%23e8d6a8' stroke-opacity='0.42' stroke-width='1.4' stroke-linejoin='round'%3E %3Cpath d='M58 72 L118 50 L190 54 L232 80 L216 108 L196 120 L186 150 L160 166 L142 190 L122 176 L96 142 L70 122 L48 96 Z'/%3E %3Cpath d='M240 36 L282 30 L292 56 L262 76 L242 60 Z'/%3E %3Cpath d='M166 200 L202 194 L226 220 L216 260 L196 300 L182 332 L170 302 L160 250 Z'/%3E %3Cpath d='M330 62 L370 50 L396 64 L386 86 L362 96 L342 100 L326 86 Z'/%3E %3Cpath d='M336 116 L386 110 L410 134 L422 166 L402 206 L386 250 L366 272 L356 242 L346 202 L326 166 L320 136 Z'/%3E %3Cpath d='M396 52 L470 36 L560 40 L642 60 L662 86 L622 106 L602 140 L562 150 L542 176 L506 166 L482 140 L452 146 L432 126 L406 100 Z'/%3E %3Cpath d='M482 146 L502 170 L492 196 L476 168 Z'/%3E %3Cpath d='M572 232 L626 220 L656 246 L646 276 L606 282 L576 266 Z'/%3E %3Cpath d='M600 176 L622 182 L616 194 L596 188 Z M640 120 L652 104 L660 116 L648 132 Z'/%3E %3C/g%3E%3C/svg%3E") 0 50% / 480px 240px repeat-x;
+  --gg-bg-mapa: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' %3E %3Cg stroke='%23e8d6a8' stroke-opacity='0.5' fill='none' stroke-width='1.5'%3E%3Ccircle cx='60' cy='60' r='40'/%3E%3Ccircle cx='60' cy='60' r='33'/%3E%3C/g%3E %3Cpath d='M60 8 L68 60 L60 112 L52 60 Z' fill='%23e8d6a8' fill-opacity='0.4'/%3E %3Cpath d='M8 60 L60 52 L112 60 L60 68 Z' fill='%23e8d6a8' fill-opacity='0.28'/%3E %3Cpath d='M60 8 L68 60 L52 60 Z' fill='%23ff3d9a' fill-opacity='0.55'/%3E%3C/svg%3E") right 16px top 16px / 72px 72px no-repeat,
+    linear-gradient(rgb(150 190 255 / 0.1) 1px, transparent 1px) 0 0 / 60px 60px,
+    linear-gradient(90deg, rgb(150 190 255 / 0.1) 1px, transparent 1px) 0 0 / 60px 60px,
+    radial-gradient(90% 70% at 50% 50%, #12305a, #0b1f3a);
+  --gg-bg-korytarz-fx: radial-gradient(55% 24% at 50% 0%, rgb(190 210 255 / 0.18), transparent 70%) 0 0 / 100% 100% no-repeat;
+  --gg-bg-korytarz: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='34' viewBox='0 0 84 34' %3E %3Crect x='1' y='1' width='82' height='32' rx='3' fill='%231f9d55' stroke='%230b0f1a' stroke-width='2'/%3E %3Cg fill='%23eafff2'%3E%3Ccircle cx='20' cy='9' r='3'/%3E%3Cpath d='M18 13 L24 16 L28 13 L30 15 L25 19 L22 18 L24 24 L28 28 L26 30 L21 25 L17 30 L15 28 L19 22 L17 17 L13 20 L12 18 Z'/%3E %3Cpath d='M40 15 H62 V10 L72 17 L62 24 V19 H40 Z'/%3E%3C/g%3E%3C/svg%3E") 7% 5% / 84px 34px no-repeat,
+    radial-gradient(120px 60px at calc(7% + 42px) calc(5% + 17px), rgb(31 157 85 / 0.22), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='280' viewBox='0 0 360 280' %3E %3Cg fill='%23a9c4ff' fill-opacity='0.1' transform='skewX(-18)'%3E %3Crect x='90' y='20' width='110' height='115'/%3E%3Crect x='208' y='20' width='110' height='115'/%3E %3Crect x='90' y='143' width='110' height='115'/%3E%3Crect x='208' y='143' width='110' height='115'/%3E %3C/g%3E%3C/svg%3E") right 6% top 16% / 360px 280px no-repeat,
+    linear-gradient(180deg, transparent 80%, #121826 80%, #1a2132 100%),
+    linear-gradient(180deg, transparent 80%, rgb(170 200 255 / 0.25) 80% calc(80% + 1px), transparent calc(80% + 1px)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='300' viewBox='0 0 72 300' %3E %3Crect width='72' height='300' fill='%230b0f1a'/%3E %3Cg fill='%231b2436'%3E%3Crect x='3' y='3' width='66' height='144' rx='2'/%3E%3Crect x='3' y='153' width='66' height='144' rx='2'/%3E%3C/g%3E %3Cg fill='%230b0f1a'%3E%3Crect x='14' y='14' width='44' height='3' rx='1.5'/%3E%3Crect x='14' y='21' width='44' height='3' rx='1.5'/%3E%3Crect x='14' y='28' width='44' height='3' rx='1.5'/%3E %3Crect x='14' y='164' width='44' height='3' rx='1.5'/%3E%3Crect x='14' y='171' width='44' height='3' rx='1.5'/%3E%3Crect x='14' y='178' width='44' height='3' rx='1.5'/%3E%3C/g%3E %3Cg fill='%237d8aa3' fill-opacity='0.55'%3E%3Crect x='56' y='70' width='4' height='14' rx='1'/%3E%3Crect x='56' y='220' width='4' height='14' rx='1'/%3E%3C/g%3E %3Cg fill='%232a3550'%3E%3Crect x='26' y='44' width='20' height='8' rx='1'/%3E%3Crect x='26' y='194' width='20' height='8' rx='1'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 72px 300px;
+  --gg-bg-gorka-fx: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220' %3E%3Cg fill='%23ffffff'%3E %3Ccircle cx='18' cy='22' r='2.2' fill-opacity='0.85'/%3E%3Ccircle cx='80' cy='60' r='1.4' fill-opacity='0.7'/%3E%3Ccircle cx='150' cy='18' r='1.8' fill-opacity='0.8'/%3E %3Ccircle cx='196' cy='92' r='2.4' fill-opacity='0.85'/%3E%3Ccircle cx='42' cy='120' r='1.6' fill-opacity='0.7'/%3E%3Ccircle cx='122' cy='140' r='2' fill-opacity='0.8'/%3E %3Ccircle cx='176' cy='196' r='1.3' fill-opacity='0.6'/%3E%3Ccircle cx='70' cy='196' r='2.1' fill-opacity='0.8'/%3E%3Ccircle cx='100' cy='100' r='1.1' fill-opacity='0.6'/%3E %3C/g%3E%3Cg stroke='%23ffffff' stroke-opacity='0.8' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M150 70 v12 M144 73 l12 6 M144 79 l12 -6'/%3E%3Cpath d='M30 170 v10 M25.5 172.5 l9 5 M25.5 177.5 l9 -5'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 220px 220px;
+  --gg-bg-gorka: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='260' viewBox='0 0 800 260' %3E %3Cpath d='M0 150 Q160 70 330 120 Q470 160 560 110 Q680 50 800 100 V260 H0 Z' fill='%2393a9c9'/%3E %3Cg transform='translate(462 68)'%3E%3Crect x='0' y='22' width='62' height='34' fill='%231d2f4f'/%3E%3Cpath d='M-6 24 L31 0 L68 24 Z' fill='%23e6eef7'/%3E%3Crect x='26' y='-8' width='10' height='12' fill='%231d2f4f'/%3E %3Cg fill='%23ffd27a'%3E%3Crect x='8' y='30' width='8' height='8'/%3E%3Crect x='27' y='30' width='8' height='8'/%3E%3Crect x='46' y='30' width='8' height='8'/%3E%3Crect x='8' y='43' width='8' height='8'/%3E%3Crect x='46' y='43' width='8' height='8'/%3E%3C/g%3E%3Crect x='27' y='43' width='8' height='13' fill='%230b1a33'/%3E%3C/g%3E %3Cpath d='M0 200 Q200 120 420 170 Q600 210 800 160 V260 H0 Z' fill='%23e6eef7'/%3E %3Cpath d='M0 200 Q200 120 420 170 Q600 210 800 160' fill='none' stroke='%23ffffff' stroke-width='3'/%3E %3Cpath d='M300 150 Q360 190 330 260 M312 151 Q372 191 342 260' fill='none' stroke='%23b9c8dc' stroke-width='2'/%3E %3Cg fill='%230e2340'%3E%3Cpath d='M60 170 L78 120 L96 170 Z'/%3E%3Cpath d='M100 160 L114 124 L128 160 Z'/%3E%3Cpath d='M680 168 L700 116 L720 168 Z'/%3E%3C/g%3E %3Cg fill='%23e6eef7'%3E%3Cpath d='M71 138 L78 120 L85 138 L78 134 Z'/%3E%3Cpath d='M108 140 L114 124 L120 140 L114 137 Z'/%3E%3Cpath d='M692 137 L700 116 L708 137 L700 133 Z'/%3E%3C/g%3E%3C/svg%3E") 50% 100% / 100% auto no-repeat,
+    radial-gradient(34px 34px at 82% 13%, #f4f1e6 97%, transparent),
+    radial-gradient(120px 120px at 82% 13%, rgb(244 241 230 / 0.16), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140' viewBox='0 0 180 140' %3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='20' cy='18' r='1.1' fill-opacity='0.7'/%3E%3Ccircle cx='96' cy='40' r='0.8' fill-opacity='0.5'/%3E%3Ccircle cx='150' cy='12' r='1.3' fill-opacity='0.8'/%3E%3Ccircle cx='60' cy='92' r='0.9' fill-opacity='0.5'/%3E%3Ccircle cx='130' cy='110' r='1' fill-opacity='0.6'/%3E%3Ccircle cx='170' cy='76' r='0.7' fill-opacity='0.45'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 180px 140px,
+    linear-gradient(180deg, #0a1630 0%, #13284d 60%, #1f3a63 100%);
+  --gg-bg-swiadectwo-fx: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40' viewBox='0 0 120 40' %3E%3Cpath d='M0 5 C 15 -2 15 12 30 5 S 45 -2 60 5 S 75 12 90 5 S 105 -2 120 5' fill='none' stroke='%23d98a9b' stroke-opacity='0.34' stroke-width='0.9'/%3E%3Cpath d='M0 5 C 15 12 15 -2 30 5 S 45 12 60 5 S 75 -2 90 5 S 105 12 120 5' fill='none' stroke='%238aa5d9' stroke-opacity='0.3' stroke-width='0.9'/%3E%3Cpath d='M0 15 C 15 8 15 22 30 15 S 45 8 60 15 S 75 22 90 15 S 105 8 120 15' fill='none' stroke='%23d98a9b' stroke-opacity='0.34' stroke-width='0.9'/%3E%3Cpath d='M0 15 C 15 22 15 8 30 15 S 45 22 60 15 S 75 8 90 15 S 105 22 120 15' fill='none' stroke='%238aa5d9' stroke-opacity='0.3' stroke-width='0.9'/%3E%3Cpath d='M0 25 C 15 18 15 32 30 25 S 45 18 60 25 S 75 32 90 25 S 105 18 120 25' fill='none' stroke='%23d98a9b' stroke-opacity='0.34' stroke-width='0.9'/%3E%3Cpath d='M0 25 C 15 32 15 18 30 25 S 45 32 60 25 S 75 18 90 25 S 105 32 120 25' fill='none' stroke='%238aa5d9' stroke-opacity='0.3' stroke-width='0.9'/%3E%3Cpath d='M0 35 C 15 28 15 42 30 35 S 45 28 60 35 S 75 42 90 35 S 105 28 120 35' fill='none' stroke='%23d98a9b' stroke-opacity='0.34' stroke-width='0.9'/%3E%3Cpath d='M0 35 C 15 42 15 28 30 35 S 45 42 60 35 S 75 28 90 35 S 105 42 120 35' fill='none' stroke='%238aa5d9' stroke-opacity='0.3' stroke-width='0.9'/%3E%3C/svg%3E") 0 0 / 120px 40px;
+  --gg-bg-swiadectwo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='92' height='120' viewBox='0 0 92 120' %3E %3Cpath d='M30 70 L22 118 L36 108 L46 118 L46 76 Z' fill='%23c8102e'/%3E%3Cpath d='M62 70 L70 118 L56 108 L46 118 L46 76 Z' fill='%23a10d26'/%3E %3Ccircle cx='46' cy='46' r='42' fill='%23d9b25f'/%3E%3Ccircle cx='46' cy='46' r='42' fill='none' stroke='%238a6a2a' stroke-width='2' stroke-dasharray='3 3'/%3E %3Ccircle cx='46' cy='46' r='31' fill='%23e9c977' stroke='%238a6a2a' stroke-width='1.5'/%3E %3Cpath d='M46 26 L51 40 L66 40 L54 49 L58 63 L46 55 L34 63 L38 49 L26 40 L41 40 Z' fill='%238a6a2a'/%3E%3C/svg%3E") right 7% bottom 6% / 92px 120px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Crect x='2%25' y='1.6%25' width='96%25' height='96.8%25' fill='none' stroke='%23b08d57' stroke-width='3'/%3E%3Crect x='3.2%25' y='2.6%25' width='93.6%25' height='94.8%25' fill='none' stroke='%23b08d57' stroke-width='1.2'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat,
+    linear-gradient(118deg, transparent 0 60%, #ffffff 60% 63%, #d4213d 63% 66.5%, transparent 66.5%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40' viewBox='0 0 120 40' %3E%3Cpath d='M0 5 C 15 -2 15 12 30 5 S 45 -2 60 5 S 75 12 90 5 S 105 -2 120 5' fill='none' stroke='%236fa58c' stroke-opacity='0.34' stroke-width='0.9'/%3E%3Cpath d='M0 5 C 15 12 15 -2 30 5 S 45 12 60 5 S 75 -2 90 5 S 105 12 120 5' fill='none' stroke='%23c49a5e' stroke-opacity='0.3' stroke-width='0.9'/%3E%3Cpath d='M0 15 C 15 8 15 22 30 15 S 45 8 60 15 S 75 22 90 15 S 105 8 120 15' fill='none' stroke='%236fa58c' stroke-opacity='0.34' stroke-width='0.9'/%3E%3Cpath d='M0 15 C 15 22 15 8 30 15 S 45 22 60 15 S 75 8 90 15 S 105 22 120 15' fill='none' stroke='%23c49a5e' stroke-opacity='0.3' stroke-width='0.9'/%3E%3Cpath d='M0 25 C 15 18 15 32 30 25 S 45 18 60 25 S 75 32 90 25 S 105 18 120 25' fill='none' stroke='%236fa58c' stroke-opacity='0.34' stroke-width='0.9'/%3E%3Cpath d='M0 25 C 15 32 15 18 30 25 S 45 32 60 25 S 75 18 90 25 S 105 32 120 25' fill='none' stroke='%23c49a5e' stroke-opacity='0.3' stroke-width='0.9'/%3E%3Cpath d='M0 35 C 15 28 15 42 30 35 S 45 28 60 35 S 75 42 90 35 S 105 28 120 35' fill='none' stroke='%236fa58c' stroke-opacity='0.34' stroke-width='0.9'/%3E%3Cpath d='M0 35 C 15 42 15 28 30 35 S 45 42 60 35 S 75 28 90 35 S 105 42 120 35' fill='none' stroke='%23c49a5e' stroke-opacity='0.3' stroke-width='0.9'/%3E%3C/svg%3E") 0 0 / 120px 40px,
+    #fbf6e4;
+}
+
+/* Every season theme is one element: its base picture is the element's own
+   background, and the one thing that moves is a pseudo-element whose resting
+   place (no transform, full opacity) is exactly the layer the swatch paints.
+   The classes set no `position`: the profile page mounts them on a
+   `fixed inset-0` layer and the shop preview on a `relative` box, and an
+   unlayered `position` here would beat both Tailwind utilities. */
+.gg-bg-zeszyt,
+.gg-bg-tablica,
+.gg-bg-chemia,
+.gg-bg-boisko,
+.gg-bg-biblioteka,
+.gg-bg-komputerowa,
+.gg-bg-mapa,
+.gg-bg-korytarz,
+.gg-bg-gorka,
+.gg-bg-swiadectwo {
+  overflow: hidden;
+}
+.gg-bg-zeszyt::before,
+.gg-bg-tablica::before,
+.gg-bg-chemia::before,
+.gg-bg-boisko::before,
+.gg-bg-boisko::after,
+.gg-bg-biblioteka::before,
+.gg-bg-komputerowa::before,
+.gg-bg-mapa::before,
+.gg-bg-korytarz::before,
+.gg-bg-gorka::before,
+.gg-bg-swiadectwo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Zeszyt w kratkę: the ballpoint doodles "boil" the way hand-drawn lines do
+   in a flipbook, a sub-pixel jitter on a slow step. */
+.gg-bg-zeszyt { background: var(--gg-bg-zeszyt); }
+.gg-bg-zeszyt::before {
+  background: var(--gg-bg-zeszyt-fx);
+  animation: gg-bg-zeszyt-boil 1.6s steps(1) infinite;
+}
+@keyframes gg-bg-zeszyt-boil {
+  0%, 100% { transform: none; }
+  25% { transform: translate(0.6px, -0.5px) rotate(0.08deg); }
+  50% { transform: translate(-0.5px, 0.4px); }
+  75% { transform: translate(0.3px, 0.6px) rotate(-0.08deg); }
+}
+
+/* Tablica kredowa: a damp sponge wipe crosses the board now and then. */
+.gg-bg-tablica { background: var(--gg-bg-tablica); }
+.gg-bg-tablica::before {
+  background: var(--gg-bg-tablica-fx);
+  animation: gg-bg-tablica-wipe 16s ease-in-out infinite;
+}
+@keyframes gg-bg-tablica-wipe {
+  0% { transform: translateX(-100%); }
+  45%, 100% { transform: translateX(100%); }
+}
+
+/* Pracownia chemiczna: bubbles rise off the bench, one tile per loop. */
+.gg-bg-chemia { background: var(--gg-bg-chemia); }
+.gg-bg-chemia::before {
+  bottom: -180px;
+  background: var(--gg-bg-chemia-fx);
+  animation: gg-bg-chemia-rise 9s linear infinite;
+}
+@keyframes gg-bg-chemia-rise {
+  from { transform: none; }
+  to { transform: translateY(-180px); }
+}
+
+/* Boisko: two floodlights from the top corners sweep the pitch. */
+.gg-bg-boisko { background: var(--gg-bg-boisko); }
+.gg-bg-boisko::before {
+  background: var(--gg-bg-boisko-fx);
+  transform-origin: 0 0;
+  animation: gg-bg-boisko-sweep 9s ease-in-out infinite alternate;
+}
+.gg-bg-boisko::after {
+  background: var(--gg-bg-boisko-fx2);
+  transform-origin: 100% 0;
+  animation: gg-bg-boisko-sweep 9s ease-in-out -4.5s infinite alternate-reverse;
+}
+@keyframes gg-bg-boisko-sweep {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+
+/* Biblioteka: the shaft of window light swells and fades as clouds pass. */
+.gg-bg-biblioteka { background: var(--gg-bg-biblioteka); }
+.gg-bg-biblioteka::before {
+  background: var(--gg-bg-biblioteka-fx);
+  animation: gg-bg-biblioteka-cloud 11s ease-in-out infinite;
+}
+@keyframes gg-bg-biblioteka-cloud {
+  0%, 100% { opacity: 1; transform: none; }
+  50% { opacity: 0.45; transform: translateX(2%); }
+}
+
+/* Pracownia komputerowa: the CRT refresh band rolls down the screen. */
+.gg-bg-komputerowa { background: var(--gg-bg-komputerowa); }
+.gg-bg-komputerowa::before {
+  background: var(--gg-bg-komputerowa-fx);
+  animation: gg-bg-komputerowa-roll 7s linear infinite;
+}
+@keyframes gg-bg-komputerowa-roll {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100%); }
+}
+
+/* Mapa świata: the continents drift west, one map width per loop. */
+.gg-bg-mapa { background: var(--gg-bg-mapa); }
+.gg-bg-mapa::before {
+  right: -480px;
+  background: var(--gg-bg-mapa-fx);
+  animation: gg-bg-mapa-drift 70s linear infinite;
+}
+@keyframes gg-bg-mapa-drift {
+  from { transform: none; }
+  to { transform: translateX(-480px); }
+}
+
+/* Korytarz nocą: the one ceiling tube left on flickers. */
+.gg-bg-korytarz { background: var(--gg-bg-korytarz); }
+.gg-bg-korytarz::before {
+  background: var(--gg-bg-korytarz-fx);
+  animation: gg-bg-korytarz-tube 7s steps(1) infinite;
+}
+@keyframes gg-bg-korytarz-tube {
+  0%, 84%, 89%, 100% { opacity: 1; }
+  85% { opacity: 0.3; }
+  86% { opacity: 0.9; }
+  87% { opacity: 0.2; }
+  88% { opacity: 0.75; }
+}
+
+/* Zimowa Górka: snow falls over the hill, one tile per loop. */
+.gg-bg-gorka { background: var(--gg-bg-gorka); }
+.gg-bg-gorka::before {
+  top: -220px;
+  background: var(--gg-bg-gorka-fx);
+  animation: gg-bg-gorka-snow 14s linear infinite;
+}
+@keyframes gg-bg-gorka-snow {
+  from { transform: none; }
+  to { transform: translateY(220px); }
+}
+
+/* Świadectwo: a second guilloché slides over the first, the moiré shimmer
+   of security paper. */
+.gg-bg-swiadectwo { background: var(--gg-bg-swiadectwo); }
+.gg-bg-swiadectwo::before {
+  right: -120px;
+  background: var(--gg-bg-swiadectwo-fx);
+  animation: gg-bg-swiadectwo-moire 30s linear infinite;
+}
+@keyframes gg-bg-swiadectwo-moire {
+  from { transform: none; }
+  to { transform: translateX(-120px); }
+}
+
+/* Still under reduced motion: every moving layer goes back to its resting
+   place, which is the swatch. The global switch at the top of the a11y block
+   only shortens animations; these name the layers outright. */
+@media (prefers-reduced-motion: reduce) {
+  .gg-bg-zeszyt::before,
+  .gg-bg-tablica::before,
+  .gg-bg-chemia::before,
+  .gg-bg-boisko::before,
+  .gg-bg-boisko::after,
+  .gg-bg-biblioteka::before,
+  .gg-bg-komputerowa::before,
+  .gg-bg-mapa::before,
+  .gg-bg-korytarz::before,
+  .gg-bg-gorka::before,
+  .gg-bg-swiadectwo::before {
+    animation: none !important;
+  }
+}
+:root[data-a11y-motion] .gg-bg-zeszyt::before,
+:root[data-a11y-motion] .gg-bg-tablica::before,
+:root[data-a11y-motion] .gg-bg-chemia::before,
+:root[data-a11y-motion] .gg-bg-boisko::before,
+:root[data-a11y-motion] .gg-bg-boisko::after,
+:root[data-a11y-motion] .gg-bg-biblioteka::before,
+:root[data-a11y-motion] .gg-bg-komputerowa::before,
+:root[data-a11y-motion] .gg-bg-mapa::before,
+:root[data-a11y-motion] .gg-bg-korytarz::before,
+:root[data-a11y-motion] .gg-bg-gorka::before,
+:root[data-a11y-motion] .gg-bg-swiadectwo::before {
+  animation: none !important;
 }

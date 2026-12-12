@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { CATEGORY_TO_FIELD, getEquippedId } from '@/lib/equipCategory'
+import { CATEGORY_TO_FIELD, EQUIPPABLE_CATEGORY_LIST, getEquippedId } from '@/lib/equipCategory'
+import { invalidateCosmetics } from '@/lib/cosmetics'
 
 const schema = z.object({
-  category: z.enum(['avatar_frame', 'profile_theme', 'title', 'font']),
+  category: z.enum(EQUIPPABLE_CATEGORY_LIST),
 })
 
 export async function POST(request: Request) {
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
       await tx.user.update({ where: { id: userId }, data: { [userField]: null } })
     })
 
+    invalidateCosmetics(userId)
     return NextResponse.json({ success: true })
   } catch (err) {
     console.error('[shop unequip]', err instanceof Error ? err.message : err)

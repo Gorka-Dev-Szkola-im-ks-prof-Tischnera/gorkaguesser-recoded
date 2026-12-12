@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { handleLevelUp } from '@/lib/levelUtils'
+import { seasonXpSyncOp } from '@/lib/season'
 
 /**
  * One way to hand a player currency.
@@ -25,8 +26,8 @@ export interface Grant {
   xp?: number
 }
 
-/** The one Prisma write `planGrant` produces, typed off the real call so callers can spread it into a `$transaction` array with no cast. */
-type GrantOp = ReturnType<typeof prisma.user.update>
+/** The Prisma writes `planGrant` produces, typed off the real calls so callers can spread them into a `$transaction` array with no cast. */
+type GrantOp = ReturnType<typeof prisma.user.update> | ReturnType<typeof prisma.user.updateMany>
 
 export interface GrantPlan {
   coins: number
@@ -43,11 +44,17 @@ export interface GrantPlan {
  * @param user  The player's current level/experience. Read them in the same
  *              query that decided the reward, so the level-up maths sees the
  *              value the caller reasoned about.
+ * @param opts.seasonKey  `passPointsKey(currentSeason())` from lib/season.ts.
+ *              XP also earns the same number of battle-pass points; with the
+ *              key the plan first zeroes points left over from an older
+ *              season. Without it (SEASON_PREVIEW, or the season could not be
+ *              read) the points are only incremented.
  */
 export function planGrant(
   userId: number,
   user: { level: number; experience: number },
   grant: Grant,
+  opts: { seasonKey?: string } = {},
 ): GrantPlan {
   const coins = Math.max(0, Math.round(grant.coins ?? 0))
   const gems = Math.max(0, Math.round(grant.gems ?? 0))
@@ -57,13 +64,14 @@ export function planGrant(
     ? handleLevelUp(user.level, user.experience, xp)
     : { newLevel: user.level, newXP: user.experience }
 
-  const ops = [
+  const ops: GrantOp[] = [
+    ...(xp > 0 && opts.seasonKey ? [seasonXpSyncOp(userId, opts.seasonKey)] : []),
     prisma.user.update({
       where: { id: userId },
       data: {
         ...(coins > 0 ? { coins: { increment: coins } } : {}),
         ...(gems > 0 ? { gems: { increment: gems } } : {}),
-        ...(xp > 0 ? { experience: newXP, level: newLevel } : {}),
+        ...(xp > 0 ? { experience: newXP, level: newLevel, seasonXp: { increment: xp } } : {}),
       },
     }),
   ]

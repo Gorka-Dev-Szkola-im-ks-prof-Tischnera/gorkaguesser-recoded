@@ -10,7 +10,9 @@ export async function GET() {
 
   try {
     const rooms = await prisma.room.findMany({
-      where: { status: { in: ['waiting', 'playing'] } },
+      // Private rooms are joined by code only. Quick-match and bot rooms are
+      // written private too, so a 1v1 nobody can join never shows up here.
+      where: { status: { in: ['waiting', 'playing'] }, isPrivate: false, currentPlayers: { gt: 0 } },
       orderBy: { createdAt: 'desc' },
       take: 20,
     })

@@ -35,7 +35,7 @@ export function GGXPRing({
         <GGNum className="text-[52px] text-white" style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}>
           {level}
         </GGNum>
-        <span className="mt-1 font-mono text-[10px] font-bold tracking-[3px] text-[#B7A8C9]">
+        <span className="mt-1 font-mono text-[11px] font-bold tracking-[3px] text-[#B7A8C9]">
           {label}
         </span>
       </div>

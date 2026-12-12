@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/notifications'
 import { checkRateLimit, createRateLimitStore } from '@/lib/rateLimit'
 import { effectiveItemPrice, effectiveSalePercent, readDailyShopSnapshot } from '@/lib/shopPricing'
+import { grantsBannerUnlock } from '@/lib/unlocks'
 import {
   GIFT_BLOCK_MESSAGE,
   giftBlockReason,
@@ -62,7 +63,7 @@ export async function POST(req: Request) {
   if (senderId === receiverId) return refuse('self')
 
   if (!checkRateLimit(giftLimiter, String(senderId), GIFT_LIMIT, GIFT_WINDOW_MS)) {
-    return NextResponse.json({ error: 'Zwolnij trochę — spróbuj za chwilę' }, { status: 429 })
+    return NextResponse.json({ error: 'Zwolnij trochę, spróbuj za chwilę' }, { status: 429 })
   }
 
   const now = new Date()
@@ -128,9 +129,10 @@ export async function POST(req: Request) {
   const salePercent = effectiveSalePercent(item, snapshot, now)
   const currency = item.currency === 'coins' ? 'coins' : 'gems'
   const consumable = isConsumableItem(item)
-  // Same courtesy the shop does for the buyer: an `unlock` item switches the
-  // feature on for whoever ends up owning it — here, the recipient.
-  const unlockData = item.itemType === 'unlock' ? { bannerUnlocked: true } : {}
+  // Same courtesy the shop does for the buyer: "Odblokowanie banera" switches
+  // the banner on for whoever ends up owning it, here the recipient. Only that
+  // item: the other unlocks must not (lib/unlocks.ts).
+  const unlockData = grantsBannerUnlock(item) ? { bannerUnlocked: true } : {}
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -177,6 +179,7 @@ export async function POST(req: Request) {
     'Dostałeś prezent!',
     `${senderLabel} podarował Ci: ${item.name}`,
     '/profile',
+    senderId,
   ).catch((err) => console.error('[gifts notify]', err))
 
   return NextResponse.json({

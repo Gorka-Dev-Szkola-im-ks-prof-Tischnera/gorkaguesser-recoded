@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import Image from 'next/image'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
@@ -9,6 +9,8 @@ import { META_LINE, CTA_LIME, SKETCH_BTN } from './styleTokens'
 import type { AdminCosmetic } from './types'
 import CosmeticFormModal from './CosmeticFormModal'
 import CosmeticSaleModal from './CosmeticSaleModal'
+import StepUpField, { EMPTY_STEP_UP, type StepUpValue } from './StepUpField'
+import { STEP_UP_PHRASES } from './stepUpPhrases'
 
 /** The 'Kosmetyki' tab: shop-reset button and the cosmetics grid, delegating its two modals. */
 export default function CosmeticsTab({
@@ -22,6 +24,42 @@ export default function CosmeticsTab({
   const [editingCosmetic, setEditingCosmetic] = useState<AdminCosmetic | null>(null)
   const [saleTarget, setSaleTarget] = useState<AdminCosmetic | null>(null)
   const [resettingShop, setResettingShop] = useState(false)
+  // The reset is a step-up action, like the season reset: the route checks
+  // the admin's own password (400 without one), or for a GorkaAPI-only
+  // account a fresh login plus a typed phrase.
+  const [showShopReset, setShowShopReset] = useState(false)
+  const [shopStepUp, setShopStepUp] = useState<StepUpValue>(EMPTY_STEP_UP)
+  const [shopResetError, setShopResetError] = useState<string | null>(null)
+  const onShopStepUp = useCallback((v: StepUpValue) => { setShopStepUp(v); setShopResetError(null) }, [])
+
+  async function handleShopReset(e: FormEvent) {
+    e.preventDefault()
+    if (!shopStepUp.ready) { setShopResetError('Najpierw potwierdź reset.'); return }
+    setResettingShop(true)
+    setShopResetError(null)
+    try {
+      const res = await fetch('/api/admin/shop-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: shopStepUp.password, phrase: shopStepUp.phrase }),
+      })
+      const j = await res.json().catch(() => ({}))
+      if (res.ok) {
+        toast.success('Rotacja sklepu zresetowana. Nowa półka wylosuje się przy następnym otwarciu sklepu.')
+        setShopStepUp(EMPTY_STEP_UP)
+        setShowShopReset(false)
+      } else {
+        const msg = typeof j.error === 'string' ? j.error : 'Błąd resetowania'
+        setShopResetError(msg)
+        toast.error(msg)
+      }
+    } catch {
+      setShopResetError('Błąd połączenia')
+      toast.error('Błąd połączenia')
+    } finally {
+      setResettingShop(false)
+    }
+  }
 
   async function handleSoftDelete(id: number) {
     const res = await fetch(`/api/admin/cosmetics/${id}`, { method: 'DELETE' })
@@ -43,26 +81,41 @@ export default function CosmeticsTab({
         </button>
         <button
           type="button"
-          disabled={resettingShop}
-          onClick={async () => {
-            setResettingShop(true)
-            const res = await fetch('/api/admin/shop-reset', { method: 'POST' })
-            setResettingShop(false)
-            if (res.ok) {
-              toast.success('Rotacja sklepu zresetowana — 6 nowych przedmiotów zostanie wylosowanych przy następnym otwarciu sklepu')
-            } else {
-              toast.error('Błąd resetowania')
-            }
-          }}
+          aria-expanded={showShopReset}
+          aria-controls="gg-shop-reset"
+          onClick={() => { setShowShopReset((v) => !v); setShopResetError(null) }}
           className={SKETCH_BTN}
         >
-          {resettingShop ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GGIcon group="ui" name="refresh" size={14} />}
+          <GGIcon group="ui" name="refresh" size={14} />
           Resetuj rotację sklepu
         </button>
         <span className="ml-auto gg-meta">
           <span className="font-num text-base text-[var(--gg-ink)] tabular-nums">{cosmetics.length}</span> PRZEDMIOTÓW
         </span>
       </div>
+
+      {showShopReset && (
+        <form id="gg-shop-reset" onSubmit={handleShopReset} className="gg-surface flex flex-wrap items-end gap-3 p-3.5">
+          <div className="min-w-[200px] flex-1">
+            <StepUpField
+              phrase={STEP_UP_PHRASES.shopReset}
+              value={shopStepUp}
+              onChange={onShopStepUp}
+              invalid={!!shopResetError}
+              errorId="shop-reset-error"
+            />
+          </div>
+          <button type="submit" disabled={resettingShop || !shopStepUp.ready} className={`${CTA_LIME} min-h-11`}>
+            {resettingShop && <Loader2 className="h-4 w-4 animate-spin" />}
+            Losuj nową półkę
+          </button>
+          {shopResetError && (
+            <p id="shop-reset-error" role="alert" className="w-full font-ui text-[12px] font-bold text-[var(--gg-pink)]">
+              {shopResetError}
+            </p>
+          )}
+        </form>
+      )}
 
       {/* Add/Edit modal */}
       {(showAddCosmetic || editingCosmetic) && (
@@ -101,9 +154,9 @@ export default function CosmeticsTab({
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">{c.name}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-1">
-                  <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] px-1.5 py-px font-mono text-[8px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">{c.category}</span>
-                  {c.onSale && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-1.5 py-px font-mono text-[8px] font-bold tracking-[1px] text-white">-{c.salePercent}%</span>}
-                  {c.isDailyFree && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-1.5 py-px font-mono text-[8px] font-bold uppercase tracking-[1px] text-[#141118]">Gratis</span>}
+                  <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] px-1.5 py-px font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)]">{c.category}</span>
+                  {c.onSale && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-1.5 py-px font-mono text-[11px] font-bold tracking-[1px] text-white">-{c.salePercent}%</span>}
+                  {c.isDailyFree && <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-1.5 py-px font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118]">Gratis</span>}
                 </span>
               </span>
             </div>

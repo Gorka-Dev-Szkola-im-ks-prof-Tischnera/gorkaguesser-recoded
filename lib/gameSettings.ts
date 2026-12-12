@@ -53,6 +53,21 @@ export function calcGemsBoostFromTime(timePerRound: number): number {
   return 0
 }
 
+/**
+ * Slack, in seconds, that the server adds to a solo round's time limit before
+ * it scores a guess as timed out. The limit is measured on the server from the
+ * moment the round's panorama was handed out, so this covers the image
+ * download, the intro curtain and the guess request's own round trip; the
+ * client clock only starts once the panorama is on screen.
+ */
+export const SOLO_TIME_GRACE_S = 8
+
+/** The latest a solo guess may arrive, in ms after the round was handed out. */
+export function soloRoundDeadlineMs(timePerRound: number): number | null {
+  if (timePerRound <= 0) return null
+  return (timePerRound + SOLO_TIME_GRACE_S) * 1000
+}
+
 export const DEFAULT_SETTINGS: GameSettings = {
   rounds: 5,
   timePerRound: 60,

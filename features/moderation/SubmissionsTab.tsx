@@ -21,7 +21,7 @@ interface Submission {
 }
 
 /** Mono micro-caption that must keep its own casing (nicks, timestamps). */
-const META_LINE = 'font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-meta)]'
+const META_LINE = 'font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-meta)]'
 
 /** Small die-cut icon button — the design's row actions. */
 const ICON_BTN =
@@ -99,10 +99,10 @@ export default function SubmissionsTab() {
     <div className="gg-surface mt-4 overflow-hidden">
       {/* Column header */}
       <div className="gg-panel-head">
-        <span className="w-[62px] flex-none font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#9587AE]">Podgl.</span>
-        <span className="flex-1 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#9587AE]">Nazwa</span>
-        <span className="hidden w-[110px] flex-none font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#9587AE] sm:block">Pozycja</span>
-        <span className="w-[74px] flex-none text-right font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#9587AE]">Akcje</span>
+        <span className="w-[62px] flex-none font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#9587AE]">Podgl.</span>
+        <span className="flex-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#9587AE]">Nazwa</span>
+        <span className="hidden w-[110px] flex-none font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#9587AE] sm:block">Pozycja</span>
+        <span className="w-[74px] flex-none text-right font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#9587AE]">Akcje</span>
       </div>
 
       {submissions.map((s) => {
@@ -140,14 +140,14 @@ export default function SubmissionsTab() {
                 </p>
                 {s.notes && (
                   <p className="mt-1 border-2 border-dashed border-[var(--gg-sketch)] px-2 py-1 font-ui text-[12px] text-[var(--gg-muted)]">
-                    <span className="font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">UWAGI: </span>{s.notes}
+                    <span className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">UWAGI: </span>{s.notes}
                   </p>
                 )}
               </div>
 
               {/* Position */}
               <span className="hidden w-[110px] flex-none sm:block">
-                <span className="block font-mono text-[10px] text-[var(--gg-muted)]">PIĘTRO {e.floor}</span>
+                <span className="block font-mono text-[11px] text-[var(--gg-muted)]">PIĘTRO {e.floor}</span>
                 <span className="block font-num text-[13px] text-[var(--gg-ink)] tabular-nums">
                   {Math.round(e.x)} · {Math.round(e.y)}
                 </span>
@@ -196,7 +196,7 @@ export default function SubmissionsTab() {
                   type="button"
                   disabled={busy || !rejectReason.trim()}
                   onClick={() => act(s.id, 'reject', rejectReason.trim())}
-                  className="flex cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-px hover:-translate-y-px disabled:opacity-40"
+                  className="flex cursor-pointer items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)] transition-transform duration-150 hover:-translate-x-px hover:-translate-y-px disabled:opacity-40"
                 >
                   {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                   Potwierdź

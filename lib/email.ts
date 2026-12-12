@@ -190,8 +190,21 @@ function dashedRule(): string {
     </table>`
 }
 
+/** The live season's name for the header chip ("PLAN LEKCJI"), from the
+ *  Season table; plain "Sezon" when the database is out of reach. Imported
+ *  lazily so a caller that never sends mail does not load Prisma through here. */
+async function seasonChipText(): Promise<string> {
+  try {
+    const { currentSeasonSafe } = await import('./season')
+    const name = (await currentSeasonSafe())?.name?.trim()
+    return name ? name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : 'Sezon'
+  } catch {
+    return 'Sezon'
+  }
+}
+
 /** The dark navbar, lifted straight off the site: wordmark plus season chip. */
-function header(): string {
+function header(seasonText: string): string {
   return `
     <tr>
       <td style="padding-bottom:26px;">
@@ -205,7 +218,7 @@ function header(): string {
                 </a>
               </td>
               <td style="padding:15px 18px;" align="right" valign="middle">
-                ${tape('2026/2027')}
+                ${tape(seasonText)}
               </td>
             </tr>
           </table>`,
@@ -236,7 +249,8 @@ function footer(text: string): string {
 }
 
 /** The page: colour-scheme meta, the dark overrides, and the 540px column. */
-function shell(preheader: string, inner: string, footerText: string): string {
+async function shell(preheader: string, inner: string, footerText: string): Promise<string> {
+  const seasonText = await seasonChipText()
   return `<!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -264,7 +278,7 @@ ${DARK_RULES}
     <tr>
       <td align="center" style="padding:36px 16px 48px;">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:540px;">
-          ${header()}
+          ${header(seasonText)}
           ${inner}
           ${footer(footerText)}
         </table>
@@ -409,7 +423,7 @@ function linkFallback(href: string): string {
 
 export async function sendPasswordResetEmail(email: string, token: string) {
   const link = `${BASE_URL}/reset-password?token=${token}`
-  const html = shell(
+  const html = await shell(
     'Kliknij, aby ustawić nowe hasło w GórkaGuesser. Link wygasa po 30 minutach.',
     card({
       accent: C.pink,
@@ -420,7 +434,7 @@ export async function sendPasswordResetEmail(email: string, token: string) {
       body: 'Ktoś poprosił o zresetowanie hasła do Twojego konta. Kliknij przycisk poniżej, żeby ustawić nowe.',
       cta: { href: link, label: 'Ustaw nowe hasło' },
       expiry: '30 minut',
-      finePrint: `${linkFallback(link)}<br><br>Jeśli to nie Ty wysłałeś tę prośbę, zignoruj tę wiadomość &mdash; hasło pozostanie bez zmian.`,
+      finePrint: `${linkFallback(link)}<br><br>Jeśli to nie Ty wysłałeś tę prośbę, zignoruj tę wiadomość, hasło pozostanie bez zmian.`,
     }),
     'Otrzymałeś tę wiadomość, ponieważ ktoś poprosił o reset hasła do tego adresu.',
   )
@@ -428,7 +442,7 @@ export async function sendPasswordResetEmail(email: string, token: string) {
 }
 
 export async function sendEmailVerificationEmail(email: string, code: string) {
-  const html = shell(
+  const html = await shell(
     `Twój kod weryfikacyjny: ${code}`,
     card({
       accent: C.lime,
@@ -439,15 +453,15 @@ export async function sendEmailVerificationEmail(email: string, code: string) {
       body: 'Wpisz ten kod w oknie weryfikacji, żeby aktywować konto i wskoczyć do gry.',
       code,
       expiry: '30 minut',
-      finePrint: 'Jeśli to nie Ty zakładałeś konto, zignoruj tę wiadomość &mdash; nic się nie stanie.',
+      finePrint: 'Jeśli to nie Ty zakładałeś konto, zignoruj tę wiadomość, nic się nie stanie.',
     }),
     'Otrzymałeś tę wiadomość, ponieważ ten adres podano przy rejestracji w GórkaGuesser.',
   )
-  await sendViaResend(email, `${code} — kod weryfikacyjny · GórkaGuesser`, html)
+  await sendViaResend(email, `${code} · kod weryfikacyjny · GórkaGuesser`, html)
 }
 
 export async function sendEmailChangeEmail(email: string, code: string) {
-  const html = shell(
+  const html = await shell(
     `Twój kod zmiany e-mail: ${code}`,
     card({
       accent: C.cyan,
@@ -458,16 +472,16 @@ export async function sendEmailChangeEmail(email: string, code: string) {
       body: 'Ktoś poprosił o zmianę adresu e-mail na Twoim koncie. Wpisz ten kod w ustawieniach konta, żeby potwierdzić nowy adres.',
       code,
       expiry: '1 godzinę',
-      finePrint: 'Jeśli to nie Ty wysłałeś tę prośbę, zignoruj tę wiadomość &mdash; adres pozostanie bez zmian.',
+      finePrint: 'Jeśli to nie Ty wysłałeś tę prośbę, zignoruj tę wiadomość, adres pozostanie bez zmian.',
     }),
     'Otrzymałeś tę wiadomość, ponieważ ten adres podano jako nowy e-mail konta GórkaGuesser.',
   )
-  await sendViaResend(email, `${code} — zmiana e-mail · GórkaGuesser`, html)
+  await sendViaResend(email, `${code} · zmiana e-mail · GórkaGuesser`, html)
 }
 
 export async function sendVerifyReminderEmail(email: string) {
   const link = `${BASE_URL}/profile`
-  const html = shell(
+  const html = await shell(
     'Zaktualizuj swój adres e-mail w ustawieniach GórkaGuesser przed kolejną aktualizacją.',
     card({
       accent: C.yellow,
@@ -475,7 +489,7 @@ export async function sendVerifyReminderEmail(email: string) {
       heroUrl: HOURGLASS_URL,
       kicker: 'Zanim wejdzie aktualizacja',
       heading: 'Zweryfikuj swój e-mail',
-      body: 'Zbliża się nowa aktualizacja GórkaGuesser. Zweryfikuj adres e-mail &mdash; a jeśli podałeś zmyślony, popraw go w ustawieniach konta. Konta z niezweryfikowanym adresem mogą zostać usunięte.',
+      body: 'Zbliża się nowa aktualizacja GórkaGuesser. Zweryfikuj adres e-mail, a jeśli podałeś zmyślony, popraw go w ustawieniach konta. Konta z niezweryfikowanym adresem mogą zostać usunięte.',
       cta: { href: link, label: 'Przejdź do ustawień' },
       finePrint: linkFallback(link),
     }),
@@ -491,7 +505,7 @@ export async function sendVerifyReminderEmail(email: string) {
  */
 export async function sendAdminEmail(to: string, subject: string, bodyHtml: string) {
   const safeSubject = esc(subject)
-  const html = shell(
+  const html = await shell(
     safeSubject,
     card({
       accent: C.purple,

@@ -1,0 +1,74 @@
+/* The profile's social half: streak card, showcase, the mutual-friends
+   stack. Imported by features/profile/StreakCard.tsx and Showcase.tsx.
+   `rotate`, `scale` and `translate` on leaves only, never `transform` on a
+   wrapper, so nothing here becomes a containing block for fixed UI. Every
+   animation collapses under prefers-reduced-motion and the in-app
+   "mniej ruchu" switch (html[data-a11y-motion]). */
+
+/* A live streak's flame breathes: a slow lick up and a lean, never a strobe. */
+.gg-prof-flame {
+  transform-origin: 50% 90%;
+  animation: gg-prof-flame 1.6s ease-in-out infinite;
+}
+@keyframes gg-prof-flame {
+  0%,
+  100% {
+    scale: 1 1;
+    rotate: -3deg;
+  }
+  35% {
+    scale: 0.96 1.08;
+    rotate: 2deg;
+  }
+  70% {
+    scale: 1.04 0.97;
+    rotate: -1deg;
+  }
+}
+
+/* Today's square on the week strip lands with a stamp once. */
+.gg-prof-stamp {
+  animation: gg-prof-stamp 420ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes gg-prof-stamp {
+  from {
+    opacity: 0;
+    scale: 1.6;
+    rotate: -18deg;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* A showcase slot is slapped onto the shelf, staggered by --i. */
+.gg-prof-slot {
+  animation: gg-prof-slot 360ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes gg-prof-slot {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+    scale: 1.08;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-prof-flame,
+  .gg-prof-stamp,
+  .gg-prof-slot {
+    animation: none;
+  }
+}
+:root[data-a11y-motion] .gg-prof-flame,
+:root[data-a11y-motion] .gg-prof-stamp,
+:root[data-a11y-motion] .gg-prof-slot {
+  animation: none;
+}

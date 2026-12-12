@@ -1,0 +1,214 @@
+/* ── Round effects: GGLowTimeFx and GGCountdown ─────────────────────────────
+   Imported by components/gg/GGLowTimeFx.tsx and components/gg/GGCountdown.tsx.
+   Every selector is prefixed `gg-lt-` or `gg-cd-`, so nothing leaks.
+
+   Motion rules for this file:
+   - The shake uses the `translate` property, on the inner panorama + HUD
+     wrapper only (see GGLowTimeFx.tsx). Never transform/filter an ancestor of
+     position: fixed UI.
+   - Every animation here collapses under prefers-reduced-motion and under
+     html[data-a11y-motion] (the global kill switch in app/globals.css), and
+     this file also switches them off by name, so the low-time edge is still
+     and the countdown digits simply appear.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* ── Low time: shake ───────────────────────────────────────────────────────
+   A nudge on every tick of the clock, getting wider toward zero; level 4 is
+   two nudges a second. Four keyframe sets rather than one with a variable,
+   so a level change restarts cleanly in every engine. */
+@keyframes gg-lt-shake-1 {
+  0%, 30%, 100% { translate: 0 0; }
+  8% { translate: -1px 0.5px; }
+  16% { translate: 1px -0.5px; }
+  24% { translate: -0.5px 0; }
+}
+@keyframes gg-lt-shake-2 {
+  0%, 34%, 100% { translate: 0 0; }
+  7% { translate: -2px 1px; }
+  14% { translate: 2px -1px; }
+  21% { translate: -1.5px -1px; }
+  28% { translate: 1px 1px; }
+}
+@keyframes gg-lt-shake-3 {
+  0%, 40%, 100% { translate: 0 0; }
+  7% { translate: -3px 1.5px; }
+  14% { translate: 3px -1.5px; }
+  21% { translate: -2px -2px; }
+  28% { translate: 2px 1.5px; }
+  35% { translate: -1px 0; }
+}
+@keyframes gg-lt-shake-4 {
+  0%, 100% { translate: 0 0; }
+  12% { translate: -4px 2px; }
+  25% { translate: 4px -2px; }
+  37% { translate: -3px -2.5px; }
+  50% { translate: 3px 2px; }
+  62% { translate: -2px 1px; }
+  75% { translate: 1.5px -1px; }
+  88% { translate: -1px 0; }
+}
+[data-gg-shake="1"] { animation: gg-lt-shake-1 1s linear infinite; }
+[data-gg-shake="2"] { animation: gg-lt-shake-2 1s linear infinite; }
+[data-gg-shake="3"] { animation: gg-lt-shake-3 1s linear infinite; }
+[data-gg-shake="4"] { animation: gg-lt-shake-4 0.5s linear infinite; }
+
+/* ── Low time: vignette ────────────────────────────────────────────────────
+   Three layers: a soft red glow that closes in (`--gg-lt-i`, 0.35..1), a
+   hard pink-red edge like a strip of warning tape, and in the last three
+   seconds a lub-dub heartbeat on top. */
+.gg-lt-vignette {
+  z-index: 6;
+  --gg-lt-red: 255 38 84;
+}
+.gg-lt-glow,
+.gg-lt-edge,
+.gg-lt-beat {
+  position: absolute;
+  inset: 0;
+}
+.gg-lt-glow {
+  opacity: calc(0.45 + var(--gg-lt-i, 0.35) * 0.55);
+  background: radial-gradient(
+    ellipse 78% 74% at 50% 50%,
+    transparent calc(78% - var(--gg-lt-i, 0.35) * 24%),
+    rgb(var(--gg-lt-red) / 0.26) calc(90% - var(--gg-lt-i, 0.35) * 14%),
+    rgb(var(--gg-lt-red) / 0.72) 100%
+  );
+  transition: opacity 0.6s ease-out;
+}
+.gg-lt-edge {
+  /* Sits 8 px in (the vignette bleeds 8 px out), so it reads at the screen edge. */
+  inset: 8px;
+  box-shadow:
+    inset 0 0 0 calc(3px + var(--gg-lt-i, 0.35) * 4px) rgb(var(--gg-lt-red) / 0.85),
+    inset 0 0 calc(18px + var(--gg-lt-i, 0.35) * 40px) rgb(var(--gg-lt-red) / 0.55);
+}
+@keyframes gg-lt-heartbeat {
+  0% { opacity: 0; }
+  10% { opacity: 0.95; }
+  22% { opacity: 0.15; }
+  32% { opacity: 0.75; }
+  55%, 100% { opacity: 0; }
+}
+.gg-lt-beat {
+  opacity: 0;
+  background: radial-gradient(ellipse 80% 76% at 50% 50%, transparent 52%, rgb(var(--gg-lt-red) / 0.62) 100%);
+  animation: gg-lt-heartbeat 1s ease-out infinite;
+}
+
+/* Still: one fixed edge, no glow growth, no beat, no shake. */
+.gg-lt-vignette[data-still] .gg-lt-glow { opacity: 0.55; transition: none; }
+.gg-lt-vignette[data-still] .gg-lt-beat { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-gg-shake] { animation: none !important; translate: none !important; }
+  .gg-lt-glow { transition: none; }
+  .gg-lt-beat { display: none; }
+}
+:root[data-a11y-motion] [data-gg-shake] { animation: none !important; translate: none !important; }
+:root[data-a11y-motion] .gg-lt-glow { transition: none; }
+:root[data-a11y-motion] .gg-lt-beat { display: none; }
+
+/* ── Countdown: 3, 2, 1, START ─────────────────────────────────────────────
+   Big die-cut digits stamped onto a spray splotch. The digit and the splotch
+   are keyed by value in React, so each one replays its stamp. */
+.gg-cd {
+  position: fixed;
+  inset: 0;
+  z-index: 125;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.gg-cd[data-blocking] {
+  pointer-events: auto;
+  background: rgb(11 7 19 / 0.86);
+  cursor: progress;
+}
+.gg-cd[data-soft] {
+  background: radial-gradient(circle at 50% 50%, rgb(11 7 19 / 0.6) 0, rgb(11 7 19 / 0.25) 38%, transparent 62%);
+}
+.gg-cd-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(78vmin, 26rem);
+  aspect-ratio: 1;
+}
+.gg-cd-splat {
+  position: absolute;
+  inset: 4%;
+  width: 92%;
+  height: 92%;
+  margin: auto;
+  object-fit: contain;
+  user-select: none;
+  animation: gg-cd-splat 0.42s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+}
+.gg-cd-digit {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: clamp(7.5rem, 36vmin, 15rem);
+  line-height: 0.85;
+  color: var(--gg-cd-ink, #ffd02e);
+  -webkit-text-stroke: 0.045em #141118;
+  paint-order: stroke fill;
+  /* Die-cut: a cream rim all round, then a hard ink shadow. */
+  filter:
+    drop-shadow(4px 0 0 #f3ecde) drop-shadow(-4px 0 0 #f3ecde)
+    drop-shadow(0 4px 0 #f3ecde) drop-shadow(0 -4px 0 #f3ecde)
+    drop-shadow(9px 11px 0 rgb(0 0 0 / 0.55));
+  rotate: var(--gg-cd-tilt, -4deg);
+  animation: gg-cd-stamp 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+.gg-cd-start {
+  position: relative;
+  padding: 0.1em 0.45em 0.16em;
+  border: 4px solid #141118;
+  background: var(--gg-lime);
+  color: #141118;
+  font-family: var(--font-display);
+  font-size: clamp(3.5rem, 17vmin, 7.5rem);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: 0 0 0 5px #f3ecde, 10px 12px 0 rgb(0 0 0 / 0.55);
+  rotate: -5deg;
+  animation: gg-cd-slam 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+.gg-cd-ring {
+  position: absolute;
+  inset: 18%;
+  border: 6px solid #f3ecde;
+  border-radius: 50%;
+  opacity: 0;
+  animation: gg-cd-ring 0.55s ease-out backwards;
+}
+@keyframes gg-cd-stamp {
+  0% { scale: 2.3; opacity: 0; }
+  55% { scale: 0.9; opacity: 1; }
+  78% { scale: 1.05; }
+  100% { scale: 1; opacity: 1; }
+}
+@keyframes gg-cd-splat {
+  0% { scale: 0.35; opacity: 0; rotate: -30deg; }
+  60% { scale: 1.06; opacity: 1; }
+  100% { scale: 1; opacity: 1; rotate: 0deg; }
+}
+@keyframes gg-cd-slam {
+  0% { scale: 1.8; opacity: 0; }
+  55% { scale: 0.94; opacity: 1; }
+  100% { scale: 1; opacity: 1; }
+}
+@keyframes gg-cd-ring {
+  0% { scale: 0.6; opacity: 0.9; }
+  100% { scale: 1.6; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gg-cd-digit, .gg-cd-splat, .gg-cd-start { animation: none; }
+  .gg-cd-ring { display: none; }
+}
+:root[data-a11y-motion] .gg-cd-digit,
+:root[data-a11y-motion] .gg-cd-splat,
+:root[data-a11y-motion] .gg-cd-start { animation: none; }
+:root[data-a11y-motion] .gg-cd-ring { display: none; }

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GórkaGuesser · nowy sezon 1 stycznia</title>
+  <meta name="description" content="GórkaGuesser wraca 1 stycznia 2027 z sezonem Plan lekcji. Odliczanie do startu, drop nowych monet 15 grudnia i lista nowości w wersji 3.0.">
+  <link rel="canonical" href="https://gorkaguesser.pl/">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0F0A17" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F4EFE3" media="(prefers-color-scheme: light)">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/favicon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GórkaGuesser">
+  <meta property="og:locale" content="pl_PL">
+  <meta property="og:url" content="https://gorkaguesser.pl/">
+  <meta property="og:title" content="GórkaGuesser · nowy sezon 1 stycznia">
+  <meta property="og:description" content="Sezon Plan lekcji startuje 1 stycznia 2027 o 00:00. A 15 grudnia drop nowych monet.">
+  <meta property="og:image" content="https://gorkaguesser.pl/assets/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Logo GórkaGuesser nad szkołą nocą i napis: Zgadnij, gdzie w szkole zrobiono to zdjęcie">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="preload" href="/fonts/Zupiter.otf" as="font" type="font/otf" crossorigin>
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/countdown.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#tresc">Przejdź do treści</a>
+
+  <header class="site-header wrap">
+    <a class="brand" href="/" aria-label="GórkaGuesser, strona startowa">
+      <img src="/assets/logo.png" alt="" width="720" height="737">
+    </a>
+    <nav aria-label="Główne menu">
+      <ul class="nav-list">
+        <li><a class="nav-link" href="/" aria-current="page">Start</a></li>
+        <li><a class="nav-link" href="/o-grze">O grze</a></li>
+        <li><a class="nav-link" href="/regulamin">Regulamin</a></li>
+        <li><a class="nav-link" href="/prywatnosc">Prywatność</a></li>
+        <li><a class="nav-link" href="/kontakt">Kontakt</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="tresc" class="wrap home">
+    <div class="col col-main">
+
+      <!-- Odliczanie do sezonu. Datę zmieniasz w assets/countdown.js (CONFIG na górze pliku). -->
+      <section class="card hero" aria-labelledby="hero-title"
+               data-countdown="season" data-state="static"
+               data-sentence-prefix="Do nowego sezonu"
+               data-done-title="Sezon wystartował!"
+               data-done-announce="Nowy sezon wystartował. Gra otworzy się lada chwila.">
+        <span class="tape" aria-hidden="true"></span>
+        <p class="chip">Sezon 3.0 · Plan lekcji</p>
+        <h1 id="hero-title" data-title>Nowy sezon</h1>
+        <p class="lead before">GórkaGuesser wraca z nowym sezonem, nowym wyglądem i nowymi trybami.</p>
+
+        <div class="clock" role="timer" aria-live="off" aria-atomic="true">
+          <p class="sr-only" data-sentence>Nowy sezon startuje 1 stycznia 2027 o 00:00.</p>
+          <div class="units" aria-hidden="true">
+            <div class="unit"><span class="digits" data-unit="d"></span><span class="unit-label" data-label="d">dni</span></div>
+            <div class="unit"><span class="digits" data-unit="h"></span><span class="unit-label">godz.</span></div>
+            <div class="unit"><span class="digits" data-unit="m"></span><span class="unit-label">min</span></div>
+            <div class="unit"><span class="digits" data-unit="s"></span><span class="unit-label">sek.</span></div>
+          </div>
+        </div>
+
+        <div class="after">
+          <p><strong>Gra otworzy się lada chwila</strong>Nie musisz nic klikać. Ta strona sama przeniesie Cię do gry, kiedy tylko ruszy.</p>
+        </div>
+
+        <p class="when">Start: <time datetime="2027-01-01T00:00:00+01:00">1 stycznia 2027, 00:00</time></p>
+        <p class="hand before" aria-hidden="true">odliczamy!</p>
+      </section>
+
+      <section class="card news" aria-labelledby="news-title">
+        <span class="tape" aria-hidden="true"></span>
+        <p class="hand" aria-hidden="true">plan lekcji na 3.0</p>
+        <h2 id="news-title">Co nowego</h2>
+        <ol class="news-list">
+          <li><span><b>Nowy wygląd.</b> Y2K, graffiti i naklejki od pierwszego do ostatniego ekranu.</span></li>
+          <li><span><b>Karnet sezonu.</b> 100 poziomów nabijanych punktami sezonu.</span></li>
+          <li><span><b>Sklep z codzienną rotacją.</b> Nowe kosmetyki i zero ekskluzywów: wszystko z karnetu kupisz też w sklepie.</span></li>
+          <li><span><b>Znajomi.</b> Pojedynki 1 na 1, zaproszenia do pokoju i czat z naklejkami.</span></li>
+          <li><span><b>8 trybów online</b> z power-upami, od Blitza po Nagłą śmierć.</span></li>
+          <li><span><b>Spacer po szkole.</b> Strzałki z podpisami i trasa do każdej sali.</span></li>
+          <li><span><b>Szkolne konto.</b> Logowanie przez GorkaAPI.</span></li>
+        </ol>
+        <p class="news-foot">Więcej o trybach i zasadach: <a href="/o-grze">O grze</a>.</p>
+      </section>
+
+    </div>
+    <div class="col col-side">
+
+      <!-- Drop monet. Datę zmieniasz w assets/countdown.js, zdjęcia opisuje README. -->
+      <section class="card drop" aria-labelledby="drop-title"
+               data-countdown="drop" data-state="static"
+               data-sentence-prefix="Do dropu monet"
+               data-reveal-alt="Nowe monety GórkaGuesser"
+               data-done-announce="Drop nowych monet już jest.">
+        <span class="tape tape-label" aria-hidden="true">DROP</span>
+        <img class="drop-gorek" src="/assets/gorek.png" alt="" width="256" height="256">
+        <h2 id="drop-title">Nowe monety GórkaGuesser</h2>
+        <p class="before muted">Co to będzie? Na razie tylko tyle widać.</p>
+
+        <div class="drop-pic" data-drop-pic>
+          <img class="drop-blur" src="/assets/drop-blur.webp" alt="Mocno zamazane zdjęcie nowych monet, nic nie widać" width="640" height="400">
+          <span class="drop-veil" aria-hidden="true"></span>
+          <p class="drop-q" aria-hidden="true">???</p>
+        </div>
+
+        <div class="clock" role="timer" aria-live="off" aria-atomic="true">
+          <p class="sr-only" data-sentence>Drop nowych monet 15 grudnia 2026 o 18:00.</p>
+          <div class="units" aria-hidden="true">
+            <div class="unit"><span class="digits" data-unit="d"></span><span class="unit-label" data-label="d">dni</span></div>
+            <div class="unit"><span class="digits" data-unit="h"></span><span class="unit-label">godz.</span></div>
+            <div class="unit"><span class="digits" data-unit="m"></span><span class="unit-label">min</span></div>
+            <div class="unit"><span class="digits" data-unit="s"></span><span class="unit-label">sek.</span></div>
+          </div>
+        </div>
+
+        <p class="when before">Odsłona: <time datetime="2026-12-15T18:00:00+01:00">15 grudnia 2026, 18:00</time></p>
+
+        <div class="after">
+          <strong>Drop już jest!</strong>
+          <p class="after-photo">Oto one. Pogadamy o nich na Discordzie.</p>
+          <p class="after-plain">Zobacz nowe monety na Discordzie.</p>
+          <a class="btn btn-discord" href="https://discord.gg/EeStgVSB4R" target="_blank" rel="noopener">
+            Wbijaj na Discorda<span class="sr-only"> (otwiera się w nowej karcie)</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="card support" aria-labelledby="support-title">
+        <h2 id="support-title">Chcesz pomóc?</h2>
+        <p>Serwer kosztuje i to przez niego Górka poszła spać. Jeśli chcesz, żeby nowy sezon miał na czym działać, wesprzyj projekt na Patreonie. Każde wsparcie idzie na serwer.</p>
+        <div class="actions">
+          <a class="btn btn-patreon" href="https://www.patreon.com/ReimaginedPixel" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21.2 10.6 20C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.5L12 21.2Z"/></svg>
+            Patreon<span class="sr-only"> (otwiera się w nowej karcie)</span>
+          </a>
+          <a class="btn btn-discord" href="https://discord.gg/EeStgVSB4R" target="_blank" rel="noopener">
+            Discord<span class="sr-only"> (otwiera się w nowej karcie)</span>
+          </a>
+        </div>
+        <p class="note">Na Discordzie pierwsze info o sezonie i dropie.</p>
+      </section>
+
+    </div>
+    <p class="sr-only" aria-live="polite" data-announce></p>
+  </main>
+
+  <footer class="site-footer wrap">
+    <nav aria-label="Stopka">
+      <ul class="footer-links">
+        <li><a href="/">Start</a></li>
+        <li><a href="/o-grze">O grze</a></li>
+        <li><a href="/regulamin">Regulamin</a></li>
+        <li><a href="/prywatnosc">Prywatność</a></li>
+        <li><a href="/kontakt">Kontakt</a></li>
+        <li><a href="https://discord.gg/EeStgVSB4R" target="_blank" rel="noopener">Discord<span class="sr-only"> (otwiera się w nowej karcie)</span></a></li>
+        <li><a href="https://www.patreon.com/ReimaginedPixel" target="_blank" rel="noopener">Patreon<span class="sr-only"> (otwiera się w nowej karcie)</span></a></li>
+      </ul>
+    </nav>
+    <p>GórkaGuesser, gra o Szkole Górki. Wracamy 1 stycznia 2027.</p>
+  </footer>
+</body>
+</html>

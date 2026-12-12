@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
-import { absoluteUrl } from '@/lib/siteUrl'
+import { sitePageMetadata } from '@/components/site/metadata'
 
 /**
  * `generateMetadata` and the page body both need the room, and both used to
@@ -22,42 +22,33 @@ const getRoom = cache(async (code: string) =>
 )
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
-  const { code } = await params
+  const code = (await params).code.toUpperCase()
+  // Same key as the page body below, so cache() really shares the read.
   const room = await getRoom(code)
 
-  /* Bare titles: the root layout applies the '%s · GórkaGuesser' template, so a
-     title that appends the brand itself renders it twice. */
+  /* Bare titles: the root layout applies the '%s · GórkaGuesser' template.
+     `ownImage`: the sibling opengraph-image.tsx is a Next file convention and
+     Next injects its (content-hashed) URL into og:image itself, but only when
+     the metadata leaves `images` unset. `noindex`: a room code is ephemeral
+     and the URL 404s within the hour, so an invite is never a search result;
+     it only has to unfurl in a chat. */
   if (!room) {
-    return {
+    return sitePageMetadata({
       title: 'Pokój nie istnieje',
       description: 'Ten pokój został zamknięty albo link jest nieprawidłowy.',
-    }
+      path: `/versus/${encodeURIComponent(code)}`,
+      noindex: true,
+      ownImage: true,
+    })
   }
 
-  const title = 'Zaproszono Cię do gry'
-  const description = `Pokój ${room.code} — dołącz i zagraj w GórkaGuesser ze znajomymi.`
-
-  /* No `images` here on purpose. The sibling opengraph-image.tsx is a Next file
-     convention, and Next injects its (content-hashed) URL into og:image itself.
-     Setting `images` manually would override that with a guessed path — the
-     real one is /versus/<code>/opengraph-image-<hash>. */
-  return {
-    title,
-    description,
-    openGraph: {
-      title: 'Zaproszono Cię do gry w GórkaGuesser!',
-      description,
-      url: absoluteUrl(`/versus/${room.code}`),
-      siteName: 'GórkaGuesser',
-      locale: 'pl_PL',
-      type: 'website',
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: 'Zaproszono Cię do gry w GórkaGuesser!',
-      description,
-    },
-  }
+  return sitePageMetadata({
+    title: 'Zaproszono Cię do gry',
+    description: `Pokój ${room.code}: dołącz i zagraj w GórkaGuesser ze znajomymi.`,
+    path: `/versus/${room.code}`,
+    noindex: true,
+    ownImage: true,
+  })
 }
 
 const ROW = 'flex items-center justify-between gap-3 border-b-2 border-dashed border-[var(--gg-rule)] py-2.5 last:border-b-0'
@@ -121,11 +112,11 @@ export default async function VersusInvitePage({ params }: { params: Promise<{ c
                 <div className={ROW}>
                   <span className="gg-meta">Status</span>
                   {room.status === 'waiting' ? (
-                    <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+                    <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
                       Oczekuje
                     </span>
                   ) : (
-                    <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+                    <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
                       W trakcie
                     </span>
                   )}

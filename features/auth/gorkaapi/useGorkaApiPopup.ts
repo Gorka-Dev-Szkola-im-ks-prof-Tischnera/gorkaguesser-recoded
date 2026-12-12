@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GorkaApiIntent } from '@/lib/gorkaapi/types'
+import { clearStoredReferral, readStoredReferral } from '../referralCode'
 import {
   openGorkaApiPopup,
   type GorkaApiPopupHandle,
@@ -21,6 +22,15 @@ export interface UseGorkaApiPopupOptions {
   intent: GorkaApiIntent
   /** Where the full-page fallback lands after a successful flow. */
   returnTo: string
+  /** `register` opens GorkaAPI on its sign-up screen. */
+  screen?: 'register'
+  /**
+   * The referral code to carry through a sign-up. Omitted on a login: the code
+   * an invite page stored in this browser (features/auth/referralCode.ts) is
+   * used instead, so an invite still counts when the player signs up from
+   * /login rather than from the invite itself.
+   */
+  referralCode?: string | null
   /** Called once per attempt, unless the attempt was cancelled. */
   onResult: (result: GorkaApiPopupResult) => void
 }
@@ -56,8 +66,12 @@ export function useGorkaApiPopup(options: UseGorkaApiPopupOptions): GorkaApiPopu
   const start = useCallback(() => {
     if (handleRef.current) return
 
-    const { intent, returnTo } = optionsRef.current
-    const handle = openGorkaApiPopup({ intent, returnTo })
+    const { intent, returnTo, screen } = optionsRef.current
+    // A synchronous localStorage read, so the user gesture is still on the
+    // stack when `openGorkaApiPopup` calls `window.open`.
+    const referralCode =
+      intent === 'login' ? (optionsRef.current.referralCode ?? readStoredReferral()) : null
+    const handle = openGorkaApiPopup({ intent, returnTo, screen, referralCode })
     setPending(true)
 
     // A null handle means there is no popup to wait for and this tab is already
@@ -69,6 +83,10 @@ export function useGorkaApiPopup(options: UseGorkaApiPopupOptions): GorkaApiPopu
     handleRef.current = handle
     void handle.result.then((result) => {
       handleRef.current = null
+      // Signed in: the invite has done its job (credited on a new account, or
+      // irrelevant to an existing one), so it stops riding along on later
+      // logins from this browser.
+      if (result?.status === 'ok' && intent === 'login') clearStoredReferral()
       if (!mountedRef.current) return
       setPending(false)
       if (result) optionsRef.current.onResult(result)

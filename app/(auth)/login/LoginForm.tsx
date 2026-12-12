@@ -1,12 +1,12 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
-import { GGButton, GGField, GGIcon, GGModal, GGSticker } from '@/components/gg'
+import { GGIcon } from '@/components/gg'
 import { ggArt, ggSvg } from '@/lib/ggAssets'
 import { GorkaApiButton } from '@/features/auth/gorkaapi/GorkaApiButton'
 import { gorkaApiErrorMessage } from '@/features/auth/gorkaapi/messages'
@@ -16,27 +16,67 @@ import {
   AuthBanner,
   AuthCard,
   AuthDivider,
+  AuthField,
   AuthHeading,
+  AuthInlineLink,
+  AuthLinkButton,
+  AuthRevealButton,
   AuthSubmit,
   AuthSwitch,
+  AuthText,
 } from '../_components/AuthKit'
+import { AuthDisclosure } from '../_components/AuthDisclosure'
+import { WizardLink } from '../_components/WizardLink'
+import { EmailTakenHelp } from '../_components/EmailTakenHelp'
 
-const GUEST_LIMITS = [
-  'Wyniki nie będą zapisane',
-  'Nie trafisz do rankingu',
-  'Nie zdobędziesz XP ani monet',
-  'Nie możesz dodawać lokacji',
-  'Nie możesz pisać na czacie (tryb versus)',
-]
+/** One banner at a time: a GorkaAPI code, or the password form's own failure. */
+type LoginProblem = { kind: 'gorkaapi'; code: string } | { kind: 'password' }
 
-export function LoginForm({ gorkaApiEnabled }: { gorkaApiEnabled: boolean }) {
+/**
+ * The login screen, school account first.
+ *
+ *   1. "Zaloguj szkolnym kontem": the GorkaAPI button, big, at the top.
+ *   2. "Pierwszy raz? Pokaż krok po kroku": GorkaAPI's /pomoc wizard.
+ *   3. "Mam stare konto GórkaGuesser": the username and password form,
+ *      folded away. Old password accounts keep logging in here for good.
+ *   4. "Graj jako gość": straight to /guest-game.
+ *
+ * When this deploy has no GorkaAPI the password form is the only way in, so
+ * it starts open and the school button is replaced with a note.
+ */
+export function LoginForm({
+  gorkaApiEnabled,
+  helpUrl,
+}: {
+  gorkaApiEnabled: boolean
+  helpUrl: string | null
+}) {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const usernameRef = useRef<HTMLInputElement>(null)
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  const [guestModal, setGuestModal] = useState(false)
-  const [privacyModal, setPrivacyModal] = useState(false)
-  const [loginError, setLoginError] = useState<string | null>(null)
+
+  // When the popup was blocked (or this is a phone) the flow took over this
+  // tab, so a failure comes back in the query string rather than over the
+  // channel. That code is read straight from the URL during render; `problem`
+  // only holds what happened on this page since, and wins once it is set.
+  // `undefined` means nothing has happened here yet, so the query decides;
+  // `null` means this page cleared it (a new attempt started).
+  const queryCode = searchParams.get('gorkaapi')
+  const [problem, setProblem] = useState<LoginProblem | null | undefined>(undefined)
+  const shown: LoginProblem | null =
+    problem === undefined ? (queryCode ? { kind: 'gorkaapi', code: queryCode } : null) : problem
+
+  // Open from the start when there is nothing else to press, when a page sent
+  // the player here for the password form on purpose (`?haslo=1`), or right
+  // after a classic e-mail verification, which only password accounts get.
+  const [passwordOpen, setPasswordOpen] = useState(
+    () =>
+      !gorkaApiEnabled ||
+      searchParams.get('haslo') === '1' ||
+      searchParams.get('verified') === '1',
+  )
 
   // Only follow same-origin relative paths to prevent open redirects. Both ways
   // in (the password form and the GorkaAPI popup) land here so the rule cannot
@@ -57,27 +97,34 @@ export function LoginForm({ gorkaApiEnabled }: { gorkaApiEnabled: boolean }) {
         router.refresh()
         return
       }
-      setLoginError(gorkaApiErrorMessage(result.code))
+      setProblem({ kind: 'gorkaapi', code: result.code ?? 'unknown' })
     },
     [router, destination],
   )
 
+  // A toast is an external system, not React state, so this effect only
+  // reports; it never sets state.
   useEffect(() => {
     if (searchParams.get('verified') === '1') {
       toast.success('E-mail zweryfikowany! Możesz się teraz zalogować.')
     }
-    // When the popup was blocked the flow took over this tab, so a failure
-    // comes back in the query string rather than over the channel. Same banner
-    // either way.
-    const gorkaApiCode = searchParams.get('gorkaapi')
-    if (gorkaApiCode) setLoginError(gorkaApiErrorMessage(gorkaApiCode))
   }, [searchParams])
+
+  /** "Zaloguj się hasłem" from the email_taken help: open the form, then type. */
+  const openPasswordForm = useCallback(() => {
+    setPasswordOpen(true)
+    // The panel is `inert` until the state above has rendered; a frame later
+    // it is not, and the field can take focus.
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => usernameRef.current?.focus(), 0)
+    })
+  }, [])
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
     setLoading(true)
-    setLoginError(null)
+    setProblem(null)
     try {
       const result = await signIn('credentials', {
         username: data.get('username'),
@@ -85,8 +132,7 @@ export function LoginForm({ gorkaApiEnabled }: { gorkaApiEnabled: boolean }) {
         redirect: false,
       })
       if (result?.error) {
-        toast.error('Nieprawidłowa nazwa użytkownika lub hasło')
-        setLoginError('Nieprawidłowa nazwa użytkownika lub hasło.')
+        setProblem({ kind: 'password' })
       } else {
         router.push(destination())
         router.refresh()
@@ -96,32 +142,87 @@ export function LoginForm({ gorkaApiEnabled }: { gorkaApiEnabled: boolean }) {
     }
   }
 
-  return (
-    <>
-      {/* Back to home (accessible without an account) */}
-      <Link
-        href="/"
-        className="gg-tape fixed left-4 top-4 z-30 bg-[var(--gg-halo)] text-[#141118] no-underline shadow-[2px_2px_0_rgb(0_0_0_/_0.4)] transition-transform hover:-translate-y-0.5"
+  const banner =
+    shown?.kind === 'gorkaapi' && shown.code === 'email_taken' ? (
+      <EmailTakenHelp onUsePassword={openPasswordForm} />
+    ) : shown ? (
+      <AuthBanner
+        tone="pink"
+        role="alert"
+        icon={
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={ggArt('blobShocked')}
+            alt=""
+            aria-hidden
+            draggable={false}
+            className="w-10 flex-none select-none"
+          />
+        }
       >
-        ← Strona główna
-      </Link>
+        {shown.kind === 'password'
+          ? 'Nieprawidłowa nazwa użytkownika lub hasło.'
+          : gorkaApiErrorMessage(shown.code)}
+      </AuthBanner>
+    ) : null
 
-      <AuthCard label="Witaj z powrotem" tone="yellow" blob="blobIdle" tilt="-rotate-[0.6deg]">
+  return (
+    <AuthCard label="Graj z kontem" tone="yellow" blob="blobIdle" tilt="-rotate-[0.6deg]">
+      <div className="flex flex-col gap-1.5">
         <AuthHeading tone="pink">Zaloguj się</AuthHeading>
+        {gorkaApiEnabled && (
+          <AuthText>Szkolnym kontem, jednym kliknięciem. Bez kolejnego hasła.</AuthText>
+        )}
+      </div>
 
+      {shown?.kind === 'gorkaapi' && banner}
+
+      {gorkaApiEnabled ? (
+        <div className="flex flex-col gap-1">
+          <GorkaApiButton
+            intent="login"
+            returnTo={destination()}
+            onResult={onGorkaApiResult}
+            label="Zaloguj szkolnym kontem"
+            sublabel="GorkaAPI · Twój szkolny mail"
+            size="lg"
+            block
+          />
+          {helpUrl && <WizardLink href={helpUrl} />}
+        </div>
+      ) : (
+        <AuthBanner tone="yellow" icon={<GGIcon group="object" name="key" size={26} />}>
+          Logowanie szkolnym kontem jest teraz wyłączone. Zaloguj się nazwą i hasłem poniżej.
+        </AuthBanner>
+      )}
+
+      <AuthDivider label="albo" />
+
+      <AuthDisclosure
+        open={passwordOpen}
+        onOpenChange={setPasswordOpen}
+        title="Mam stare konto GórkaGuesser"
+        icon={<GGIcon group="object" name="key" size={26} />}
+      >
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <GGField
+          <AuthText className="text-[14px]">
+            Konto założone kiedyś nazwą i hasłem działa dalej. Po zalogowaniu możesz je połączyć
+            ze szkolnym kontem w Profilu.
+          </AuthText>
+          <AuthField
+            ref={usernameRef}
             id="username"
             name="username"
             label="Nazwa użytkownika"
             required
             autoComplete="username"
-            autoFocus
+            autoCapitalize="none"
+            spellCheck={false}
             placeholder="gracz_2137"
           />
 
-          <div className="flex flex-col gap-1.5">
-            <GGField
+          <div className="flex flex-col gap-0.5">
+            <AuthField
               id="password"
               name="password"
               label="Hasło"
@@ -129,58 +230,24 @@ export function LoginForm({ gorkaApiEnabled }: { gorkaApiEnabled: boolean }) {
               required
               autoComplete="current-password"
               placeholder="••••••••"
-              className="pr-11"
+              className="pr-14"
               trailing={
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Ukryj hasło' : 'Pokaż hasło'}
-                  aria-pressed={showPassword}
-                  className="cursor-pointer border-0 bg-transparent p-0 leading-none"
-                  tabIndex={-1}
-                >
-                  <GGIcon
-                    group="object"
-                    name="sunglasses"
-                    size={22}
-                    className={showPassword ? 'opacity-100' : 'opacity-60'}
-                  />
-                </button>
+                <AuthRevealButton shown={showPassword} onToggle={() => setShowPassword(!showPassword)} />
               }
             />
             <div className="flex justify-end">
-              <Link
-                href="/forgot-password"
-                className="font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-link)] underline decoration-wavy hover:text-[var(--gg-pink)]"
-              >
+              <AuthInlineLink href="/forgot-password" className="text-[13px]">
                 Nie pamiętam hasła
-              </Link>
+              </AuthInlineLink>
             </div>
           </div>
 
-          {loginError && (
-            <AuthBanner
-              tone="pink"
-              role="alert"
-              icon={
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={ggArt('blobShocked')}
-                  alt=""
-                  aria-hidden
-                  draggable={false}
-                  className="w-9 flex-none select-none"
-                />
-              }
-            >
-              {loginError}
-            </AuthBanner>
-          )}
+          {shown?.kind === 'password' && banner}
 
           <AuthSubmit type="submit" tone="pink" disabled={loading}>
             {loading ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Logowanie…
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Logowanie…
               </>
             ) : (
               <>
@@ -190,177 +257,36 @@ export function LoginForm({ gorkaApiEnabled }: { gorkaApiEnabled: boolean }) {
                   alt=""
                   aria-hidden
                   draggable={false}
-                  className="w-[17px] invert"
+                  className="w-[18px] invert"
                 />
                 Wchodzę
               </>
             )}
           </AuthSubmit>
         </form>
+      </AuthDisclosure>
 
-        <AuthDivider label="albo" />
-
-        {gorkaApiEnabled && (
-          <GorkaApiButton
-            intent="login"
-            returnTo={destination()}
-            onResult={onGorkaApiResult}
-            label="Zaloguj przez GorkaAPI"
-            block
-          />
-        )}
-
-        <GGButton
-          type="button"
-          variant="chrome"
-          size="sm"
-          onClick={() => setGuestModal(true)}
-          className="w-full py-3 font-ui text-[14px] font-bold tracking-[0.5px] normal-case"
+      <div className="flex flex-col gap-1.5">
+        <AuthLinkButton
+          href="/guest-game"
+          icon={<GGIcon group="emoji" name="ghost" size={24} />}
         >
-          <GGIcon group="emoji" name="ghost" size={19} />
-          Gram jako gość
-        </GGButton>
+          Graj jako gość
+        </AuthLinkButton>
+        <p className="m-0 text-center font-ui text-[13px] leading-snug text-[var(--gg-meta)]">
+          Bez konta wynik nie trafia do rankingu i nie zbierasz XP ani monet.
+        </p>
+      </div>
 
-        <AuthSwitch>
-          Nie masz konta?{' '}
-          <Link
-            href="/register"
-            className="font-ui text-[13px] font-bold text-[var(--gg-pink)] underline decoration-wavy"
-          >
-            Zarejestruj się
-          </Link>
-        </AuthSwitch>
-
-        <div className="flex flex-wrap justify-center gap-4 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
-          <Link href="/terms" className="no-underline hover:text-[var(--gg-pink)]">
-            Warunki korzystania
-          </Link>
-          <button
-            type="button"
-            onClick={() => setPrivacyModal(true)}
-            className="cursor-pointer border-0 bg-transparent p-0 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)] hover:text-[var(--gg-pink)]"
-          >
-            Polityka prywatności
-          </button>
-        </div>
-      </AuthCard>
-
-      {/* Guest mode modal */}
-      {guestModal && (
-        <GGModal
-          title="Tryb gościa"
-          onClose={() => setGuestModal(false)}
-          footer={
-            <div className="flex w-full flex-col gap-2">
-              <AuthSubmit type="button" tone="pink" onClick={() => router.push('/guest-game')}>
-                Okej, rozumiem!
-              </AuthSubmit>
-              <GGButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setGuestModal(false)}
-                className="self-center font-mono tracking-[1px]"
-              >
-                ← Powrót
-              </GGButton>
-            </div>
-          }
+      <AuthSwitch>
+        <span>Nie masz konta?</span>
+        <Link
+          href="/register"
+          className="inline-flex min-h-11 items-center font-ui text-[14px] font-bold text-[var(--gg-pink-text)] underline decoration-wavy underline-offset-4"
         >
-          <div className="flex flex-col gap-4 p-5">
-            <div className="flex items-center gap-3">
-              <GGSticker art="blobNervous" rotate={-6} className="w-16 flex-none" />
-              <p className="m-0 font-ui text-[14px] leading-[1.5] text-[var(--gg-muted)]">
-                Możesz grać bez konta, ale pamiętaj:
-              </p>
-            </div>
-            <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {GUEST_LIMITS.map((item) => (
-                <li
-                  key={item}
-                  className="flex items-start gap-2 font-ui text-[13px] text-[var(--gg-ink)]"
-                >
-                  <GGIcon group="fun" name="cross" size={15} className="mt-0.5" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </GGModal>
-      )}
-
-      {/* Privacy policy modal */}
-      {privacyModal && (
-        <GGModal title="Polityka prywatności" width={560} onClose={() => setPrivacyModal(false)}>
-          <div className="flex flex-col gap-5 p-5">
-            <span className="gg-meta">Ostatnia aktualizacja: marzec 2026</span>
-            <div className="flex flex-col gap-5 font-ui text-[13px] leading-[1.55] text-[var(--gg-muted)]">
-              <section className="flex flex-col gap-2">
-                <PolicyHeading>1. Jakie dane zbieramy</PolicyHeading>
-                <ul className="m-0 list-disc pl-5">
-                  <li>
-                    <PolicyTerm>Konto:</PolicyTerm> nazwa użytkownika, adres e-mail, hasło
-                    (zaszyfrowane).
-                  </li>
-                  <li>
-                    <PolicyTerm>Aktywność:</PolicyTerm> wyniki rund, punkty, monety, gemy, poziom.
-                  </li>
-                  <li>
-                    <PolicyTerm>Treści:</PolicyTerm> zdjęcia panoramiczne przesłane przez
-                    użytkownika.
-                  </li>
-                  <li>
-                    <PolicyTerm>Avatar:</PolicyTerm> opcjonalne zdjęcie profilowe.
-                  </li>
-                </ul>
-              </section>
-              <section className="flex flex-col gap-2">
-                <PolicyHeading>2. Jak używamy danych</PolicyHeading>
-                <ul className="m-0 list-disc pl-5">
-                  <li>Do obsługi konta i uwierzytelnienia.</li>
-                  <li>Do wyświetlania tabeli wyników i statystyk gry.</li>
-                  <li>Do moderacji przesłanych treści.</li>
-                </ul>
-              </section>
-              <section className="flex flex-col gap-2">
-                <PolicyHeading>3. Udostępnianie danych</PolicyHeading>
-                <p className="m-0">
-                  Dane nie są udostępniane podmiotom trzecim. Nazwa użytkownika i statystyki są
-                  widoczne publicznie w tabeli wyników.
-                </p>
-              </section>
-              <section className="flex flex-col gap-2">
-                <PolicyHeading>4. Pliki cookie</PolicyHeading>
-                <p className="m-0">
-                  Używamy wyłącznie sesyjnych plików cookie niezbędnych do logowania. Brak ciasteczek
-                  śledzących.
-                </p>
-              </section>
-              <section className="flex flex-col gap-2">
-                <PolicyHeading>5. Usunięcie danych</PolicyHeading>
-                <p className="m-0">
-                  Aby usunąć konto, skontaktuj się z administratorem serwisu.
-                </p>
-              </section>
-            </div>
-          </div>
-        </GGModal>
-      )}
-    </>
+          Załóż konto
+        </Link>
+      </AuthSwitch>
+    </AuthCard>
   )
-}
-
-function PolicyHeading({ children }: { children: React.ReactNode }) {
-  return (
-    <h3
-      className="m-0 font-display text-[15px] uppercase tracking-[1px] text-[var(--gg-ink)]"
-      style={{ textShadow: '2px 2px 0 var(--gg-yellow)' }}
-    >
-      {children}
-    </h3>
-  )
-}
-
-function PolicyTerm({ children }: { children: React.ReactNode }) {
-  return <strong className="font-ui font-bold text-[var(--gg-ink)]">{children}</strong>
 }

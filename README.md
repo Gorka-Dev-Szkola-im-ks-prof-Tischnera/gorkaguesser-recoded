@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero-guess.webp" width="800" alt="A guest round: a 360° photo of a school corridor on the left, the floor plan of floor 1 on the right with a pink pin placed and the Zgadnij button below it">
+  <img src="docs/images/hero-guess.webp" width="800" alt="A round: a 360° photo of a school corridor with the round timer on top and the floor plan open beside it, a pink pin placed and the Zgadnij button below">
 </p>
 
 The game UI is in Polish, because the players are students of one school in
@@ -33,30 +33,36 @@ Rabka-Zdrój. This README, the code and the comments are in English.
 
 ## How it works
 
-1. Open [gorkaguesser.pl](https://gorkaguesser.pl) and press **Graj jako gość**, or log in and press **Graj solo**.
+1. Open [gorkaguesser.pl](https://gorkaguesser.pl) and press **GRAJ**. Guests play straight away; with a school account you sign in through **Zaloguj szkolnym kontem**.
 2. You get a 360° panorama from somewhere in the school. Drag to look around and zoom in on door numbers, posters and radiators.
-3. Press **Mapa**, pick a floor (**P1** to **P5**) and click the plan to drop your pin.
-4. Press **Zgadnij**. The server scores the guess: wrong floor gives 0, otherwise up to 500 points depending on distance.
-5. After 5 rounds you see the summary. Logged-in players also get XP, coins and progress on the season pass (**Karnet**).
+3. Open the map (**Mapa**, or **M** / **Tab**), pick a floor (**P1** to **P5**, or keys **1** to **5**) and tap the plan to drop your pin.
+4. Press **Zgadnij** (or **Space**). The server scores the guess: wrong floor gives 0, otherwise up to 500 points depending on distance. When the clock runs low the screen turns red.
+5. After 5 rounds you see the summary with a grade from S to C. Signed-in players also get XP, coins and points for the season pass (**Karnet**).
+
+Online there are eight modes, power-ups, duels with friends and a daily puzzle; **Eksploruj** is a walk through the school without a clock.
 
 ## Screenshots
 
 <table>
   <tr>
-    <td><img src="docs/images/screen-home.webp" width="400" alt="Home screen after logging in: greeting, Graj solo, Versus, Szybka gra, Puzzle dnia and Eksploruj buttons, level 40 badge and stat tiles for coins, gems, games and total score"></td>
-    <td><img src="docs/images/screen-battle-pass.webp" width="400" alt="Karnet page: season 2026/2027 banner with a 100-level progress bar and a horizontal track of reward cards for levels 1 to 8"></td>
+    <td><img src="docs/images/screen-home.webp" width="400" alt="The main menu: the HUD with avatar, level ring, coins and gems on top, tilted mode tiles on school art, the Dziś strip and the dock with the big GRAJ button"></td>
+    <td><img src="docs/images/screen-battle-pass.webp" width="400" alt="Karnet page: the season banner with a 100-level progress bar and a horizontal track of reward cards"></td>
   </tr>
   <tr>
     <td align="center">Home (<code>/home</code>)</td>
     <td align="center">Season pass (<code>/level-rewards</code>)</td>
   </tr>
   <tr>
-    <td><img src="docs/images/screen-shop.webp" width="400" alt="Shop page: featured Ognista Ramka offer with a discounted price, category tabs, rarity filters and item cards for an XP boost and two avatar frames"></td>
-    <td><img src="docs/images/screen-leaderboard.webp" width="400" alt="Ranking page sorted by level: a podium for places 1 to 3 and a list below with demo players"></td>
+    <td><img src="docs/images/screen-shop.webp" width="400" alt="Shop page: today's rotation with a countdown, category tabs and item cards for avatar frames and other cosmetics"></td>
+    <td><img src="docs/images/screen-leaderboard.webp" width="400" alt="Ranking page sorted by level: a podium for places 1 to 3 and a list of demo players below it"></td>
   </tr>
   <tr>
     <td align="center">Daily shop (<code>/shop</code>)</td>
     <td align="center">Leaderboard (<code>/leaderboard</code>)</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/screen-friends.webp" width="400" alt="Znajomi page: the crew list with level, class and last-seen lines, a Wyzwij button on each friend, and tabs for invitations, search, suggestions and invite links"></td>
+    <td><img src="docs/images/screen-walk.webp" width="400" alt="Eksploruj walk: the school plan with a dashed route to Sala 21 next to the 360 view, a Krok 1 z 3 banner on top and a pink arrow on the floor pointing the way"></td>
   </tr>
 </table>
 
@@ -66,25 +72,39 @@ Screenshots come from a local copy with seeded demo accounts, not from the live 
 
 Gameplay
 
-- Solo games of 5 rounds over 360° panoramas (Photo Sphere Viewer), 5 floors of the main building.
+- Solo games of 5 rounds over 360° panoramas (Photo Sphere Viewer), 5 floors of the main building, drawn as SVG floor plans.
 - Guest games at `/guest-game`, no account needed.
-- Versus: live rooms with a 6-character code, up to 16 players, 1 to 20 rounds, time limit per round, game modes, restrictions and modifiers. Also **Szybka gra** (quick match) and **Graj z botem** (bot opponents with an ELO rating, `lib/bots/`).
+- Keyboard shortcuts from one table (`lib/gameHotkeys.ts`, press **?** in a round), a red low-time effect, a 3-2-1 countdown and a graded summary.
+- Versus: live rooms with a 6-character code, up to 16 players, in eight modes: Klasyk, Utrata HP, Najlepszy wynik, Pojedynek, Blitz, Klasa na klasę, Razem na Węglarza and Nagła śmierć (`lib/versusModes.ts`, strategies in `lib/socket/modes/`). Also **Szybki mecz** (quick match, Klasyk and Blitz queues) and bot matches with an ELO rating (`lib/bots/`).
+- Power-ups in versus (+15 s, Podpowiedź piętra, Zawężenie, Tarcza, Czysty obraz), earned in the match and used with **Q** / **E** or a tap (`lib/versusPowerUps.ts`).
 - Daily jigsaw puzzle cut from a panorama (`/puzzle`), generated by a scheduler inside `server.ts`.
-- Explore mode (`/lern-map`): walk between panoramas with arrows on the floor, like Street View. Needs map data that is not in this repo.
+- Explore mode (`/lern-map`): walk the school on labelled arrows on the floor, tap checkpoints on the plan, and find a room with **Jak dojść do…**. Needs panorama positions and links (the **Połączenia** tool) that are not in this repo.
 - Class clans (`/klasy`): players join their school class, pool points and share a ten-tier class pass.
+
+Friends and profiles
+
+- Presence (online, in a lobby, in a game), duel challenges and party invites between friends over one realtime socket per tab (`components/realtime/`, `lib/socket/presence.ts`).
+- `/znajomi`: friends, requests, search, suggestions, block, and an invite link with a QR code.
+- Profiles with the streak, versus stats per mode, badges (`lib/badges.ts`) and a showcase of three items.
+- Versus chat with player chips, stickers, quick reactions and message reports.
 
 Economy and progression
 
-- XP and levels, coins and gems, daily streaks and daily, weekly and permanent quests.
-- A 100-level season pass, defined in `prisma/seedSummerRewards.ts`.
-- A daily-rotating shop with avatar frames, profile themes, titles, fonts and boosts, plus gifting, a wishlist and chests.
+- XP and account levels (never reset), coins and gems, daily streaks, a daily chest, and daily and weekly quests.
+- A 100-level season pass per season, driven by pass points (`User.seasonXp`) earned next to every XP award. The live season is read from the `Season` table by date. The current track is "Plan lekcji" (`prisma/seedSeasonPlanLekcji.ts`); the previous one stays in `prisma/seedSummerRewards.ts`.
+- A shop with a daily rotation (fixed slots per category, `lib/shopRotation.ts`), a permanent "Stała oferta", a try-on, bundles, gifting to friends, a wishlist, chests and boosts. Seven cosmetic kinds: avatar frames, profile themes, titles with tag styles, fonts, nickname styles, guess pins and chat stickers. No exclusives: everything on the pass is also sold in the shop.
 - Referral links, redeem codes (`/api/codes`) and rewarded ads (`/earn`).
+
+Accessibility
+
+- One **Ustawienia** sheet with **Mniej ruchu**, **Wysoki kontrast** and the low-time effect switch, plus more options on `/dostepnosc`. Every animation stops under "Mniej ruchu" and `prefers-reduced-motion`.
 
 Moderation and admin
 
-- Admin panel (`/admin`): upload panoramas and place them on the plan, manage users, cosmetics, class clans, redeem codes and seasons, and see stats.
-- Moderator panel (`/moderate`): reports, player-submitted locations, announcements, messages, and an anti-cheat tab with bot flags, linked accounts and bans.
-- Optional login with the school's GorkaAPI account ([docs/gorkaapi.md](docs/gorkaapi.md)).
+- Admin panel (`/admin`): upload panoramas and place them on the plan, link them for the walk (`/admin/lern-map/polaczenia`), manage users, badges, cosmetics, class clans, redeem codes and seasons, and see stats.
+- Moderator panel (`/moderate`): reports (chat messages included), player-submitted locations, announcements, messages, and an anti-cheat tab with bot flags, linked accounts and bans.
+- Login with the school's GorkaAPI account comes first ([docs/gorkaapi.md](docs/gorkaapi.md)). Old password accounts keep working; new password sign-ups only with `CLASSIC_REGISTRATION=on`.
+- Legal pages built from one registry (`lib/legalRegistry.ts`), checked against the code by `npm run legal:check`.
 - A token-protected API for a Discord bot (`/api/bot/*`, `lib/bot/`).
 
 The server computes every score. Panorama coordinates are never sent to the
@@ -97,9 +117,9 @@ browser before the guess is in.
 | Framework | Next.js 16 (App Router) behind a custom `server.ts` |
 | Language | TypeScript 5, strict |
 | Database | PostgreSQL with Prisma 7 (`@prisma/adapter-pg`) |
-| Auth | NextAuth v5 (credentials, HTTP-only cookies), optional GorkaAPI OAuth |
+| Auth | NextAuth v5: GorkaAPI (school OIDC) first, credentials for older accounts, HTTP-only cookies |
 | Real-time | Socket.io 4 |
-| Panoramas | `@photo-sphere-viewer/core` 5 |
+| Panoramas | `@photo-sphere-viewer/core` 5, resized copies for phones with `sharp` |
 | Styling | Tailwind CSS 4, shadcn/ui, own design system in `components/gg/` |
 | Validation | Zod 4 |
 | Client state | Zustand |
@@ -110,7 +130,7 @@ browser before the guess is in.
 ## Run it locally
 
 You need Node.js 20.19 or newer (`.node-version` pins 24, the Dockerfile uses
-22) and a PostgreSQL database you can write to.
+22) and a PostgreSQL database you can write to (development uses PostgreSQL 16).
 
 ```bash
 git clone https://github.com/ReimaginedPixel/gorkaguesser-recoded.git
@@ -120,6 +140,9 @@ cp .env.example .env.local # then edit it, see Configuration
 cp .env.local .env         # Prisma CLI reads .env, `npm run dev` reads .env.local
 ```
 
+On Debian or Ubuntu, `service postgresql start` starts a local server; create
+an empty database and point `DATABASE_URL` at it.
+
 The seed scripts do not load any env file, so export the variables in your
 shell before running them:
 
@@ -127,7 +150,7 @@ shell before running them:
 set -a; . ./.env.local; set +a
 
 npx prisma migrate deploy   # hand-written SQL migrations
-npm run db:seed             # admin account, shop, season pass, quests
+npm run db:seed             # admin account, shop, both season tracks, quests
 npm run db:seed:panoramas   # one row per file in public/panoramas (inactive)
 npm run db:seed:chests
 npx tsx prisma/seedTitles.ts
@@ -135,13 +158,24 @@ npx tsx prisma/seedTitles.ts
 npm run dev                 # custom server: Next.js + Socket.io
 ```
 
+`npm run db:seed` already runs the season seed. To re-run only the current
+track, use `npm run db:seed:season` (add `-- --dry` to print the track without
+writing). Every seed is idempotent and updates rows in place, so a re-run never
+duplicates items or drops claim history.
+
 The server prints `> Ready on http://localhost:3000` (or the `PORT` you set).
 Log in as `admin` with the password from `SEED_ADMIN_PASSWORD`. If you left it
 empty, the seed printed a random one.
 
+### Migrations are written by hand
+
 Never run `prisma migrate dev` or `prisma db push` in this repo. The schema and
 the live database have drifted, and those commands would fold the drift into a
-migration. See [AGENTS.md](AGENTS.md).
+migration. Write the SQL yourself in a new folder under `prisma/migrations/`
+that sorts after the last one, guard every statement (`IF NOT EXISTS`) so it
+is a no-op where the change already landed, then run `npx prisma generate`.
+`npm start` applies pending migrations with `prisma migrate deploy`. See
+[AGENTS.md](AGENTS.md).
 
 ### No answers in a fresh database
 
@@ -158,13 +192,37 @@ UPDATE "Panorama" SET "isActive" = true,
 
 ### Checks before a pull request
 
-There are no automated tests yet. Run these three:
+There is no CI yet. Run these:
 
 ```bash
 npx tsc --noEmit
-npm run lint      # has pre-existing warnings and errors; do not add new ones
+npm run lint         # has pre-existing warnings and errors; do not add new ones
+npm run legal:check  # every cookie and storage key in the code is on /cookies
 npm run build
 ```
+
+### Dev test scripts
+
+Headless scripts for the realtime and versus code. The ones marked "DB" start
+an in-process socket server against your local database and write to it
+(test users, rooms, payouts), so run them on a dev or copy database only,
+never on production data:
+
+```bash
+set -a; . ./.env.local; set +a
+
+npx tsx lib/socket/modes/dev/strategies.ts    # every mode's rules, no server, no DB
+npx tsx lib/socket/modes/dev/parity.ts        # new strategies vs the old engine, no DB
+npx tsx lib/socket/dev/powerUps.ts            # power-up rules, no server, no DB
+npx tsx lib/socket/modes/dev/headless.ts      # DB: every versus mode over real sockets
+npx tsx lib/socket/dev/powerUpsHeadless.ts    # DB: power-ups over real sockets
+npx tsx lib/socket/dev/realtimeHeadless.ts    # DB: presence, duels, invites, blocks
+npx tsx lib/socket/dev/chatHeadless.ts        # DB: chat history, stickers, reactions, reports
+```
+
+The floor plans have their own pipeline in `scripts/maps/`:
+`trace-floors.mjs`, then `build-floor-data.mjs`, then
+`overlay-check.mjs --kinds` as the gate.
 
 ### Production
 
@@ -191,14 +249,21 @@ important ones:
 | `NEXT_PUBLIC_SITE_URL` | locally | Origin for OG images, sitemap and email links. Falls back to `https://gorkaguesser.pl` |
 | `PORT` | no | Port for `server.ts`, default 3000 |
 | `SEED_ADMIN_PASSWORD` | no | Password for the seeded `admin` account |
-| `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | production | Cloudflare Turnstile on `/register`. Without the secret the captcha is skipped in development and registration is refused in production |
+| `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | production | Cloudflare Turnstile for guests on `/contact` and for classic registration. Skipped in development; in production without the secret, guest messages and classic sign-ups are refused |
 | `RESEND_API_KEY`, `SMTP_FROM` | no | Verification and password reset emails |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | no | Uploads (panoramas, avatars, banners). Without them uploads fail and everything else works |
-| `GORKAAPI_ISSUER`, `GORKAAPI_CLIENT_ID`, `GORKAAPI_CLIENT_SECRET`, `GORKAAPI_REDIRECT_URI` | no | School login, see [docs/gorkaapi.md](docs/gorkaapi.md) |
+| `GORKAAPI_ISSUER`, `GORKAAPI_CLIENT_ID`, `GORKAAPI_CLIENT_SECRET`, `GORKAAPI_REDIRECT_URI` | production | School login, the only way to create a new account. Without them `/login` opens the password form directly and `/register` says school login is off. See [docs/gorkaapi.md](docs/gorkaapi.md) |
+| `CLASSIC_REGISTRATION` | no | `on` brings back password sign-up on `/register`. Anything else and `POST /api/auth/register` answers 410 |
+| `SEASON_PREVIEW` | no | A `Season.key` to show instead of the live season, for a test server. Read-only for players' pass points |
+| `SITE_NOINDEX` | no | `1` on a test server: robots.txt disallows everything, every response gets `X-Robots-Tag: noindex, nofollow`. Never in production |
 | `BOT_API_TOKEN` | no | Bearer token for the Discord bot API |
 | `PUZZLE_CRON` | no | `off` stops this process from generating daily puzzles |
+| `NEXT_PUBLIC_MAP_SVG` | no | `off` switches every floor plan back to the PNGs. Inlined at build time |
+| `PANO_VARIANT_DIR`, `PANO_VARIANT_CACHE_MB` | no | Where resized panorama copies for phones are cached (default: the temp dir) and how big the cache may grow (default 256 MB). Point the dir at a volume to keep it across deploys |
+| `PANO_WARM_EXPLORE` | no | `off` skips building the phone copies of every Eksploruj panorama 20 s after boot |
+| `SHUTDOWN_DRAIN_MS` | no | How long a SIGTERM lets running matches finish, in ms, default 60000. Leave it unset rather than empty: an empty value reads as 0 |
 | `TRUSTED_PROXY_HOPS` | no | Proxies in front of the app, for client IPs. Default 1 |
-| `NEXT_PUBLIC_ADSENSE_SLOT_*` | no | AdSense unit ids, one per placement |
+| `NEXT_PUBLIC_ADSENSE_SLOT_*` | no | AdSense unit ids, one per placement: `LANDING`, `LEADERBOARD`, `SHOP`, `SUMMARY`, `PROFILE`, `REWARDED`. No ad renders unless its slot is set, and ads are always non-personalised. Inlined at build time |
 
 ## Project structure
 
@@ -212,14 +277,19 @@ app/
   lern-map/          explore mode
   api/               route handlers, one folder per feature
 components/gg/       design system (GGButton, GGPanel, GGIcon, ...)
-components/avatarFrames.tsx   animated avatar frames
+components/shell/    game HUD, dock, Ustawienia and the other sheets
+components/map/      FloorPlanCanvas, the one floor plan renderer
+components/realtime/ presence, online list, duel and invite toasts
+components/frames/   season avatar frames (older ones in components/avatarFrames.tsx)
 features/            UI and client state per feature (game, versus, shop, admin, ...)
-lib/                 server logic: scoring, levels, economy, socket handlers (lib/socket/),
+lib/                 server logic: scoring, levels, economy, season (lib/season.ts),
+                     socket handlers and versus modes (lib/socket/, lib/socket/modes/),
                      AI opponents (lib/bots/), Discord bot API (lib/bot/)
 prisma/              schema.prisma, hand-written SQL migrations, seed scripts
-scripts/             puzzle generator, brand kit, art pipeline
+scripts/             puzzle generator, legal check, floor plan tracing (scripts/maps/), art pipeline
 maintenance/         separate static "site closed" page (see maintenance/README.md)
-public/              panoramas, floor plans (public/maps/), art, icons and fonts
+countdown/           separate static countdown site for the season break: start, drop, basic pages (see countdown/README.md)
+public/              panoramas, floor plans (public/maps/, SVG in public/maps/svg/), art, icons and fonts
 docs/                design docs, GorkaAPI notes, archived planning notes
 ```
 
@@ -237,22 +307,27 @@ otherwise:
 A panorama can accept more than one floor (`validFloors`). A 5-round game tops
 out at 2,500 points.
 
-Floor plans are `public/maps/gg_floor_1.png` to `gg_floor_5.png`, listed in
-`FLOOR_MAP_IMAGES` in `lib/constants.ts`. Each is 2000×2000 px at 25 px per
-metre, and panorama coordinates are stored in those pixels. A second building
-(`WF-2`) is defined but disabled in `DISABLED_BUILDINGS` until its plans exist.
+Floor plans are `public/maps/svg/gg_floor_1.svg` to `gg_floor_5.svg`, traced
+from the PNG sheets `public/maps/gg_floor_1.png` to `gg_floor_5.png` in the
+same 2000×2000 px space at 25 px per metre, and panorama coordinates are stored
+in those pixels. Room ids in the SVG are positional and change on a re-trace,
+so store coordinates, never room ids. A second building (`WF-2`) is defined but
+disabled in `DISABLED_BUILDINGS` until its plans exist.
 
 To add a panorama, set the `R2_*` variables, open `/admin` as an admin or
 moderator, use the **Dodaj panoramę** tab, upload an equirectangular image,
 click its place on the plan, choose the floor and save.
 
-To add a cosmetic (frame, theme, title, font), read the cosmetics section of
-[AGENTS.md](AGENTS.md) first: every new effect needs its own shape.
+To add a cosmetic (frame, theme, title, tag style, font, nickname style, pin
+or sticker), read the cosmetics section of [AGENTS.md](AGENTS.md) first: every
+new effect needs its own shape, and its table says where each kind lives. To
+put one on the battle pass, use the helpers in `prisma/seasonTrack.ts`.
 
 ## Known limitations
 
-- No automated tests and no CI yet.
-- A fresh clone has no real panorama answers (see above), and explore mode has no map data.
+- No CI yet; the dev test scripts above are run by hand.
+- A fresh clone has no real panorama answers (see above), and explore mode has no map data or panorama links.
+- Presence, duel challenges, chat history and versus rooms live in process memory, so the app runs as one replica (`railway.json`). More would need Redis or sticky sessions.
 - `npm run lint` reports existing problems.
 - The fonts `PakenhamRg.otf` and `PalameciaTitling.otf` in `public/gg/fonts/` are commercial Typodermic fonts. `public/branding/LICENSE.txt` says they may not be redistributed, so their licence has to be sorted out before the repository goes public.
 - The bot portraits `public/gg/assets/bot-*.png` are drawn after real teachers.

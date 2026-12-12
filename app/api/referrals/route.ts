@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { loadPlayerCards } from '@/lib/cosmetics'
 
 /*
  * Referral program ("Poleć znajomego"). GET: the caller's code and the people
@@ -64,6 +65,9 @@ export async function GET() {
     orderBy: { createdAt: 'desc' },
   })
 
+  // Name, avatar and look for each recruit's chip (one query).
+  const cards = await loadPlayerCards(referredUsers.map((u) => u.id))
+
   const stats = {
     referralCode: user.referralCode,
     totalReferred: referredUsers.length,
@@ -75,6 +79,9 @@ export async function GET() {
     referredUsers: referredUsers.map(u => ({
       id: u.id,
       username: u.username,
+      displayName: cards.get(u.id)?.displayName ?? u.username,
+      avatarUrl: cards.get(u.id)?.avatarUrl ?? null,
+      cosmetics: cards.get(u.id)?.cosmetics ?? null,
       joinedAt: u.createdAt.toISOString(),
       gamesPlayed: u.gamesPlayed,
       totalPlaytimeMs: Number(u.totalPlaytimeMs),

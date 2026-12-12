@@ -8,12 +8,19 @@ import Link from 'next/link'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
 import { UserAvatar } from '@/components/UserAvatar'
-import { getProfileTheme } from '@/lib/profileThemes'
-import { getFontFamily } from '@/lib/shopFonts'
-import FriendButton from '@/features/profile/FriendButton'
+import { getProfileTheme, themeInkVars } from '@/lib/profileThemes'
+import { ProfileActions } from '@/features/profile/ProfileActions'
+import { SocialStrip, useProfilePresence } from '@/features/profile/SocialStrip'
+import { StreakCard } from '@/features/profile/StreakCard'
+import { PassCard, PuzzleCard, VersusCard } from '@/features/profile/StatsCards'
+import { Showcase } from '@/features/profile/Showcase'
+import { BadgeShelf } from '@/components/badges'
+import { useProfileSeed } from '@/features/profile/ProfileSeed'
+import type { ProfileRelation, ProfileSocial } from '@/lib/profileSocialTypes'
 import GiftFlowModal from '@/features/gifting/GiftFlowModal'
 import { ItemArt } from '@/components/ItemArt'
-import TitleBadge from '@/components/TitleBadge'
+import { PlayerName, PlayerTag } from '@/components/player'
+import type { PlayerCosmetics } from '@/lib/playerCosmetics'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 import {
   GGButton,
@@ -31,9 +38,8 @@ import {
   GGSurface,
   useCollapsedList,
 } from '@/components/gg'
-import AdBanner from '@/components/ads/AdBanner'
+import AdSlot from '@/components/ads/AdSlot'
 import BotEloCard from '@/features/versus/BotEloCard'
-import { adSlot } from '@/lib/adSlots'
 
 interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null; frameEffect?: string | null }
 
@@ -64,6 +70,8 @@ interface PublicProfile {
   equippedTheme: EquippedItem | null
   equippedTitle: EquippedItem | null
   equippedFont: EquippedItem | null
+  /** Everything the player wears, as lib/cosmetics.ts loads it for every chip. */
+  cosmetics?: PlayerCosmetics
   ownedCosmetics: Array<{
     id: number
     name: string
@@ -75,6 +83,8 @@ interface PublicProfile {
     isEquipped: boolean
   }>
   friendStatus: 'none' | 'pending_sent' | 'pending_received' | 'friends'
+  /** Badges, streak, versus, puzzles, pass, class, presence, showcase (lib/profileSocial.ts). */
+  social: ProfileSocial | null
   wishlist: Array<{
     id: number
     name: string
@@ -115,6 +125,7 @@ const WISHLIST_PREVIEW = { mobile: 4, desktop: 6 }
 /** Stable empty lists, so the collapse hooks can run before the profile loads. */
 const NO_COSMETICS: PublicProfile['ownedCosmetics'] = []
 const NO_WISHLIST: PublicProfile['wishlist'] = []
+const OFFLINE: ProfileSocial['presence'] = { status: 'offline', room: null }
 
 function joinedLabel(iso: string) {
   const d = new Date(iso)
@@ -124,6 +135,8 @@ function joinedLabel(iso: string) {
 export default function PublicProfilePage() {
   const { username } = useParams<{ username: string }>()
   const { data: session, status } = useSession()
+  // The header the server drew (layout.tsx), shown while the rest loads.
+  const seed = useProfileSeed()
   const router = useRouter()
   const [profile, setProfile] = useState<PublicProfile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -136,11 +149,16 @@ export default function PublicProfilePage() {
   const [reportReason, setReportReason] = useState('spam')
   const [reportDetails, setReportDetails] = useState('')
   const [submittingReport, setSubmittingReport] = useState(false)
+  // How the viewer stands with them, as the action buttons last left it
+  // (null: as loaded). Gifting follows it.
+  const [relation, setRelation] = useState<ProfileRelation | null>(null)
 
   // Called before the loading and 404 branches below, because a hook cannot
   // sit behind an early return.
   const cosmetics = useCollapsedList(profile?.ownedCosmetics ?? NO_COSMETICS, COSMETICS_PREVIEW)
   const wishlist = useCollapsedList(profile?.wishlist ?? NO_WISHLIST, WISHLIST_PREVIEW)
+  // Their status, live once the realtime socket is up (signed-in viewers only).
+  const presence = useProfilePresence(profile?.id ?? 0, profile?.social?.presence ?? OFFLINE, !!session && !!profile)
 
   useEffect(() => {
     if (status === 'loading') return
@@ -151,14 +169,16 @@ export default function PublicProfilePage() {
     }
     // A logged-out visitor can land here, so a non-JSON body (an auth redirect)
     // or a network hiccup must land on a real state, never an endless spinner.
-    setLoadFailed(false)
     fetch(`/api/users/${username}`)
       .then(async (r) => {
         if (r.status === 404) { setNotFoundState(true); return }
         if (!r.ok) { setLoadFailed(true); return }
         const j = await r.json()
-        if (j && typeof j.id === 'number') setProfile(j as PublicProfile)
-        else setLoadFailed(true)
+        if (j && typeof j.id === 'number') {
+          setProfile(j as PublicProfile)
+          setRelation(null)
+          setLoadFailed(false)
+        } else setLoadFailed(true)
       })
       .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false))
@@ -204,9 +224,26 @@ export default function PublicProfilePage() {
   }
 
   if (loading || status === 'loading') {
+    // The first HTML: the server's header (name, @handle, level), so a
+    // crawler and a slow phone see whose profile this is before it loads.
     return (
-      <div className="flex justify-center py-20">
-        <Loader2 className="h-8 w-8 animate-spin text-[var(--gg-pink)]" />
+      <div className="mx-auto max-w-3xl px-4 pb-24 pt-9">
+        {seed && (
+          <header className="mb-6 pl-1">
+            <h1
+              className="m-0 min-w-0 max-w-full font-display text-[clamp(1.4rem,3.6vw,2rem)] uppercase leading-[1.15] tracking-[1px] text-[var(--gg-ink)]"
+              style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
+            >
+              {seed.name}
+            </h1>
+            <p className="m-0 mt-1.5 font-mono text-[12px] font-bold tracking-[1px] text-[var(--gg-muted)]">
+              @{seed.username} · Poziom {seed.level} · {seed.totalScore.toLocaleString('pl-PL')} pkt · {seed.wins.toLocaleString('pl-PL')} wygranych
+            </p>
+          </header>
+        )}
+        <div className="flex justify-center py-14" role="status" aria-label="Wczytuję profil">
+          <Loader2 className="h-8 w-8 animate-spin text-[var(--gg-pink)]" aria-hidden />
+        </div>
       </div>
     )
   }
@@ -238,25 +275,32 @@ export default function PublicProfilePage() {
   const isModAdmin = session?.user?.isAdmin || session?.user?.isModerator
   const theme = getProfileTheme(profile.equippedTheme?.name)
   const themed = !!profile.equippedTheme
-  const fontFamily = getFontFamily(profile.equippedFont?.name) ?? 'var(--font-sans)'
   const cardStyle = themed ? { backgroundColor: theme.cardBg } : undefined
   const innerStyle = themed ? { backgroundColor: theme.innerBg } : undefined
+  const social = profile.social
+  const rel: ProfileRelation = relation ?? social?.relation ?? profile.friendStatus
+  const isFriend = rel === 'friends'
+  const name = profile.displayName || profile.username
 
   const stats = [
-    { icon: ggIcon('nature', 'star'), value: profile.level, label: 'POZIOM', tone: 'text-[#B18FE0]', tilt: '-rotate-[0.6deg]' },
+    { icon: ggIcon('nature', 'star'), value: profile.level, label: 'POZIOM', tone: 'text-[var(--gg-link)] dark:text-[#B18FE0]', tilt: '-rotate-[0.6deg]' },
     { icon: ggIcon('fun', 'dice'), value: profile.gamesPlayed.toLocaleString('pl-PL'), label: 'GIER', tone: 'text-[var(--gg-ink)]', tilt: 'rotate-[0.5deg]' },
-    { icon: ggIcon('fun', 'trophy'), value: profile.totalScore.toLocaleString('pl-PL'), label: 'ŁĄCZNY WYNIK', tone: 'text-[var(--gg-lime)]', tilt: '-rotate-[0.4deg]' },
+    { icon: ggIcon('fun', 'trophy'), value: profile.totalScore.toLocaleString('pl-PL'), label: 'ŁĄCZNY WYNIK', tone: 'text-[var(--gg-lime-ink)] dark:text-[var(--gg-lime)]', tilt: '-rotate-[0.4deg]' },
   ]
 
   return (
-    <div className="min-h-screen" style={{ fontFamily } as React.CSSProperties}>
+    // The bought font styles the nick only (PlayerName below), never the
+    // whole page: it used to sit on this wrapper and restyle every label.
+    <div className="min-h-screen">
       {themed && (
         theme.animatedBgClass
           ? <div className={`fixed inset-0 ${theme.animatedBgClass}`} aria-hidden="true" />
           : <div className="fixed inset-0" style={theme.backgroundStyle} aria-hidden="true" />
       )}
 
-      <div className="relative z-[1] mx-auto max-w-3xl px-4 pb-24 pt-9">
+      {/* A season theme with its own tone (light paper, dark board) sets the
+          ink on the content above it; older themes return no overrides. */}
+      <div className="relative z-[1] mx-auto max-w-3xl px-4 pb-24 pt-9" style={themed ? themeInkVars(theme) : undefined}>
 
         {/* ── BANNER + AVATAR ─────────────────────────────────────────── */}
         <div className="relative mb-16">
@@ -307,26 +351,29 @@ export default function PublicProfilePage() {
         {/* ── IDENTITY ────────────────────────────────────────────────── */}
         <div className="mb-6 pl-1">
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* Nickname style and font sit on the name itself, so the h1's
+                font-display class no longer overrides the bought font. */}
             <h1
-              className="m-0 font-display text-[clamp(1.4rem,3.6vw,2rem)] uppercase leading-[1.05] tracking-[1px] text-[var(--gg-ink)]"
+              className="m-0 min-w-0 max-w-full font-display text-[clamp(1.4rem,3.6vw,2rem)] uppercase leading-[1.15] tracking-[1px] text-[var(--gg-ink)]"
               style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
             >
-              {profile.displayName || profile.username}
+              <PlayerName
+                name={profile.displayName || profile.username}
+                nameEffect={profile.cosmetics?.nameEffect}
+                fontName={profile.cosmetics?.fontName ?? profile.equippedFont?.name}
+              />
             </h1>
             {profile.isAdmin && (
-              <span className="inline-flex -rotate-1 items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2 py-0.5 font-mono text-[10px] font-bold tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">
+              <span className="inline-flex -rotate-1 items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2 py-0.5 font-mono text-[11px] font-bold tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
                 <GGIcon group="ui" name="shield" size={12} />
                 ADMIN
               </span>
             )}
             {profile.isModerator && !profile.isAdmin && (
-              <span className="inline-flex rotate-1 items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-2 py-0.5 font-mono text-[10px] font-bold tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+              <span className="inline-flex rotate-1 items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-2 py-0.5 font-mono text-[11px] font-bold tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
                 <GGIcon group="ui" name="shield" size={12} />
                 MOD
               </span>
-            )}
-            {profile.equippedTitle && (
-              <TitleBadge name={profile.equippedTitle.name} icon={profile.equippedTitle.icon} effect={profile.equippedTitle.titleEffect} size="md" />
             )}
             <span
               className="inline-flex rotate-[2deg] items-center border-2 border-[var(--gg-edge)] px-2.5 py-0.5 font-num text-[13px] shadow-[2px_2px_0_var(--gg-shadow)]"
@@ -335,7 +382,17 @@ export default function PublicProfilePage() {
               LVL {profile.level}
             </span>
           </div>
-          <GGMeta className="mt-2">@{profile.username} · DOŁĄCZYŁ {joinedLabel(profile.createdAt)}</GGMeta>
+          {profile.equippedTitle && (
+            <PlayerTag
+              className="mt-2"
+              size="md"
+              title={profile.cosmetics?.title ?? { name: profile.equippedTitle.name, icon: profile.equippedTitle.icon, effect: profile.equippedTitle.titleEffect ?? null }}
+            />
+          )}
+          <GGMeta className="mt-2 truncate">@{profile.username} · DOŁĄCZYŁ {joinedLabel(profile.createdAt)}</GGMeta>
+          {social && (
+            <SocialStrip social={social} status={session ? presence.status : null} self={false} className="mt-3.5" />
+          )}
         </div>
 
         {/* ── ACTIONS ─────────────────────────────────────────────────── */}
@@ -351,10 +408,20 @@ export default function PublicProfilePage() {
               Zaloguj się, aby dodać znajomego
             </GGButton>
           ) : (
-            <FriendButton targetUserId={profile.id} initialStatus={profile.friendStatus} />
+            <div className="w-full">
+              <ProfileActions
+                userId={profile.id}
+                name={name}
+                initialRelation={rel}
+                status={presence.status}
+                room={presence.room}
+                onReport={() => setShowReport(true)}
+                onRelationChange={setRelation}
+              />
+            </div>
           )}
 
-          {!isGuest && profile.friendStatus === 'friends' && profile.wishlist.length > 0 && (
+          {!isGuest && isFriend && profile.wishlist.length > 0 && (
             <span className="inline-flex items-center gap-2 font-hand text-[18px] text-[var(--gg-muted)]">
               <GGIcon group="fun" name="gift" size={18} />
               przewiń do listy życzeń, żeby coś podarować
@@ -364,23 +431,13 @@ export default function PublicProfilePage() {
           <span className="flex-1" />
 
           <div className="flex flex-wrap items-center gap-2">
-            {session && (
-              <button
-                type="button"
-                onClick={() => setShowReport(true)}
-                className="inline-flex cursor-pointer items-center gap-2 border-[3px] border-dashed border-[var(--gg-sketch)] bg-transparent px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors duration-150 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
-              >
-                <GGIcon group="fun" name="flag" size={14} />
-                Zgłoś
-              </button>
-            )}
             {isModAdmin && (
               <>
                 <button
                   type="button"
                   onClick={() => removeContent('avatar')}
                   disabled={removingAvatar || !profile.avatarUrl}
-                  className="inline-flex cursor-pointer items-center gap-2 border-2 border-dashed border-[var(--gg-pink)] bg-transparent px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)] transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex cursor-pointer items-center gap-2 border-2 border-dashed border-[var(--gg-pink)] bg-transparent px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)] transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {removingAvatar && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   MOD: usuń avatar
@@ -389,7 +446,7 @@ export default function PublicProfilePage() {
                   type="button"
                   onClick={() => removeContent('banner')}
                   disabled={removingBanner || !profile.bannerUrl}
-                  className="inline-flex cursor-pointer items-center gap-2 border-2 border-dashed border-[var(--gg-pink)] bg-transparent px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)] transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex cursor-pointer items-center gap-2 border-2 border-dashed border-[var(--gg-pink)] bg-transparent px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)] transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {removingBanner && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   MOD: usuń baner
@@ -398,6 +455,9 @@ export default function PublicProfilePage() {
             )}
           </div>
         </div>
+
+        {/* ── SHOWCASE ────────────────────────────────────────────────── */}
+        {social && <Showcase showcase={social.showcase} cardStyle={cardStyle} className="mb-8" />}
 
         {/* ── STATS ───────────────────────────────────────────────────── */}
         <div className="mb-7 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3">
@@ -426,19 +486,31 @@ export default function PublicProfilePage() {
           className="mb-7"
         />
 
+        {/* ── STREAK, VERSUS, PUZZLE, PASS ────────────────────────────── */}
+        {social && (
+          <div className="mb-8 grid gap-5 sm:grid-cols-2">
+            <StreakCard streak={social.streak} style={cardStyle} />
+            <VersusCard versus={social.versus} style={cardStyle} />
+            <PuzzleCard puzzles={social.puzzles} style={cardStyle} />
+            {social.pass && <PassCard pass={social.pass} style={cardStyle} />}
+          </div>
+        )}
+
+        {/* ── BADGES ──────────────────────────────────────────────────── */}
+        {social && social.badges.length > 0 && (
+          <section className="mb-8">
+            <GGSectionHeading title="Odznaki" hint={`${social.badges.length} SZT.`} />
+            <BadgeShelf badges={social.badges} />
+          </section>
+        )}
+
         {/* ── AD ───────────────────────────────────────────────────────
             Under a populated public player card, on one of the few routes a
             logged-out visitor (and a crawler) can actually reach. Gated on the
             profile having loaded, so the skeleton and the "no such player"
             state never carry a unit.
             See components/ads/AdBanner.tsx for the policy this satisfies. */}
-        <AdBanner
-          slot={adSlot('publicProfile')}
-          format="horizontal"
-          surface="profile-card"
-          hasContent={Boolean(profile)}
-          className="mb-7 w-full"
-        />
+        <AdSlot placement="publicProfile" hasContent={Boolean(profile)} className="mb-7 w-full" />
 
         {/* ── BIO + SOCIALS ───────────────────────────────────────────── */}
         {(profile.bio || profile.instagram || profile.discord) && (
@@ -452,14 +524,14 @@ export default function PublicProfilePage() {
                   href={`https://instagram.com/${profile.instagram.replace('@', '')}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] no-underline shadow-[2px_2px_0_var(--gg-shadow)] transition-colors hover:text-[var(--gg-pink)]"
+                  className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] no-underline shadow-[2px_2px_0_var(--gg-shadow)] transition-colors hover:text-[var(--gg-pink)]"
                 >
                   <GGIcon group="emoji" name="wink" size={14} />
                   IG: @{profile.instagram.replace('@', '')}
                 </a>
               )}
               {profile.discord && (
-                <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]">
+                <span className="inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)]">
                   <GGIcon group="emoji" name="ghost" size={14} />
                   DISCORD: {profile.discord}
                 </span>
@@ -482,7 +554,7 @@ export default function PublicProfilePage() {
                   <ItemArt item={item} size={42} />
                   <span className="font-ui text-[13px] font-bold text-[var(--gg-ink)]">{item.name}</span>
                   {item.isEquipped && (
-                    <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-1.5 py-0.5 font-mono text-[8px] font-bold tracking-[1px] text-[#141118]">
+                    <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-[1px] text-[#141118]">
                       ZAŁOŻONE
                     </span>
                   )}
@@ -539,7 +611,7 @@ export default function PublicProfilePage() {
                     {item.ownedByViewer && !isGuest && <GGMeta>MASZ TO TEŻ</GGMeta>}
                     {isGuest ? (
                       <GGMeta>ZALOGUJ SIĘ, ABY PODAROWAĆ</GGMeta>
-                    ) : profile.friendStatus !== 'friends' ? (
+                    ) : !isFriend ? (
                       <GGMeta>TYLKO DLA ZNAJOMYCH</GGMeta>
                     ) : item.giftable ? (
                       <button
@@ -597,7 +669,7 @@ export default function PublicProfilePage() {
             </p>
 
             <label className="flex flex-col gap-1.5">
-              <span className="font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">Powód</span>
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">Powód</span>
               <select
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value)}
@@ -610,7 +682,7 @@ export default function PublicProfilePage() {
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">Szczegóły (opcjonalnie)</span>
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">Szczegóły (opcjonalnie)</span>
               <textarea
                 value={reportDetails}
                 onChange={(e) => setReportDetails(e.target.value)}
@@ -634,6 +706,7 @@ export default function PublicProfilePage() {
             username: profile.username,
             displayName: profile.displayName || profile.username,
             avatarUrl: profile.avatarUrl,
+            cosmetics: profile.cosmetics,
             wishlisted: true,
             giftable: giftTarget.giftable,
             blockReason: giftTarget.blockReason,

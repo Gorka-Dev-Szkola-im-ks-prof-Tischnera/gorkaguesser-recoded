@@ -9,6 +9,7 @@ import {
   FIELD, MODAL_SCRIM, MODAL_BOX,
 } from './styleTokens'
 import type { AdminUser } from './types'
+import BadgesModal from './BadgesModal'
 
 const USERS_PAGE_SIZE = 50
 
@@ -51,6 +52,7 @@ export default function UsersTab({
   const [banReason, setBanReason] = useState('')
   const [banning, setBanning] = useState(false)
   const [userListSearch, setUserListSearch] = useState('')
+  const [badgesTarget, setBadgesTarget] = useState<AdminUser | null>(null)
 
   async function handleNotifyVerify() {
     if (!confirm('Wyślesz powiadomienie in-app i e-mail do wszystkich użytkowników z prośbą o weryfikację adresu e-mail. Kontynuować?')) return
@@ -296,7 +298,7 @@ export default function UsersTab({
                 <span className="inline-flex items-center gap-1 font-num text-[11px] text-[var(--gg-cyan)] tabular-nums sm:hidden">
                   <GGCurrencyIcon kind="gems" size={12} />{u.gems ?? 0}
                 </span>
-                {u.isBanned && u.banReason && <span className="font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-pink)]">POWÓD: {u.banReason}</span>}
+                {u.isBanned && u.banReason && <span className="font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-pink)]">POWÓD: {u.banReason}</span>}
               </div>
             </div>
             <span className="hidden w-[90px] flex-none font-num text-[15px] text-[var(--gg-yellow)] tabular-nums sm:block">{u.coins?.toLocaleString() ?? 0}</span>
@@ -326,6 +328,13 @@ export default function UsersTab({
                 className={`${MICRO_BTN} px-2 py-1 bg-[var(--gg-yellow)] text-[#141118]`}
               >
                 Waluta
+              </button>
+              <button
+                type="button"
+                onClick={() => setBadgesTarget(u)}
+                className={`${MICRO_BTN} px-2 py-1 bg-[var(--gg-purple)] text-white`}
+              >
+                Odznaki
               </button>
               {u.isBanned ? (
                 <button
@@ -399,6 +408,8 @@ export default function UsersTab({
           </button>
         </div>
       )}
+
+      {badgesTarget && <BadgesModal user={badgesTarget} onClose={() => setBadgesTarget(null)} />}
     </>
   )
 }

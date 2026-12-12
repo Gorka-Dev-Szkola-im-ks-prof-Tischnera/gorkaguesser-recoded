@@ -1,11 +1,18 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { loadCosmetics, NO_COSMETICS } from '@/lib/cosmetics'
 import { readDailyShopSnapshot } from '@/lib/shopPricing'
 import { GIFT_BLOCK_BADGE, giftBlockReason } from '@/lib/gifting'
+import { loadProfileSocial } from '@/lib/profileSocial'
 
 export async function GET(_req: Request, { params }: { params: Promise<{ username: string }> }) {
   const { username } = await params
+  // Postgres rejects a NUL byte in a text parameter, so '/api/users/%00'
+  // used to surface as a 500. No real username contains a control character.
+  if (!username || username.length > 64 || /[\u0000-\u001f]/.test(username)) {
+    return NextResponse.json({ error: 'Nie znaleziono użytkownika' }, { status: 404 })
+  }
   const session = await auth()
   const viewerId = session?.user?.id ? parseInt(session.user.id) : null
 
@@ -66,29 +73,23 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
     },
   })
 
-  if (!user) return NextResponse.json({ error: 'Nie znaleziono użytkownika' }, { status: 404 })
-
-  // Compute friendStatus relative to viewer
-  let friendStatus: 'none' | 'pending_sent' | 'pending_received' | 'friends' = 'none'
-  if (viewerId && viewerId !== user.id) {
-    const friendship = await prisma.friendship.findFirst({
-      where: {
-        OR: [
-          { requesterId: viewerId, addresseeId: user.id },
-          { requesterId: user.id, addresseeId: viewerId },
-        ],
-      },
-    })
-    if (friendship) {
-      if (friendship.status === 'accepted') {
-        friendStatus = 'friends'
-      } else if (friendship.requesterId === viewerId) {
-        friendStatus = 'pending_sent'
-      } else {
-        friendStatus = 'pending_received'
-      }
-    }
+  // A banned account reads exactly like a missing one (the page's metadata
+  // does the same), except to the staff who may need to look at it.
+  const staff = Boolean(session?.user?.isAdmin || session?.user?.isModerator)
+  if (!user || (user.isBanned && !staff)) {
+    return NextResponse.json({ error: 'Nie znaleziono użytkownika' }, { status: 404 })
   }
+
+  // Badges, streak, versus and puzzle stats, class, GorkaAPI, friends in
+  // common, presence, showcase, and how the viewer stands with them (blocks
+  // included), in one shared loader (lib/profileSocial.ts).
+  const social = await loadProfileSocial(user.id, viewerId)
+  if (!social) return NextResponse.json({ error: 'Nie znaleziono użytkownika' }, { status: 404 })
+  // The older field the gift rules below read: a block is no friendship.
+  const friendStatus: 'none' | 'pending_sent' | 'pending_received' | 'friends' =
+    social.relation === 'friends' || social.relation === 'pending_sent' || social.relation === 'pending_received'
+      ? social.relation
+      : 'none'
 
   // What the viewer owns. Informational ONLY: whether *you* have an item has
   // never had any bearing on whether you can buy one for someone else, and the
@@ -159,6 +160,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
     ? await prisma.shopItem.findMany({ where: { id: { in: equippedIds } }, select: { id: true, name: true, icon: true, imageUrl: true, category: true, particleColor: true, particleImageUrl: true, titleEffect: true, frameEffect: true } })
     : []
   const equippedMap = new Map(equippedItems.map((i) => [i.id, i]))
+  // The whole look as every chip reads it (nickname style included).
+  const cosmetics = (await loadCosmetics([user.id])).get(user.id) ?? NO_COSMETICS
 
   const ownedCosmetics = user.inventory
     .filter((inv) => ['avatar_frame', 'profile_theme', 'title', 'guess_pin', 'cosmetic'].includes(inv.item.category))
@@ -199,8 +202,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
     equippedTheme: user.equippedThemeId ? equippedMap.get(user.equippedThemeId) ?? null : null,
     equippedTitle: user.equippedTitleId ? equippedMap.get(user.equippedTitleId) ?? null : null,
     equippedFont: user.equippedFontId ? equippedMap.get(user.equippedFontId) ?? null : null,
+    cosmetics,
     ownedCosmetics,
     friendStatus,
     wishlist,
+    social,
   })
 }

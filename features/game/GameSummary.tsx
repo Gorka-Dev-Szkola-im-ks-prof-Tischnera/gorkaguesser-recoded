@@ -4,12 +4,14 @@ import { motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { MAX_ROUND_SCORE } from '@/lib/constants'
-import { ggIcon } from '@/lib/ggAssets'
+import { ggArt, ggIcon } from '@/lib/ggAssets'
+import { formatDistance } from '@/lib/scoreUtils'
+import { gameGrade } from './grade'
+import { panoramaThumbUrl } from './panoramaVariant'
 import { GGCurrencyIcon, GGGrain, GGSticker } from '@/components/gg'
 import type { RoundResult } from './useGameStore'
 import RewardMultiplierButton from '@/components/ads/RewardMultiplierButton'
-import AdBanner from '@/components/ads/AdBanner'
-import { adSlot } from '@/lib/adSlots'
+import AdSlot from '@/components/ads/AdSlot'
 import BoostBadge from '@/components/BoostBadge'
 import XPCountUp from './XPCountUp'
 import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
@@ -62,6 +64,46 @@ function scoreInk(score: number) {
   return 'var(--gg-pink)'
 }
 
+/** What the round strip says under the place name. */
+function roundMiss(r: RoundResult): { text: string; bad: boolean } {
+  if (r.timedOut || r.skipped) return { text: 'za późno', bad: true }
+  if (r.wrongFloor) return { text: 'złe piętro', bad: true }
+  if (r.distance === null) return { text: 'brak pomiaru', bad: false }
+  return { text: `${formatDistance(r.distance)} od celu`, bad: false }
+}
+
+/**
+ * The grade stamp beside the total: a die-cut letter on its splotch,
+ * slammed in once (CSS, so reduced motion simply shows it).
+ */
+function GradeStamp({ totalScore, totalRounds }: { totalScore: number; totalRounds: number }) {
+  const g = gameGrade(totalScore, totalRounds)
+  return (
+    <div className="flex flex-col items-center gap-1" style={{ animation: 'ggslam 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) 0.5s backwards' }}>
+      <div className="relative grid h-[92px] w-[92px] place-items-center sm:h-[112px] sm:w-[112px]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ggArt(g.splat)} alt="" aria-hidden draggable={false} className="absolute inset-0 h-full w-full select-none object-contain" />
+        <span
+          aria-hidden
+          className="relative -rotate-6 font-display text-[64px] leading-none sm:text-[78px]"
+          style={{
+            color: g.ink,
+            WebkitTextStroke: '3px #141118',
+            paintOrder: 'stroke fill',
+            filter: 'drop-shadow(0 0 0 #F3ECDE) drop-shadow(3px 4px 0 rgb(0 0 0 / 0.45))',
+          }}
+        >
+          {g.grade}
+        </span>
+      </div>
+      <span className="sr-only">Ocena gry: {g.grade}. {g.label}.</span>
+      <span aria-hidden className="max-w-[150px] text-center font-hand text-[17px] leading-tight text-white" style={{ textShadow: '2px 2px 0 var(--gg-purple)' }}>
+        {g.label}
+      </span>
+    </div>
+  )
+}
+
 /** One of the three reward tiles under the total. */
 function RewardTile({
   value,
@@ -85,7 +127,7 @@ function RewardTile({
       </div>
       <div className="mt-1 flex items-center justify-center gap-1.5">
         {icon}
-        <span className="font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">{label}</span>
+        <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">{label}</span>
       </div>
     </div>
   )
@@ -129,7 +171,7 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
   }, [levelsGained])
 
 
-  // Null on the public /guest-game route, which has no provider above it — and
+  // Null on the public /guest-game route, which has no provider above it, and
   // no boosts either, so the fallback below correctly resolves to nothing.
   const app = useAppStateOptional()
 
@@ -156,6 +198,17 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
 
   const hasLiveBoost = Boolean(app?.xpBoost.active || app?.coinsBoost.active)
 
+  // The game just paid coins and XP and may have levelled the player up. The
+  // HUD reads AppStateProvider, which the layout only re-seeds when it re-runs
+  // (not on a client navigation back to the menu), so ask it to re-read the
+  // authoritative numbers once: coins, level and the XP inside it arrive
+  // together and the level ring never mixes an old percentage with a new level.
+  // `sync` is stable and a no-op for guests.
+  const syncAppState = app?.sync
+  useEffect(() => {
+    if (sessionId !== null) void syncAppState?.()
+  }, [sessionId, syncAppState])
+
   // Guests (sessionId === null) never see the multiplier button below, and the
   // endpoint is 401 for them anyway, so there is nothing to ask for.
   useEffect(() => {
@@ -172,7 +225,7 @@ export default function GameSummary({ totalScore, totalRounds, coinsEarned, gems
    * This used to copy a bare sentence with no URL at all, so pasting it into
    * Discord produced text and nothing else. It now carries a link to the
    * player's public profile, which has its own generated OpenGraph card
-   * (app/(app)/profile/[username]/opengraph-image.tsx) — and falls back to the
+   * (app/(app)/profile/[username]/opengraph-image.tsx), and falls back to the
    * site root for a player whose username is not to hand.
    */
   const [shared, setShared] = useState(false)
@@ -191,7 +244,7 @@ ${url}`
         await navigator.share({ title: 'GórkaGuesser', text, url })
         return
       } catch {
-        /* dismissed — fall through to the clipboard */
+        /* dismissed: fall through to the clipboard */
       }
     }
 
@@ -200,13 +253,13 @@ ${url}`
       setShared(true)
       setTimeout(() => setShared(false), 2500)
     } catch {
-      /* clipboard blocked — nothing useful to say, and nothing broken */
+      /* clipboard blocked: nothing useful to say, and nothing broken */
     }
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#140B20]">
-      {/* Grainy gradient wall — the design's summary backdrop */}
+    <div className="gg-bleed-bottom relative min-h-screen overflow-hidden bg-[#140B20]">
+      {/* Grainy gradient wall: the design's summary backdrop */}
       <GGGrain colors={['#7B2FF2', '#B18FE0', '#FF3D9A']} back="#140B20" speed={1} softness={0.85} intensity={0.5} grain={0.6} />
 
       {/* Floating die-cut art */}
@@ -226,20 +279,23 @@ ${url}`
           Koniec gry!
         </span>
 
-        {/* Total */}
-        <div className="text-center">
-          <motion.p
-            initial={{ scale: 0.6 }}
-            animate={{ scale: 1 }}
-            transition={{ type: 'spring', stiffness: 200, delay: 0.15 }}
-            className="m-0 font-num text-[64px] leading-none tabular-nums text-white sm:text-[88px]"
-            style={{ textShadow: '4px 4px 0 var(--gg-purple)' }}
-          >
-            {totalScore.toLocaleString('pl-PL')}
-          </motion.p>
-          <p className="mt-1.5 mb-0 font-mono text-[12px] font-bold uppercase tracking-[1px] text-[#CDB9F2]">
-            / {maxScore.toLocaleString('pl-PL')} punktów ({pct}%)
-          </p>
+        {/* Total, with the grade stamped beside it */}
+        <div className="flex items-center justify-center gap-4 sm:gap-6">
+          <div className="text-center">
+            <motion.p
+              initial={{ scale: 0.6 }}
+              animate={{ scale: 1 }}
+              transition={{ type: 'spring', stiffness: 200, delay: 0.15 }}
+              className="m-0 font-num text-[56px] leading-none tabular-nums text-white sm:text-[88px]"
+              style={{ textShadow: '4px 4px 0 var(--gg-purple)' }}
+            >
+              {totalScore.toLocaleString('pl-PL')}
+            </motion.p>
+            <p className="mt-1.5 mb-0 font-mono text-[12px] font-bold uppercase tracking-[1px] text-[#CDB9F2]">
+              / {maxScore.toLocaleString('pl-PL')} punktów ({pct}%)
+            </p>
+          </div>
+          <GradeStamp totalScore={totalScore} totalRounds={totalRounds} />
         </div>
 
         {/* Level-up banner.
@@ -311,7 +367,7 @@ ${url}`
           </Link>
         )}
 
-        {/* Boosts still running — the summary is where a player is most likely
+        {/* Boosts still running: the summary is where a player is most likely
             to line up another round, so it is worth saying the clock is ticking.
             Gated so the flex column gains no stray gap when nothing is live. */}
         {hasLiveBoost && (
@@ -348,25 +404,57 @@ ${url}`
             <div className="flex flex-col items-center gap-2 p-6">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={ggIcon('emoji', 'ghost')} alt="" aria-hidden draggable={false} width={44} height={44} className="w-11 select-none opacity-70" />
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">Brak danych rund</span>
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">Brak danych rund</span>
             </div>
           ) : (
-            rounds.map((r) => (
-              <div
-                key={r.roundNumber}
-                className="flex items-center gap-3 border-b-2 border-dashed border-[var(--gg-rule)] px-4 py-2.5 last:border-b-0"
-              >
-                <span className="flex-none font-mono text-[11px] font-bold text-[var(--gg-meta)]">{r.roundNumber}</span>
-                <span className="min-w-0 flex-1 truncate font-ui text-[13px] text-[var(--gg-ink)]">{r.correctName}</span>
-                {r.wrongFloor ? (
-                  <span className="flex-none font-num text-[13px] text-[var(--gg-pink)]">Złe piętro</span>
-                ) : (
-                  <span className="flex-none font-num text-[15px] tabular-nums" style={{ color: scoreInk(r.score) }}>
-                    {r.score}
-                  </span>
-                )}
-              </div>
-            ))
+            <ol className="m-0 list-none p-0">
+              {rounds.map((r) => {
+                const miss = roundMiss(r)
+                return (
+                  <li
+                    key={r.roundNumber}
+                    className="flex items-center gap-3 border-b-2 border-dashed border-[var(--gg-rule)] px-3 py-2.5 last:border-b-0 sm:px-4"
+                  >
+                    {/* The round's own sphere, small: the 640 px copy from the
+                        panorama route, cropped to its middle band. */}
+                    <span className="relative h-[52px] w-[84px] flex-none overflow-hidden border-2 border-[var(--gg-edge)] bg-[var(--gg-deep)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-[58px] sm:w-[96px]">
+                      {r.imageUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={panoramaThumbUrl(r.imageUrl)}
+                          alt=""
+                          aria-hidden
+                          loading="lazy"
+                          decoding="async"
+                          draggable={false}
+                          className="h-full w-full select-none object-cover"
+                        />
+                      ) : (
+                        <span aria-hidden className="gg-graph absolute inset-0" />
+                      )}
+                      <span className="absolute left-0 top-0 border-b-2 border-r-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-1 font-mono text-[11px] font-bold leading-[15px] text-[#141118]">
+                        {r.roundNumber}
+                      </span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-ui text-[13px] font-bold text-[var(--gg-ink)]">{r.correctName}</span>
+                      <span
+                        className="block font-mono text-[11px] font-bold uppercase tracking-[1px]"
+                        style={{ color: miss.bad ? 'var(--gg-pink)' : 'var(--gg-meta)' }}
+                      >
+                        {miss.text}
+                      </span>
+                    </span>
+                    <span className="flex flex-none flex-col items-end">
+                      <span className="font-num text-[18px] leading-none tabular-nums" style={{ color: scoreInk(r.score) }}>
+                        {r.score}
+                      </span>
+                      <span className="font-mono text-[11px] font-bold uppercase text-[var(--gg-meta)]">pkt</span>
+                    </span>
+                  </li>
+                )
+              })}
+            </ol>
           )}
         </div>
 
@@ -374,18 +462,10 @@ ${url}`
             Below the per-round breakdown, which is the page's real content, and
             above the actions. Deliberately NOT mid-round: nothing may sit on the
             panorama, the map drawer or the guess→result transition.
-            `hasContent` follows the round list, so a summary with no rounds — a
-            session that errored — carries no unit.
+            `hasContent` follows the round list, so a summary with no rounds (a
+            session that errored) carries no unit.
             See components/ads/AdBanner.tsx for the policy this satisfies. */}
-        {rounds.length > 0 && (
-          <AdBanner
-            slot={adSlot('gameSummary')}
-            format="horizontal"
-            surface="game-summary"
-            hasContent={rounds.length > 0}
-            className="w-full"
-          />
-        )}
+        <AdSlot placement="gameSummary" hasContent={rounds.length > 0} className="w-full" />
 
         {/* Actions */}
         <div className="mt-1 flex w-full flex-col gap-3">
@@ -418,7 +498,9 @@ ${url}`
             </button>
           </div>
 
-          <Link href="/home" className="self-center font-mono text-[11px] text-[#C9A6FF] no-underline hover:text-[var(--gg-pink)]">
+          {/* '/' so the guest summary does not bounce to /login; the landing
+              page forwards a signed-in player to /home. */}
+          <Link href="/" className="self-center font-mono text-[11px] text-[#C9A6FF] no-underline hover:text-[var(--gg-pink)]">
             ← strona główna
           </Link>
         </div>

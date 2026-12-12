@@ -1,0 +1,349 @@
+{
+  "roi": {
+    "x0": 20,
+    "y0": 400,
+    "x1": 1980,
+    "y1": 1540
+  },
+  "floors": {
+    "1": {
+      "stairs": [
+        {
+          "x": 110,
+          "y": 612,
+          "w": 62,
+          "h": 66,
+          "why": "top-left flight: its strips read as window panes"
+        },
+        {
+          "x": 1745,
+          "y": 1328,
+          "w": 80,
+          "h": 68,
+          "why": "dashed flight in the corner room"
+        }
+      ],
+      "fillWall": [
+        {
+          "at": [
+            1600,
+            485
+          ],
+          "within": {
+            "x": 1385,
+            "y": 465,
+            "w": 465,
+            "h": 150
+          },
+          "why": "tower: curved double wall whose ends never close"
+        },
+        {
+          "at": [
+            1700,
+            690
+          ],
+          "within": {
+            "x": 1600,
+            "y": 677,
+            "w": 250,
+            "h": 130
+          },
+          "why": "wall body above and right of the east classroom, open to the corridor"
+        }
+      ],
+      "carve": [
+        {
+          "at": [
+            214,
+            1231
+          ],
+          "kind": "niedostepne",
+          "why": "west hatched room, open to the corridor along two sides"
+        },
+        {
+          "at": [
+            1418,
+            1326
+          ],
+          "kind": "wc",
+          "why": "small WC behind a wide doorway, swallowed by the room next door"
+        },
+        {
+          "at": [
+            1413,
+            843
+          ],
+          "kind": "nieistniejace",
+          "within": {
+            "x": 1356,
+            "y": 698,
+            "w": 115,
+            "h": 290
+          },
+          "why": "north grey room: the doorway split gave it a wedge of the corridor"
+        },
+        {
+          "at": [
+            395,
+            1248
+          ],
+          "kind": "niedostepne",
+          "within": {
+            "x": 307,
+            "y": 1178,
+            "w": 176,
+            "h": 140
+          },
+          "why": "west hatched room beside the stairs: drawn inside a wider bay"
+        },
+        {
+          "at": [
+            702,
+            1227
+          ],
+          "kind": "nieistniejace",
+          "within": {
+            "x": 638,
+            "y": 1098,
+            "w": 129,
+            "h": 258
+          },
+          "why": "south grey room: took a strip of the corridor door bay"
+        }
+      ]
+    },
+    "2": {
+      "notWall": [
+        {
+          "x": 1440,
+          "y": 1120,
+          "w": 170,
+          "h": 90,
+          "why": "closed white shape by the stairs is a niche, not a wall"
+        }
+      ],
+      "stairs": [
+        {
+          "x": 1836,
+          "y": 1165,
+          "w": 46,
+          "h": 245,
+          "why": "east exterior flight: its treads read as window panes"
+        }
+      ],
+      "fillWall": [
+        {
+          "at": [
+            630,
+            1200
+          ],
+          "within": {
+            "x": 621,
+            "y": 1098,
+            "w": 18,
+            "h": 256
+          },
+          "why": "west wall of the WC column: its body opens at the south end, so it read as floor"
+        }
+      ],
+      "carve": [
+        {
+          "at": [
+            983,
+            845
+          ],
+          "kind": "niedostepne",
+          "within": {
+            "x": 850,
+            "y": 700,
+            "w": 270,
+            "h": 290
+          },
+          "why": "north hatched room, joined to the classroom next door through a gap in the wall"
+        },
+        {
+          "at": [
+            1185,
+            1234
+          ],
+          "kind": "niedostepne",
+          "within": {
+            "x": 1128,
+            "y": 1100,
+            "w": 115,
+            "h": 265
+          },
+          "why": "south hatched room, open to the corridor"
+        },
+        {
+          "at": [
+            1303,
+            1385
+          ],
+          "kind": "nieistniejace",
+          "why": "grey niche by the south stairs"
+        },
+        {
+          "at": [
+            1535,
+            1300
+          ],
+          "kind": "niedostepne",
+          "within": {
+            "x": 1465,
+            "y": 1230,
+            "w": 140,
+            "h": 180
+          },
+          "why": "east hatched room: the doorway split handed it a wedge of the landing"
+        },
+        {
+          "at": [
+            705,
+            1142
+          ],
+          "kind": "wc",
+          "within": {
+            "x": 630,
+            "y": 1096,
+            "w": 151,
+            "h": 92
+          },
+          "why": "west WC: took the gap between its outline and the hatched room"
+        },
+        {
+          "at": [
+            418,
+            1222
+          ],
+          "kind": "nieistniejace",
+          "within": {
+            "x": 354,
+            "y": 1120,
+            "w": 129,
+            "h": 204
+          },
+          "why": "grey corner of the west classroom: took the strip under the classroom"
+        }
+      ]
+    },
+    "3": {
+      "forceWall": [
+        {
+          "x": 1420,
+          "y": 470,
+          "w": 60,
+          "h": 150,
+          "why": "tower: curved wall drawn with thin strokes"
+        }
+      ],
+      "addWall": [
+        {
+          "x": 1787,
+          "y": 478,
+          "w": 25,
+          "h": 73,
+          "why": "tower pillar drawn as an outline"
+        },
+        {
+          "x": 1787,
+          "y": 613,
+          "w": 25,
+          "h": 100,
+          "why": "tower east wall below the window, open at one end"
+        }
+      ],
+      "addWindow": [
+        {
+          "x": 1787,
+          "y": 549,
+          "w": 25,
+          "h": 66,
+          "why": "tower east window: its outer stroke is missing"
+        }
+      ]
+    },
+    "4": {
+      "forceWall": [
+        {
+          "x": 1420,
+          "y": 470,
+          "w": 60,
+          "h": 150,
+          "why": "tower: curved wall drawn with thin strokes"
+        }
+      ],
+      "addWall": [
+        {
+          "x": 1787,
+          "y": 478,
+          "w": 25,
+          "h": 73,
+          "why": "tower pillar drawn as an outline"
+        },
+        {
+          "x": 1787,
+          "y": 613,
+          "w": 25,
+          "h": 100,
+          "why": "tower east wall below the window, open at one end"
+        }
+      ],
+      "addWindow": [
+        {
+          "x": 1787,
+          "y": 549,
+          "w": 25,
+          "h": 66,
+          "why": "tower east window: its outer stroke is missing"
+        }
+      ]
+    },
+    "5": {
+      "forceWall": [
+        {
+          "x": 1420,
+          "y": 470,
+          "w": 60,
+          "h": 150,
+          "why": "tower: curved wall drawn with thin strokes"
+        }
+      ],
+      "addWall": [
+        {
+          "x": 1787,
+          "y": 478,
+          "w": 25,
+          "h": 73,
+          "why": "tower pillar drawn as an outline"
+        },
+        {
+          "x": 1787,
+          "y": 613,
+          "w": 25,
+          "h": 100,
+          "why": "tower east wall below the window, open at one end"
+        }
+      ],
+      "addWindow": [
+        {
+          "x": 1787,
+          "y": 549,
+          "w": 25,
+          "h": 66,
+          "why": "tower east window: its outer stroke is missing"
+        }
+      ],
+      "carve": [
+        {
+          "x": 1612,
+          "y": 712,
+          "w": 188,
+          "h": 332,
+          "kind": "klasa",
+          "why": "east classroom: its purple outline never closes and the door gap is wider than a doorway"
+        }
+      ]
+    }
+  }
+}

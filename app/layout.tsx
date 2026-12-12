@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
+import { SEASON_FONT_VARIABLES } from '@/lib/shopFontFaces'
 import {
   Space_Grotesk,
   Space_Mono,
@@ -16,12 +17,16 @@ import {
   Fira_Code,
 } from 'next/font/google'
 import './globals.css'
+/* After globals.css: the game shell's HUD, dock, sheets and route transitions. */
+import '@/components/shell/shell.css'
 import { Toaster } from '@/components/ui/sonner'
 import CookieConsent from '@/components/CookieConsent'
 import ThemeProvider from '@/components/ThemeProvider'
 import AccessibilityProvider from '@/components/AccessibilityProvider'
 import { A11Y_BOOT_SCRIPT } from '@/lib/accessibility'
 import { SITE_URL as SITE_URL_ENV } from '@/lib/siteUrl'
+import { AD_CLIENT, anyAdSlotConfigured } from '@/lib/adSlots'
+import { siteNoindex } from '@/lib/siteIndexing'
 
 /* ── Brand faces ──────────────────────────────────────────────────────────
    Zupiter carries the headlines, Palamecia every numeral, Pakenham the UI
@@ -75,10 +80,23 @@ const fontVars = [
   playfair, nunito, bebas, dancing, firaCode,
 ]
   .map((f) => f.variable)
+  .concat(SEASON_FONT_VARIABLES)
   .join(' ')
 
+/* `viewportFit: 'cover'` lets the game screens run under the notch and the
+   home indicator; the shell pads itself back with the safe-area insets.
+   The theme colours match the HUD and dock fills (THEME_COLOR_LIGHT/DARK in
+   components/shell/ThemeColorSync.tsx), so the browser chrome continues the
+   bar. The media pair covers first paint; ThemeColorSync follows an in-app
+   theme choice that differs from the OS. */
 export const viewport: Viewport = {
-  themeColor: '#0F0A17',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#fdfbf6' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b0713' },
+  ],
 }
 
 // Origin comes from NEXT_PUBLIC_SITE_URL so a preview build does not emit
@@ -86,13 +104,13 @@ export const viewport: Viewport = {
 const SITE_URL = SITE_URL_ENV
 const OG_IMAGE = '/opengraph/gg-og.jpg'
 const TAGLINE =
-  'Rozpoznasz miejsca w swojej szkole? Zgadnij, gdzie w Górce zrobiono to zdjęcie — solo albo w pojedynku 1v1.'
+  'Rozpoznasz miejsca w swojej szkole? Zgadnij, gdzie w Górce zrobiono to zdjęcie: solo albo w pojedynku 1v1.'
 
 export const metadata: Metadata = {
   /* Lets every route express its OG/Twitter images as a plain absolute path. */
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'GórkaGuesser — zgadnij, gdzie w szkole zrobiono to zdjęcie',
+    default: 'GórkaGuesser: zgadnij, gdzie w szkole zrobiono to zdjęcie',
     template: '%s · GórkaGuesser',
   },
   description: TAGLINE,
@@ -108,7 +126,7 @@ export const metadata: Metadata = {
         url: OG_IMAGE,
         width: 1200,
         height: 630,
-        alt: 'GórkaGuesser — gra w zgadywanie miejsc w szkole',
+        alt: 'GórkaGuesser, gra w zgadywanie miejsc w szkole',
       },
     ],
     locale: 'pl_PL',
@@ -120,29 +138,49 @@ export const metadata: Metadata = {
     description: TAGLINE,
     images: [OG_IMAGE],
   },
-  /* Icons come from app/icon.png, app/apple-icon.png and app/favicon.ico —
+  /* Icons come from app/icon.png, app/apple-icon.png and app/favicon.ico:
      Next picks those up by convention, so declaring them here as well would
      only emit duplicate <link> tags. */
+  /* AdSense site ownership, by meta tag: the loader script below is only on
+     the page when an ad slot is configured, so it cannot be what verifies
+     the site. public/ads.txt covers the seller side. */
+  other: { 'google-adsense-account': AD_CLIENT },
+  // A test deploy stays out of search results (lib/siteIndexing.ts). Read at
+  // build time here; proxy.ts also sends X-Robots-Tag at runtime.
+  ...(siteNoindex() ? { robots: { index: false, follow: false } } : {}),
 }
+
+/* Resolved at build time: NEXT_PUBLIC_ADSENSE_SLOT_* are inlined. */
+const LOAD_ADSENSE = anyAdSlotConfigured()
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pl" className={`${fontVars} h-full antialiased`} suppressHydrationWarning>
       <head>
         {/*
-          Google Consent Mode v2 — runs synchronously before AdSense so every
+          Google Consent Mode v2. Runs synchronously before AdSense so every
           ad request is stamped with the correct consent state from the start.
 
           Order of operations:
           1. Define window.dataLayer + gtag()
           2. Default all consent signals to 'denied' for all visitors
-          3. If returning visitor already accepted → immediately update to 'granted'
-             (so AdSense serves personalised ads without waiting for React to mount)
-          4. If not accepted → set requestNonPersonalizedAds as an NPA fallback
-          5. AdSense loads — already aware of the correct consent state
+          3. If a returning visitor already accepted → update storage and user
+             data to 'granted' without waiting for React to mount.
+             Personalisation and analytics stay 'denied' for everyone: the site
+             only ever requests non-personalised ads and runs no analytics tag
+             (same as grantConsent() in components/CookieConsent.tsx).
+          4. Always set requestNonPersonalizedAds, whatever the choice
+          5. AdSense loads, already aware of the correct consent state, but
+             only when this build configures at least one ad slot
+             (lib/adSlots.ts anyAdSlotConfigured). With none set there is no
+             unit to fill, and a loaded script would let dashboard Auto ads
+             place ads outside the env gate and the "never in a round, lobby,
+             map or chat" rule. Keep Auto ads off in the AdSense dashboard.
         */}
-        <script dangerouslySetInnerHTML={{ __html: `window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments);}gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',wait_for_update:500});(function(){var c=localStorage.getItem('gdpr_consent');if(c==='accepted'){gtag('consent','update',{ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',analytics_storage:'granted'});}else{window.adsbygoogle=window.adsbygoogle||[];window.adsbygoogle.requestNonPersonalizedAds=1;}})();` }} />
-        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1822577494437935" crossOrigin="anonymous" />
+        <script dangerouslySetInnerHTML={{ __html: `window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments);}gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',wait_for_update:500});(function(){var c=null;try{c=localStorage.getItem('gdpr_consent');}catch(e){}if(c==='accepted'){gtag('consent','update',{ad_storage:'granted',ad_user_data:'granted',ad_personalization:'denied',analytics_storage:'denied'});}window.adsbygoogle=window.adsbygoogle||[];window.adsbygoogle.requestNonPersonalizedAds=1;})();` }} />
+        {LOAD_ADSENSE && (
+          <script async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${AD_CLIENT}`} crossOrigin="anonymous" />
+        )}
 
         {/*
           Accessibility settings, applied before first paint.

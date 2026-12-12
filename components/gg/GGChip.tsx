@@ -31,7 +31,7 @@ export function GGChip({
     <Tag
       className={cn(
         'inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] px-3 py-1',
-        'font-mono text-[10px] font-bold uppercase tracking-[1.5px]',
+        'font-mono text-[11px] font-bold uppercase tracking-[1.5px]',
         'shadow-[2px_2px_0_var(--gg-shadow)]',
         TONE[tone],
         tilt && '-rotate-[1.5deg]',

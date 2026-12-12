@@ -1,0 +1,570 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   SITE LAYER: the public header, the landing page and the cookie sticker.
+
+   Imported by components/site/SiteHeader.tsx and components/CookieConsent.tsx,
+   so it is on every page that shows either. Plain, unlayered CSS on purpose:
+   a file outside globals.css cannot rely on Tailwind's layer order being
+   declared first, and an `@layer components` block that lands before it would
+   sink below the base `a { color }` rule. The price is that these classes beat
+   Tailwind utilities, so none of them sets a property a call site also sets
+   with a utility (rotation in particular stays on the utilities, which keeps
+   the "wyprostowany układ" switch in globals.css working).
+
+   Every animation here is decoration and collapses twice over: the global
+   kill switch in globals.css, and the explicit block at the bottom of this
+   file for `prefers-reduced-motion` and the in-app "mniej ruchu" switch.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Header bar ─────────────────────────────────────────────────────────── */
+.gg-site-bar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--gg-deep);
+  border-bottom: 4px solid var(--gg-edge);
+  padding-top: env(safe-area-inset-top);
+}
+.gg-site-bar-inner {
+  min-height: 60px;
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+}
+
+.gg-site-logo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+.gg-site-logo img {
+  display: block;
+  height: 48px;
+  width: auto;
+  rotate: -4deg;
+  filter: drop-shadow(2px 3px 0 rgb(0 0 0 / 0.55));
+}
+@media (min-width: 768px) {
+  .gg-site-logo img {
+    height: 54px;
+  }
+}
+
+/* Inline links, md and up. The bar is ink-dark in both schemes, so the
+   colours are stated literally, the way the navbar states them. */
+.gg-site-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid transparent;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #c2b2d8;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.gg-site-link:hover {
+  color: var(--gg-yellow);
+}
+.gg-site-link.is-active {
+  border-color: var(--gg-edge);
+  background: var(--gg-pink);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--gg-halo), 3px 4px 0 rgb(0 0 0 / 0.4);
+}
+
+/* The one action in the header. */
+.gg-site-play {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px 0 11px;
+  border: 3px solid var(--gg-edge);
+  border-radius: 4px;
+  background: var(--gg-pink);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 19px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-decoration: none;
+  text-shadow: 2px 2px 0 var(--gg-pink-deep);
+  box-shadow: 0 0 0 2px var(--gg-halo), 3px 4px 0 rgb(0 0 0 / 0.5);
+  rotate: -2deg;
+  transition: translate 0.12s, box-shadow 0.12s;
+}
+.gg-site-play img {
+  width: 22px;
+  height: 22px;
+  filter: brightness(0) invert(1);
+}
+.gg-site-play:hover {
+  color: #fff;
+  translate: -1px -2px;
+  box-shadow: 0 0 0 2px var(--gg-halo), 5px 6px 0 rgb(0 0 0 / 0.5);
+}
+.gg-site-play:active {
+  translate: 2px 2px;
+  box-shadow: 0 0 0 2px var(--gg-halo), 1px 1px 0 rgb(0 0 0 / 0.5);
+}
+
+/* Phone link strip: four stickers sharing the row, so nothing hides off the
+   right edge of a 360 px screen. It scrolls away with the page; only the bar
+   above it is sticky. */
+.gg-site-strip {
+  padding: 10px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
+  border-bottom: 3px dashed var(--gg-rule);
+}
+.gg-site-strip ul > li {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.gg-site-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 2px solid var(--gg-edge);
+  background: var(--gg-card);
+  color: var(--gg-ink);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  text-decoration: none;
+  box-shadow: 2px 3px 0 var(--gg-shadow);
+}
+.gg-site-chip:hover {
+  color: var(--gg-pink);
+}
+.gg-site-chip.is-active {
+  background: var(--gg-yellow);
+  color: #141118;
+}
+
+.gg-site-link:focus-visible,
+.gg-site-chip:focus-visible,
+.gg-site-play:focus-visible,
+.gg-site-logo:focus-visible,
+.gg-land-play:focus-visible,
+.gg-land-tile:focus-visible,
+.gg-faq summary:focus-visible,
+.gg-cookie button:focus-visible,
+.gg-cookie a:focus-visible {
+  outline: 3px solid var(--gg-yellow);
+  outline-offset: 3px;
+}
+
+/* ── Landing: the title screen ──────────────────────────────────────────── */
+
+/* On a phone the header, the link strip and the hero fill exactly one
+   screen, the way a game's title screen does. */
+.gg-land-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100svh - 133px - env(safe-area-inset-top));
+  background: #0d060f;
+  border-bottom: 4px solid var(--gg-edge);
+}
+@media (min-width: 768px) {
+  .gg-land-hero {
+    min-height: min(760px, calc(100svh - 64px));
+  }
+}
+
+/* A real school panorama behind the title, drifting sideways the way the
+   game's own viewer turns. Background-position, not transform: this layer
+   must never become a containing block. */
+.gg-land-pan {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: 0% 50%;
+  animation: gg-land-pan 70s ease-in-out infinite alternate;
+}
+@keyframes gg-land-pan {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+
+/* The wordmark ships on a 2000 px square with a lot of air around it. This
+   crops to the ink, so the logo can be big without the box being bigger. */
+.gg-land-logo {
+  position: relative;
+  width: min(250px, 64vw);
+  aspect-ratio: 1178 / 1205;
+  overflow: hidden;
+  filter: drop-shadow(0 10px 0 rgb(0 0 0 / 0.35));
+}
+.gg-land-logo img {
+  display: block;
+  width: 169.8%;
+  max-width: none;
+  margin-left: -31.2%;
+  margin-top: -34.5%;
+}
+@media (min-width: 1024px) {
+  .gg-land-logo {
+    width: 340px;
+  }
+}
+
+/* School photos pinned up like polaroids, a strip of tape on each. */
+.gg-polaroid {
+  position: relative;
+  display: block;
+  padding: 6px 6px 24px;
+  background: #fdfbf6;
+  border: 2px solid var(--gg-edge);
+  box-shadow: 4px 6px 0 rgb(0 0 0 / 0.45);
+}
+.gg-polaroid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid rgb(20 17 24 / 0.4);
+}
+.gg-polaroid figcaption {
+  position: absolute;
+  inset: auto 6px 3px;
+  font-family: var(--font-hand);
+  font-size: 15px;
+  line-height: 1.2;
+  color: #141118;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gg-polaroid::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 54px;
+  height: 18px;
+  margin-left: -27px;
+  background: rgb(255 208 46 / 0.78);
+  border-left: 2px dashed rgb(20 17 24 / 0.25);
+  border-right: 2px dashed rgb(20 17 24 / 0.25);
+  rotate: -4deg;
+}
+
+/* The big GRAJ. A slow nudge so the eye finds it; that is the only motion. */
+.gg-land-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: min(100%, 340px);
+  min-height: 72px;
+  padding: 0 28px;
+  border: 4px solid var(--gg-edge);
+  border-radius: 6px;
+  background: var(--gg-pink);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 38px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  text-decoration: none;
+  text-shadow: 3px 3px 0 var(--gg-pink-deep);
+  box-shadow: 0 0 0 4px var(--gg-halo), 8px 10px 0 rgb(0 0 0 / 0.55);
+  transition: translate 0.12s, box-shadow 0.12s;
+  animation: gg-land-nudge 2.8s ease-in-out infinite;
+}
+.gg-land-play img {
+  width: 34px;
+  height: 34px;
+  filter: brightness(0) invert(1) drop-shadow(2px 2px 0 var(--gg-pink-deep));
+}
+.gg-land-play:hover {
+  color: #fff;
+  translate: -2px -3px;
+  box-shadow: 0 0 0 4px var(--gg-halo), 11px 14px 0 rgb(0 0 0 / 0.55);
+}
+.gg-land-play:active {
+  translate: 3px 4px;
+  box-shadow: 0 0 0 4px var(--gg-halo), 2px 3px 0 rgb(0 0 0 / 0.55);
+}
+@keyframes gg-land-nudge {
+  0%, 82%, 100% { scale: 1; }
+  88% { scale: 1.05; }
+  94% { scale: 0.98; }
+}
+
+/* Mode tiles: a school photo under a dark scrim, label on top. */
+.gg-land-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 170px;
+  overflow: hidden;
+  border: 3px solid var(--gg-edge);
+  border-radius: 4px;
+  background: #140b20;
+  color: #fff;
+  text-decoration: none;
+  box-shadow: 0 0 0 3px var(--gg-halo), 6px 7px 0 var(--gg-shadow);
+  transition: translate 0.12s, box-shadow 0.12s;
+}
+.gg-land-tile:hover {
+  color: #fff;
+  translate: -2px -3px;
+  box-shadow: 0 0 0 3px var(--gg-halo), 9px 11px 0 var(--gg-shadow);
+}
+.gg-land-tile:active {
+  translate: 2px 3px;
+  box-shadow: 0 0 0 3px var(--gg-halo), 2px 3px 0 var(--gg-shadow);
+}
+.gg-land-tile > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gg-land-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(11 7 19 / 0.15) 0%, rgb(11 7 19 / 0.92) 78%);
+}
+.gg-land-tile > * {
+  position: relative;
+  z-index: 1;
+}
+.gg-land-tile > img {
+  z-index: 0;
+}
+
+/* FAQ: native <details>, so the answers are in the HTML (and in the JSON-LD
+   that mirrors them) with no script at all. */
+.gg-faq {
+  border: 3px solid var(--gg-edge);
+  border-radius: 4px;
+  background: var(--gg-card);
+  box-shadow: 0 0 0 3px var(--gg-halo), 5px 6px 0 var(--gg-shadow);
+}
+.gg-faq summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  list-style: none;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--gg-ink);
+}
+.gg-faq summary::-webkit-details-marker {
+  display: none;
+}
+.gg-faq summary::after {
+  content: '+';
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--gg-edge);
+  background: var(--gg-yellow);
+  color: #141118;
+  font-family: var(--font-num);
+  font-size: 20px;
+  line-height: 1;
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+}
+.gg-faq[open] summary::after {
+  content: '−';
+  background: var(--gg-lime);
+}
+.gg-faq[open] summary {
+  border-bottom: 2px dashed var(--gg-rule);
+}
+.gg-faq p {
+  margin: 0;
+  padding: 12px 14px 16px;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--gg-muted);
+}
+
+/* ── Cookie sticker ─────────────────────────────────────────────────────── */
+
+/* A die-cut sticker slapped on the bottom of the screen, not a full-width
+   bar. Fixed, so nothing it sits in may be transformed; its own tilt is the
+   `rotate` property on the element itself, which is fine. */
+.gg-cookie {
+  position: fixed;
+  z-index: 130;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  margin-inline: auto;
+  max-width: 560px;
+  padding: 16px 16px 14px;
+  border: 3px solid var(--gg-edge);
+  border-radius: 6px;
+  background: var(--gg-card);
+  box-shadow: 0 0 0 4px var(--gg-halo), 8px 10px 0 rgb(0 0 0 / 0.45);
+  animation: gg-cookie-in 0.36s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+}
+/* Masking tape holding the sticker on. */
+.gg-cookie::before {
+  content: '';
+  position: absolute;
+  top: -13px;
+  left: 22px;
+  width: 70px;
+  height: 22px;
+  background: rgb(255 208 46 / 0.85);
+  border-left: 2px dashed rgb(20 17 24 / 0.25);
+  border-right: 2px dashed rgb(20 17 24 / 0.25);
+  rotate: -6deg;
+}
+@keyframes gg-cookie-in {
+  from { translate: 0 40px; opacity: 0; }
+}
+/* The sticker mounts in the root layout, outside the shell that knows
+   whether the app's dock is up, so it asks the page: while a dock shows, the
+   sticker rides above it instead of covering the bar and its GRAJ. */
+:root:has(.gg-dock:not([hidden])) .gg-cookie {
+  bottom: calc(var(--gg-dock-h) + 12px);
+}
+@media (max-width: 639.98px) {
+  .gg-cookie {
+    padding: 12px 12px 10px;
+  }
+}
+/* The landing's hero GRAJ sits in the lower third of the first screen,
+   right where the centred sticker lands. Below 768 px the sticker pins to
+   the top instead, over the header and the logo, so the big button stays
+   clear until the visitor chooses (the phone header is a logo and one link,
+   and the whole width is the hero). So does a short window 768 to 1023 px
+   wide (under 900 px tall, an 800 x 600 laptop window): there the hero
+   fills the screen and is too narrow for a gutter, so the bottom left would
+   land on the GRAJ itself, and the GRAJ wins over the nav. */
+@media (max-width: 767.98px), (max-width: 1023.98px) and (max-height: 899.98px) {
+  :root:has(.gg-land-play) .gg-cookie {
+    bottom: auto;
+    top: max(16px, calc(env(safe-area-inset-top, 0px) + 12px));
+  }
+}
+/* From 768 px the header carries the nav links (Ranking, Sklep, Plan
+   szkoły), so the top is taken. The sticker goes to the bottom left, at
+   most 420 px wide, clear of the nav, the logo and the centred GRAJ:
+     - 768 to 1023 px wide and at least 900 px tall: at the bottom edge. A
+       tablet held upright has the hero (64 px header + at most 760 px)
+       ending well above it, so the sticker sits under the GRAJ and its
+       links, not beside them.
+     - From 1024 px: in the left gutter beside the centred column, never
+       wider than the gap left of the hero's 440 px tagline, which is wider
+       than the 340 px GRAJ and logo under and over it (half the screen
+       minus 220 px, minus 16 px of edge and 12 px of air): 264 px at
+       1024, the full 420 px from about 1340. Its bottom clears the marquee
+       at the foot of the hero: the hero ends at min(824px, 100svh) from
+       the top, the strip under it is about 48 px tall, then 24 px of air. */
+@media (min-width: 768px) and (min-height: 900px), (min-width: 1024px) {
+  :root:has(.gg-land-play) .gg-cookie {
+    top: auto;
+    right: auto;
+    left: max(16px, env(safe-area-inset-left));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    margin-inline: 0;
+    max-width: 420px;
+  }
+}
+@media (min-width: 1024px) {
+  :root:has(.gg-land-play) .gg-cookie {
+    max-width: min(420px, calc(50vw - 248px));
+    bottom: calc(max(0px, 100svh - 824px) + 4.5rem);
+  }
+}
+.gg-cookie-btn {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 4px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  line-height: 1.1;
+  text-align: center;
+  text-transform: uppercase;
+  transition: translate 0.12s, box-shadow 0.12s, color 0.15s, border-color 0.15s;
+}
+.gg-cookie-btn--quiet {
+  border: 3px dashed var(--gg-sketch);
+  background: transparent;
+  color: var(--gg-ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+.gg-cookie-btn--quiet:hover {
+  border-color: var(--gg-pink);
+  color: var(--gg-pink);
+}
+.gg-cookie-btn--accept {
+  border: 3px solid var(--gg-edge);
+  background: var(--gg-pink);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 18px;
+  letter-spacing: 1.5px;
+  text-shadow: 2px 2px 0 var(--gg-pink-deep);
+  box-shadow: 0 0 0 2px var(--gg-halo), 4px 5px 0 rgb(0 0 0 / 0.45);
+}
+.gg-cookie-btn--accept:hover {
+  translate: -1px -2px;
+  box-shadow: 0 0 0 2px var(--gg-halo), 6px 7px 0 rgb(0 0 0 / 0.45);
+}
+.gg-cookie-btn--accept:active {
+  translate: 2px 2px;
+  box-shadow: 0 0 0 2px var(--gg-halo), 1px 1px 0 rgb(0 0 0 / 0.45);
+}
+
+/* ── Reduced motion ─────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .gg-land-pan,
+  .gg-land-play,
+  .gg-cookie {
+    animation: none !important;
+  }
+  .gg-site-play,
+  .gg-land-play,
+  .gg-land-tile,
+  .gg-cookie-btn {
+    transition: none !important;
+  }
+}
+:root[data-a11y-motion] .gg-land-pan,
+:root[data-a11y-motion] .gg-land-play,
+:root[data-a11y-motion] .gg-cookie {
+  animation: none !important;
+}
+:root[data-a11y-motion] .gg-site-play,
+:root[data-a11y-motion] .gg-land-play,
+:root[data-a11y-motion] .gg-land-tile,
+:root[data-a11y-motion] .gg-cookie-btn {
+  transition: none !important;
+}

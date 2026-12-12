@@ -59,7 +59,7 @@ export default async function Image() {
   }
 
   const best = solvedToday?.totalMs
-  const seconds = best != null ? `${(best / 1000).toFixed(1)} s` : '—'
+  const seconds = best != null ? `${(best / 1000).toFixed(1)} s` : '-'
 
   return new ImageResponse(
     (

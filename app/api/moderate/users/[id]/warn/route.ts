@@ -43,7 +43,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     userId,
     'warn',
     `Otrzymałeś ostrzeżenie (${newWarnCount}/3)`,
-    `Powód: ${reason}${autoBan ? ' — Po 3 ostrzeżeniach Twoje konto zostało automatycznie zablokowane.' : ''}`,
+    `Powód: ${reason}${autoBan ? ' · Po 3 ostrzeżeniach Twoje konto zostało automatycznie zablokowane.' : ''}`,
   )
 
   if (autoBan) {

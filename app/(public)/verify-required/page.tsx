@@ -2,6 +2,16 @@ import { auth, signOut } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
 import VerifyRequiredClient from './VerifyRequiredClient'
+import { sitePageMetadata } from '@/components/site/metadata'
+
+/* A screen about one account: never a search result, but a full card in case
+   the link gets pasted somewhere. */
+export const metadata = sitePageMetadata({
+  title: 'Potwierdź e-mail',
+  description: 'Potwierdź adres e-mail, żeby dalej grać w GórkaGuessera.',
+  path: '/verify-required',
+  noindex: true,
+})
 
 /* eslint-disable @next/next/no-img-element -- design art, fixed size, /public. */
 
@@ -11,7 +21,7 @@ export default async function VerifyRequiredPage() {
   if (!session?.user?.email) redirect('/login')
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-12">
+    <div id="tresc" tabIndex={-1} className="flex min-h-screen items-center justify-center px-4 py-12 outline-none">
       <div className="w-[min(480px,94vw)] -rotate-[0.5deg] rounded-[4px] border-[3px] border-[var(--gg-yellow)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_var(--gg-shadow)]">
 
         {/* Header */}
@@ -69,7 +79,7 @@ export default async function VerifyRequiredPage() {
             </form>
           </div>
 
-          <p className="m-0 font-mono text-[10px] uppercase tracking-[1px] text-[var(--gg-meta)]">
+          <p className="m-0 font-mono text-[11px] uppercase tracking-[1px] text-[var(--gg-meta)]">
             Potrzebujesz pomocy?{' '}
             <a
               href="/contact"

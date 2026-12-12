@@ -113,7 +113,7 @@ export default function SoloSettingsModal({ onStart, onClose }: Props) {
             >
               Ustawienia gry
             </h2>
-            <span className="absolute -top-[13px] left-4 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-[3px] font-mono text-[9px] font-bold tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+            <span className="absolute -top-[13px] left-4 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-[3px] font-mono text-[11px] font-bold tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
               SOLO
             </span>
             <div className="flex items-center gap-3">
@@ -193,7 +193,7 @@ export default function SoloSettingsModal({ onStart, onClose }: Props) {
                       <span className="block font-ui text-[15px] font-bold">{g.label}</span>
                       <span className="mt-0.5 block font-ui text-[11px] opacity-75">{g.description}</span>
                       <span
-                        className={`mt-1.5 inline-block border-2 px-[7px] py-[2px] font-mono text-[9px] font-bold tracking-[1px] ${
+                        className={`mt-1.5 inline-block border-2 px-[7px] py-[2px] font-mono text-[11px] font-bold tracking-[1px] ${
                           on
                             ? 'border-[var(--gg-edge)] bg-[var(--gg-cyan)] text-[#141118]'
                             : 'border-[var(--gg-sketch)] bg-transparent text-[var(--gg-meta)]'
@@ -241,7 +241,7 @@ export default function SoloSettingsModal({ onStart, onClose }: Props) {
                       <span className="min-w-0 flex-1">
                         <span className="block font-ui text-[14px] font-bold">{conf.label}</span>
                         <span className="block font-ui text-[11px] opacity-70">{conf.description}</span>
-                        <span className="mt-[3px] block font-mono text-[10px] font-bold opacity-90">
+                        <span className="mt-[3px] block font-mono text-[11px] font-bold opacity-90">
                           +{Math.round(conf.xpBoost * 100)}% XP · +{Math.round(conf.coinsBoost * 100)}% MONET
                         </span>
                       </span>

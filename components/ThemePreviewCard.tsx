@@ -64,7 +64,7 @@ export function ThemePreviewFull({ name }: { name: string }) {
 
         {/* Level badge */}
         <div
-          className="absolute top-[82px] left-9 font-mono text-[9px] font-bold uppercase tracking-[1px] px-1.5 py-0.5 border-2 border-[var(--gg-edge)] -rotate-2"
+          className="absolute top-[82px] left-9 font-mono text-[11px] font-bold uppercase tracking-[1px] px-1.5 py-0.5 border-2 border-[var(--gg-edge)] -rotate-2"
           style={{ backgroundColor: t.badgeBg, color: t.badgeText }}
         >
           Lv. 12
@@ -90,7 +90,7 @@ export function ThemePreviewFull({ name }: { name: string }) {
             className="mt-1 h-5 w-16 flex items-center justify-center border-2 border-[var(--gg-edge)] -rotate-1"
             style={{ backgroundColor: t.accentBg }}
           >
-            <span className="font-display text-[9px] uppercase tracking-[1px]" style={{ color: t.accentText }}>
+            <span className="font-display text-[11px] uppercase tracking-[1px]" style={{ color: t.accentText }}>
               Załóż
             </span>
           </div>

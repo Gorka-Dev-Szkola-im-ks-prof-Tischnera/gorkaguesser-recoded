@@ -4,6 +4,12 @@ import { useState } from 'react'
 import { ggArt, ggBotAvatar } from '@/lib/ggAssets'
 import { BOT_ROSTER, botTier, closestBot, type BotDefinition } from '@/lib/bots/roster'
 import { eloChevron, expectedScore } from '@/lib/bots/elo'
+import { MODE_ORDER, MODE_RULES } from '@/lib/versusModes'
+import type { Gamemode } from '@/lib/versusTypes'
+import { ModeBadge } from '@/features/versus/versusMeta'
+
+/** The modes a roster bot plays: Klasyk and Pojedynek. */
+const BOT_MODES: readonly Gamemode[] = MODE_ORDER.filter((m) => MODE_RULES[m].botMatch)
 
 /* eslint-disable @next/next/no-img-element -- flat design art from /public at a
    fixed size; the optimiser adds a request per portrait for no benefit. */
@@ -28,7 +34,8 @@ interface Props {
   /** Explains why the sheet opened, when it opened by itself. */
   reason?: string
   busy?: boolean
-  onPick: (botKey: string) => void
+  /** The bot and the mode: Klasyk (sum of points) or Pojedynek (HP). */
+  onPick: (botKey: string, gamemode: Gamemode) => void
   onClose: () => void
 }
 
@@ -64,11 +71,12 @@ export default function BotPicker({
     suggestedKey ?? closestBot(playerElo).key,
   )
   const chosen = BOT_ROSTER.find((b) => b.key === selected) ?? BOT_ROSTER[0]
+  const [gamemode, setGamemode] = useState<Gamemode>('standard')
 
   return (
     <div className="fixed inset-0 z-[250] flex items-center justify-center overflow-y-auto bg-[rgb(10_6_18_/_0.82)] p-4">
       <div className={`${CARD} w-full max-w-[560px] -rotate-[0.4deg]`}>
-        <span className="absolute -top-3 left-4 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+        <span className="absolute -top-3 left-4 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
           Zagraj z botem
         </span>
 
@@ -77,7 +85,7 @@ export default function BotPicker({
             <p className="m-0 font-display text-[17px] uppercase tracking-[1px] text-white">
               Wybierz przeciwnika
             </p>
-            <p className="m-0 mt-0.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#9587AE]">
+            <p className="m-0 mt-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#9587AE]">
               Twój ranking: {playerElo}
             </p>
           </div>
@@ -127,7 +135,7 @@ export default function BotPicker({
                   <span className="block truncate font-ui text-[14px] font-bold text-[var(--gg-ink)]">
                     {bot.name}
                   </span>
-                  <span className="block truncate font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                  <span className="block truncate font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
                     {botTier(bot.elo)} · {winChanceLabel(playerElo, bot)}
                   </span>
                 </span>
@@ -144,11 +152,42 @@ export default function BotPicker({
             {chosen.premise}
           </p>
 
+          {/* Klasyk or Pojedynek: the two modes a bot plays. The rating
+              moves the same way in both; only how the match is decided
+              changes, so the rule sits right under the choice. */}
+          <div role="radiogroup" aria-label="Tryb meczu z botem" className="grid grid-cols-2 gap-2">
+            {BOT_MODES.map((m) => {
+              const active = m === gamemode
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  disabled={busy}
+                  onClick={() => setGamemode(m)}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 px-2.5 py-2 text-left transition-colors duration-150 disabled:opacity-50 ${
+                    active
+                      ? 'border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] shadow-[2px_3px_0_var(--gg-edge)]'
+                      : 'border-[3px] border-dashed border-[var(--gg-sketch)] bg-transparent hover:border-[var(--gg-pink)]'
+                  }`}
+                >
+                  <ModeBadge gamemode={m} size={26} />
+                  <span className="min-w-0">
+                    <span className="block font-ui text-[13px] font-bold text-[var(--gg-ink)]">{MODE_RULES[m].label}</span>
+                    <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.5px] text-[var(--gg-meta)]">{MODE_RULES[m].short}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <p className="m-0 font-ui text-xs text-[var(--gg-muted)]">{MODE_RULES[gamemode].rule}</p>
+
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={busy}
-              onClick={() => onPick(selected)}
+              onClick={() => onPick(selected, gamemode)}
               className="flex-1 cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-3.5 py-2.5 font-display text-[15px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-edge)] transition-transform duration-150 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
               style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
             >
@@ -164,7 +203,7 @@ export default function BotPicker({
             </button>
           </div>
 
-          <p className="m-0 font-mono text-[9px] font-bold uppercase leading-relaxed tracking-[1px] text-[var(--gg-meta)]">
+          <p className="m-0 font-mono text-[11px] font-bold uppercase leading-relaxed tracking-[1px] text-[var(--gg-meta)]">
             Gra z botem zmienia ranking i daje trochę monet. Nie liczy się do
             statystyk pojedynków z graczami.
           </p>

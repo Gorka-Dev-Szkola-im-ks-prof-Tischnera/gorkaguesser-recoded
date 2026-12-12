@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { loadCosmetics, NO_COSMETICS } from '@/lib/cosmetics'
 import { getFriendIds, MAX_FRIENDS_IN_QUERY } from '@/lib/friends'
 import { effectiveItemPrice, effectiveSalePercent, readDailyShopSnapshot } from '@/lib/shopPricing'
 import { GIFT_BLOCK_BADGE, giftBlockReason, unmetRequirements } from '@/lib/gifting'
+import { presenceFor } from '@/lib/socket/presenceStore'
 
 export const dynamic = 'force-dynamic'
-
-const ONLINE_THRESHOLD_MS = 5 * 60 * 1000
 
 /**
  * Who this player can send `itemId` to.
@@ -52,7 +52,7 @@ export async function GET(req: Request) {
       where: { id: { in: ids } },
       select: {
         id: true, username: true, displayName: true, avatarUrl: true, level: true,
-        lastActiveAt: true, isBanned: true, gamesPlayed: true, totalScore: true,
+        isBanned: true, gamesPlayed: true, totalScore: true,
         createdAt: true, dailyStreak: true, streakLastDay: true, streakBest: true,
       },
     }),
@@ -60,6 +60,11 @@ export async function GET(req: Request) {
     prisma.wishlistItem.findMany({ where: { itemId, userId: { in: ids } }, select: { userId: true } }),
   ])
 
+  // Each friend's frame, nickname style and tag for the picker (one query).
+  const looks = await loadCosmetics(friends.map((f) => f.id))
+  // Online as the realtime server shows them to this player: "Pokazuj, że
+  // jestem online" off and blocks read offline (lib/socket/presenceStore.ts).
+  const presence = presenceFor(userId, friends.map((f) => f.id))
   const ownerIds = new Set(inventories.map((r) => r.userId))
   const wisherIds = new Set(wishlists.map((r) => r.userId))
 
@@ -83,8 +88,9 @@ export async function GET(req: Request) {
         username: f.username,
         displayName: f.displayName || f.username,
         avatarUrl: f.avatarUrl,
+        cosmetics: looks.get(f.id) ?? NO_COSMETICS,
         level: f.level,
-        isOnline: f.lastActiveAt ? now.getTime() - new Date(f.lastActiveAt).getTime() < ONLINE_THRESHOLD_MS : false,
+        isOnline: (presence.get(f.id)?.status ?? 'offline') !== 'offline',
         wishlisted: state.wishlisted,
         owns: state.owns,
         giftable: reason === null,

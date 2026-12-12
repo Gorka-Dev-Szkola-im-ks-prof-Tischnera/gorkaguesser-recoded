@@ -43,7 +43,7 @@ export async function PATCH(req: NextRequest) {
     console.error('email change error', err)
     const msg = err instanceof Error ? err.message : String(err)
     const isSmtp = msg.includes('ETIMEDOUT') || msg.includes('ECONNREFUSED') || msg.includes('timeout') || msg.includes('ENOTFOUND')
-    if (isSmtp) console.error('SMTP connection failure — check email configuration')
+    if (isSmtp) console.error('SMTP connection failure: check email configuration')
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }

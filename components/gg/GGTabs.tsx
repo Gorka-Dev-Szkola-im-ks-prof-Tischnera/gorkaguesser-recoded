@@ -21,7 +21,7 @@ export function ggTabClass(active: boolean, tone: GGTabTone = 'yellow', size: 's
   return cn(
     'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap transition-all duration-150',
     size === 'sm'
-      ? 'px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-[1px] uppercase'
+      ? 'min-h-11 px-2.5 py-1.5 font-mono text-[11px] font-bold tracking-[1px] uppercase sm:min-h-9'
       : 'px-[18px] py-[9px] font-display text-sm tracking-[1px] uppercase',
     active
       ? cn(
@@ -71,7 +71,7 @@ export function GGTabs<T extends string>({
         >
           {item.label}
           {item.badge != null && (
-            <span className="font-mono text-[9px] opacity-70">{item.badge}</span>
+            <span className="font-mono text-[11px] opacity-70">{item.badge}</span>
           )}
         </button>
       ))}

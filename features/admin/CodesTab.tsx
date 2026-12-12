@@ -189,7 +189,7 @@ export default function CodesTab({
             value={codeSearch}
             onChange={(e) => setCodeSearch(e.target.value)}
             placeholder="SZUKAJ KODU…"
-            className="w-[180px] border-[3px] border-dashed border-[#5E4F7C] bg-transparent px-2.5 py-1 font-mono text-[10px] font-bold tracking-[1px] text-white outline-none placeholder:text-[#9587AE] focus:border-solid focus:border-[var(--gg-pink)]"
+            className="w-[180px] border-[3px] border-dashed border-[#5E4F7C] bg-transparent px-2.5 py-1 font-mono text-[11px] font-bold tracking-[1px] text-white outline-none placeholder:text-[#9587AE] focus:border-solid focus:border-[var(--gg-pink)]"
           />
         </div>
         {codesLoading ? (
@@ -232,7 +232,7 @@ export default function CodesTab({
                             <span className="font-num text-[14px] text-[var(--gg-cyan)] tabular-nums">{c.gems}</span>
                           </span>
                         )}
-                        {c.coins === 0 && c.gems === 0 && <span className="gg-meta">—</span>}
+                        {c.coins === 0 && c.gems === 0 && <span className="gg-meta">-</span>}
                       </span>
                     </td>
                     <td className="px-4 py-2.5">

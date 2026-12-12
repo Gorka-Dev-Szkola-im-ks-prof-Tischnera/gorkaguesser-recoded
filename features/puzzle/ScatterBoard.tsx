@@ -502,7 +502,7 @@ export default function ScatterBoard({
       </div>
 
       {/* Controls. OUTSIDE the transformed layer — see the header note.
-          40px square on touch, 32 on a pointer: these sit on top of a surface
+          44px square on touch, 32 tall on a pointer: these sit on top of a surface
           you drag with the same finger, so a near-miss is a dragged board. */}
       <div className="absolute bottom-2 right-2 flex flex-col gap-1.5">
         {([['+', 1.25], ['−', 0.8]] as const).map(([label, factor]) => (
@@ -512,7 +512,7 @@ export default function ScatterBoard({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => zoomBy(factor)}
             aria-label={label === '+' ? 'Przybliż' : 'Oddal'}
-            className="h-10 w-10 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-num text-[17px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-8 sm:w-8 sm:text-[15px]"
+            className="h-11 w-11 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-num text-[17px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-8 sm:w-10 sm:text-[15px]"
           >
             {label}
           </button>
@@ -521,7 +521,7 @@ export default function ScatterBoard({
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={fitAll}
-          className="h-10 w-10 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-mono text-[9px] font-bold leading-tight text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-8 sm:w-8 sm:text-[8px]"
+          className="h-11 w-11 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-mono text-[11px] font-bold leading-tight text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-8 sm:w-10"
         >
           CAŁA
         </button>
@@ -532,11 +532,11 @@ export default function ScatterBoard({
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={gatherStrays}
-          className="cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-2.5 py-2.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:py-1.5"
+          className="min-h-11 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:min-h-8"
         >
           Zbierz kawałki
         </button>
-        <span className="flex items-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-2 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+        <span className="flex items-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
           {state.placed}/{pieces.length}
         </span>
       </div>

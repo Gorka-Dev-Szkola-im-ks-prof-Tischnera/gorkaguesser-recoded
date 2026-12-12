@@ -60,7 +60,7 @@ export default function VersusDock() {
        there. `pointer-events-auto` is still required: the layer above is inert. */
     <div className="pointer-events-auto w-[min(320px,calc(100vw-1.5rem))]">
       <div className="relative -rotate-[0.6deg] rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),6px_7px_0_var(--gg-shadow)]">
-        <span className="absolute -top-3 left-3 z-[1] inline-flex -rotate-2 items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+        <span className="absolute -top-3 left-3 z-[1] inline-flex -rotate-2 items-center gap-1.5 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
           <img src={ggArt('vs')} alt="" aria-hidden draggable={false} width={13} style={{ width: 13, height: 'auto' }} />
           Wciąż w pokoju
         </span>
@@ -70,7 +70,7 @@ export default function VersusDock() {
             {roomCode}
           </span>
           <span
-            className={`inline-flex items-center gap-1 border-2 border-[var(--gg-edge)] px-1.5 py-[1px] font-mono text-[9px] font-bold uppercase tracking-[1px] ${
+            className={`inline-flex items-center gap-1 border-2 border-[var(--gg-edge)] px-1.5 py-[1px] font-mono text-[11px] font-bold uppercase tracking-[1px] ${
               status === 'playing'
                 ? 'bg-[var(--gg-pink)] text-white'
                 : 'bg-[var(--gg-lime)] text-[#141118]'
@@ -79,7 +79,7 @@ export default function VersusDock() {
             {STATUS_LABEL[status] ?? status}
           </span>
           <span className="flex-1" />
-          <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[var(--gg-meta)]">
+          <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[var(--gg-meta)]">
             <img src={ggIcon('emoji', 'smiley')} alt="" aria-hidden draggable={false} width={13} style={{ width: 13, height: 'auto' }} />
             {players.length}/{capacity}
           </span>
@@ -93,7 +93,7 @@ export default function VersusDock() {
               <span
                 key={p.username}
                 title={p.displayName || p.username}
-                className={`max-w-[92px] truncate border-2 border-[var(--gg-edge)] px-1.5 py-[1px] font-mono text-[9px] font-bold ${
+                className={`max-w-[92px] truncate border-2 border-[var(--gg-edge)] px-1.5 py-[1px] font-mono text-[11px] font-bold ${
                   p.disconnected
                     ? 'bg-[var(--gg-track)] text-[var(--gg-meta)] line-through'
                     : 'bg-[var(--gg-paper)] text-[var(--gg-ink)]'
@@ -106,7 +106,7 @@ export default function VersusDock() {
         )}
 
         {!connected && (
-          <p className="m-0 px-3.5 pb-2 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)]">
+          <p className="m-0 px-3.5 pb-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-pink)]">
             {/* The dock only renders while we hold a seat, so being
                 disconnected always means we are trying to get back into it. */}
             Wracam do pokoju…
@@ -124,7 +124,7 @@ export default function VersusDock() {
           <button
             type="button"
             onClick={leaveVersusRoom}
-            className="cursor-pointer border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors duration-150 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+            className="cursor-pointer border-2 border-dashed border-[var(--gg-sketch)] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors duration-150 hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
           >
             Wyjdź
           </button>

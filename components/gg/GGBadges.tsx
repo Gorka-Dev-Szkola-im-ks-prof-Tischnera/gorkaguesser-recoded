@@ -30,7 +30,7 @@ export function GGRarityTape({
     <span
       className={cn(
         'inline-block self-start -rotate-[1.5deg] border-2 border-[var(--gg-edge)] px-[7px] py-0.5',
-        'font-mono text-[8px] font-bold uppercase tracking-[2px] shadow-[1px_1px_0_var(--gg-shadow)]',
+        'font-mono text-[11px] font-bold uppercase tracking-[2px] shadow-[1px_1px_0_var(--gg-shadow)]',
         className,
       )}
       style={{ background: r.bg, color: r.ink }}
@@ -64,7 +64,7 @@ export function GGCornerFlag({
     <span
       className={cn(
         'absolute -left-2 top-2.5 z-[2] -rotate-[4deg] border-2 border-[var(--gg-edge)] px-[9px] py-[3px]',
-        'font-mono text-[9px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]',
+        'font-mono text-[11px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]',
         TONE[tone],
         className,
       )}

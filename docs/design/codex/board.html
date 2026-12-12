@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Górka Guesser · art style board for Codex</title>
+<!--
+  The style board handed to Codex next to docs/design/codex-reference.md.
+  Every picture here is finished art that already ships in public/: nothing
+  is drawn for the board. The three avatar frames are the real FrameDecor SVG
+  from components/avatarFrames.tsx, rendered to static markup once and pasted
+  in, with the ring painted the way UserAvatar paints it.
+
+  Re-render after editing:  node docs/design/codex/render.mjs
+  Output: docs/design/codex-reference-board.png (2400 px wide).
+-->
+<style>
+  @font-face { font-family: 'Zupiter'; src: url('../../../public/gg/fonts/Zupiter.otf') format('opentype'); }
+  @font-face { font-family: 'Pakenham'; src: url('../../../public/gg/fonts/PakenhamRg.otf') format('opentype'); }
+  @font-face { font-family: 'Gwibble'; src: url('../../../public/gg/fonts/Gwibble.ttf') format('truetype'); }
+
+  :root {
+    --pink: #ff3d9a; --yellow: #ffd02e; --purple: #7b2ff2; --lime: #8fd41f;
+    --cyan: #22c9e0; --orange: #ff6b1a; --ink: #141118; --wall: #0f0a17;
+    --card: #241b33; --paper: #f4efe3; --cream: #fdfbf6; --halo: #f3ecde;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    width: 2400px;
+    padding: 56px 64px 72px;
+    background:
+      linear-gradient(rgb(123 47 242 / 0.16) 1px, transparent 1px) 0 0 / 48px 48px,
+      linear-gradient(90deg, rgb(123 47 242 / 0.16) 1px, transparent 1px) 0 0 / 48px 48px,
+      var(--wall);
+    color: #f5edff;
+    font-family: 'Pakenham', 'DejaVu Sans', sans-serif;
+  }
+  .mono { font-family: 'DejaVu Sans Mono', monospace; }
+
+  /* ── Header ─────────────────────────────────────────────────────────── */
+  header { display: flex; align-items: center; gap: 48px; margin-bottom: 44px; }
+  header img.logo { width: 250px; transform: rotate(-4deg); filter: drop-shadow(6px 7px 0 rgb(0 0 0 / 0.5)); }
+  h1 {
+    margin: 0; font-family: 'Zupiter', sans-serif; font-weight: normal; font-size: 104px; line-height: 0.95;
+    text-transform: uppercase; letter-spacing: 2px; color: #fff; text-shadow: 6px 6px 0 var(--pink);
+  }
+  .sub { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 14px; }
+  .tape {
+    display: inline-block; padding: 8px 18px 7px; border: 3px solid var(--ink); color: var(--ink);
+    font-family: 'DejaVu Sans Mono', monospace; font-weight: bold; font-size: 24px; letter-spacing: 1px;
+    text-transform: uppercase; box-shadow: 4px 4px 0 rgb(0 0 0 / 0.45);
+  }
+  .t-y { background: var(--yellow); transform: rotate(-1.5deg); }
+  .t-l { background: var(--lime); transform: rotate(1deg); }
+  .t-p { background: var(--pink); color: #fff; transform: rotate(-0.8deg); }
+  .t-c { background: var(--cyan); transform: rotate(1.4deg); }
+  .warn {
+    margin-top: 22px; max-width: 1500px; padding: 16px 22px; background: var(--paper); color: var(--ink);
+    border: 3px solid var(--ink); box-shadow: 0 0 0 4px var(--halo), 8px 9px 0 rgb(0 0 0 / 0.5);
+    font-size: 30px; line-height: 1.3; transform: rotate(-0.4deg);
+  }
+  .warn b { color: #9c0055; }
+
+  /* ── Family rows ────────────────────────────────────────────────────── */
+  section { margin-top: 46px; }
+  h2 {
+    margin: 0 0 22px; font-family: 'Zupiter', sans-serif; font-weight: normal; font-size: 56px;
+    text-transform: uppercase; letter-spacing: 1px; color: #fff; text-shadow: 4px 4px 0 var(--purple);
+    display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 22px; row-gap: 6px;
+  }
+  h2 small { font-family: 'Pakenham', sans-serif; font-size: 30px; color: #e7dbfa; text-shadow: none; letter-spacing: 0; text-transform: none; }
+  .row { display: flex; gap: 34px; flex-wrap: wrap; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: 80px; }
+  .row.big { gap: 40px; }
+  .tile {
+    position: relative; width: 300px; height: 330px; padding: 18px 18px 64px; background: var(--card);
+    border: 3px solid var(--ink); box-shadow: 0 0 0 4px var(--halo), 8px 9px 0 rgb(0 0 0 / 0.55);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .tile:nth-child(odd) { transform: rotate(-1.2deg); }
+  .tile:nth-child(even) { transform: rotate(1deg); }
+  .tile.light { background: var(--paper); }
+  .tile.wide { width: 640px; }
+  .row.four .tile { width: 246px; height: 280px; padding: 16px 16px 58px; }
+  .row.big .tile { width: 404px; height: 432px; padding: 22px 22px 70px; }
+  .row.frames .tile { width: 336px; height: 380px; }
+  .row.frames .avatar { transform: scale(1.22); }
+  .tile img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .tile .lbl {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-2deg); white-space: nowrap;
+    padding: 6px 12px 5px; background: var(--yellow); color: var(--ink); border: 3px solid var(--ink);
+    font-family: 'DejaVu Sans Mono', monospace; font-weight: bold; font-size: 20px;
+  }
+  .family-note { margin: -8px 0 20px; font-size: 27px; color: #e7dbfa; max-width: 2200px; line-height: 1.3; }
+
+  /* Avatar frames as UserAvatar paints them: portrait, masked ring band, decor. */
+  .avatar { position: relative; width: 150px; height: 150px; border-radius: 50%; }
+  .avatar .face { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: #0f172a; }
+  .avatar .face img { width: 100%; height: 100%; object-fit: cover; max-width: none; max-height: none; }
+  .avatar .band {
+    position: absolute; border-radius: 50%;
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+  .avatar svg { position: absolute; left: 50%; top: 50%; margin-left: -112.5px; margin-top: -112.5px; overflow: visible; }
+
+  /* ── Bottom: palette, do and don't, naming ──────────────────────────── */
+  .bottom { display: grid; grid-template-columns: 1180px 1fr; gap: 56px; margin-top: 56px; align-items: start; }
+  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+  .sw { border: 3px solid var(--ink); box-shadow: 0 0 0 4px var(--halo), 6px 7px 0 rgb(0 0 0 / 0.5); background: var(--cream); color: var(--ink); }
+  .sw .chip { height: 96px; border-bottom: 3px solid var(--ink); }
+  .sw .meta { padding: 10px 12px 12px; }
+  .sw .name { font-size: 24px; font-weight: bold; }
+  .sw .hex { font-family: 'DejaVu Sans Mono', monospace; font-size: 26px; font-weight: bold; margin-top: 2px; }
+  .sw .role { font-size: 19px; color: #5c5448; margin-top: 3px; }
+  .rules { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+  .card {
+    background: var(--cream); color: var(--ink); border: 3px solid var(--ink); padding: 22px 26px 26px;
+    box-shadow: 0 0 0 4px var(--halo), 8px 9px 0 rgb(0 0 0 / 0.55);
+  }
+  .card h3 { margin: 0 0 14px; font-family: 'Zupiter', sans-serif; font-weight: normal; font-size: 48px; text-transform: uppercase; }
+  .card.do h3 { color: #2f4a08; }
+  .card.dont h3 { color: #9c0055; }
+  .card ol { margin: 0; padding-left: 36px; font-size: 28px; line-height: 1.32; }
+  .card li { margin-bottom: 12px; }
+  .card.do { transform: rotate(-0.6deg); border-top: 14px solid var(--lime); }
+  .card.dont { transform: rotate(0.7deg); border-top: 14px solid var(--pink); }
+  .naming { grid-column: 1 / -1; transform: rotate(-0.3deg); border-top: 14px solid var(--yellow); }
+  .naming p { margin: 0; font-size: 30px; line-height: 1.35; }
+  .naming code { font-family: 'DejaVu Sans Mono', monospace; font-weight: bold; background: var(--yellow); padding: 1px 8px; border: 2px solid var(--ink); }
+  .example { display: flex; gap: 28px; align-items: center; margin-top: 18px; }
+  .white-demo {
+    width: 230px; height: 230px; flex: none; background: #fff; border: 3px solid var(--ink);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .white-demo img { width: 70%; }
+  .example p { font-size: 27px; }
+</style>
+</head>
+<body>
+
+<header>
+  <img class="logo" src="../../../public/gg/assets/logo-email.png" alt="">
+  <div>
+    <h1>Górka Guesser<br>art style board</h1>
+    <div class="sub">
+      <span class="tape t-y">Y2K x graffiti x wlepki</span>
+      <span class="tape t-l">die-cut stickers on a dark wall</span>
+      <span class="tape t-p">match this art</span>
+      <span class="tape t-c">prompts: codex-reference.md</span>
+    </div>
+  </div>
+</header>
+
+<div class="warn">
+  The art below is shown on the game's dark wall, with the white sticker rim the game adds.
+  <b>Your renders go on flat pure white #FFFFFF, with no rim and no shadow.</b>
+  Every picture on this board already ships in the game.
+</div>
+
+<div class="pair">
+<section>
+  <h2>A · Sticker (wlepka) <small>graffiti die-cut: thick ink outline, flat saturated colour, spray speckle, a slight tilt</small></h2>
+  <div class="row four">
+    <div class="tile"><img src="../../../public/gg/assets/win-stamp.png" alt=""><span class="lbl">win-stamp</span></div>
+    <div class="tile"><img src="../../../public/gg/assets/stamp-new.png" alt=""><span class="lbl">stamp-new</span></div>
+    <div class="tile"><img src="../../../public/gg/assets/vs.png" alt=""><span class="lbl">vs</span></div>
+    <div class="tile"><img src="../../../public/gg/assets/rank-5.png" alt=""><span class="lbl">rank-5</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>C · Ink icon <small>bold marker outline, white fill, one flat accent, halftone dots: reads at 24 px</small></h2>
+  <div class="row four">
+    <div class="tile"><img src="../../../public/gg/icons/fun/fun_target.png" alt=""><span class="lbl">fun_target</span></div>
+    <div class="tile"><img src="../../../public/gg/icons/object/object_backpack.png" alt=""><span class="lbl">object_backpack</span></div>
+    <div class="tile"><img src="../../../public/gg/icons/nature/nature_compass.png" alt=""><span class="lbl">nature_compass</span></div>
+    <div class="tile"><img src="../../../public/gg/icons/ui/ui_bubble-treasure.png" alt=""><span class="lbl">ui_bubble-treasure</span></div>
+  </div>
+</section>
+
+</div>
+
+<section>
+  <h2>B · Gorek, the mascot <small>always this blob: holographic lilac and pink, two stubby arms, one eyebrow, black outline</small></h2>
+  <div class="row big">
+    <div class="tile"><img src="../../../public/gg/assets/blob-idle.png" alt=""><span class="lbl">blob-idle</span></div>
+    <div class="tile"><img src="../../../public/gg/assets/blob-celebrate.png" alt=""><span class="lbl">blob-celebrate</span></div>
+    <div class="tile"><img src="../../../public/gg/assets/blob-thinking.png" alt=""><span class="lbl">blob-thinking</span></div>
+    <div class="tile"><img src="../../../public/gg/assets/blob-cool.png" alt=""><span class="lbl">blob-cool</span></div>
+    <div class="tile"><img src="../../../public/gg/assets/blob-money.png" alt=""><span class="lbl">blob-money</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>D · Game item <small>chunky, deep plum outline, cel shading, violet and warm gold, 3/4 top-down</small></h2>
+  <div class="row big">
+    <div class="tile light"><img src="../../../public/gg/assets/chest-gold-closed.png" alt=""><span class="lbl">chest-gold-closed</span></div>
+    <div class="tile light"><img src="../../../public/gg/assets/coin-stack-v2.png" alt=""><span class="lbl">coin-stack-v2</span></div>
+    <div class="tile light"><img src="../../../public/gg/assets/boost-potion.png" alt=""><span class="lbl">boost-potion</span></div>
+    <div class="tile light"><img src="../../../public/gg/assets/key-gold.png" alt=""><span class="lbl">key-gold</span></div>
+    <div class="tile light"><img src="../../../public/gg/assets/explore-school.png" alt=""><span class="lbl">explore-school</span></div>
+  </div>
+</section>
+
+<div class="pair">
+<section>
+  <h2>Frames in action <small>avatar frames: each one its own subject, never orbiting dots or glowing balls</small></h2>
+  <div class="row frames">
+    <div class="tile"><div class="avatar" style="box-shadow: 0 0 12px 3px rgba(56,189,248,0.45);">
+      <div class="face"><img src="../../../public/gg/assets/av-02.png" alt=""></div>
+      <div class="band" style="inset: -6px; padding: 6px; background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 45%, #38bdf8 100%);"></div>
+      <svg viewBox="0 0 150 150" width="225" height="225" aria-hidden="true" focusable="false"><defs><clipPath id="_R_0_o"><path d="M 14 75 A 61 61 0 1 0 136 75 A 61 61 0 1 0 14 75 Z M 23 75 A 52 52 0 1 0 127 75 A 52 52 0 1 0 23 75 Z" clip-rule="evenodd"></path></clipPath></defs><path d="M 14 75 A 61 61 0 1 0 136 75 A 61 61 0 1 0 14 75 Z M 23 75 A 52 52 0 1 0 127 75 A 52 52 0 1 0 23 75 Z" fill="#fff8ec" fill-rule="evenodd" stroke="#fff8ec" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 14 75 A 61 61 0 1 0 136 75 A 61 61 0 1 0 14 75 Z M 23 75 A 52 52 0 1 0 127 75 A 52 52 0 1 0 23 75 Z" fill="#3b82f6" fill-rule="evenodd" stroke="#141118" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path><g clip-path="url(#_R_0_o)"><g class="gg-fx-turn-vslow" style="transform-origin:75px 75px;transform-box:view-box"><path d="M 94.15 15.88 C 95.69 15.57 98.80 15.78 99.67 16.86 C 100.54 17.95 99.43 20.62 99.35 22.38 C 99.28 24.14 100.08 26.67 99.21 27.43 C 98.34 28.19 95.76 27.00 94.15 26.93 C 92.54 26.85 90.91 27.73 89.56 26.97 C 88.20 26.22 85.87 23.76 86.03 22.38 C 86.18 21.00 89.12 19.78 90.48 18.70 C 91.83 17.62 92.62 16.18 94.15 15.88 Z" fill="#4ade80" stroke="#166534" stroke-width="0.9"></path><path d="M 130.29 65.16 C 131.37 65.20 132.49 67.10 133.32 68.41 C 134.15 69.73 135.77 72.00 135.27 73.04 C 134.76 74.08 131.98 74.64 130.29 74.66 C 128.59 74.68 125.67 74.25 125.09 73.16 C 124.52 72.08 125.96 69.50 126.82 68.16 C 127.69 66.83 129.21 65.12 130.29 65.16 Z" fill="#4ade80" stroke="#166534" stroke-width="0.9"></path><path d="M 103.00 117.20 C 105.10 117.12 108.43 116.95 109.57 118.26 C 110.70 119.57 110.54 123.39 109.82 125.06 C 109.11 126.72 107.00 127.28 105.28 128.23 C 103.56 129.18 100.85 131.32 99.51 130.75 C 98.16 130.18 97.62 126.83 97.20 124.82 C 96.78 122.81 96.01 119.97 96.98 118.70 C 97.95 117.43 100.90 117.27 103.00 117.20 Z" fill="#4ade80" stroke="#166534" stroke-width="0.9"></path><path d="M 35.76 108.19 C 37.22 108.31 38.61 110.49 39.57 112.04 C 40.52 113.60 42.11 116.35 41.47 117.54 C 40.84 118.74 37.30 119.40 35.76 119.19 C 34.21 118.99 33.02 117.61 32.18 116.31 C 31.35 115.00 30.16 112.71 30.75 111.36 C 31.35 110.00 34.29 108.08 35.76 108.19 Z" fill="#4ade80" stroke="#166534" stroke-width="0.9"></path><path d="M 22.38 49.35 C 24.03 49.11 27.48 49.93 28.22 51.19 C 28.96 52.44 27.22 54.91 26.81 56.86 C 26.40 58.81 26.92 62.16 25.76 62.87 C 24.60 63.58 21.46 62.05 19.84 61.12 C 18.22 60.19 16.29 58.71 16.04 57.29 C 15.79 55.87 17.26 53.93 18.31 52.60 C 19.37 51.28 20.73 49.58 22.38 49.35 Z" fill="#4ade80" stroke="#166534" stroke-width="0.9"></path></g></g><path d="M 14 75 A 61 61 0 1 0 136 75 A 61 61 0 1 0 14 75 Z M 23 75 A 52 52 0 1 0 127 75 A 52 52 0 1 0 23 75 Z" fill="none" fill-rule="evenodd" stroke="#141118" stroke-width="1.6"></path><path d="M 72 132 H 78 V 141 H 72 Z" fill="#fff8ec" stroke="#fff8ec" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 56.50 140.50 H 93.50 Q 97.00 140.50 97.00 144.00 V 144.50 Q 97.00 148.00 93.50 148.00 H 56.50 Q 53.00 148.00 53.00 144.50 V 144.00 Q 53.00 140.50 56.50 140.50 Z" fill="#fff8ec" stroke="#fff8ec" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 102.19 139.07 A 69.6 69.6 0 0 1 47.81 10.93 L 49.84 15.72 A 64.4 64.4 0 0 0 100.16 134.28 Z" fill="#fff8ec" stroke="#fff8ec" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 51.95 20.69 L 46.87 8.72" fill="none" stroke="#fff8ec" stroke-width="6.199999999999999" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 98.05 129.31 L 102.74 140.36" fill="none" stroke="#fff8ec" stroke-width="6.199999999999999" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 72 132 H 78 V 141 H 72 Z" fill="#b45309" stroke="#141118" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 56.50 140.50 H 93.50 Q 97.00 140.50 97.00 144.00 V 144.50 Q 97.00 148.00 93.50 148.00 H 56.50 Q 53.00 148.00 53.00 144.50 V 144.00 Q 53.00 140.50 56.50 140.50 Z" fill="#d97706" stroke="#141118" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 102.19 139.07 A 69.6 69.6 0 0 1 47.81 10.93 L 49.84 15.72 A 64.4 64.4 0 0 0 100.16 134.28 Z" fill="#facc15" stroke="#141118" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 51.95 20.69 L 46.87 8.72" fill="none" stroke="#141118" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 98.05 129.31 L 102.74 140.36" fill="none" stroke="#141118" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"></path><g><path d="M 80.61 139.15 L 80.84 141.75" stroke="#141118" stroke-width="0.9"></path><path d="M 60.51 137.75 L 59.93 140.28" stroke="#141118" stroke-width="0.9"></path><path d="M 41.83 130.20 L 40.49 132.43" stroke="#141118" stroke-width="0.9"></path><path d="M 26.40 117.25 L 24.43 118.96" stroke="#141118" stroke-width="0.9"></path><path d="M 15.72 100.16 L 13.33 101.18" stroke="#141118" stroke-width="0.9"></path><path d="M 10.85 80.61 L 8.25 80.84" stroke="#141118" stroke-width="0.9"></path><path d="M 12.25 60.51 L 9.72 59.93" stroke="#141118" stroke-width="0.9"></path><path d="M 19.80 41.83 L 17.57 40.49" stroke="#141118" stroke-width="0.9"></path><path d="M 32.75 26.40 L 31.04 24.43" stroke="#141118" stroke-width="0.9"></path></g></svg>
+    </div><span class="lbl">frame: globus</span></div>
+    <div class="tile"><div class="avatar" style="box-shadow: 0 0 12px 3px rgba(234,179,8,0.45);">
+      <div class="face"><img src="../../../public/gg/assets/av-04.png" alt=""></div>
+      <div class="band" style="inset: -6px; padding: 6px; background: linear-gradient(135deg, #713f12 0%, #eab308 40%, #fef08a 55%, #a16207 100%);"></div>
+      <svg viewBox="0 0 150 150" width="225" height="225" aria-hidden="true" focusable="false"><g class="gg-fx-ding" style="transform-origin:75.00px 18.00px;transform-box:view-box;animation-delay:0.00s"><path d="M 56.09 32.78 A 24 24 0 0 1 52.17 10.58" fill="none" stroke="#fff8ec" stroke-width="5.6" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 56.09 32.78 A 24 24 0 0 1 52.17 10.58" fill="none" stroke="#141118" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"></path></g><g class="gg-fx-ding" style="transform-origin:75.00px 18.00px;transform-box:view-box;animation-delay:0.00s"><path d="M 97.83 10.58 A 24 24 0 0 1 93.91 32.78" fill="none" stroke="#fff8ec" stroke-width="5.6" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 97.83 10.58 A 24 24 0 0 1 93.91 32.78" fill="none" stroke="#141118" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"></path></g><g class="gg-fx-ding" style="transform-origin:75.00px 18.00px;transform-box:view-box;animation-delay:0.25s"><path d="M 51.36 36.47 A 30 30 0 0 1 46.47 8.73" fill="none" stroke="#fff8ec" stroke-width="5.6" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 51.36 36.47 A 30 30 0 0 1 46.47 8.73" fill="none" stroke="#141118" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"></path></g><g class="gg-fx-ding" style="transform-origin:75.00px 18.00px;transform-box:view-box;animation-delay:0.25s"><path d="M 103.53 8.73 A 30 30 0 0 1 98.64 36.47" fill="none" stroke="#fff8ec" stroke-width="5.6" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 103.53 8.73 A 30 30 0 0 1 98.64 36.47" fill="none" stroke="#141118" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"></path></g><g class="gg-fx-ding" style="transform-origin:75px 75px;transform-box:view-box;animation-delay:0.5s"><path d="M 134.44 61.28 A 61 61 0 0 1 134.44 88.72" fill="none" stroke="#fff8ec" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 141.18 64.52 A 67 67 0 0 1 141.18 85.48" fill="none" stroke="#fff8ec" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 134.44 61.28 A 61 61 0 0 1 134.44 88.72" fill="none" stroke="#141118" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 141.18 64.52 A 67 67 0 0 1 141.18 85.48" fill="none" stroke="#141118" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path></g><g class="gg-fx-ding" style="transform-origin:75px 75px;transform-box:view-box;animation-delay:0.5s"><path d="M 15.56 88.72 A 61 61 0 0 1 15.56 61.28" fill="none" stroke="#fff8ec" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 8.82 85.48 A 67 67 0 0 1 8.82 64.52" fill="none" stroke="#fff8ec" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 15.56 88.72 A 61 61 0 0 1 15.56 61.28" fill="none" stroke="#141118" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 8.82 85.48 A 67 67 0 0 1 8.82 64.52" fill="none" stroke="#141118" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path></g><g><g class="gg-fx-ring" style="transform-origin:75.00px 1.00px;transform-box:view-box"><g class="gg-fx-clapper" style="transform-origin:75.00px 26.00px;transform-box:view-box"><path d="M 75 26 V 30.5" fill="none" stroke="#fff8ec" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 72.30 31.50 A 2.7 2.7 0 1 0 77.70 31.50 A 2.7 2.7 0 1 0 72.30 31.50 Z" fill="#fff8ec" stroke="#fff8ec" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 75 26 V 30.5" fill="none" stroke="#141118" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 72.30 31.50 A 2.7 2.7 0 1 0 77.70 31.50 A 2.7 2.7 0 1 0 72.30 31.50 Z" fill="#78350f" stroke="#141118" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path></g><path d="M 73.60 0.50 H 76.40 Q 78.80 0.50 78.80 2.90 V 8.10 Q 78.80 10.50 76.40 10.50 H 73.60 Q 71.20 10.50 71.20 8.10 V 2.90 Q 71.20 0.50 73.60 0.50 Z" fill="#fff8ec" stroke="#fff8ec" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 66 12 Q 66 8.4 75 8.4 Q 84 8.4 84 12 L 85.6 20 Q 87.2 25 93.5 26.4 L 93.5 29.6 L 56.5 29.6 L 56.5 26.4 Q 62.8 25 64.4 20 Z" fill="#fff8ec" stroke="#fff8ec" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 73.60 0.50 H 76.40 Q 78.80 0.50 78.80 2.90 V 8.10 Q 78.80 10.50 76.40 10.50 H 73.60 Q 71.20 10.50 71.20 8.10 V 2.90 Q 71.20 0.50 73.60 0.50 Z" fill="#a16207" stroke="#141118" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 66 12 Q 66 8.4 75 8.4 Q 84 8.4 84 12 L 85.6 20 Q 87.2 25 93.5 26.4 L 93.5 29.6 L 56.5 29.6 L 56.5 26.4 Q 62.8 25 64.4 20 Z" fill="#facc15" stroke="#141118" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 57.5 26.4 H 92.5" fill="none" stroke="#141118" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"></path><path d="M 69.2 12.5 L 67.6 23" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"></path></g></g></svg>
+    </div><span class="lbl">frame: dzwonek</span></div>
+    <div class="tile"><div class="avatar" style="box-shadow: 0 0 22px 7px rgba(249,115,22,0.7);">
+      <div class="face"><img src="../../../public/gg/assets/av-05.png" alt=""></div>
+      <div class="band" style="inset: -8px; padding: 8px; background: conic-gradient(from -30deg, #450a0a, #b91c1c, #f97316, #fde047, #fffbeb, #ea580c, #450a0a);"></div>
+      <svg viewBox="0 0 150 150" width="225" height="225" aria-hidden="true" focusable="false"><defs><radialGradient id="_R_0_w" gradientUnits="userSpaceOnUse" cx="75" cy="75" r="75"><stop offset="0.42" stop-color="#fde047" stop-opacity="0.95"></stop><stop offset="0.88" stop-color="#dc2626" stop-opacity="0.45"></stop><stop offset="1" stop-color="#dc2626" stop-opacity="0"></stop></radialGradient></defs><g class="gg-fx-flap" style="transform-origin:75px 75px;transform-box:view-box"><path d="M 117 93 C 151 87, 155 55, 131 37 C 147 61, 135 77, 117 93 Z" fill="url(#_R_0_w)" stroke="#fde047" stroke-opacity="0.7" stroke-width="1" stroke-linejoin="round"></path><path d="M 122 85 L 140 73" stroke="#fde047" stroke-opacity="0.7" stroke-width="0.9" stroke-linecap="round" fill="none"></path><path d="M 127 76 L 144 61" stroke="#fde047" stroke-opacity="0.7" stroke-width="0.9" stroke-linecap="round" fill="none"></path><path d="M 132 67 L 148 49" stroke="#fde047" stroke-opacity="0.7" stroke-width="0.9" stroke-linecap="round" fill="none"></path></g><g class="gg-fx-flap-back" style="transform-origin:75px 75px;transform-box:view-box"><path d="M 33 93 C -1 87, -5 55, 19 37 C 3 61, 15 77, 33 93 Z" fill="url(#_R_0_w)" stroke="#fde047" stroke-opacity="0.7" stroke-width="1" stroke-linejoin="round"></path><path d="M 28 85 L 10 73" stroke="#fde047" stroke-opacity="0.7" stroke-width="0.9" stroke-linecap="round" fill="none"></path><path d="M 23 76 L 6 61" stroke="#fde047" stroke-opacity="0.7" stroke-width="0.9" stroke-linecap="round" fill="none"></path><path d="M 18 67 L 2 49" stroke="#fde047" stroke-opacity="0.7" stroke-width="0.9" stroke-linecap="round" fill="none"></path></g><path d="M 75.00 123.00 Q 80.77 129.90 75.00 139.00 Q 70.16 129.18 75.00 123.00 Z" fill="url(#_R_0_w)" class="gg-fx-lick" style="transform-origin:center;transform-box:fill-box"></path></svg>
+    </div><span class="lbl">frame: phoenix</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>E · Scene <small>link cards and banners: full bleed, dark grid wall, calm top-left for the logo</small></h2>
+  <div class="row">
+    <div class="tile wide" style="width: 1000px; height: 600px; padding: 24px 24px 72px;"><img src="../../../public/opengraph/gg-og.jpg" alt=""><span class="lbl">gg-og (link card)</span></div>
+  </div>
+</section>
+
+</div>
+
+<div class="bottom">
+  <div>
+    <h2>Palette <small>flat, saturated, same on light and dark</small></h2>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background: #FF3D9A;"></div><div class="meta"><div class="name">Górka Pink</div><div class="hex">#FF3D9A</div><div class="role">lead colour</div></div></div>
+      <div class="sw"><div class="chip" style="background: #FFD02E;"></div><div class="meta"><div class="name">Marker Yellow</div><div class="hex">#FFD02E</div><div class="role">tape, stars</div></div></div>
+      <div class="sw"><div class="chip" style="background: #7B2FF2;"></div><div class="meta"><div class="name">Spray Purple</div><div class="hex">#7B2FF2</div><div class="role">violet, colour shadows</div></div></div>
+      <div class="sw"><div class="chip" style="background: #8FD41F;"></div><div class="meta"><div class="name">Wlepka Lime</div><div class="hex">#8FD41F</div><div class="role">success, fresh</div></div></div>
+      <div class="sw"><div class="chip" style="background: #22C9E0;"></div><div class="meta"><div class="name">Y2K Cyan</div><div class="hex">#22C9E0</div><div class="role">info, maps, glass</div></div></div>
+      <div class="sw"><div class="chip" style="background: #FF6B1A;"></div><div class="meta"><div class="name">Tag Orange</div><div class="hex">#FF6B1A</div><div class="role">fire, urgency</div></div></div>
+      <div class="sw"><div class="chip" style="background: #141118;"></div><div class="meta"><div class="name">Ink</div><div class="hex">#141118</div><div class="role">every outline</div></div></div>
+      <div class="sw"><div class="chip" style="background: #0F0A17;"></div><div class="meta"><div class="name">Night Wall</div><div class="hex">#0F0A17</div><div class="role">dark scenes</div></div></div>
+      <div class="sw"><div class="chip" style="background: #241B33;"></div><div class="meta"><div class="name">Night Card</div><div class="hex">#241B33</div><div class="role">dark surfaces</div></div></div>
+      <div class="sw"><div class="chip" style="background: #F4EFE3;"></div><div class="meta"><div class="name">Paper</div><div class="hex">#F4EFE3</div><div class="role">paper, pages</div></div></div>
+      <div class="sw"><div class="chip" style="background: #FDFBF6;"></div><div class="meta"><div class="name">Card Cream</div><div class="hex">#FDFBF6</div><div class="role">light highlights</div></div></div>
+      <div class="sw"><div class="chip" style="background: linear-gradient(120deg,#D8A8F0,#C090F0 35%,#F0A8F0 60%,#A8F0D8 80%,#C8F078);"></div><div class="meta"><div class="name">Gorek holo</div><div class="hex">#D8A8F0 #C090F0 #F0A8F0</div><div class="role">mascot body ramp</div></div></div>
+    </div>
+  </div>
+
+  <div class="rules">
+    <div class="card do">
+      <h3>Do</h3>
+      <ol>
+        <li>Paint the subject on <b>flat pure white #FFFFFF</b>, edge to edge.</li>
+        <li><b>One subject</b>, centred inside the middle 80 %, with a <b>closed ink outline</b> all round.</li>
+        <li>Use the palette, an ink #141118 outline (13 px at 1024), cel shading and one glossy crescent highlight.</li>
+      </ol>
+    </div>
+    <div class="card dont">
+      <h3>Don't</h3>
+      <ol>
+        <li>No transparent or checkerboard background, <b>no white rim</b>, no ground shadow or glow.</li>
+        <li>No text unless the prompt spells it out; no logos, no real people, no photo or 3D-render look.</li>
+        <li>No orbiting dots, glowing balls or a recoloured copy of another item; never several variants in one image.</li>
+      </ol>
+    </div>
+    <div class="card naming">
+      <h3>File names</h3>
+      <p>Save each image as the exact id in its prompt heading: <code>&lt;id&gt;.png</code>. Lower case, hyphens, no Polish letters, no spaces.
+        For example <code>sticker-gg.png</code>, <code>blob-duel.png</code>, <code>og-home.png</code>. A second try may end in <code>_2</code>.</p>
+      <div class="example">
+        <div class="white-demo"><img src="../../../public/gg/assets/blob-idle.png" alt=""></div>
+        <p>Deliver like this: the subject alone on pure white, centred, with room to spare. Size 1024 x 1024 (link cards and the season banner: 1536 x 1024).</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

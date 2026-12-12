@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { requireBot } from '@/lib/botAuth'
 import { allowBotRead } from '@/lib/botRateLimit'
 import { utcDayKey, nextUtcMidnight } from '@/lib/dayUtils'
+import { currentSeasonSafe } from '@/lib/season'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,11 +45,7 @@ export async function GET(request: Request) {
 
   try {
     const [season, totalPlayers, activeToday, puzzle, linkedAccounts] = await Promise.all([
-      prisma.season.findFirst({
-        where: { endedAt: null },
-        orderBy: { number: 'desc' },
-        select: { number: true, startedAt: true },
-      }),
+      currentSeasonSafe(),
       prisma.user.count({ where: { isBanned: false } }),
       // StreakDay is the play ledger, one row per player per UTC day, so this
       // counts people who actually played rather than people who opened a tab.
@@ -62,7 +59,9 @@ export async function GET(request: Request) {
 
     const payload = {
       ok: true,
-      season: season ? { number: season.number, startedAt: season.startedAt } : null,
+      season: season && season.id > 0
+        ? { number: season.number, startedAt: season.startsAt, key: season.key, name: season.name, label: season.label, endsAt: season.endsAt }
+        : null,
       totalPlayers,
       activeToday,
       linkedAccounts,

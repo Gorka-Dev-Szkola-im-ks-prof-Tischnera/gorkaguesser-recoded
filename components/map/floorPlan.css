@@ -1,0 +1,291 @@
+/* ── Floor plan map ──────────────────────────────────────────────────────────
+   Styles for components/map/FloorPlanCanvas.tsx and the SVG plans it inlines
+   (public/maps/svg/gg_floor_N.svg). The SVG files carry fallback presentation
+   attributes so they read on their own; every rule here beats those, so the
+   themes below are the only place a plan colour is decided.
+
+   Themes: light is the default, `.dark` swaps the paper to night ink with
+   light walls, and `data-a11y-contrast` (Wyższy kontrast) drops the tints
+   for black-on-white (or white-on-black) with outlined rooms.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+.fp-root {
+  --fp-bg: #e9e2d2;
+  --fp-grid: rgb(20 17 24 / 0.05);
+  --fp-corridor: #f7f3ea;
+  --fp-room: #fdfbf6;
+  --fp-stairwell: #ece4d4;
+  --fp-klasa-bg: #efe4ff;
+  --fp-klasa-ink: #7b2ff2;
+  --fp-niedostepne-bg: #fde9d6;
+  --fp-niedostepne-ink: #f28c38;
+  --fp-nieistniejace-bg: #ecebea;
+  --fp-nieistniejace-ink: #8f8a85;
+  --fp-wc-bg: #ffe1dc;
+  --fp-wc-ink: #ff3b1f;
+  --fp-wyjscie-bg: #dcfbe2;
+  --fp-wyjscie-ink: #22b043;
+  --fp-szafki-bg: #cfe3ff;
+  --fp-szafki-ink: #1f7cff;
+  --fp-stairs: #e4dccb;
+  --fp-stairs-ink: #5c5448;
+  --fp-wall: #141118;
+  --fp-window: #8fd8fb;
+  --fp-door: #5c5448;
+  --fp-room-edge: transparent;
+  --fp-room-edge-w: 0;
+  --fp-label-bg: #fdfbf6;
+  --fp-label-ink: #141118;
+  --fp-control-bg: var(--gg-card);
+  --fp-control-ink: var(--gg-ink);
+}
+
+.dark .fp-root {
+  --fp-bg: #0b0713;
+  --fp-grid: rgb(178 140 255 / 0.06);
+  --fp-corridor: #2a2140;
+  --fp-room: #221a31;
+  --fp-stairwell: #352a4b;
+  --fp-klasa-bg: #34205c;
+  --fp-klasa-ink: #b98cff;
+  --fp-niedostepne-bg: #3a2414;
+  --fp-niedostepne-ink: #ff8a3d;
+  --fp-nieistniejace-bg: #29262f;
+  --fp-nieistniejace-ink: #8f8a9c;
+  --fp-wc-bg: #42171c;
+  --fp-wc-ink: #ff5a47;
+  --fp-wyjscie-bg: #11351c;
+  --fp-wyjscie-ink: #3ee06a;
+  --fp-szafki-bg: #15284a;
+  --fp-szafki-ink: #5aa2ff;
+  --fp-stairs: #3a3150;
+  --fp-stairs-ink: #c2b2d8;
+  --fp-wall: #efe6ff;
+  --fp-window: #3fb8e6;
+  --fp-door: #c2b2d8;
+  --fp-label-bg: #241b33;
+  --fp-label-ink: #f5edff;
+}
+
+:root[data-a11y-contrast] .fp-root {
+  --fp-bg: #ffffff;
+  --fp-grid: transparent;
+  --fp-corridor: #ffffff;
+  --fp-room: #ffffff;
+  --fp-stairwell: #f2f2f2;
+  --fp-klasa-bg: #e9dcff;
+  --fp-klasa-ink: #4b00c2;
+  --fp-niedostepne-bg: #ffffff;
+  --fp-niedostepne-ink: #c25000;
+  --fp-nieistniejace-bg: #ffffff;
+  --fp-nieistniejace-ink: #4a4a4a;
+  --fp-wc-bg: #ffffff;
+  --fp-wc-ink: #c4000f;
+  --fp-wyjscie-bg: #ffffff;
+  --fp-wyjscie-ink: #00751f;
+  --fp-szafki-bg: #ffffff;
+  --fp-szafki-ink: #0047c2;
+  --fp-stairs: #ffffff;
+  --fp-stairs-ink: #000000;
+  --fp-wall: #000000;
+  --fp-window: #0088cc;
+  --fp-door: #000000;
+  --fp-room-edge: #000000;
+  --fp-room-edge-w: 3;
+  --fp-label-bg: #ffffff;
+  --fp-label-ink: #000000;
+}
+
+:root[data-a11y-contrast].dark .fp-root,
+:root[data-a11y-contrast] .dark .fp-root {
+  --fp-bg: #000000;
+  --fp-corridor: #000000;
+  --fp-room: #000000;
+  --fp-stairwell: #141414;
+  --fp-klasa-bg: #2a0a66;
+  --fp-klasa-ink: #d4b8ff;
+  --fp-niedostepne-bg: #000000;
+  --fp-niedostepne-ink: #ffa25c;
+  --fp-nieistniejace-bg: #000000;
+  --fp-nieistniejace-ink: #bdbdbd;
+  --fp-wc-bg: #000000;
+  --fp-wc-ink: #ff6b5c;
+  --fp-wyjscie-bg: #000000;
+  --fp-wyjscie-ink: #4dff7c;
+  --fp-szafki-bg: #000000;
+  --fp-szafki-ink: #7ab4ff;
+  --fp-stairs: #000000;
+  --fp-stairs-ink: #ffffff;
+  --fp-wall: #ffffff;
+  --fp-window: #33c3ff;
+  --fp-door: #ffffff;
+  --fp-room-edge: #ffffff;
+  --fp-label-bg: #000000;
+  --fp-label-ink: #ffffff;
+}
+
+/* ── The viewport ───────────────────────────────────────────────────────── */
+
+.fp-viewport {
+  background-color: var(--fp-bg);
+  background-image:
+    linear-gradient(var(--fp-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--fp-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.fp-viewport:focus-visible {
+  outline: 3px solid var(--gg-pink);
+  outline-offset: -3px;
+}
+
+.fp-crosshair {
+  display: none;
+  background:
+    linear-gradient(var(--gg-pink), var(--gg-pink)) center / 3px 100% no-repeat,
+    linear-gradient(var(--gg-pink), var(--gg-pink)) center / 100% 3px no-repeat;
+  filter: drop-shadow(0 0 1px #fff);
+}
+.fp-viewport:focus-visible .fp-crosshair {
+  display: block;
+}
+
+/* ── The plan (inlined SVG layers) ──────────────────────────────────────── */
+
+.fp-plan {
+  shape-rendering: geometricPrecision;
+}
+/* Hatched kinds keep their pattern fill (themed through the pattern below);
+   only the flat kinds get a fill here. */
+.fp-plan .fp-room {
+  stroke: var(--fp-room-edge);
+  stroke-width: var(--fp-room-edge-w);
+  stroke-linejoin: round;
+}
+.fp-plan .fp-room--pomieszczenie { fill: var(--fp-room); }
+.fp-plan .fp-room--korytarz { fill: var(--fp-corridor); }
+.fp-plan .fp-room--klatka { fill: var(--fp-stairwell); }
+.fp-plan .fp-room--klasa {
+  fill: var(--fp-klasa-bg);
+  stroke: var(--fp-klasa-ink);
+  stroke-width: 10;
+}
+.fp-plan .fp-hatch--niedostepne .fp-hatch-bg { fill: var(--fp-niedostepne-bg); }
+.fp-plan .fp-hatch--niedostepne .fp-hatch-ink { fill: var(--fp-niedostepne-ink); }
+.fp-plan .fp-hatch--nieistniejace .fp-hatch-bg { fill: var(--fp-nieistniejace-bg); }
+.fp-plan .fp-hatch--nieistniejace .fp-hatch-ink { fill: var(--fp-nieistniejace-ink); }
+.fp-plan .fp-hatch--wc .fp-hatch-bg { fill: var(--fp-wc-bg); }
+.fp-plan .fp-hatch--wc .fp-hatch-ink { fill: var(--fp-wc-ink); }
+.fp-plan .fp-hatch--wyjscie .fp-hatch-bg { fill: var(--fp-wyjscie-bg); }
+.fp-plan .fp-hatch--wyjscie .fp-hatch-ink { fill: var(--fp-wyjscie-ink); }
+.fp-plan .fp-exit { stroke: var(--fp-wyjscie-ink); }
+.fp-plan .fp-lockers { fill: var(--fp-szafki-bg); stroke: var(--fp-szafki-ink); }
+.fp-plan .fp-stairs { fill: var(--fp-stairs); }
+.fp-plan .fp-stairs-ink { fill: var(--fp-stairs-ink); }
+.fp-plan .fp-door { fill: var(--fp-door); }
+.fp-plan .fp-wall { fill: var(--fp-wall); }
+.fp-plan .fp-window { fill: var(--fp-window); }
+/* The map draws its own labels in HTML at a readable size. */
+.fp-plan [data-layer='labels'] { display: none; }
+/* The PNG fallback is a photo of ink; it cannot be themed, only dimmed. */
+.dark .fp-root .fp-plan-png { filter: invert(0.88) hue-rotate(180deg); }
+:root[data-a11y-contrast] .fp-root .fp-plan-png { filter: contrast(1.25); }
+:root[data-a11y-contrast].dark .fp-root .fp-plan-png,
+:root[data-a11y-contrast] .dark .fp-root .fp-plan-png { filter: invert(1) hue-rotate(180deg) contrast(1.25); }
+
+/* ── Legend swatches (HTML) ─────────────────────────────────────────────── */
+
+.fp-swatch {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--gg-edge);
+  background: var(--fp-room);
+}
+.fp-swatch--korytarz { background: var(--fp-corridor); }
+.fp-swatch--pomieszczenie { background: var(--fp-room); }
+.fp-swatch--klatka { background: var(--fp-stairwell); }
+.fp-swatch--klasa { background: var(--fp-klasa-bg); border-color: var(--fp-klasa-ink); }
+.fp-swatch--schody {
+  background: repeating-linear-gradient(90deg, var(--fp-stairs) 0 3px, var(--fp-stairs-ink) 3px 4px);
+}
+.fp-swatch--szafki { background: var(--fp-szafki-bg); border-color: var(--fp-szafki-ink); }
+.fp-swatch--niedostepne,
+.fp-swatch--nieistniejace,
+.fp-swatch--wc,
+.fp-swatch--wyjscie {
+  background: repeating-linear-gradient(-45deg, var(--fp-sw-ink) 0 2px, var(--fp-sw-bg) 2px 5px);
+}
+.fp-swatch--niedostepne { --fp-sw-bg: var(--fp-niedostepne-bg); --fp-sw-ink: var(--fp-niedostepne-ink); }
+.fp-swatch--nieistniejace { --fp-sw-bg: var(--fp-nieistniejace-bg); --fp-sw-ink: var(--fp-nieistniejace-ink); }
+.fp-swatch--wc { --fp-sw-bg: var(--fp-wc-bg); --fp-sw-ink: var(--fp-wc-ink); }
+.fp-swatch--wyjscie { --fp-sw-bg: var(--fp-wyjscie-bg); --fp-sw-ink: var(--fp-wyjscie-ink); }
+
+/* ── Room labels (HTML) ─────────────────────────────────────────────────── */
+
+.fp-label {
+  background: var(--fp-label-bg);
+  color: var(--fp-label-ink);
+}
+
+/* ── Glide: a requested view change slides instead of jumping ──────────────
+   On for moves the page or a button asks for, off the moment a finger or the
+   wheel takes over, so a drag never lags behind the pointer. The plan layer
+   and every overlay child ease on the same curve, so pins stay glued to the
+   plan mid-slide. */
+
+.fp-root[data-glide] .fp-plan-layer {
+  transition: transform 420ms cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+.fp-root[data-glide] .fp-overlay > * {
+  transition-property: left, top, width, height;
+  transition-duration: 420ms;
+  transition-timing-function: cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+/* ── Sheet (phones: full height; sm and up: a drawer on the right) ────────── */
+
+@keyframes fp-sheet-up {
+  from { translate: 0 100%; }
+}
+@keyframes fp-sheet-side {
+  from { translate: 100% 0; }
+}
+.fp-sheet {
+  animation: fp-sheet-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  transition: translate 0.2s ease-out;
+}
+.fp-sheet[data-dragging] {
+  transition: none;
+}
+@media (min-width: 640px) {
+  .fp-sheet {
+    animation-name: fp-sheet-side;
+  }
+}
+.fp-sheet-grab {
+  display: block;
+  flex: none;
+  height: 8px;
+  border-bottom: 2px solid var(--gg-edge);
+  background: repeating-linear-gradient(90deg, var(--gg-cyan) 0 18px, var(--gg-yellow) 18px 36px);
+}
+
+/* The global kill switches already collapse these; repeated here so the map
+   stays calm even where globals.css is not loaded (a test harness). */
+@media (prefers-reduced-motion: reduce) {
+  .fp-sheet,
+  .fp-root[data-glide] .fp-plan-layer,
+  .fp-root[data-glide] .fp-overlay > * {
+    animation: none;
+    transition: none;
+  }
+}
+:root[data-a11y-motion] .fp-sheet,
+:root[data-a11y-motion] .fp-root[data-glide] .fp-plan-layer,
+:root[data-a11y-motion] .fp-root[data-glide] .fp-overlay > * {
+  animation: none;
+  transition: none;
+}

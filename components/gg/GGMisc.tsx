@@ -76,14 +76,14 @@ export function GGAdFrame({
       variant="sketch"
       className={cn('flex min-h-28 flex-col items-center justify-center gap-2', className)}
     >
-      <span className="absolute -top-3 left-3 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-0.5 font-mono text-[9px] font-bold tracking-[3px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+      <span className="absolute -top-3 left-3 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-[3px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
         REKLAMA
       </span>
       {children ?? (
         <>
           <GGMeta>SLOT ADSENSE · {size}</GGMeta>
           <span className="font-ui text-[11px] text-[var(--gg-meta)]">
-            zarezerwowane miejsce — układ się nie przesuwa
+            zarezerwowane miejsce, układ się nie przesuwa
           </span>
         </>
       )}

@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import { ggIcon } from '@/lib/ggAssets'
+import { LOBBY_COUNTDOWN_MS } from '@/lib/versusTypes'
 import { CARD, LIME, PINK, YELLOW } from '@/features/versus/versusTheme'
+import GGCountdown from '@/components/gg/GGCountdown'
 
 /* eslint-disable @next/next/no-img-element -- the design's flat icon art is
    served straight from /public at fixed sizes; the optimiser would add a
@@ -10,24 +12,43 @@ import { CARD, LIME, PINK, YELLOW } from '@/features/versus/versusTheme'
 
 // ── Lobby Countdown ───────────────────────────────────────────────────────────
 
-export function LobbyCountdown({ endsAt }: { endsAt: number }) {
-  const [secs, setSecs] = useState(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)))
+function secondsLeft(endsAt: number) {
+  return Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))
+}
+
+/**
+ * `durationMs` is the countdown's full length (15 s in a lobby, 5 s in a
+ * quick match), so the bar starts full whatever it was. It used to be drawn
+ * against a fixed 60 s and started a third full.
+ */
+export function LobbyCountdown({ endsAt, durationMs = LOBBY_COUNTDOWN_MS }: { endsAt: number; durationMs?: number }) {
+  const total = Math.max(1, Math.round(durationMs / 1000))
+  // Seeded with the full length; the first tick (immediate) corrects it, so
+  // the render itself never reads the clock.
+  const [secs, setSecs] = useState(total)
 
   useEffect(() => {
-    const id = setInterval(() => {
-      setSecs(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)))
-    }, 500)
-    return () => clearInterval(id)
+    const tick = () => setSecs(secondsLeft(endsAt))
+    const first = setTimeout(tick, 0)
+    const id = setInterval(tick, 250)
+    return () => { clearTimeout(first); clearInterval(id) }
   }, [endsAt])
 
-  const pct = (secs / 60) * 100
-  const color = secs > 20 ? LIME : secs > 10 ? YELLOW : PINK
+  const pct = Math.min(100, (secs / total) * 100)
+  const color = secs > total * 0.5 ? LIME : secs > 3 ? YELLOW : PINK
   // The last three seconds are the ones anyone actually watches, so the tick
   // doubles in rate and the number itself starts landing on each beat.
   const urgent = secs <= 3 && secs > 0
 
   return (
+    <>
+    {/* The last three seconds, big: 3, 2, 1 stamped over the lobby. Portalled
+        to the body by GGCountdown, so this tilted, ticking card is not its
+        containing block. START belongs to the round screen that follows. */}
+    <GGCountdown seconds={secs} />
     <div
+      role="timer"
+      aria-label={`Start za ${secs} s`}
       className={`flex items-center gap-3 p-3 ${CARD} -rotate-[0.4deg]`}
       style={{ animation: `ggtick ${urgent ? '0.5s' : '1s'} ease-in-out infinite` }}
     >
@@ -51,5 +72,6 @@ export function LobbyCountdown({ endsAt }: { endsAt: number }) {
         </span>
       </div>
     </div>
+    </>
   )
 }

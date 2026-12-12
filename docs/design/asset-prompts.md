@@ -7,6 +7,29 @@ Generate on white, then run the die-cut script.
 
 ---
 
+## 0. The current batch: Codex reference sheet and one-command intake
+
+The art the app is waiting for in December 2026 (52 pieces: the 12 chat
+stickers, Gorek poses for the new features, notification, power-up and mode
+icons, link cards, the "Plan lekcji" key art, puzzle stamps and bot chevrons)
+has its own sheet, written to be pasted into Codex as is:
+
+- `docs/design/codex-reference.md`: style block, output rules, one numbered
+  prompt per file, grouped in batches, plus the inventory (where each piece is
+  used and where it goes).
+- `docs/design/codex-reference-board.png`: the style board to attach (rendered
+  from `docs/design/codex/board.html` by `node docs/design/codex/render.mjs`).
+- `incoming-art/README.md` and `node scripts/intakeArt.mjs [--dry]`: drop the
+  renders in `incoming-art/` and one command matches the file names, die-cuts
+  with `scripts/diecut.mjs`, adds the white rim, sizes, audits, writes to
+  `public/` and flips `delivered: true` for chat stickers. It replaces the
+  manual steps in section 5 for anything in that inventory.
+
+The rest of this file stays the reference for the pipeline and for art outside
+that inventory.
+
+---
+
 ## 1. The pipeline
 
 ```bash

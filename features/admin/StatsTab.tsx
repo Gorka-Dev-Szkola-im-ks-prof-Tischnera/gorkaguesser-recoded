@@ -104,7 +104,7 @@ export default function StatsTab({ stats }: { stats: Stats | null }) {
       <div className="gg-surface overflow-hidden">
         <div className="gg-panel-head">
           <span className="font-num text-[13px] tracking-[2px] text-white">MONETY ZAROBIONE DZIENNIE · 30 DNI</span>
-          <span className="font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-yellow)]">
+          <span className="font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-yellow)]">
             {stats.coinsPerDay.reduce((s, d) => s + d.coins, 0).toLocaleString()} M
           </span>
         </div>
@@ -198,15 +198,15 @@ export default function StatsTab({ stats }: { stats: Stats | null }) {
                     <td className="px-3 py-2">
                       <span className="font-ui text-[13px] font-bold text-[var(--gg-ink)]">{p.name}</span>
                       <div className="mt-1 flex items-center gap-1.5">
-                        <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-1.5 py-px font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-ink)]">{p.building}</span>
-                        <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] px-1.5 py-px font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-muted)]">P{p.floor}</span>
+                        <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] px-1.5 py-px font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-ink)]">{p.building}</span>
+                        <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] px-1.5 py-px font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-muted)]">P{p.floor}</span>
                       </div>
                     </td>
                     <td className="px-3 py-2 text-right">
                       <span className={`${TAPE} bg-[var(--gg-yellow)] text-[#141118]`}>{p.avgScore} PKT</span>
                     </td>
                     <td className="hidden px-3 py-2 text-right font-num text-[14px] text-[var(--gg-ink)] tabular-nums sm:table-cell">
-                      {p.avgDistance != null ? `${p.avgDistance} px` : '—'}
+                      {p.avgDistance != null ? `${p.avgDistance} px` : '-'}
                     </td>
                     <td className="hidden px-3 py-2 text-right sm:table-cell">
                       <span

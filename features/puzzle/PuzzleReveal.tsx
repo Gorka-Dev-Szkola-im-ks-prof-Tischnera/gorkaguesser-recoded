@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin'
 import '@photo-sphere-viewer/markers-plugin/index.css'
 import PanoramaViewer, { type PanoramaInstance } from '@/features/game/PanoramaViewer'
+import { viewerPanoramaUrl } from '@/features/game/panoramaVariant'
 import FloorPlanMap from '@/features/game/FloorPlanMap'
 import { GGMeta } from '@/components/gg'
 import { floorLabel, type Building, type Floor } from '@/lib/constants'
@@ -195,17 +196,17 @@ export default function PuzzleReveal({ reveal, bestGuess, className = '' }: Puzz
       <div className={tab === 'sphere' ? 'block' : 'hidden'}>
         <div className="relative h-[min(58vh,460px)] w-full border-[3px] border-[var(--gg-edge)] bg-[#1B1524] shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]">
           <PanoramaViewer
-            panoramaPath={reveal.panoramaUrl}
+            panoramaPath={viewerPanoramaUrl(reveal.panoramaUrl)}
             plugins={plugins}
             initialYaw={reveal.crop?.yaw ?? 0}
             onReady={handleReady}
             className="h-full w-full"
           />
-          <span className="pointer-events-none absolute left-2 top-2 z-10 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2 py-[3px] font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+          <span className="pointer-events-none absolute left-2 top-2 z-10 -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2 py-[3px] font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
             {reveal.name}
           </span>
         </div>
-        <GGMeta className="mt-1 block text-center">
+        <GGMeta className="dark mt-1 block text-center">
           {reveal.crop
             ? 'Różowa ramka to fragment, który układałeś · obracaj palcem'
             : 'Obracaj palcem, żeby rozejrzeć się dookoła'}
@@ -221,7 +222,7 @@ export default function PuzzleReveal({ reveal, bestGuess, className = '' }: Puzz
             className="h-full w-full shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]"
           />
         </div>
-        <GGMeta className="mt-1 block text-center">
+        <GGMeta className="dark mt-1 block text-center">
           {reveal.name} · {floorLabel(reveal.building as Building, reveal.floor as Floor)}
         </GGMeta>
       </div>

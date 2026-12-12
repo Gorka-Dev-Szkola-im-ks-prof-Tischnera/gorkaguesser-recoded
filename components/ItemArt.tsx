@@ -7,6 +7,8 @@ import { UserAvatar } from '@/components/UserAvatar'
 import TitleBadge from '@/components/TitleBadge'
 import { GuessPinDecor } from '@/components/guessPins'
 import { ThemePreviewMini } from '@/components/ThemePreviewCard'
+import { StyledName } from '@/components/names/StyledName'
+import { chatStickerSrc } from '@/lib/chatStickers'
 
 /**
  * The real cosmetic, drawn wherever an item is shown.
@@ -30,6 +32,10 @@ export interface ItemArtItem {
   frameEffect?: string | null
   titleEffect?: string | null
   pinEffect?: string | null
+  /** Category 'name_style': a lib/nameStyles.ts id. */
+  nameEffect?: string | null
+  /** Category 'sticker': a lib/chatStickers.ts id. */
+  stickerId?: string | null
 }
 
 /* The design's die-cut inventory card. */
@@ -98,6 +104,39 @@ export function ItemArt({
         >
           Aa
         </span>
+      </span>
+    )
+  }
+
+  /* A nickname style paints a sample nick; a sticker is its own die-cut art. */
+  if (item.category === 'name_style' && item.nameEffect) {
+    return (
+      <span className={`${well} overflow-hidden px-1`} style={box}>
+        <StyledName
+          styleId={item.nameEffect}
+          className="font-display uppercase leading-none"
+          style={{ fontSize: Math.max(11, Math.round(size * 0.26)) }}
+        >
+          Nick
+        </StyledName>
+      </span>
+    )
+  }
+
+  const stickerSrc = item.category === 'sticker' && item.stickerId ? chatStickerSrc(item.stickerId) : null
+  if (stickerSrc) {
+    return (
+      <span className={well} style={box}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- data: URI placeholder art */}
+        <img
+          src={stickerSrc}
+          alt=""
+          aria-hidden
+          draggable={false}
+          width={Math.round(size * 0.78)}
+          height={Math.round(size * 0.78)}
+          className="select-none object-contain"
+        />
       </span>
     )
   }

@@ -4,12 +4,22 @@ import { prisma } from '@/lib/prisma'
 import { MAX_AVATAR_SIZE_BYTES, ALLOWED_IMAGE_TYPES } from '@/lib/constants'
 import sharp from 'sharp'
 import { uploadFile } from '@/lib/s3'
+import { hasBannerUnlock } from '@/lib/unlocks'
 
 export async function POST(request: Request) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
+    // The banner itself is a paid unlock ("Odblokowanie banera"). The profile
+    // UI only hides the button, so a direct POST used to set a banner for free.
+    if (!(await hasBannerUnlock(parseInt(session.user.id)))) {
+      return NextResponse.json(
+        { error: 'Najpierw odblokuj baner: przedmiot "Odblokowanie banera" w sklepie' },
+        { status: 403 },
+      )
+    }
+
     const formData = await request.formData()
     const file = formData.get('banner') as File | null
 

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
 import { UserAvatar } from '@/components/UserAvatar'
+import { PlayerName } from '@/components/player/PlayerName'
 import { ItemArt } from '@/components/ItemArt'
 import { GGCeremony, GGCeremonyDismiss, GGMeta } from '@/components/gg'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
@@ -38,7 +39,7 @@ export default function GiftCeremony({
   onDone,
 }: {
   item: GiftItem
-  recipient: Pick<GiftRecipient, 'username' | 'displayName' | 'avatarUrl'>
+  recipient: Pick<GiftRecipient, 'username' | 'displayName' | 'avatarUrl' | 'cosmetics'>
   phase: GiftPhase
   onDone: () => void
 }) {
@@ -171,11 +172,13 @@ export default function GiftCeremony({
             style={{ animation: 'ggslideup 0.35s ease-out 0.55s both' }}
           >
             <span className="flex-none">
-              <UserAvatar avatarUrl={recipient.avatarUrl} username={recipient.username} size={40} />
+              <UserAvatar avatarUrl={recipient.avatarUrl} username={recipient.username} size={40} frameEffect={recipient.cosmetics?.frameEffect ?? null} />
             </span>
             <div className="min-w-0 flex-1">
-              <GGMeta>POWĘDROWAŁO DO</GGMeta>
-              <p className="m-0 truncate font-ui text-sm font-bold text-[var(--gg-ink)]">{label}</p>
+              <GGMeta className="text-[11px]">POWĘDROWAŁO DO</GGMeta>
+              <p className="m-0 font-ui text-sm font-bold text-[var(--gg-ink)]">
+                <PlayerName name={label} nameEffect={recipient.cosmetics?.nameEffect} fontName={recipient.cosmetics?.fontName} />
+              </p>
             </div>
             <Image
               src={ggIcon('fun', 'checkmark')}

@@ -15,7 +15,7 @@ interface Announcement {
 }
 
 /** Mono micro-caption that must keep its own casing (nicks, timestamps). */
-const META_LINE = 'font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-meta)]'
+const META_LINE = 'font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-meta)]'
 
 /** The loud pink primary — the design's WYŚLIJ button. */
 const SUBMIT_BTN =
@@ -136,7 +136,7 @@ export default function AnnouncementsTab() {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <h4 className="font-display text-lg uppercase tracking-[1px] text-[var(--gg-ink)]">{a.title}</h4>
                 <div className="flex flex-none items-center gap-2">
-                  <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2 py-0.5 font-mono text-[9px] font-bold tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">ADMIN</span>
+                  <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-2 py-0.5 font-mono text-[11px] font-bold tracking-[1px] text-white shadow-[2px_2px_0_var(--gg-shadow)]">ADMIN</span>
                   <span className="gg-meta">
                     {new Date(a.createdAt).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' })}
                   </span>

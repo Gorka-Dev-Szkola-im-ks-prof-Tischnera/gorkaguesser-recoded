@@ -35,7 +35,7 @@ const TUTORIAL_STEPS = [
   {
     num: '4',
     title: 'Wgraj tutaj',
-    desc: 'Prześlij wyeksportowany plik poniżej. Gotowe — twoja lokacja trafi do moderatora!',
+    desc: 'Prześlij wyeksportowany plik poniżej. Gotowe: twoja lokacja trafi do moderatora!',
   },
 ]
 
@@ -168,7 +168,7 @@ export default function SubmitLocationPage() {
         <GGSticker art="pinTarget" rotate={-8} float={4} className="w-[54px]" />
       </div>
       <p className="m-0 mb-6 font-ui text-[15px] text-[var(--gg-muted)]">
-        Wgraj własną panoramę 360° — po akceptacji moderacji trafi do gry.
+        Wgraj własną panoramę 360°: po akceptacji moderacji trafi do gry.
       </p>
 
       {/* ── TUTORIAL DISCLOSURE ────────────────────────────────────────── */}
@@ -234,10 +234,10 @@ export default function SubmitLocationPage() {
                 className="gg-inkart relative w-[52px] select-none opacity-70"
               />
               <span className="relative font-ui text-[15px] font-bold text-[var(--gg-ink)]">
-                {previewUrl ? 'Panorama załadowana — kliknij, by zmienić' : 'Przeciągnij panoramę tutaj'}
+                {previewUrl ? 'Panorama załadowana · kliknij, by zmienić' : 'Przeciągnij panoramę tutaj'}
               </span>
               <GGMeta className="relative">JPG / PNG / WEBP · MAX 20 MB · FORMAT 2:1</GGMeta>
-              <span className="relative border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+              <span className="relative border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
                 Albo wybierz plik
               </span>
             </div>
@@ -254,23 +254,23 @@ export default function SubmitLocationPage() {
         {/* ── STEP 2 — map pin ──────────────────────────────────────────── */}
         <Step n={2} tone="yellow">
           <div className="gg-graph relative overflow-hidden rounded-[4px] border-[3px] border-[var(--gg-edge)] p-2.5 shadow-[0_0_0_2px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]">
-            <span className="mb-2.5 inline-block -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+            <span className="mb-2.5 inline-block -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-cyan)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
               Gdzie to jest? Kliknij na planie
             </span>
             <LocationPicker value={pickerValue} onChange={handlePickerChange} />
             {pin ? (
-              <p className="m-0 mt-2.5 flex flex-wrap items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-lime)]">
+              <p className="m-0 mt-2.5 flex flex-wrap items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-lime)]">
                 ✓ Zaznaczono: piętro {pin.floor} · x {Math.round(pin.x)} · y {Math.round(pin.y)}
                 <button
                   type="button"
                   onClick={() => setPin(null)}
-                  className="cursor-pointer border-0 border-b-2 border-dashed border-[var(--gg-rule)] bg-transparent p-0 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+                  className="cursor-pointer border-0 border-b-2 border-dashed border-[var(--gg-rule)] bg-transparent p-0 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
                 >
                   zmień
                 </button>
               </p>
             ) : (
-              <p className="m-0 mt-2.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-yellow)]">
+              <p className="m-0 mt-2.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-yellow)]">
                 Kliknij na mapie powyżej, aby ustawić lokalizację
               </p>
             )}

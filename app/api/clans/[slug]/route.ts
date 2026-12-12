@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { loadCosmetics, NO_COSMETICS } from '@/lib/cosmetics'
 import { CLAN_MIN_CONTRIBUTION, CLAN_TIER_POINTS, currentClanSeason, tiersReached } from '@/lib/clans'
+import { currentSeason } from '@/lib/season'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,7 +20,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   })
   if (!clan) return NextResponse.json({ error: 'Nie ma takiej klasy' }, { status: 404 })
 
-  const season = await currentClanSeason()
+  // `season` is the number class points are booked under; the page shows the
+  // season's name from the Season table (seasonLabel), never the number.
+  const [season, { label: seasonLabel }] = await Promise.all([currentClanSeason(), currentSeason()])
   const [total, rewards, claims, top, memberCount, membership] = await Promise.all([
     prisma.clanContribution.aggregate({ where: { clanId: clan.id, season }, _sum: { points: true } }),
     prisma.clanReward.findMany({
@@ -57,9 +61,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const myPoints = mine?.points ?? 0
   const eligible = isMember && myPoints >= CLAN_MIN_CONTRIBUTION
   const claimed = new Set(claims.map((c) => c.rewardId))
+  // Frame, nickname style, font and tag for the contributors' chips.
+  const looks = await loadCosmetics(top.map((t) => t.user.id))
 
   return NextResponse.json({
     season,
+    seasonLabel,
     clan,
     total: seasonTotal,
     tier: tiersReached(seasonTotal),
@@ -85,6 +92,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       }
     }),
     top: top.map((t, i) => ({
+      cosmetics: looks.get(t.user.id) ?? NO_COSMETICS,
       rank: i + 1,
       points: t.points,
       id: t.user.id,

@@ -13,6 +13,8 @@ import { createPkce, createState } from '@/lib/gorkaapi/pkce'
 import { safeReturnTo } from '@/lib/gorkaapi/returnTo'
 import { DONE_PATH } from '@/lib/gorkaapi/types'
 import type { GorkaApiErrorCode } from '@/lib/gorkaapi/types'
+import { isReferralCode } from '@/features/auth/referralCode'
+import { REFERRAL_COOKIE_NAME, referralCookieOptions } from '../_shared/referral'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -61,6 +63,14 @@ const querySchema = z.object({
   intent: z.enum(['login', 'link']).catch('login'),
   run: z.string().regex(/^[A-Za-z0-9-]{8,64}$/).catch(''),
   display: z.enum(['popup', 'redirect']).catch('popup'),
+  /**
+   * `register` asks GorkaAPI to open on its sign-up screen instead of the login
+   * one (its authorize endpoint keeps `screen` as an extra parameter). Only the
+   * /register intro sends it; it changes the first page shown and nothing else.
+   */
+  screen: z.enum(['register']).optional().catch(undefined),
+  /** A referral code to credit if this login creates the account. */
+  ref: z.string().refine(isReferralCode).optional().catch(undefined),
 })
 
 /**
@@ -80,6 +90,8 @@ export async function GET(request: NextRequest) {
     intent: params.get('intent'),
     run: params.get('run'),
     display: params.get('display'),
+    screen: params.get('screen') ?? undefined,
+    ref: params.get('ref') ?? undefined,
   })
   // `safeReturnTo` is the validator for this parameter; wrapping it in zod as
   // well would only restate its rules in a second place.
@@ -149,6 +161,13 @@ export async function GET(request: NextRequest) {
   let authorizeUrl: string
   try {
     authorizeUrl = buildAuthorizeUrl(await getDiscovery(), { state, challenge })
+    // Linking is always "sign in to the school account you already have", so
+    // the sign-up screen is only ever asked for on a login.
+    if (query.screen === 'register' && query.intent === 'login') {
+      const url = new URL(authorizeUrl)
+      url.searchParams.set('screen', 'register')
+      authorizeUrl = url.toString()
+    }
   } catch (error) {
     console.error('gorkaapi: start failed to build the authorize URL', error)
     return done(error instanceof GorkaApiError ? error.code : 'provider_down')
@@ -170,6 +189,16 @@ export async function GET(request: NextRequest) {
     }),
     flowCookieOptions(),
   )
+
+  // The referral code rides in its own cookie (see _shared/referral.ts). Only
+  // for a login, and only when one of our own pages started it: a foreign page
+  // that sends a visitor here must not be able to pick who gets credited for
+  // their sign-up. Without a code the cookie is left alone, so a code parked by
+  // an earlier attempt in this browser (the player went back and tried again)
+  // still applies.
+  if (query.intent === 'login' && query.ref && startedHere(request)) {
+    response.cookies.set(REFERRAL_COOKIE_NAME, query.ref, referralCookieOptions())
+  }
   return response
 }
 

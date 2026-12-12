@@ -58,7 +58,7 @@ function key(): Buffer {
   // NextAuth already refuses to run in production without a secret, so this is
   // a development box. A per-process key keeps the game playable; it simply
   // means tokens do not survive a restart.
-  console.warn('[panoramaToken] AUTH_SECRET is not set — using a per-process key')
+  console.warn('[panoramaToken] AUTH_SECRET is not set: using a per-process key')
   cachedKey = randomBytes(32)
   return cachedKey
 }

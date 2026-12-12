@@ -1,12 +1,22 @@
 'use client'
 
 import { UserAvatar } from '@/components/UserAvatar'
-import { ggArt, ggIcon } from '@/lib/ggAssets'
+import { PlayerName, PlayerTag } from '@/components/player'
+import { cosmeticsFromSeat } from '@/lib/playerCosmetics'
+import { ggIcon } from '@/lib/ggAssets'
 import { ArenaGridBG } from '@/features/versus/VersusDecor'
+import { ReconnectOverlay } from '@/features/versus/ReconnectOverlay'
 import { RoundResultsMap } from '@/features/versus/RoundResultsMap'
 import { HpBar } from '@/features/versus/HpBar'
 import { CARD, PINK, SKETCH, TAPE, YELLOW, scoreColor } from '@/features/versus/versusTheme'
+import { DEFAULT_START_HP, type Gamemode, type RoundModeInfo } from '@/lib/versusTypes'
+import { modeRules } from '@/lib/versusModes'
 import type { PlayerRoundResult } from '@/features/versus/versusTypes'
+import { RoundModeBanner, RoundRowNote } from '@/features/versus/ModeBoards'
+import { formatDistance } from '@/lib/scoreUtils'
+import GGCountdown from '@/components/gg/GGCountdown'
+import { PowerUpGrantPop, PowerUpUsedTag } from '@/features/versus/PowerUpTray'
+import { usePowerUpStore } from '@/features/versus/powerUpStore'
 
 /* eslint-disable @next/next/no-img-element -- the design's flat icon art is
    served straight from /public at fixed sizes; the optimiser would add a
@@ -17,37 +27,51 @@ import type { PlayerRoundResult } from '@/features/versus/versusTypes'
 interface VersusRoundResultsScreenProps {
   username: string
   socketDisconnected: boolean
+  /** Leave for the room list from the reconnect overlay. */
+  onGiveUp?: () => void
   roundNumber: number
-  totalRounds: number
+  /** The round cap, or null in an elimination match without one. */
+  totalRounds: number | null
+  /** HP the match started with, for the bars. */
+  startHp?: number
+  /** The score this round had to beat (`health_loss`). */
+  hpThreshold?: number | null
   roundPanorama: { floor: number; x: number; y: number } | null
   roundResults: PlayerRoundResult[]
   nextRoundIn: number | null
   showHp: boolean
+  /** The room's mode, for the row notes and the ordering. */
+  gamemode?: Gamemode
+  /** The round in the mode's terms (`round_results.mode`). */
+  mode?: RoundModeInfo | null
 }
 
 export function VersusRoundResultsScreen({
-  username, socketDisconnected, roundNumber, totalRounds, roundPanorama, roundResults, nextRoundIn, showHp,
+  username, socketDisconnected, onGiveUp, roundNumber, totalRounds, startHp = DEFAULT_START_HP, hpThreshold = null,
+  roundPanorama, roundResults, nextRoundIn, showHp, gamemode = 'standard', mode = null,
 }: VersusRoundResultsScreenProps) {
   const myResult = roundResults.find((r) => r.username === username)
-  const sortedResults = [...roundResults].sort((a, b) => b.score - a.score)
+  const rules = modeRules(gamemode)
+  // Your own Tarcza (power-ups) took this round's HP hit: only you hear it.
+  const shieldBlock = usePowerUpStore((s) => s.block)
+  const shieldBlocked = shieldBlock && shieldBlock.round === roundNumber ? shieldBlock.blocked : null
+  // The round's points first; seats out before this round go to the bottom.
+  const sortedResults = [...roundResults].sort((a, b) =>
+    (Number(a.eliminated && !a.eliminatedNow) - Number(b.eliminated && !b.eliminatedNow)) || (b.score - a.score))
   const nextRoundFmt = nextRoundIn != null && nextRoundIn > 0
     ? `${String(Math.floor(nextRoundIn / 60)).padStart(2, '0')}:${String(nextRoundIn % 60).padStart(2, '0')}`
     : null
   const PLACE_BG = [YELLOW, '#D9DEE8', '#D69A5B']
 
   return (
-    <div className="gg-swap-in relative flex flex-col bg-[var(--gg-paper)]" style={{ height: 'calc(100dvh - 3.5rem)' }}>
+    <div className="gg-swap-in relative flex flex-col bg-[var(--gg-paper)]" style={{ height: 'var(--gg-stage-h)' }}>
       <ArenaGridBG />
 
-      {socketDisconnected && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgb(11_7_19_/_0.8)]">
-          <div className={`flex flex-col items-center gap-2 px-8 py-6 text-center ${CARD} -rotate-1`}>
-            <img src={ggArt('blobBroken')} alt="" aria-hidden draggable={false} className="w-16" />
-            <div className="font-display text-lg uppercase tracking-[1px] text-[var(--gg-pink)]">Utracono połączenie</div>
-            <span className="gg-meta">Trwa ponowne łączenie…</span>
-          </div>
-        </div>
-      )}
+      {socketDisconnected && <ReconnectOverlay onGiveUp={onGiveUp} />}
+      {/* 3, 2, 1 as the next round closes in. START is the round's own. */}
+      {!socketDisconnected && <GGCountdown seconds={nextRoundIn} />}
+      {/* "Dostajesz power-up!", when this round earned one. */}
+      <PowerUpGrantPop />
 
       <div className="relative z-10 h-full overflow-y-auto">
         <div className="mx-auto max-w-[1180px] px-4 py-6 sm:px-8">
@@ -55,13 +79,18 @@ export function VersusRoundResultsScreen({
           {/* Header */}
           <div className="mb-5 flex flex-wrap items-center gap-3.5">
             <span className={`${TAPE} bg-[var(--gg-lime)] text-[#141118]`}>
-              Wyniki rundy {roundNumber}/{totalRounds}
+              {totalRounds !== null ? `Wyniki rundy ${roundNumber}/${totalRounds}` : `Wyniki rundy ${roundNumber}`}
             </span>
+            {gamemode === 'health_loss' && hpThreshold !== null && (
+              <span className={`${TAPE} rotate-1 bg-[var(--gg-yellow)] text-[#141118]`}>
+                Próg: {hpThreshold} pkt
+              </span>
+            )}
             <h1
               className="m-0 font-display text-[clamp(1.4rem,3.4vw,2.25rem)] uppercase leading-none tracking-[1px] text-[var(--gg-ink)]"
               style={{ textShadow: '3px 3px 0 var(--gg-purple)' }}
             >
-              Piętro {roundPanorama?.floor ?? '—'}
+              Piętro {roundPanorama?.floor ?? '?'}
             </h1>
             <span className="flex-1" />
             {nextRoundFmt ? (
@@ -89,7 +118,7 @@ export function VersusRoundResultsScreen({
                   className={`${TAPE} absolute -bottom-3 left-3 z-20 bg-[var(--gg-pink)] text-white`}
                   style={{ animation: 'ggfadeinup 0.4s ease-out' }}
                 >
-                  Ty · {Math.round(myResult.distance)} m od celu
+                  Ty · {formatDistance(myResult.distance)} od celu
                 </span>
               )}
               {myResult?.wrongFloor && (
@@ -111,19 +140,24 @@ export function VersusRoundResultsScreen({
 
             {/* Scoreboard */}
             <div className="flex flex-col gap-3">
+              <RoundModeBanner mode={mode} results={roundResults} username={username} shieldBlocked={shieldBlocked} />
               <div className="flex items-center gap-3">
                 <span className="gg-meta">Tablica wyników</span>
-                <span className={`${TAPE} -rotate-1 bg-[var(--gg-yellow)] text-[#141118]`}>+XP za dokładność</span>
+                <span className={`${TAPE} -rotate-1 bg-[var(--gg-yellow)] text-[#141118]`}>
+                  {rules.fixedTime ? 'Punkty razy tempo' : '+XP za dokładność'}
+                </span>
                 <span className="gg-rule flex-1" />
               </div>
 
-              {sortedResults.map((r, i) => (
+              {sortedResults.map((r, i) => {
+                const look = cosmeticsFromSeat(r)
+                return (
                 <div
                   key={r.username}
                   className={`flex items-center gap-3 px-3.5 py-3 ${CARD} ${i % 2 === 0 ? '-rotate-[0.4deg]' : 'rotate-[0.3deg]'}`}
                   style={{
                     borderColor: r.username === username ? PINK : undefined,
-                    opacity: r.eliminated ? 0.6 : 1,
+                    opacity: r.eliminated && !r.eliminatedNow ? 0.6 : 1,
                     animation: `ggfadeinup 0.35s ${i * 0.07}s both ease-out`,
                   }}
                 >
@@ -137,30 +171,38 @@ export function VersusRoundResultsScreen({
                     <UserAvatar username={r.username} avatarUrl={r.avatarUrl} frameEffect={r.frameEffect} size={38} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate font-ui text-sm font-bold text-[var(--gg-ink)]">
-                        {r.displayName || r.username}
-                      </span>
+                    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <PlayerName
+                        name={r.displayName || r.username}
+                        nameEffect={look.nameEffect}
+                        fontName={look.fontName}
+                        className="font-ui text-sm font-bold text-[var(--gg-ink)]"
+                      />
                       {r.username === username && <span className="gg-meta">(ty)</span>}
-                      {r.title && (
-                        <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-purple)] px-1.5 py-px font-mono text-[8px] font-bold uppercase tracking-[1px] text-white">
-                          {r.title}
-                        </span>
-                      )}
+                      <PlayerTag title={look.title} />
                       {r.eliminated && (
-                        <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-1.5 py-px font-mono text-[8px] font-bold uppercase tracking-[1px] text-white">
-                          Wyel.
+                        <span className="border-2 border-[var(--gg-edge)] bg-[var(--gg-pink)] px-1.5 py-px font-mono text-[11px] font-bold uppercase tracking-[1px] text-white">
+                          {r.eliminatedNow ? 'Odpada' : gamemode === 'sudden_death' ? 'Widz' : 'Wyel.'}
                         </span>
                       )}
+                      {r.usedPowerUp && r.username !== username && <PowerUpUsedTag />}
                     </span>
                     <span
-                      className="mt-0.5 block font-mono text-[10px] uppercase tracking-[1px]"
+                      className="mt-0.5 block font-mono text-[11px] uppercase tracking-[1px]"
                       style={{ color: r.wrongFloor ? PINK : 'var(--gg-meta)' }}
                     >
-                      {r.wrongFloor ? 'złe piętro — bez punktów' : r.distance !== null ? `${Math.round(r.distance)} m od celu` : '—'}
+                      {r.eliminated && !r.eliminatedNow
+                        ? `poza grą od rundy ${r.eliminatedAtRound ?? '?'}`
+                        : r.wrongFloor ? 'złe piętro, bez punktów' : r.distance !== null ? `${formatDistance(r.distance)} od celu` : 'brak strzału'}
                     </span>
+                    <RoundRowNote r={r} gamemode={gamemode} />
+                    {r.username === username && shieldBlocked !== null && (
+                      <span className="mt-1 block font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-lime-ink)] dark:text-[var(--gg-lime)]">
+                        Tarcza: zablokowane {shieldBlocked} HP
+                      </span>
+                    )}
                     {showHp && !r.eliminated && (
-                      <span className="mt-1.5 block max-w-[120px]"><HpBar hp={r.hp} /></span>
+                      <span className="mt-1.5 block max-w-[120px]"><HpBar hp={r.hp} max={startHp} /></span>
                     )}
                   </span>
                   <span className="flex flex-none flex-col items-end gap-1">
@@ -175,7 +217,8 @@ export function VersusRoundResultsScreen({
                     </span>
                   </span>
                 </div>
-              ))}
+                )
+              })}
 
               {sortedResults.length === 0 && (
                 <div className={`flex flex-col items-center gap-2 px-5 py-9 ${SKETCH} bg-[var(--gg-card)]`}>

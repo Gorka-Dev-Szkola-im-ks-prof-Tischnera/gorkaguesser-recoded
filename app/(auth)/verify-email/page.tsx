@@ -3,13 +3,18 @@
 import { useRef, useState, useEffect, useCallback, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import Link from 'next/link'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
-import { GGButton, GGSkeleton, GGSticker } from '@/components/gg'
+import { GGSkeleton, GGSticker } from '@/components/gg'
 import SessionProvider from '@/components/SessionProvider'
 import { cn } from '@/lib/utils'
-import { AuthCard, AuthHeading, AuthSubmit, AuthText } from '../_components/AuthKit'
+import {
+  AuthCard,
+  AuthHeading,
+  AuthInlineLink,
+  AuthSubmit,
+  AuthText,
+} from '../_components/AuthKit'
 
 const CODE_LENGTH = 6
 
@@ -138,26 +143,27 @@ function VerifyEmailInner() {
       <AuthHeading tone="yellow">Sprawdź skrzynkę</AuthHeading>
       <AuthText>
         Wysłaliśmy 6-cyfrowy kod na{' '}
-        <strong className="font-bold text-[var(--gg-ink)]">{email || 'Twój adres e-mail'}</strong>.
-        Wpisz go poniżej.
+        <strong className="break-all font-bold text-[var(--gg-ink)]">{email || 'Twój adres e-mail'}</strong>.
+        Wpisz go poniżej. Nie ma maila? Sprawdź spam.
       </AuthText>
 
       <form onSubmit={handleSubmit} className="flex w-full flex-col items-center gap-4">
-        <div className="flex justify-center gap-2" onPaste={handlePaste}>
+        <div className="flex justify-center gap-1.5 sm:gap-2" onPaste={handlePaste}>
           {digits.map((d, i) => (
             <input
               key={i}
               ref={(el) => { inputRefs.current[i] = el }}
               type="text"
               inputMode="numeric"
+              autoComplete={i === 0 ? 'one-time-code' : 'off'}
               maxLength={1}
               value={d}
               aria-label={`Cyfra ${i + 1} z ${CODE_LENGTH}`}
               onChange={(e) => handleChange(i, e.target.value)}
               onKeyDown={(e) => handleKeyDown(i, e)}
               className={cn(
-                'h-14 w-10 border-[3px] bg-[var(--gg-paper)] text-center align-middle sm:w-11',
-                'font-num text-[26px] leading-none text-[var(--gg-ink)]',
+                'h-[58px] w-11 border-[3px] bg-[var(--gg-paper)] text-center align-middle sm:w-12',
+                'font-num text-[28px] leading-none text-[var(--gg-ink)]',
                 'shadow-[3px_3px_0_var(--gg-shadow)] caret-[var(--gg-pink)] outline-none',
                 'transition-[border-color,color] duration-100',
                 d
@@ -174,29 +180,30 @@ function VerifyEmailInner() {
           tone="yellow"
           disabled={loading || digits.join('').length < CODE_LENGTH}
         >
-          {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+          {loading && <Loader2 className="h-5 w-5 animate-spin" aria-hidden />}
           Potwierdzam
         </AuthSubmit>
       </form>
 
-      <div className="flex flex-col items-center gap-2">
-        <GGButton
+      <div className="flex w-full flex-col items-center gap-1">
+        <button
           type="button"
-          variant="ghost"
-          size="sm"
           onClick={handleResend}
           disabled={resending || resendCooldown > 0}
-          className="font-mono text-[11px] tracking-[1px]"
+          className="flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] border-[3px] border-dashed border-[var(--gg-sketch)] bg-[var(--gg-paper)] px-4 font-ui text-[15px] font-bold text-[var(--gg-ink)] shadow-[3px_4px_0_var(--gg-shadow)] transition-[border-color] duration-150 enabled:hover:border-solid enabled:hover:border-[var(--gg-pink)] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {resending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
-          {resendCooldown > 0 ? `Wyślij kod ponownie (${resendCooldown}s)` : 'Wyślij kod ponownie'}
-        </GGButton>
-        <Link
-          href="/login"
-          className="font-mono text-[10px] tracking-[1px] text-[var(--gg-meta)] underline decoration-wavy hover:text-[var(--gg-pink)]"
-        >
+          {resending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+          {resendCooldown > 0 ? (
+            <>
+              Wyślij kod ponownie <span className="font-num">({resendCooldown} s)</span>
+            </>
+          ) : (
+            'Wyślij kod ponownie'
+          )}
+        </button>
+        <AuthInlineLink href="/login?haslo=1" className="text-[13px]">
           Wróć do logowania
-        </Link>
+        </AuthInlineLink>
       </div>
     </AuthCard>
   )

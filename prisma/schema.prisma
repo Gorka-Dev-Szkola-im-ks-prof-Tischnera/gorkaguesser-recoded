@@ -53,11 +53,29 @@ model User {
   emailVerifyCode      String?
   emailVerifyExpires   DateTime?
   mutedUntil           DateTime?
+  /// Versus power-ups for this account: false hides the tray and stops earning.
+  powerUpsEnabled      Boolean   @default(true)
+  /// "Pokazuj, że jestem online": false looks offline to everyone (lib/socket/presence.ts).
+  showOnline           Boolean   @default(true)
+  /// Who may send duel challenges and party invites: 'everyone' | 'friends' | 'nobody'.
+  invitePolicy         String    @default("friends")
+  /// Up to 3 pinned badges or owned cosmetics on the profile, in order:
+  /// [{ kind: 'badge', id: 'streak_30' } | { kind: 'item', id: 123 }]
+  /// (lib/badges.ts parseShowcase; written by PUT /api/profile/showcase).
+  showcase             Json      @default("[]")
   equippedFrameId  Int?
   equippedThemeId  Int?
   equippedTitleId  Int?
   equippedFontId   Int?
   equippedPinId    Int?
+  /// ShopItem id of the equipped nickname style (category `name_style`); the
+  /// item's `nameEffect` is the lib/nameStyles.ts id. No FK, like the slots above.
+  equippedNameStyleId Int?
+  /// Battle-pass points for the season named by `seasonKey`, earned next to
+  /// every XP award (lib/season.ts). Account level/experience never reset; this
+  /// does, lazily, when `seasonKey` is not the current season's key.
+  seasonXp         Int             @default(0)
+  seasonKey        String?
   lastActiveAt     DateTime?
   bannerUnlocked   Boolean         @default(false)
   bannerBlurBg     Boolean         @default(false)
@@ -96,6 +114,8 @@ model User {
   codeRedemptions        CodeRedemption[] @relation("CodeRedemptions")
   streakDays             StreakDay[]
   chestOpenings          ChestOpening[]
+  badges                 UserBadge[]
+  versusModeStats        VersusModeStat[]
 
   /// Rating on the bot ladder. Separate from `versusWins` on purpose: beating a
   /// bot must never move a human-versus statistic.
@@ -145,6 +165,7 @@ model User {
   @@index([displayName])
   @@index([botElo])
   @@index([streakLastDay, dailyStreak])
+  @@index([lastActiveAt])
 }
 
 /// One pending "connect this Discord account" request, minted by the bot and
@@ -257,6 +278,8 @@ model Panorama {
   puzzleCrops  PuzzleCrop[]
   hotspots     PanoramaHotspot[]
   mapAreas     MapArea[]
+  linksOut     PanoramaLink[] @relation("PanoramaLinkFrom")
+  linksIn      PanoramaLink[] @relation("PanoramaLinkTo")
 
   @@index([isActive, showInExplore])
 }
@@ -292,6 +315,10 @@ model GameSession {
   panoramaIds String      @default("[]")
   createdAt   DateTime    @default(now())
   completedAt DateTime?
+  /// When the current round's panorama reached the client (/api/game/start
+  /// for round 1, /api/game/round after that). The solo time limit and
+  /// GameRound.serverElapsedMs are measured from here.
+  roundHandedOutAt DateTime?
   rounds      GameRound[]
 }
 
@@ -355,6 +382,10 @@ model ShopItem {
   /// Set on a `guess_pin` item: a key of PINS in components/guessPins.tsx.
   /// Drives the effect drawn around the player's pin on the floor plan.
   pinEffect        String?
+  /// Set on a `name_style` item: an id of NAME_STYLES in lib/nameStyles.ts.
+  nameEffect       String?
+  /// Set on a `sticker` item: an id of CHAT_STICKERS in lib/chatStickers.ts.
+  stickerId        String?
   lastRotatedAt    DateTime?
   lastSaleAt       DateTime?
   /// Set on a shop item that IS a chest; resolved against ChestTier.key.
@@ -390,6 +421,9 @@ model UserInventory {
 
 model LevelReward {
   id            Int             @id @default(autoincrement())
+  /// Season.key of the track this row belongs to. Claims stay per row, so a
+  /// new season's track never shows as already claimed.
+  season        String
   name          String
   description   String
   icon          String          @default("🎁")
@@ -401,6 +435,8 @@ model LevelReward {
   isActive      Boolean         @default(true)
   createdAt     DateTime        @default(now())
   claimed       ClaimedReward[]
+
+  @@unique([season, requiredLevel])
 }
 
 model ClaimedReward {
@@ -427,6 +463,8 @@ model Report {
   reviewedBy   User?     @relation("ReportsReviewed", fields: [reviewedById], references: [id])
   reviewedAt   DateTime?
   createdAt    DateTime  @default(now())
+
+  @@index([reporterId, status])
 }
 
 model Notification {
@@ -439,6 +477,10 @@ model Notification {
   link      String?
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
+  /// The player whose action this is about (friend request, gift), drawn as a
+  /// chip in the panel. Null for system notifications. No FK, like the
+  /// User.equipped*Id slots: a deleted account just shows no chip.
+  actorId   Int?
 }
 
 model Announcement {
@@ -456,9 +498,44 @@ model Friendship {
   requester   User     @relation("FriendRequester", fields: [requesterId], references: [id])
   addresseeId Int
   addressee   User     @relation("FriendAddressee", fields: [addresseeId], references: [id])
+  /// 'pending' | 'accepted' | 'blocked'. A block is one row per blocker:
+  /// requesterId blocked addresseeId (lib/friends.ts blockUser).
   status      String   @default("pending")
   createdAt   DateTime @default(now())
   @@unique([requesterId, addresseeId])
+  @@index([addresseeId, status])
+  @@index([requesterId, status])
+}
+
+/// A badge an admin granted (lib/badges.ts: contributor, moderator,
+/// bug_catcher). Derived badges are computed, never stored. Unique per player
+/// and badge, so a grant is idempotent. grantedById has no FK, like
+/// Notification.actorId.
+model UserBadge {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeId     String
+  grantedById Int?
+  reason      String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, badgeId])
+  @@index([badgeId])
+}
+
+/// Human versus record per mode (lib/versusModes.ts key), written with the
+/// match payout in lib/socket/matchFinish.ts. Bot matches never land here.
+model VersusModeStat {
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode      String
+  matches   Int      @default(0)
+  wins      Int      @default(0)
+  bestScore Int      @default(0)
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@id([userId, mode])
 }
 
 model WishlistItem {
@@ -496,7 +573,18 @@ model Season {
   id        Int      @id @default(autoincrement())
   number    Int      @unique
   startedAt DateTime @default(now())
+  /// Set by the admin season reset when the leaderboard is archived.
   endedAt   DateTime?
+  /// Stable slug ("plan-lekcji"): LevelReward.season and User.seasonKey hold it.
+  key       String   @unique
+  /// Player-facing name ("Plan lekcji"); lib/season.ts builds the label.
+  name      String   @default("")
+  /// Planned dates. lib/season.ts currentSeason() picks the season by startsAt.
+  startsAt  DateTime @default(now())
+  endsAt    DateTime?
+  /// When the season-pass points of every player were reset for this season
+  /// (the lazy roll in lib/season.ts). Null until the season first goes live.
+  rolledAt  DateTime?
   entries   SeasonLeaderboardEntry[]
 }
 
@@ -558,6 +646,8 @@ model ContactThread {
   guestName String?
   guestEmail String?
   subject   String
+  /// konto | blad | pomysl | gracz | inne (app/(app)/contact/categories.ts)
+  category  String           @default("inne")
   status    String           @default("open")   // open | closed | solved
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
@@ -913,6 +1003,39 @@ model PanoramaHotspot {
   updatedAt   DateTime @default(now()) @updatedAt
 
   @@index([panoramaId])
+}
+
+/// One edge of the Eksploruj walk graph, authored in /admin/lern-map
+/// ("Połączenia"). See lib/panoramaLinks.ts and migration
+/// 20261211006100_panorama_links. Panoramas with no row keep automatic arrows.
+model PanoramaLink {
+  id            Int      @id @default(autoincrement())
+  fromId        Int
+  from          Panorama @relation("PanoramaLinkFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId          Int
+  to            Panorama @relation("PanoramaLinkTo", fields: [toId], references: [id], onDelete: Cascade)
+  /// 'walk' | 'stairs_up' | 'stairs_down' | 'door' (lib/panoramaLinkTypes.ts).
+  kind          String   @default("walk")
+  /// Polish, under the arrow inside `from`: "Korytarz", "Sala 12", "Schody na P2".
+  label         String   @default("")
+  /// Under the arrow back, inside `to`. Only used when bidirectional.
+  labelBack     String   @default("")
+  /// Manual arrow position inside `from`, radians. Null: from bearing + northYaw.
+  yaw           Float?
+  pitch         Float?
+  /// Manual arrow position of the way back, inside `to`.
+  yawBack       Float?
+  pitchBack     Float?
+  bidirectional Boolean  @default(true)
+  /// Why an admin kept a walk/door link whose line crosses a wall. Null when clean.
+  forceReason   String?
+  /// No foreign key, like Notification.actorId.
+  createdById   Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  @@unique([fromId, toId])
+  @@index([toId])
 }
 
 model BotMatch {

@@ -11,6 +11,10 @@ export const authConfig = {
         token.isBanned = (user as { isBanned?: boolean }).isBanned ?? false
         token.isEmailVerified = (user as { isEmailVerified?: boolean }).isEmailVerified ?? false
         token.displayName = (user as { displayName?: string }).displayName ?? (token.name as string ?? '')
+        // When this sign-in happened (epoch seconds). Set only here, never by an
+        // update, so the step-up on irreversible admin actions can ask for a
+        // recent login from accounts that have no password (lib/adminAuth.ts).
+        token.authTime = Math.floor(Date.now() / 1000)
       }
       if (trigger === 'update' && (session as { displayName?: string })?.displayName) {
         token.displayName = (session as { displayName: string }).displayName
@@ -25,6 +29,7 @@ export const authConfig = {
         session.user.isBanned = token.isBanned as boolean
         session.user.isEmailVerified = token.isEmailVerified as boolean
         session.user.displayName = (token.displayName as string) || (token.name as string) || ''
+        session.user.authTime = typeof token.authTime === 'number' ? token.authTime : null
       }
       return session
     },

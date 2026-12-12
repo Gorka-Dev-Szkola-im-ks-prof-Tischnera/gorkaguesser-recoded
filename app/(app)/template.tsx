@@ -1,21 +1,57 @@
+/// <reference types="react/canary" />
+import { ViewTransition } from 'react'
+
 /**
- * Route transition for the whole (app) segment.
+ * Route transitions for the whole (app) segment.
  *
- * A `template.tsx` remounts on every navigation (unlike `layout.tsx`, which
- * persists), so the enter animation replays each time without any router
- * plumbing. That remount is exactly why the versus socket had to move out of
- * the page and into `features/versus/versusSocket` first — with the connection
- * still owned by a component, adding this would have torn down the player's
- * room on every single navigation.
+ * A `template.tsx` remounts on every navigation between segments (unlike
+ * `layout.tsx`, which persists), so wrapping it in a `<ViewTransition>` gives
+ * every hop an exit for the old screen and an enter for the new one. The App
+ * Router in Next 16 runs on React canary, which has `ViewTransition`; no
+ * config flag is needed (`experimental.viewTransition` is gone since 16.3).
+ * The `react/canary` reference above is only for the types: @types/react
+ * keeps `ViewTransition` in its canary entry point.
  *
- * Enter-only and CSS-only on purpose: React 19.2.4 has no `ViewTransition`, and
- * driving `document.startViewTransition` needs the outgoing page, which means
- * patching the router — a maintenance trap on a custom Node server for a
- * cross-fade nobody asked for.
+ * The animation is picked by the navigation's transition type, which the
+ * shell's links set (components/shell/navItems.ts `dockTransition`):
+ *   gg-forward  a dock tab to the right: the screen slides in from the right
+ *   gg-back     a dock tab to the left:  the mirror image
+ *   gg-play     GRAJ and the menu's mode tiles: the menu sinks, the mode slams in
+ *   (untagged)  anything else: a short fade and rise
+ * The class names live in components/shell/shell.css. `update` stays `none`
+ * so a search-param change or a nested hop inside one segment does not wipe
+ * the screen.
  *
- * `prefers-reduced-motion` is honoured globally by the reduce block in
- * globals.css, which collapses every animation to 0.01ms.
+ * The HUD and the dock carry their own `view-transition-name`s and are pinned
+ * above the page, so the screen slides under the chrome.
+ *
+ * Reduced motion: the `::view-transition-*` pseudo-elements are switched off
+ * in shell.css under both `prefers-reduced-motion` and the in-app "Mniej
+ * ruchu" switch, so the swap is instant.
+ *
+ * The versus socket lives in features/versus/versusSocket for this reason:
+ * owned by a page component, the remount would drop the player's room on
+ * every navigation.
  */
 export default function AppTemplate({ children }: { children: React.ReactNode }) {
-  return <div className="gg-page-in">{children}</div>
+  return (
+    <ViewTransition
+      enter={{
+        'gg-forward': 'gg-vt-in-right',
+        'gg-back': 'gg-vt-in-left',
+        'gg-play': 'gg-vt-in-slam',
+        default: 'gg-vt-in-rise',
+      }}
+      exit={{
+        'gg-forward': 'gg-vt-out-left',
+        'gg-back': 'gg-vt-out-right',
+        'gg-play': 'gg-vt-out-sink',
+        default: 'gg-vt-out-fade',
+      }}
+      update="none"
+      default="none"
+    >
+      <div>{children}</div>
+    </ViewTransition>
+  )
 }

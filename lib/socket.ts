@@ -3,13 +3,25 @@ import { Server as SocketIOServer } from 'socket.io'
 import { prisma } from './prisma'
 import type { ClientToServerEvents, ServerToClientEvents } from './versusTypes'
 import type { SocketData } from './socket/types'
-import { io, setIO, type VersusServerSocket } from './socket/io'
-import { rooms, quickMatchQueue, roomIsAbandoned, destroyRoom } from './socket/roomState'
+import { io, setIO, type VersusServerSocket, type VersusSocket } from './socket/io'
+import {
+  rooms,
+  quickMatchQueue,
+  roomIsAbandoned,
+  destroyRoom,
+  clearQuickMatchTimer,
+  serverState,
+  DRAINING_MESSAGE,
+} from './socket/roomState'
 import { registerRoomLifecycleHandlers } from './socket/roomLifecycleHandlers'
 import { registerLobbySettingsHandlers } from './socket/lobbySettingsHandlers'
 import { registerGameplayHandlers } from './socket/gameplayHandlers'
 import { registerMatchmakingHandlers } from './socket/matchmakingHandlers'
 import { authenticateSocket } from './socket/auth'
+import { cleanupPlayer, reclaimSeat, seatGraceTimers, LOBBY_GRACE_MS, SEAT_GRACE_MS } from './socket/playerCleanup'
+import { cancelLobbyCountdown } from './socket/lobbyStart'
+import { getRoomState } from './socket/roomView'
+import { registerRealtimeHandlers, startRealtime } from './socket/realtime'
 
 /*
  * Versus multiplayer over Socket.IO: the map of lib/socket/.
@@ -30,8 +42,14 @@ import { authenticateSocket } from './socket/auth'
  *                          leave_room, disconnect
  *   lobbySettingsHandlers  set_ready, change_settings, suggest_settings,
  *                          mute_player
- *   gameplayHandlers       submit_guess, send_chat
+ *   gameplayHandlers       submit_guess, powerup:use, and through chat.ts
+ *                          send_chat, chat_react, chat_report, chat_sync
  *   matchmakingHandlers    quickMatch:join, quickMatch:cancel, bot_match:start
+ *   realtime (presence, challenges, invites)
+ *                          presence:list/query/activity, challenge:send/
+ *                          respond/cancel, invite:send/respond; contract in
+ *                          socket/realtimeContract.ts, every socket joins
+ *                          `user:<id>`
  * The full typed contract (including server -> client events such as
  * room_updated, round_results, game_finished) is in lib/versusTypes.ts.
  *
@@ -46,9 +64,18 @@ import { authenticateSocket } from './socket/auth'
  *            game_finished.
  *
  * Reconnects: on join the server sends a `seat_token`. If the socket drops,
- * playerCleanup.holdSeat keeps the seat for SEAT_GRACE_MS (45 s) and the
- * client can reclaim it with `rejoin_room` + the token; after that the player
- * is removed (or forfeits, in a running game).
+ * playerCleanup.holdSeat keeps the seat for SEAT_GRACE_MS (45 s; 3 min for a
+ * player alone in a lobby) and the client can reclaim it with `rejoin_room` +
+ * the token, then redraw with `sync_state`; after that the player is removed
+ * (or forfeits, in a running game). Socket.IO's connection-state recovery
+ * covers short blips on its own: the socket comes back with the same id, its
+ * rooms and its missed packets, and the seat is reclaimed on connection.
+ *
+ * One process only. All of this state is in memory, so the app runs as a
+ * single Railway replica (railway.json numReplicas 1): a second instance
+ * would need @socket.io/redis-adapter AND shared room state. A deploy sends
+ * SIGTERM; server.ts calls drainSockets(), which warns every client
+ * (`server_restarting`), refuses new rooms and lets running matches finish.
  *
  * roomView.ts builds the public projection sent in room_updated, so hidden
  * per-player data (guesses before the reveal, seat tokens) never leaves the
@@ -69,6 +96,14 @@ export function getSocketIO(server?: HTTPServer): VersusServerSocket | null {
     },
     pingTimeout: 20000,
     pingInterval: 25000,
+    // A blip shorter than the seat grace comes back as the same socket, with
+    // its rooms and the packets it missed. Middlewares are skipped on a
+    // recovered connection, which keeps a reconnect storm after a network
+    // flap off the pool of three DB connections.
+    connectionStateRecovery: {
+      maxDisconnectionDuration: SEAT_GRACE_MS,
+      skipMiddlewares: true,
+    },
     // Every legitimate message (a guess, a 200-char chat line, settings) is a
     // few hundred bytes. The 1 MB default only gives an unauthenticated client
     // room to make the single 256 MB-heap process buffer large frames.
@@ -88,22 +123,100 @@ export function getSocketIO(server?: HTTPServer): VersusServerSocket | null {
   // orphaned rooms keep their timer chains alive and RAM climbs at zero traffic.
   // Created exactly once thanks to the `if (io) return io` guard above.
   setInterval(() => {
+    const now = Date.now()
     for (const [code, room] of rooms) {
-      // roomIsAbandoned, not connectedPlayerCount: a bot match whose human is
-      // mid-reconnect has zero connected sockets and is still a live game.
-      if (roomIsAbandoned(room)) destroyRoom(code)
+      // The same rule as everywhere else: a room lives while any human seat
+      // is connected or inside its grace. See roomIsAbandoned.
+      if (roomIsAbandoned(room)) { destroyRoom(code); continue }
+      // A held seat whose grace timer went missing would keep its room alive
+      // forever. Anything well past the longest grace goes.
+      for (const p of Array.from(room.players.values())) {
+        if (p.disconnectedAt !== null && !seatGraceTimers.has(p.socketId) && now - p.disconnectedAt > LOBBY_GRACE_MS + 60_000) {
+          cleanupPlayer(p.socketId, code)
+        }
+      }
     }
     for (const id of quickMatchQueue.keys()) {
-      if (!io!.sockets.sockets.has(id)) quickMatchQueue.delete(id)
+      if (!io!.sockets.sockets.has(id)) { quickMatchQueue.delete(id); clearQuickMatchTimer(id) }
     }
   }, 60_000).unref()
+
+  // Presence, duel challenges and party invites (socket/realtime.ts) ride
+  // the same connection: one socket per signed-in tab.
+  startRealtime()
 
   io!.on('connection', (socket) => {
     registerRoomLifecycleHandlers(socket)
     registerLobbySettingsHandlers(socket)
     registerGameplayHandlers(socket)
     registerMatchmakingHandlers(socket)
+    registerRealtimeHandlers(socket)
+    if (socket.recovered) resumeRecoveredSeat(socket)
+    if (serverState.draining) socket.emit('server_restarting', { graceMs: Math.max(0, drainDeadline - Date.now()) })
   })
 
   return io
+}
+
+/**
+ * A recovered connection keeps its id, `data` and rooms, but holdSeat already
+ * marked the seat as away and armed its grace timer on the disconnect. Put it
+ * back here so the grace cannot expire under a player who is in fact back.
+ */
+function resumeRecoveredSeat(socket: VersusSocket): void {
+  const code = socket.data.roomCode
+  if (!code) return
+  const room = rooms.get(code)
+  const player = room?.players.get(socket.id)
+  if (!room || !player) {
+    socket.data.roomCode = undefined
+    socket.leave(code)
+    return
+  }
+  reclaimSeat(room, player, socket.id, socket.id)
+  socket.emit('seat_reclaimed', { roomCode: code })
+  io?.to(code).emit('room_updated', getRoomState(room))
+}
+
+// ── Graceful drain (SIGTERM) ─────────────────────────────────────────────────
+
+let drainDeadline = 0
+
+/** A match that is still being played (or showing its last results). */
+function liveMatchCount(): number {
+  let n = 0
+  for (const room of rooms.values()) {
+    if (room.status !== 'lobby' && !roomIsAbandoned(room)) n++
+  }
+  return n
+}
+
+/**
+ * Called by server.ts on SIGTERM. Tells every client a restart is coming,
+ * stops anything new from starting (create/join/queue/bot and lobby starts
+ * all check `serverState.draining`), and resolves once every running match
+ * has finished or `maxMs` has passed, whichever comes first.
+ */
+export async function drainSockets(maxMs: number): Promise<void> {
+  if (!io) return
+  serverState.draining = true
+  drainDeadline = Date.now() + maxMs
+  io.emit('server_restarting', { graceMs: maxMs })
+
+  // Nobody waits in a queue that can no longer match them.
+  for (const id of Array.from(quickMatchQueue.keys())) {
+    quickMatchQueue.delete(id)
+    clearQuickMatchTimer(id)
+    const s = io.sockets.sockets.get(id)
+    s?.leave('quickMatchQueue')
+    s?.emit('error', DRAINING_MESSAGE)
+  }
+  // A lobby about to start would only be cut off.
+  for (const [code, room] of rooms) {
+    if (room.status === 'lobby') cancelLobbyCountdown(room, code)
+  }
+
+  while (Date.now() < drainDeadline && liveMatchCount() > 0) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+  }
 }

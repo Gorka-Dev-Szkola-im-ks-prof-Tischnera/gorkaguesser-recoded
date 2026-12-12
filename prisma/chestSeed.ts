@@ -107,7 +107,7 @@ function assertEconomy() {
     const entries: DropEntry[] = tier.entries.map((x, i) => ({ ...x, id: i + 1 }))
     const ev = expectedCoinValue(entries, tier.rollCount)
     if (tier.coinPrice === null) {
-      console.log(`  ${tier.key.padEnd(7)} coin EV ${ev.toFixed(0).padStart(5)}  (gem-priced — no coin cap)`)
+      console.log(`  ${tier.key.padEnd(7)} coin EV ${ev.toFixed(0).padStart(5)}  (gem-priced, no coin cap)`)
       continue
     }
     const ratio = ev / tier.coinPrice
@@ -115,7 +115,7 @@ function assertEconomy() {
       `  ${tier.key.padEnd(7)} coin EV ${ev.toFixed(0).padStart(5)} vs price ${tier.coinPrice}  →  ${(ratio * 100).toFixed(0)}% of price`,
     )
     if (ev >= tier.coinPrice) {
-      failures.push(`${tier.key}: coin EV ${ev.toFixed(0)} >= price ${tier.coinPrice} — this chest prints money`)
+      failures.push(`${tier.key}: coin EV ${ev.toFixed(0)} >= price ${tier.coinPrice}: this chest prints money`)
     }
   }
   if (failures.length > 0) {
@@ -148,7 +148,7 @@ async function main() {
     await prisma.chestDropEntry.createMany({
       data: tier.entries.map((x) => ({ ...x, tierId: row.id, isActive: true })),
     })
-    console.log(`✓ ${tier.key} — ${tier.entries.length} drop entries`)
+    console.log(`✓ ${tier.key}: ${tier.entries.length} drop entries`)
   }
 
   console.log('\n✅ Chest tiers seeded.')

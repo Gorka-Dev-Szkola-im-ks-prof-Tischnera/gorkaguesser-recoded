@@ -6,28 +6,37 @@ import { buildQuestProgressUpdates } from '@/lib/questProgress'
 import { ensureQuestWindows } from '@/lib/questWindows'
 import { STREAK_SELECT, planStreakTouch } from '@/lib/streak'
 import { utcDayKey } from '@/lib/dayUtils'
-import { calcXpBoost, calcCoinsBoost, calcGemsBoostFromRestriction, calcGemsBoostFromTime } from '@/lib/gameSettings'
+import { calcXpBoost, calcCoinsBoost } from '@/lib/gameSettings'
 import { getBot } from '@/lib/bots/roster'
 import { applyElo, botPayout, type MatchResult } from '@/lib/bots/elo'
 import { planGrant } from '@/lib/grants'
+import { currentSeasonSafe, passPointsKey, seasonXpSyncOps } from '@/lib/season'
 import { clanPoints, planClanPoints } from '@/lib/clans'
-import type { PlayerFinalResult, RoomSettings } from '@/lib/versusTypes'
+import { gemsFromScore } from '@/lib/gems'
+import { seatLook } from '@/lib/playerCosmetics'
+import type { MatchSummary, PlayerFinalResult } from '@/lib/versusTypes'
 import { io } from './io'
-import { connectedPlayerCount } from './roomState'
+import { connectedPlayerCount, occupiedSeatCount } from './roomState'
 import { getRoomState } from './roomView'
-import { pickRandomPanoramaIds } from './panoramaPool'
-import type { RoomData } from './types'
+import { pickRandomPanoramaIds, panoramaCountFor } from './panoramaPool'
+import { getMode } from './modes'
+import { reseedCoopBot } from './modes/coop'
+import type { PlayerState, RoomData } from './types'
+
+/** Final standings for the last-seat modes; now lives with the modes. */
+export { compareStanding } from './modes/shared'
+
+function resetSeatForLobby(p: PlayerState, startHp: number): void {
+  p.ready = Boolean(p.bot)
+  p.score = 0
+  p.hp = startHp
+  p.eliminated = false
+  p.eliminatedAtRound = null
+  p.guess = undefined
+}
 
 function xpMultiplierForPlayers(playerCount: number): number {
   return 1 + Math.max(0, playerCount - 1) * 0.1
-}
-
-function gemsFromScore(totalScore: number, settings: RoomSettings): number {
-  const base = Math.floor(totalScore / 500)
-  const restrictionBoost = calcGemsBoostFromRestriction(settings.restriction)
-  const timeBoost = calcGemsBoostFromTime(settings.timePerRound)
-  const gamemodeBoost = settings.gamemode === 'health_loss' ? 0.25 : settings.gamemode === 'best_score' ? 0.20 : 0
-  return Math.max(0, Math.ceil(base * (1 + restrictionBoost + timeBoost + gamemodeBoost)))
 }
 
 /**
@@ -59,8 +68,12 @@ export async function settleBotMatch(room: RoomData, code: string, forced?: Matc
   const playerScore = humanSeat?.score ?? 0
   const botScore = botSeat?.score ?? 0
 
+  // Who finished ahead in the mode's own order: points in Klasyk, HP and
+  // survival in Pojedynek (a duel is lost at 0 HP whatever the points say).
+  const mode = getMode(room.settings.gamemode)
+  const order = humanSeat && botSeat ? mode.rank(humanSeat, botSeat, room) : botScore - playerScore
   const result: MatchResult =
-    forced ?? (playerScore > botScore ? 'win' : playerScore < botScore ? 'loss' : 'draw')
+    forced ?? (order < 0 ? 'win' : order > 0 ? 'loss' : 'draw')
 
   try {
     const user = await prisma.user.findUnique({
@@ -83,10 +96,13 @@ export async function settleBotMatch(room: RoomData, code: string, forced?: Matc
     const payout = botPayout(bot.elo, result, paidToday)
     const paid = payout.coins > 0 || payout.xp > 0
 
+    // The XP is battle-pass points too; with the live key a pile left from an
+    // older season is zeroed first, in the same transaction (lib/season.ts).
+    const passSeason = await currentSeasonSafe()
     const grant = planGrant(user.id, { level: user.level, experience: user.experience }, {
       coins: payout.coins,
       xp: payout.xp,
-    })
+    }, { seasonKey: passPointsKey(passSeason) })
     // Past the daily bot cap a match stops feeding the class too.
     const clan = await planClanPoints(user.id, clanPoints.bot(result, paid))
 
@@ -145,7 +161,35 @@ export async function settleBotMatch(room: RoomData, code: string, forced?: Matc
   }
 }
 
+/**
+ * Keep the podium on the room for `sync_state` (FINISHED_REPLAY_MS), so a
+ * reload in the finish gap or on the podium lands back on it. The entries are
+ * the same objects the awards finish filling in, so a late boost shows up in
+ * the replay too. Returns the id sent with `game_finished`.
+ */
+function rememberFinish(room: RoomData, final: PlayerFinalResult[], summary: MatchSummary | undefined): string {
+  const id = randomBytes(6).toString('hex')
+  room.lastFinished = { id, at: Date.now(), results: final, summary: summary ?? null }
+  return id
+}
+
+/** Rooms whose finish is in flight, so a second trigger cannot pay twice. */
+const finishing = new WeakSet<RoomData>()
+
 export async function finishGame(room: RoomData, code: string) {
+  if (room.currentRound === 0 || finishing.has(room)) return
+  finishing.add(room)
+  try {
+    await finishGameOnce(room, code)
+  } finally {
+    finishing.delete(room)
+  }
+}
+
+async function finishGameOnce(room: RoomData, code: string) {
+  if (room.guessTimeout) { clearTimeout(room.guessTimeout); room.guessTimeout = undefined }
+  if (room.resolveTimer) { clearTimeout(room.resolveTimer); room.resolveTimer = undefined }
+  room.status = 'results'
   // Only players who are actually here earn the crowd bonus. Counting
   // `room.players.size` paid the bonus for seats whose owner had dropped — and
   // once bots exist it would pay a human for playing against fake opponents.
@@ -153,14 +197,31 @@ export async function finishGame(room: RoomData, code: string) {
   const crowdMultiplier = xpMultiplierForPlayers(humanCount)
   const xpMult = crowdMultiplier * (1 + calcXpBoost(room.settings.modifiers))
   const coinsMult = 1 + calcCoinsBoost(room.settings.modifiers)
-  const sorted = Array.from(room.players.values()).sort((a, b) => b.score - a.score)
+  // The order, the winners and the summary are the mode's (lib/socket/modes):
+  // survival in the last-seat modes, the class total in `class_teams`, and
+  // in `coop` the team's total against Węglarz, who is left off the podium.
+  const mode = getMode(room.settings.gamemode)
+  const sorted = Array.from(room.players.values())
+    .filter((p) => mode.inFinalResults(p))
+    .sort((a, b) => mode.rank(a, b, room))
+  const outcome = mode.finalOutcome(room, sorted)
+  const ladderWinners = new Set(Array.from(outcome.ladderWinners, (p) => p.username))
 
   const final: PlayerFinalResult[] = sorted.map((p, i) => {
+    const won = outcome.winners.has(p)
     const baseCoins = coinsFromScore(p.score)
     const coinsEarned = Math.round(baseCoins * coinsMult)
     const xpEarned = Math.round(xpFromCoins(baseCoins) * xpMult)
-    const gemsEarned = gemsFromScore(p.score, room.settings)
-    return { username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl ?? null, frameEffect: p.frameEffect ?? null, totalScore: p.score, coinsEarned, gemsEarned, xpEarned, rank: i + 1, xpFromBoost: 0, coinsFromBoost: 0, crowdMultiplier }
+    const gemsEarned = gemsFromScore(p.score, room.settings, won)
+    return {
+      username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl ?? null,
+      ...seatLook(p),
+      totalScore: p.score, coinsEarned, gemsEarned, xpEarned, rank: i + 1, xpFromBoost: 0, coinsFromBoost: 0, crowdMultiplier,
+      hp: p.hp, eliminatedAtRound: p.eliminated ? (p.eliminatedAtRound ?? null) : null,
+      won,
+      ...(mode.rules.teams && p.team ? { team: p.team } : {}),
+      ...(p.bot ? { isBot: true } : {}),
+    }
   })
 
   const byUsername = new Map(final.map((entry) => [entry.username, entry]))
@@ -182,16 +243,14 @@ export async function finishGame(room: RoomData, code: string) {
       entry.xpEarned = 0
     }
     await settleBotMatch(room, code)
-    io!.to(code).emit('game_finished', final)
-    room.players.forEach((p) => {
-      p.ready = Boolean(p.bot)
-      p.score = 0
-      p.hp = 2000
-      p.eliminated = false
-      p.guess = undefined
-    })
+    const finishId = rememberFinish(room, final, outcome.summary)
+    io!.to(code).emit('game_finished', final, outcome.summary, finishId)
+    room.players.forEach((p) => resetSeatForLobby(p, room.settings.startHp))
     room.currentRound = 0
     room.status = 'lobby'
+    room.currentPanoramaId = undefined
+    room.roundInfo = undefined
+    room.lastResults = undefined
 
     /* A rematch is a new match, not a replay of the old one.
 
@@ -203,7 +262,7 @@ export async function finishGame(room: RoomData, code: string) {
     room.botMatch.matchRef = randomBytes(16).toString('hex')
     room.botMatch.settled = false
     try {
-      room.panoramaIds = await pickRandomPanoramaIds(room.settings.rounds)
+      room.panoramaIds = await pickRandomPanoramaIds(panoramaCountFor(room.settings))
     } catch {}
     io!.to(code).emit('room_updated', getRoomState(room))
     return
@@ -211,6 +270,11 @@ export async function finishGame(room: RoomData, code: string) {
 
   // Award economy to authenticated users — parallel to avoid N sequential DB round-trips
   const paidUserIds = new Set<number>()
+  // Read once for the whole table: the XP is battle-pass points too, and a pile
+  // left from an older season is zeroed before the increment (lib/season.ts).
+  // Not awaited here, so a slow database still cannot hold the podium past the
+  // race below.
+  const passSeasonRead = currentSeasonSafe()
   const awards = Promise.allSettled(final.map(async (entry) => {
     const seatUserId = userIdByUsername.get(entry.username)
     // No authenticated account behind the seat (a bot), or this account was
@@ -265,23 +329,29 @@ export async function finishGame(room: RoomData, code: string) {
       coinsEarned: finalCoinsEarned,
       gemsEarned: entry.gemsEarned,
       isVersus: true,
-      won: entry.rank === 1,
+      // A win over people: rank 1, the winning class. Not a co-op win over Węglarz.
+      won: ladderWinners.has(entry.username),
       modifierCount: room.settings.modifiers.length,
     }, now)
 
-    const clan = await planClanPoints(user.id, clanPoints.versus(entry.totalScore, entry.rank === 1, humanCount), now)
+    // The class bonus follows the mode's winners, so the whole winning
+    // class, and a team that beat Węglarz, get it (with 2+ people present).
+    const clan = await planClanPoints(user.id, clanPoints.versus(entry.totalScore, entry.won === true, humanCount), now)
 
+    const passSeason = await passSeasonRead
     await prisma.$transaction([
+      ...seasonXpSyncOps(user.id, passSeason),
       prisma.user.update({
         where: { id: user.id },
         data: {
           coins: { increment: finalCoinsEarned },
           gems: { increment: entry.gemsEarned },
           experience: newXP,
+          seasonXp: { increment: finalXpEarned },
           level: newLevel,
           gamesPlayed: { increment: 1 },
           totalScore: { increment: entry.totalScore },
-          ...(entry.rank === 1 ? { wins: { increment: 1 }, versusWins: { increment: 1 } } : {}),
+          ...(ladderWinners.has(entry.username) ? { wins: { increment: 1 }, versusWins: { increment: 1 } } : {}),
           dailyStreak: streakPlan.streak,
           streakLastDay: utcDayKey(now),
           streakBest: Math.max(user.streakBest, streakPlan.streak),
@@ -291,6 +361,16 @@ export async function finishGame(room: RoomData, code: string) {
         data: [{ userId: user.id, day: utcDayKey(now), source: 'versus' }],
         skipDuplicates: true,
       }),
+      // Per-mode record for the profile (best mode, matches, wins). One row
+      // per (player, mode); the increments are atomic, the best a greatest().
+      prisma.$executeRaw`
+        INSERT INTO "VersusModeStat" ("userId", mode, matches, wins, "bestScore", "updatedAt")
+        VALUES (${user.id}, ${mode.key}, 1, ${ladderWinners.has(entry.username) ? 1 : 0}, ${entry.totalScore}, NOW())
+        ON CONFLICT ("userId", mode) DO UPDATE SET
+          matches = "VersusModeStat".matches + 1,
+          wins = "VersusModeStat".wins + EXCLUDED.wins,
+          "bestScore" = GREATEST("VersusModeStat"."bestScore", EXCLUDED."bestScore"),
+          "updatedAt" = NOW()`,
       ...questUpdates,
       ...clan.ops,
     ])
@@ -301,7 +381,8 @@ export async function finishGame(room: RoomData, code: string) {
   // players staring at nothing — on timeout the podium simply shows the
   // unboosted base, which is what it always used to show.
   await Promise.race([awards, new Promise((resolve) => setTimeout(resolve, 1500))])
-  io!.to(code).emit('game_finished', final)
+  const finishId = rememberFinish(room, final, outcome.summary)
+  io!.to(code).emit('game_finished', final, outcome.summary, finishId)
   await awards
 
   /* Reset room to lobby for play-again — players can start another game without
@@ -309,20 +390,19 @@ export async function finishGame(room: RoomData, code: string) {
      anywhere else: it has no socket to ready itself with. Bot matches return
      early above and never reach this, but keeping the rule in one shape means a
      later change to that branch cannot quietly freeze a lobby. */
-  room.players.forEach((p) => {
-    p.ready = Boolean(p.bot)
-    p.score = 0
-    p.hp = 2000
-    p.eliminated = false
-    p.guess = undefined
-  })
+  room.players.forEach((p) => resetSeatForLobby(p, room.settings.startHp))
   room.currentRound = 0
   room.status = 'lobby'
+  room.currentPanoramaId = undefined
+  room.roundInfo = undefined
+  room.lastResults = undefined
+  // A co-op rematch gets a fresh Węglarz seed, as a bot match does above.
+  reseedCoopBot(room)
 
   try {
-    room.panoramaIds = await pickRandomPanoramaIds(room.settings.rounds)
+    room.panoramaIds = await pickRandomPanoramaIds(panoramaCountFor(room.settings))
   } catch {}
 
-  prisma.room.update({ where: { code }, data: { status: 'waiting', currentPlayers: room.players.size } }).catch(() => {})
+  prisma.room.update({ where: { code }, data: { status: 'waiting', currentPlayers: occupiedSeatCount(room) } }).catch(() => {})
   io!.to(code).emit('room_updated', getRoomState(room))
 }

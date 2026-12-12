@@ -2,9 +2,12 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { requireSameOrigin } from '@/lib/originCheck'
 
-// POST /api/contact/threads/[id]/messages — send a reply
+// POST /api/contact/threads/[id]/messages: send a reply
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const bad = requireSameOrigin(request)
+  if (bad) return bad
   try {
     const { id } = await params
     const threadId = parseInt(id)
@@ -42,7 +45,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     // Notify the other side
     if (isStaff && thread.userId && thread.userId !== userId) {
-      // Staff replied — notify the user
+      // Staff replied, notify the user
       await prisma.notification.create({
         data: {
           userId: thread.userId,
@@ -53,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         },
       })
     } else if (!isStaff) {
-      // User replied — notify admins
+      // User replied, notify admins
       const admins = await prisma.user.findMany({ where: { isAdmin: true }, select: { id: true } })
       if (admins.length > 0) {
         await prisma.notification.createMany({

@@ -27,6 +27,8 @@
  */
 
 import { displayStreak } from '@/lib/streak'
+import { isSellableCategory } from '@/lib/chatStickers'
+import { accountAgeDays } from '@/lib/accountAge'
 import {
   isItemAvailable,
   type DailyShopSnapshot,
@@ -73,12 +75,12 @@ export type GiftBlockReason =
 /** Polish copy for each refusal, used by the API and mirrored in the picker. */
 export const GIFT_BLOCK_MESSAGE: Record<GiftBlockReason, string> = {
   inactive: 'Przedmiot nie istnieje',
-  daily_free: 'Ten przedmiot jest dziś darmowy — odbiorca weźmie go sam',
+  daily_free: 'Ten przedmiot jest dziś darmowy, odbiorca weźmie go sam',
   self: 'Nie możesz podarować przedmiotu sobie',
   not_friend: 'Prezenty możesz wysyłać tylko znajomym',
   banned: 'Konto odbiorcy jest zablokowane',
   owns: 'Odbiorca już to ma',
-  unavailable: 'Nie ma tego dziś w sklepie — dodaj to na listę życzeń',
+  unavailable: 'Nie ma tego dziś w sklepie, dodaj to na listę życzeń',
   locked: 'Odbiorca nie spełnia jeszcze wymagań tego przedmiotu',
 }
 
@@ -105,7 +107,7 @@ export function unmetRequirements(
   now: Date = new Date(),
 ): string[] {
   const unmet: string[] = []
-  const accountAgeDays = Math.floor((now.getTime() - recipient.createdAt.getTime()) / 86_400_000)
+  const ageDays = accountAgeDays(recipient.createdAt, now.getTime())
   if (item.requiredLevel > 0 && recipient.level < item.requiredLevel)
     unmet.push(`Poziom ${item.requiredLevel}`)
   if (item.requiredGamesPlayed > 0 && recipient.gamesPlayed < item.requiredGamesPlayed)
@@ -114,7 +116,7 @@ export function unmetRequirements(
     unmet.push(`${item.requiredTotalScore.toLocaleString('pl-PL')} łącznych punktów`)
   if (item.requiredDailyStreak > 0 && displayStreak(recipient, now) < item.requiredDailyStreak)
     unmet.push(`Seria ${item.requiredDailyStreak} dni`)
-  if (item.requiredAccountAgeDays > 0 && accountAgeDays < item.requiredAccountAgeDays)
+  if (item.requiredAccountAgeDays > 0 && ageDays < item.requiredAccountAgeDays)
     unmet.push(`Konto ${item.requiredAccountAgeDays}+ dni`)
   return unmet
 }
@@ -135,6 +137,9 @@ export function giftBlockReason(
   if (item.isDailyFree) return 'daily_free'
   if (recipient.isBanned) return 'banned'
   if (recipient.owns && !isConsumableItem(item)) return 'owns'
+  // Not sold at all yet (chat stickers before CHAT_STICKERS_LIVE): no wish
+  // makes it giftable.
+  if (!isSellableCategory(item.category)) return 'unavailable'
   // Rule 4 — a wish overrides rotation and unlock gates alike.
   if (recipient.wishlisted) return null
   if (!isItemAvailable(item, snapshot, now)) return 'unavailable'

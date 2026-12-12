@@ -73,7 +73,7 @@ export function WishlistPanel({ cardStyle }: { cardStyle: React.CSSProperties | 
             <button
               type="button"
               onClick={openShopPicker}
-              className="cursor-pointer border-2 border-[#141118] bg-[var(--gg-yellow)] px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)] transition-transform duration-150 hover:-translate-y-0.5"
+              className="cursor-pointer border-2 border-[#141118] bg-[var(--gg-yellow)] px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)] transition-transform duration-150 hover:-translate-y-0.5"
             >
               + ze sklepu
             </button>

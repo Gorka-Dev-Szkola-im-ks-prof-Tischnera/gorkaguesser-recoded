@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { invalidateCosmetics } from '@/lib/cosmetics'
 import { MAX_AVATAR_SIZE_BYTES, ALLOWED_IMAGE_TYPES } from '@/lib/constants'
 import sharp from 'sharp'
 import { uploadFile } from '@/lib/s3'
@@ -88,6 +89,7 @@ export async function POST(request: Request) {
       where: { id: parseInt(session.user.id) },
       data: { avatarUrl },
     })
+    invalidateCosmetics(parseInt(session.user.id))
 
     return NextResponse.json({ avatarUrl })
   } catch (err) {

@@ -1,0 +1,276 @@
+/* "Połączenia" tool in /admin/lern-map: links on the plan, ghost suggestions,
+   panorama nodes and the arrow editor inside a sphere. Every selector is
+   prefixed gg-pl- so nothing leaks after navigation. Motion here (marching
+   ghost lines, the selected node's pulse) collapses under reduced motion. */
+
+/* ── Lines on the plan ─────────────────────────────────────────────────── */
+
+.gg-pl-svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.gg-pl-casing {
+  stroke: var(--gg-edge);
+  stroke-linecap: round;
+  fill: none;
+}
+
+.gg-pl-line {
+  stroke-linecap: round;
+  fill: none;
+}
+
+.gg-pl-line--walk { stroke: var(--gg-cyan); }
+.gg-pl-line--door { stroke: var(--gg-yellow); }
+.gg-pl-line--stairs { stroke: var(--gg-purple); stroke-dasharray: 7 5; }
+.gg-pl-line--wall { stroke: #ff3b30; }
+.gg-pl-line--selected { stroke: var(--gg-pink); }
+
+/* Taps land on a wide invisible stroke, so a 3 px line is still easy to hit. */
+.gg-pl-hit {
+  stroke: transparent;
+  stroke-linecap: round;
+  fill: none;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.gg-pl-ghost {
+  stroke: var(--gg-lime);
+  stroke-dasharray: 8 6;
+  stroke-linecap: round;
+  fill: none;
+  opacity: 0.9;
+  animation: gg-pl-march 0.9s linear infinite;
+}
+
+.gg-pl-ghost--stairs { stroke: #c2b2d8; }
+.gg-pl-ghost--picked { stroke: var(--gg-pink); opacity: 1; }
+
+.gg-pl-rejected {
+  stroke: #ff3b30;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+  fill: none;
+  opacity: 0.75;
+}
+
+@keyframes gg-pl-march {
+  to { stroke-dashoffset: -28; }
+}
+
+/* ── Panorama nodes ─────────────────────────────────────────────────────── */
+
+.gg-pl-node {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.gg-pl-dot {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 3px solid var(--gg-edge);
+  background: var(--gg-cyan);
+  box-shadow: 0 0 0 2px var(--gg-halo);
+}
+
+.gg-pl-node[data-unlinked] .gg-pl-dot {
+  background: var(--gg-card);
+  border-style: dashed;
+}
+
+.gg-pl-node[data-hidden] .gg-pl-dot {
+  background: #9587ae;
+}
+
+.gg-pl-node[data-wall] .gg-pl-dot {
+  background: #ff3b30;
+}
+
+.gg-pl-node[data-selected] .gg-pl-dot {
+  width: 22px;
+  height: 22px;
+  background: var(--gg-pink);
+  animation: gg-pl-pulse 1.1s ease-in-out infinite;
+}
+
+.gg-pl-node:focus-visible {
+  outline: 3px solid var(--gg-pink);
+  outline-offset: -6px;
+}
+
+@keyframes gg-pl-pulse {
+  50% { box-shadow: 0 0 0 6px rgb(255 61 154 / 0.35); }
+}
+
+.gg-pl-tag {
+  position: absolute;
+  transform: translate(-50%, 14px);
+  white-space: nowrap;
+  pointer-events: none;
+  border: 2px solid var(--gg-edge);
+  background: var(--gg-card);
+  color: var(--gg-ink);
+  padding: 1px 5px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+}
+
+.gg-pl-tag--line {
+  transform: translate(-50%, -50%);
+  background: var(--gg-deep, #1b1524);
+  color: #fff;
+}
+
+.gg-pl-floorbadge {
+  position: absolute;
+  min-width: 44px;
+  min-height: 32px;
+  margin: -16px 0 0 -22px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--gg-edge);
+  background: var(--gg-purple);
+  color: #fff;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+}
+
+/* ── Arrow editor inside a sphere ──────────────────────────────────────── */
+
+.gg-pl-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 230;
+  display: flex;
+  flex-direction: column;
+  background: rgb(11 7 19 / 0.82);
+}
+
+@media (min-width: 768px) {
+  .gg-pl-editor {
+    padding: 24px;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.gg-pl-editor-box {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  flex-direction: column;
+  border: 3px solid var(--gg-edge);
+  background: var(--gg-card);
+}
+
+@media (min-width: 768px) {
+  .gg-pl-editor-box {
+    flex: none;
+    width: min(1100px, 100%);
+    height: min(760px, 100%);
+    box-shadow: 0 0 0 3px var(--gg-halo), 8px 10px 0 rgb(0 0 0 / 0.55);
+  }
+}
+
+.gg-pl-arrows {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.gg-pl-arrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.gg-pl-arrow[data-dragging] { cursor: grabbing; }
+
+.gg-pl-arrow-glyph {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 3px solid var(--gg-edge);
+  background: var(--gg-lime);
+  color: #141118;
+  box-shadow: 0 0 0 2px #fff, 3px 3px 0 rgb(0 0 0 / 0.5);
+}
+
+.gg-pl-arrow[data-manual] .gg-pl-arrow-glyph { background: var(--gg-yellow); }
+.gg-pl-arrow[data-active] .gg-pl-arrow-glyph { background: var(--gg-pink); color: #fff; }
+
+.gg-pl-arrow:focus-visible .gg-pl-arrow-glyph {
+  outline: 3px solid var(--gg-cyan);
+  outline-offset: 2px;
+}
+
+.gg-pl-arrow-label {
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 2px solid var(--gg-edge);
+  background: rgb(11 7 19 / 0.88);
+  color: #fff;
+  padding: 1px 6px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+/* ── Reduced motion: OS setting and the in-app "mniej ruchu" switch ─────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-pl-ghost,
+  .gg-pl-node[data-selected] .gg-pl-dot {
+    animation: none;
+  }
+}
+
+:root[data-a11y-motion] .gg-pl-ghost,
+:root[data-a11y-motion] .gg-pl-node[data-selected] .gg-pl-dot,
+html[data-a11y-motion='reduce'] .gg-pl-ghost,
+html[data-a11y-motion='reduce'] .gg-pl-node[data-selected] .gg-pl-dot {
+  animation: none;
+}

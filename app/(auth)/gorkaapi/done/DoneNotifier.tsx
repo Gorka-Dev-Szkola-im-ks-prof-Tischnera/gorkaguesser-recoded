@@ -1,14 +1,13 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
 import {
   GORKAAPI_CHANNEL,
   GORKAAPI_STORAGE_KEY,
   type GorkaApiPopupMessage,
   type GorkaApiStoredResult,
 } from '@/lib/gorkaapi/types'
-import { AuthText } from '../../_components/AuthKit'
+import { AuthLinkButton, AuthText } from '../../_components/AuthKit'
 
 /**
  * Hands the verdict to the tab that opened this popup, then gets out of the way.
@@ -64,14 +63,9 @@ export function DoneNotifier({
   if (!stuck) return null
 
   return (
-    <div className="flex flex-col items-center gap-2">
-      <AuthText>Możesz zamknąć to okno.</AuthText>
-      <Link
-        href={returnTo}
-        className="font-ui text-[13px] font-bold text-[var(--gg-pink)] underline decoration-wavy"
-      >
-        Wróć do gry
-      </Link>
+    <div className="flex w-full flex-col items-center gap-3">
+      <AuthText>Okno się nie zamknęło? Możesz zamknąć je sam albo grać dalej tutaj.</AuthText>
+      <AuthLinkButton href={returnTo}>Wróć do gry</AuthLinkButton>
     </div>
   )
 }

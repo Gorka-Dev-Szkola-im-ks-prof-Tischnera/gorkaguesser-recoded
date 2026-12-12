@@ -1,0 +1,70 @@
+# Strona z odliczaniem do nowego sezonu GórkaGuessera.
+# Railway podaje port w zmiennej PORT, lokalnie domyślnie 8080.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:{$PORT:8080} {
+	root * /srv
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# Wszystko ładuje się z tego serwera. Nic z zewnątrz i nic inline.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		-Server
+	}
+
+	# Grafiki i fonty mogą siedzieć w cache dzień. Strony, CSS, skrypt i obrazki
+	# dropu są zawsze sprawdzane od nowa, żeby zmiana daty albo zdjęcia działała
+	# od razu, a nie dopiero następnego dnia.
+	@files path /assets/* /fonts/*
+	@fresh path /assets/*.css /assets/*.js /assets/drop-*
+	@static {
+		path /assets/* /fonts/*
+		not path /assets/*.css /assets/*.js /assets/drop-*
+	}
+	header @static Cache-Control "public, max-age=86400"
+	header @fresh Cache-Control "no-cache"
+	@page not path /assets/* /fonts/*
+	header @page Cache-Control "no-cache"
+
+	# Go nie zna typu .otf, więc podajemy go sami.
+	header /fonts/*.otf Content-Type font/otf
+	header /fonts/*.ttf Content-Type font/ttf
+
+	# Gra jest wyłączona, więc API nie ma. Prawdziwe 404, żeby odliczanie nie
+	# wzięło tej strony za działającą grę (po starcie sezonu sprawdza /api/health).
+	@api path /api /api/*
+	handle @api {
+		respond 404
+	}
+
+	# Brakujący plik w assets albo fonts to też 404, a nie strona startowa.
+	# Tak odliczanie sprawdza, czy jest już assets/drop-reveal.webp.
+	handle @files {
+		file_server
+	}
+
+	handle {
+		# /index.html, /o-grze.html i /o-grze/ prowadzą na czyste adresy.
+		redir /index.html / 308
+		@html {
+			path_regexp html ^(/.+)\.html$
+			not path /index.html
+		}
+		redir @html {re.html.1} 308
+		@slash path_regexp slash ^(/.+)/$
+		redir @slash {re.slash.1} 308
+
+		# Czyste adresy (/o-grze), a każdy stary adres gry (np. /play,
+		# /profile/ktos, /shop) pokazuje stronę startową z kodem 200.
+		try_files {path} {path}.html {path}/index.html /index.html
+		file_server
+	}
+}

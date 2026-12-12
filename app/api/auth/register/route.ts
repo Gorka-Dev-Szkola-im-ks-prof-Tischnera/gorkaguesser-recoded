@@ -7,6 +7,9 @@ import { sendEmailVerificationEmail } from '@/lib/email'
 import { generateVerificationCode } from '@/lib/verificationCode'
 import { findUserIdByEmail, normalizeEmail } from '@/lib/emailLookup'
 import { clientIp } from '@/lib/rateLimit'
+import { requireSameOrigin } from '@/lib/originCheck'
+import { requestFriendOnReferral } from '@/lib/friends'
+import { classicRegistrationEnabled } from './classic'
 
 const schema = z.object({
   username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/, 'Tylko litery, cyfry i _'),
@@ -66,6 +69,24 @@ async function verifyCaptcha(token: string, ip: string | null): Promise<CaptchaR
 }
 
 export async function POST(request: Request) {
+  // Before the body is even read: a switched-off route does no work at all,
+  // and in particular spends no Turnstile token and touches no table.
+  if (!classicRegistrationEnabled()) {
+    return NextResponse.json(
+      {
+        error:
+          'Zakładanie kont hasłem jest wyłączone. Nowe konto założysz szkolnym mailem: wejdź na /register i kliknij „Załóż konto szkolnym mailem”.',
+        code: 'classic_registration_off',
+      },
+      { status: 410 },
+    )
+  }
+
+  // Same rule as every other cookie-free form that writes: the request has to
+  // come from one of our own pages. fetch always sends Origin on a POST.
+  const wrongOrigin = requireSameOrigin(request)
+  if (wrongOrigin) return wrongOrigin
+
   try {
     const body = await request.json()
     const parsed = schema.safeParse(body)
@@ -133,6 +154,10 @@ export async function POST(request: Request) {
       },
       select: { id: true, username: true, displayName: true, email: true },
     })
+
+    // Signed up through a friend's invite link: the referrer gets a friend
+    // request from them to accept (idempotent, never throws).
+    if (referredById) await requestFriendOnReferral(referredById, user.id)
 
     // The account exists from here on. If the mail provider is down, a 500
     // would send the player back to a form that now answers "email already

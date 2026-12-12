@@ -1,0 +1,279 @@
+/* ── Versus power-ups: the tray, the stamp, the hint circle ───────────────────
+   Owned by features/versus/PowerUpTray.tsx. Everything here is scoped to
+   `gg-pu-` so nothing leaks after navigation.
+
+   Geometry: the tray is an absolute child of the round's stage, stacked over
+   the map button (features/game/screen/RoundHud.tsx, MapLauncher: 78 px on a
+   phone, 104 px from `sm`, its "Mapa" tag hanging 11 px below). It follows
+   the same safe-area padding as `gg-round-bottom` plus the dock height (0
+   while the round hides the dock), so it never sits on the home indicator.
+   The map sheet is a separate `position: fixed` layer above the stage, and
+   the tray is hidden while it is open, so it can never cover its confirm bar.
+
+   No transform, filter or will-change on the tray itself: it is a sibling of
+   nothing fixed, but the rule is cheap to keep (containing-block trap).
+   ─────────────────────────────────────────────────────────────────────────── */
+
+.gg-pu-tray {
+  --gg-pu-slot: 56px;
+  --gg-pu-launcher: 78px;
+  --gg-pu-pad-b: max(1rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
+  --gg-pu-pad-r: max(1rem, calc(env(safe-area-inset-right, 0px) + 0.5rem));
+  position: absolute;
+  z-index: 11;
+  right: calc(var(--gg-pu-pad-r) + (var(--gg-pu-launcher) - var(--gg-pu-slot)) / 2);
+  bottom: calc(var(--gg-dock-h, 0px) + var(--gg-pu-pad-b) + var(--gg-pu-launcher) + 24px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+@media (min-width: 640px) {
+  .gg-pu-tray {
+    --gg-pu-slot: 64px;
+    --gg-pu-launcher: 104px;
+    --gg-pu-pad-b: max(1.125rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
+    --gg-pu-pad-r: max(1.125rem, calc(env(safe-area-inset-right, 0px) + 0.5rem));
+    bottom: calc(var(--gg-dock-h, 0px) + var(--gg-pu-pad-b) + var(--gg-pu-launcher) + 26px);
+  }
+}
+
+.gg-pu-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+/* One slot: a die-cut sticker with the power-up's colour. */
+.gg-pu-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--gg-pu-slot);
+  height: var(--gg-pu-slot);
+  padding: 0;
+  border: 3px solid var(--gg-edge);
+  background: var(--gg-pu-color, var(--gg-yellow));
+  color: var(--gg-pu-ink, #141118);
+  box-shadow: 0 0 0 3px var(--gg-halo), 4px 5px 0 rgb(0 0 0 / 0.5);
+  rotate: -3deg;
+  cursor: pointer;
+  transition: rotate 0.15s ease-out, scale 0.15s ease-out, opacity 0.15s ease-out;
+}
+.gg-pu-row:nth-child(2) .gg-pu-slot {
+  rotate: 2deg;
+}
+.gg-pu-slot:hover:not(:disabled) {
+  rotate: 0deg;
+  scale: 1.06;
+}
+.gg-pu-slot:active:not(:disabled) {
+  scale: 0.94;
+}
+.gg-pu-slot:focus-visible {
+  outline: 3px solid var(--gg-pink);
+  outline-offset: 3px;
+}
+.gg-pu-slot img {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+.gg-pu-slot:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  box-shadow: 0 0 0 3px var(--gg-halo), 2px 2px 0 rgb(0 0 0 / 0.5);
+}
+.gg-pu-slot[data-pending] {
+  animation: gg-pu-wait 0.9s ease-in-out infinite;
+}
+
+/* An empty slot: where the next one lands. */
+.gg-pu-empty {
+  display: grid;
+  place-items: center;
+  width: var(--gg-pu-slot);
+  height: var(--gg-pu-slot);
+  border: 3px dashed rgb(255 255 255 / 0.55);
+  background: rgb(11 7 19 / 0.55);
+  color: rgb(255 255 255 / 0.8);
+  font: 700 11px/1.1 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-align: center;
+  pointer-events: auto;
+}
+
+/* The key hint (desktop only, via gg-keyhint) on the slot's corner. */
+.gg-pu-key {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  z-index: 1;
+}
+
+/* The name, to the slot's left. */
+.gg-pu-label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  max-width: 150px;
+  border: 2px solid var(--gg-edge);
+  background: rgb(11 7 19 / 0.82);
+  padding: 3px 7px;
+  color: #fff;
+  font: 700 11px/1.2 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  text-align: right;
+  pointer-events: none;
+}
+.gg-pu-label small {
+  font-size: 11px;
+  color: #c2b2d8;
+  letter-spacing: 0.5px;
+  text-transform: none;
+}
+
+/* A refusal or a note, over the tray. */
+.gg-pu-note {
+  max-width: min(260px, 70vw);
+  border: 2px solid var(--gg-edge);
+  background: var(--gg-card);
+  padding: 4px 8px;
+  color: var(--gg-ink);
+  font: 700 11px/1.3 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.5px;
+  box-shadow: 2px 2px 0 var(--gg-shadow);
+  pointer-events: auto;
+  animation: gg-pu-note-in 0.2s ease-out backwards;
+}
+
+/* ── The stamp: "Dostajesz power-up!" ───────────────────────────────────── */
+
+.gg-pu-pop-wrap {
+  /* Full width and centred by flex: at left: 50% the card only got half the
+     screen to shrink into and broke the title over three lines on a phone. */
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(max(0.75rem, env(safe-area-inset-top, 0px) + 0.375rem) + 64px);
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  padding-inline: 1rem;
+  pointer-events: none;
+}
+.gg-pu-pop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 3px solid var(--gg-edge);
+  background: var(--gg-card);
+  padding: 10px 16px 10px 10px;
+  color: var(--gg-ink);
+  box-shadow: 0 0 0 3px var(--gg-halo), 6px 7px 0 rgb(0 0 0 / 0.45);
+  rotate: -4deg;
+  animation: gg-pu-stamp 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+.gg-pu-pop-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border: 3px solid var(--gg-edge);
+  background: var(--gg-pu-color, var(--gg-yellow));
+  rotate: 5deg;
+}
+.gg-pu-pop-icon img {
+  width: 70%;
+  height: 70%;
+  object-fit: contain;
+}
+.gg-pu-pop-title {
+  display: block;
+  font-family: var(--font-display, inherit);
+  /* One line on a 360 px phone: the title is about 11 em wide, and the card
+     leaves it about 230 px there. The sub-line below is free to wrap. */
+  font-size: clamp(16px, 5vw, 20px);
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .gg-pu-pop {
+    gap: 10px;
+    padding: 8px 12px 8px 8px;
+  }
+  .gg-pu-pop-icon {
+    width: 44px;
+    height: 44px;
+  }
+}
+.gg-pu-pop-line {
+  display: block;
+  margin-top: 4px;
+  font: 700 11px/1.25 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--gg-muted);
+}
+
+/* ── Zawężenie: the circle on the plan ─────────────────────────────────── */
+
+.gg-pu-circle {
+  position: absolute;
+  border: 3px dashed var(--gg-pink);
+  border-radius: 9999px;
+  background: rgb(255 61 154 / 0.12);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.65), inset 0 0 0 2px rgb(255 255 255 / 0.4);
+  pointer-events: none;
+  animation: gg-pu-circle-in 0.45s ease-out backwards;
+}
+
+@keyframes gg-pu-stamp {
+  0% { scale: 2.1; rotate: -14deg; opacity: 0; }
+  55% { scale: 0.94; rotate: -3deg; opacity: 1; }
+  100% { scale: 1; rotate: -4deg; opacity: 1; }
+}
+@keyframes gg-pu-wait {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+@keyframes gg-pu-note-in {
+  from { opacity: 0; translate: 0 4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes gg-pu-circle-in {
+  from { opacity: 0; scale: 1.25; }
+  to { opacity: 1; scale: 1; }
+}
+
+/* Mniej ruchu, from the system or from Ustawienia: every power-up animation
+   lands on its end state at once. */
+@media (prefers-reduced-motion: reduce) {
+  .gg-pu-slot,
+  .gg-pu-slot[data-pending],
+  .gg-pu-note,
+  .gg-pu-pop,
+  .gg-pu-circle {
+    animation: none;
+    transition: none;
+  }
+}
+:root[data-a11y-motion] .gg-pu-slot,
+:root[data-a11y-motion] .gg-pu-slot[data-pending],
+:root[data-a11y-motion] .gg-pu-note,
+:root[data-a11y-motion] .gg-pu-pop,
+:root[data-a11y-motion] .gg-pu-circle {
+  animation: none;
+  transition: none;
+}

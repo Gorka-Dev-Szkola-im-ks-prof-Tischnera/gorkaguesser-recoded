@@ -61,7 +61,7 @@ export default function ModeratePage() {
           <h1 className="font-display text-2xl uppercase tracking-[1px] text-[var(--gg-ink)]" style={{ textShadow: '2px 2px 0 var(--gg-purple)' }}>Moderacja</h1>
           <span className="gg-meta">PANEL MODERATORA</span>
         </div>
-        <span className="ml-auto inline-flex items-center gap-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
+        <span className="ml-auto inline-flex items-center gap-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]">
           <span aria-hidden className="h-2 w-2 rounded-full bg-[#141118]" style={{ animation: 'ggpulse 1.6s infinite' }} />
           DYŻUR
         </span>

@@ -4,13 +4,23 @@ import { prisma } from '@/lib/prisma'
 import { signOut } from '@/lib/auth'
 import { notFound } from 'next/navigation'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
+import { sitePageMetadata } from '@/components/site/metadata'
+
+/* A screen about one account: never a search result, but a full card in case
+   the link gets pasted somewhere. */
+export const metadata = sitePageMetadata({
+  title: 'Konto zablokowane',
+  description: 'Informacja o blokadzie konta GórkaGuesser i o tym, jak się od niej odwołać.',
+  path: '/banned',
+  noindex: true,
+})
 
 /* eslint-disable @next/next/no-img-element -- design art, fixed size, /public. */
 
 function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex justify-between gap-3">
-      <dt className="font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+      <dt className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
         {label}
       </dt>
       <dd className="m-0 text-right font-ui text-[13px] font-bold text-[var(--gg-ink)]">{value}</dd>
@@ -33,7 +43,7 @@ export default async function BannedPage() {
   const banReason = user.banReason ?? null
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-12">
+    <div id="tresc" tabIndex={-1} className="flex min-h-screen items-center justify-center px-4 py-12 outline-none">
       <div className="w-[min(520px,94vw)] -rotate-[0.5deg] rounded-[4px] border-[3px] border-[var(--gg-pink)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_var(--gg-shadow)]">
 
         {/* Header */}
@@ -72,12 +82,16 @@ export default async function BannedPage() {
           </p>
 
           <dl className="m-0 flex flex-col gap-2.5 border-[3px] border-dashed border-[var(--gg-sketch)] p-3.5">
-            <DetailRow label="Powód" value={banReason ?? '—'} />
-            <DetailRow label="Odwołanie" value="administrator szkoły" />
+            <DetailRow label="Powód" value={banReason ?? 'nie podano'} />
+            <DetailRow label="Odwołanie" value="formularz kontaktowy, kategoria Konto" />
           </dl>
 
-          <p className="m-0 font-mono text-[10px] uppercase leading-[1.6] tracking-[1px] text-[var(--gg-meta)]">
-            Jeśli uważasz, że to błąd, skontaktuj się z administratorem szkoły.
+          <p className="m-0 font-mono text-[11px] uppercase leading-[1.6] tracking-[1px] text-[var(--gg-meta)]">
+            Jeśli uważasz, że to błąd, napisz odwołanie przez{' '}
+            <Link href="/contact?kategoria=konto" className="text-[var(--gg-pink)] underline underline-offset-2">
+              formularz kontaktowy
+            </Link>
+            . Zasady odwołań są w regulaminie.
           </p>
 
           <div className="flex flex-wrap gap-3">

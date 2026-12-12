@@ -32,11 +32,11 @@ interface LinkRow { id: number; status: 'confirmed' | 'rejected'; note: string; 
 
 interface Payload { flags: Flag[]; suspects: Suspect[]; links: LinkRow[] }
 
-const META_LINE = 'font-mono text-[9px] font-bold tracking-[1px] text-[var(--gg-meta)]'
+const META_LINE = 'font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-meta)]'
 const TAPE =
-  'inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]'
+  'inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]'
 const ACT_BTN =
-  'inline-flex cursor-pointer items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] transition-transform duration-150 hover:-translate-x-px hover:-translate-y-px disabled:opacity-50'
+  'inline-flex cursor-pointer items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] transition-transform duration-150 hover:-translate-x-px hover:-translate-y-px disabled:opacity-50'
 const ACT_SOLID = `${ACT_BTN} border-[var(--gg-edge)] shadow-[2px_2px_0_var(--gg-shadow)]`
 
 const fmt = (iso: string) => new Date(iso).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -45,7 +45,7 @@ function Who({ p }: { p: Person }) {
   return (
     <Link href={`/profile/${p.username}`} className="font-ui text-[13px] font-bold text-[var(--gg-ink)] no-underline hover:text-[var(--gg-pink)]">
       {p.username}
-      {p.isBanned && <span className="ml-1.5 font-mono text-[9px] uppercase text-[var(--gg-pink)]">ban</span>}
+      {p.isBanned && <span className="ml-1.5 font-mono text-[11px] uppercase text-[var(--gg-pink)]">ban</span>}
     </Link>
   )
 }

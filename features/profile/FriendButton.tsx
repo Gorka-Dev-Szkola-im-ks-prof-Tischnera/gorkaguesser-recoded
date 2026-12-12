@@ -21,12 +21,16 @@ export default function FriendButton({ targetUserId, initialStatus }: Props) {
     setLoading(true)
     try {
       const res = await fetch(`/api/friends/${targetUserId}`, { method: 'POST' })
-      if (res.ok) {
+      const j = await res.json().catch(() => ({}))
+      if (res.ok && j.accepted) {
+        // They had already invited us, so the server accepted theirs.
+        setStatus('friends')
+        toast.success('Jesteście znajomymi!')
+      } else if (res.ok) {
         setStatus('pending_sent')
         toast.success('Zaproszenie wysłane!')
       } else {
-        const j = await res.json()
-        toast.error(j.error)
+        toast.error(j.error ?? 'Nie udało się wysłać zaproszenia')
       }
     } finally {
       setLoading(false)
@@ -136,7 +140,7 @@ export default function FriendButton({ targetUserId, initialStatus }: Props) {
         <button
           type="button"
           onClick={() => setConfirmRemove(false)}
-          className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
+          className="cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
         >
           Anuluj
         </button>

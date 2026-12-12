@@ -1,0 +1,81 @@
+/* ── Shared game screen (solo, guest, versus) ─────────────────────────────────
+   Imported by features/game/screen/RoundHud.tsx. Selectors are prefixed
+   `gg-round-` / `gg-keyhint`, so nothing leaks after navigation.
+
+   Safe areas: the round covers the whole viewport (viewportFit: 'cover'), so
+   the HUD pads for the notch and the rounded corners itself, and the bottom
+   row pads for the home indicator.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+.gg-round-top {
+  padding-top: max(0.75rem, calc(env(safe-area-inset-top, 0px) + 0.375rem));
+  padding-left: max(0.75rem, calc(env(safe-area-inset-left, 0px) + 0.375rem));
+  padding-right: max(0.75rem, calc(env(safe-area-inset-right, 0px) + 0.375rem));
+}
+.gg-round-bottom {
+  padding-bottom: max(1rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
+  padding-left: max(1rem, calc(env(safe-area-inset-left, 0px) + 0.5rem));
+  padding-right: max(1rem, calc(env(safe-area-inset-right, 0px) + 0.5rem));
+}
+@media (min-width: 640px) {
+  .gg-round-top {
+    padding-top: max(1rem, calc(env(safe-area-inset-top, 0px) + 0.5rem));
+    padding-left: max(1.125rem, calc(env(safe-area-inset-left, 0px) + 0.5rem));
+    padding-right: max(1.125rem, calc(env(safe-area-inset-right, 0px) + 0.5rem));
+  }
+  .gg-round-bottom {
+    padding-bottom: max(1.125rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
+    padding-left: max(1.125rem, calc(env(safe-area-inset-left, 0px) + 0.5rem));
+    padding-right: max(1.125rem, calc(env(safe-area-inset-right, 0px) + 0.5rem));
+  }
+}
+
+/* The panorama layer bleeds 8 px past the stage on every side, so the
+   low-time shake never shows the wall behind it at an edge. */
+.gg-round-pano {
+  position: absolute;
+  inset: -8px;
+}
+
+/* ── Key hints ─────────────────────────────────────────────────────────────
+   Printed on buttons for a mouse-and-keyboard player only. A phone or a
+   tablet has no M key to press, so the hint is noise there. */
+.gg-keyhint {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gg-keyhint {
+    display: inline-flex;
+  }
+}
+
+/* The timer's own heartbeat. `scale` and `rotate` (not `transform`), so it
+   composes with any translate a parent sets. Leaf only. */
+@keyframes gg-round-tick {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.06; }
+}
+@keyframes gg-round-tick-hard {
+  0%, 100% { scale: 1; }
+  15% { scale: 1.16; }
+  30% { scale: 1; }
+  45% { scale: 1.1; }
+}
+.gg-round-timer[data-running] { animation: gg-round-tick 1s ease-in-out infinite; }
+.gg-round-timer[data-low] { animation: gg-round-tick 0.5s ease-in-out infinite; }
+.gg-round-timer[data-beat] { animation: gg-round-tick-hard 1s ease-out infinite; }
+
+/* The "pinezka stoi" dot on the map button. */
+@keyframes gg-round-ping {
+  0% { scale: 0.6; opacity: 0.9; }
+  100% { scale: 2.2; opacity: 0; }
+}
+.gg-round-ping {
+  animation: gg-round-ping 1.4s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-round-timer, .gg-round-ping { animation: none !important; }
+}
+:root[data-a11y-motion] .gg-round-timer,
+:root[data-a11y-motion] .gg-round-ping { animation: none !important; }

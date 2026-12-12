@@ -6,6 +6,7 @@ import {
   CLAN_SWITCH_GRACE_MS, clanSeasonTotals, currentClanSeason, switchOpensAt, tiersReached,
 } from '@/lib/clans'
 import { utcDayKey } from '@/lib/dayUtils'
+import { currentSeason } from '@/lib/season'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,7 +16,9 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const userId = parseInt(session.user.id)
 
-  const season = await currentClanSeason()
+  // `season` is the number class points are booked under; the page shows the
+  // season's name from the Season table (seasonLabel), never the number.
+  const [season, { label: seasonLabel }] = await Promise.all([currentClanSeason(), currentSeason()])
   const [clans, totals, memberCounts, membership, today] = await Promise.all([
     prisma.clan.findMany({ where: { isActive: true }, select: { id: true, slug: true, name: true, color: true, motto: true } }),
     clanSeasonTotals(season),
@@ -60,6 +63,7 @@ export async function GET() {
 
   return NextResponse.json({
     season,
+    seasonLabel,
     rules: {
       dailyCap: CLAN_DAILY_CAP,
       minContribution: CLAN_MIN_CONTRIBUTION,

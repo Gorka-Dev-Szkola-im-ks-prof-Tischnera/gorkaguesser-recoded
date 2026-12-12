@@ -126,7 +126,7 @@ export function AvatarBannerHeader({
               <button
                 type="button"
                 onClick={() => triggerUpload('banner')}
-                className="absolute bottom-3.5 right-3.5 z-[2] cursor-pointer -rotate-1 border-2 border-[#141118] bg-[var(--gg-yellow)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)] transition-transform duration-150 hover:-translate-y-0.5"
+                className="absolute bottom-3.5 right-3.5 z-[2] cursor-pointer -rotate-1 border-2 border-[#141118] bg-[var(--gg-yellow)] px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_rgb(0_0_0_/_0.4)] transition-transform duration-150 hover:-translate-y-0.5"
               >
                 Zmień baner
               </button>
@@ -136,7 +136,7 @@ export function AvatarBannerHeader({
           ) : (
             <Link
               href="/shop?category=unlock"
-              className="absolute bottom-3.5 right-3.5 z-[2] inline-flex -rotate-1 items-center gap-1.5 border-2 border-[#141118] bg-[var(--gg-yellow)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] no-underline shadow-[2px_2px_0_rgb(0_0_0_/_0.4)] transition-transform duration-150 hover:-translate-y-0.5"
+              className="absolute bottom-3.5 right-3.5 z-[2] inline-flex -rotate-1 items-center gap-1.5 border-2 border-[#141118] bg-[var(--gg-yellow)] px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] no-underline shadow-[2px_2px_0_rgb(0_0_0_/_0.4)] transition-transform duration-150 hover:-translate-y-0.5"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={ggSvg('lock')} alt="" aria-hidden draggable={false} className="w-3" />

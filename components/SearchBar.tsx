@@ -2,11 +2,13 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import Image from 'next/image'
 import { Loader2 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ggAvatar, ggSvg } from '@/lib/ggAssets'
 import { GGNum } from '@/components/gg'
+import { UserAvatar } from '@/components/UserAvatar'
+import { PlayerName } from '@/components/player/PlayerName'
+import type { PlayerCosmetics } from '@/lib/playerCosmetics'
 
 interface SearchResult {
   id: number
@@ -14,6 +16,8 @@ interface SearchResult {
   displayName: string
   avatarUrl: string | null
   level: number
+  /** From /api/search (lib/cosmetics.ts): frame, nickname style, font. */
+  cosmetics?: PlayerCosmetics
 }
 
 interface SearchBarProps {
@@ -37,21 +41,26 @@ function ResultRow({
       onClick={onSelect}
       className="flex w-full items-center gap-3 border-b-2 border-dashed border-[var(--gg-rule)] px-3.5 py-2.5 text-left transition-colors last:border-b-0 hover:bg-[var(--gg-track)]"
     >
-      <span className="relative h-9 w-9 flex-none overflow-hidden rounded-full border-2 border-[var(--gg-edge)] bg-[var(--gg-track)] shadow-[2px_2px_0_var(--gg-shadow)]">
-        {user.avatarUrl ? (
-          <Image src={user.avatarUrl} alt="" width={36} height={36} className="h-full w-full object-cover" unoptimized />
-        ) : (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img src={ggAvatar(user.id)} alt="" aria-hidden draggable={false} className="h-full w-full object-cover" />
-        )}
+      <span aria-hidden className="relative h-9 w-9 flex-none">
+        <UserAvatar
+          avatarUrl={user.avatarUrl ?? ggAvatar(user.id)}
+          username={user.username}
+          size={36}
+          frameEffect={user.cosmetics?.frameEffect ?? null}
+        />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-ui text-sm font-bold text-[var(--gg-ink)]">{label}</span>
-        <span className="mt-0.5 block truncate font-mono text-[10px] tracking-[1px] text-[var(--gg-meta)]">
+        <PlayerName
+          name={label}
+          nameEffect={user.cosmetics?.nameEffect}
+          fontName={user.cosmetics?.fontName}
+          className="font-ui text-sm font-bold text-[var(--gg-ink)]"
+        />
+        <span className="mt-0.5 block truncate font-mono text-[11px] tracking-[1px] text-[var(--gg-meta)]">
           {sub}
         </span>
       </span>
-      <GGNum className="flex-none text-[13px] text-[#B18FE0]">LVL {user.level}</GGNum>
+      <GGNum className="flex-none text-[13px] text-[var(--gg-link)] dark:text-[#B18FE0]">LVL {user.level}</GGNum>
     </button>
   )
 }

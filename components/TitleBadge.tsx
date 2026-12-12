@@ -1,6 +1,14 @@
 'use client'
 
+import type { CSSProperties } from 'react'
 import { Zap, Trophy, Award, Star, Skull, Swords, Cog } from 'lucide-react'
+import { clampTitle, isTagStyle, type TagStyleId } from '@/components/tags/tagStyles'
+import { SEASON_FONT_FACES } from '@/lib/shopFontFaces'
+import './tags/tags.css'
+
+/* The 12-character rule and the list of tag styles are plain exports of
+   components/tags/tagStyles.ts. Import them from there, not from this
+   'use client' file, so server code (API routes, seeds) gets real functions. */
 
 interface TitleBadgeProps {
   name: string
@@ -11,7 +19,8 @@ interface TitleBadgeProps {
 
 const BASE = 'inline-flex items-center gap-1 font-bold rounded-md select-none relative overflow-hidden'
 const FONT_INHERIT = { fontFamily: 'inherit' }
-const SIZE = { sm: 'text-[10px] px-1.5 py-0.5', md: 'text-xs px-2 py-0.5' }
+// 11 px is the floor for a label anywhere in the app; season tags (tags.css) are 11 too.
+const SIZE = { sm: 'text-[11px] px-1.5 py-0.5', md: 'text-xs px-2 py-0.5' }
 
 // Lucide icons for prestige titles
 const LUCIDE_SM: Record<string, React.ReactNode> = {
@@ -78,12 +87,53 @@ function getColors(name: string): TitleColors {
   }
 }
 
+/* ── Season tags (components/tags) ─────────────────────────────────────────
+   One line, never wrapping, at most TITLE_MAX_CHARS characters on show; the
+   full title rides in `title` for a pointer and in an sr-only copy for a
+   screen reader, since the visible text may be cut. All motion is CSS in
+   tags.css and stops under reduced motion on a complete still picture. */
+
+/** Tags that set their own face: the hand for chalk, the pixel for pixel. */
+const TAG_FONT: Partial<Record<TagStyleId, string>> = {
+  kreda: SEASON_FONT_FACES.Caveat.variable,
+  pixel: SEASON_FONT_FACES.Silkscreen.variable,
+}
+
+function SeasonTag({ name, tag, iconEl, size }: {
+  name: string
+  tag: TagStyleId
+  iconEl: React.ReactNode
+  size: 'sm' | 'md'
+}) {
+  const text = clampTitle(name)
+  const cls = ['gg-tag', `gg-tag--${tag}`, `gg-tag--${size}`, TAG_FONT[tag]].filter(Boolean).join(' ')
+  return (
+    <span className={cls} title={name.trim()}>
+      <span className="sr-only">{name}</span>
+      {iconEl && <span className="gg-tag__icon" aria-hidden>{iconEl}</span>}
+      {tag === 'fala' ? (
+        <span className="gg-tag__text gg-tag__wave" aria-hidden>
+          {Array.from(text).map((ch, i) => (
+            <span key={i} style={{ '--i': i } as CSSProperties}>{ch === ' ' ? ' ' : ch}</span>
+          ))}
+        </span>
+      ) : (
+        <span className="gg-tag__text" data-text={text} aria-hidden>{text}</span>
+      )}
+    </span>
+  )
+}
+
 export default function TitleBadge({ name, icon, effect, size = 'sm' }: TitleBadgeProps) {
   const sz = SIZE[size]
   const c = getColors(name)
   const lucideMap = size === 'md' ? LUCIDE_MD : LUCIDE_SM
   const iconEl = lucideMap[name]
-    ?? (icon ? <span className={size === 'md' ? 'text-xs leading-none' : 'text-[10px] leading-none'}>{icon}</span> : null)
+    ?? (icon ? <span className={size === 'md' ? 'text-xs leading-none' : 'text-[11px] leading-none'}>{icon}</span> : null)
+
+  if (isTagStyle(effect)) {
+    return <SeasonTag name={name} tag={effect} iconEl={iconEl} size={size} />
+  }
 
   if (!effect) {
     return (

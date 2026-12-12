@@ -1,7 +1,9 @@
 import type { GorkaApiLinkView } from '@/lib/gorkaapi/types'
+import type { PlayerCosmetics } from '@/lib/playerCosmetics'
+import type { ProfileSocial } from '@/lib/profileSocialTypes'
 
 export interface EquippedItem { id: number; name: string; icon: string; imageUrl: string | null; category: string; particleColor?: string | null; particleImageUrl?: string | null; titleEffect?: string | null; frameEffect?: string | null }
-export interface InventoryItem { itemId: number; quantity: number; isEquipped: boolean; item: { id: number; name: string; icon: string; imageUrl: string | null; category: string; itemType: string; frameEffect?: string | null; titleEffect?: string | null } }
+export interface InventoryItem { itemId: number; quantity: number; isEquipped: boolean; item: { id: number; name: string; icon: string; imageUrl: string | null; category: string; itemType: string; rarity?: string; frameEffect?: string | null; titleEffect?: string | null; pinEffect?: string | null; nameEffect?: string | null; stickerId?: string | null } }
 
 export interface Profile {
   id: number
@@ -47,5 +49,9 @@ export interface Profile {
   equippedTheme: EquippedItem | null
   equippedTitle: EquippedItem | null
   equippedFont: EquippedItem | null
+  /** Everything the player wears, as lib/cosmetics.ts loads it for every chip. */
+  cosmetics?: PlayerCosmetics
   inventory: InventoryItem[]
+  /** Badges, streak, versus, puzzles, pass, class, showcase (lib/profileSocial.ts). */
+  social?: ProfileSocial | null
 }

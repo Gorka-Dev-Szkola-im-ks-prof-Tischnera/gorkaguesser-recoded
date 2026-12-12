@@ -1,11 +1,14 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
-import RewardedAdModal from './RewardedAdModal'
+import RewardedAdModal, { rewardedAdsAvailable } from './RewardedAdModal'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
-import { adSlot } from '@/lib/adSlots'
+import { AD_SUPPORT_NOTE, adSlot } from '@/lib/adSlots'
+import { plural } from '@/lib/mapCoverage'
+import { SEASON_TRACK_LENGTH } from '@/lib/seasonPass'
 import {
   GGCooldownRing,
   GGHeading,
@@ -35,8 +38,11 @@ const GEM_REWARDS = [10, 10, 20]
 // The real numeric slot from the AdSense dashboard, or null when it is not
 // configured for this deployment. See lib/adSlots.ts.
 const REWARDED_SLOT_ID = adSlot('rewarded')
+// No rewarded unit in a production build means no ad to watch, so the tiers
+// say so instead of opening a modal that can only end in "niedostępna".
+const ADS_AVAILABLE = rewardedAdsAvailable(REWARDED_SLOT_ID)
 
-/** Ring colour per tier — the design ramps lime → warm/cool → hot per currency. */
+/** Ring colour per tier: the design ramps lime → warm/cool → hot per currency. */
 const RING_COLOUR: Record<'coins' | 'gems', string[]> = {
   coins: ['var(--gg-lime)', 'var(--gg-yellow)', 'var(--gg-orange)'],
   gems: ['var(--gg-lime)', 'var(--gg-cyan)', 'var(--gg-purple)'],
@@ -59,18 +65,27 @@ function SectionRule({ title, colour, hint }: { title: string; colour: string; h
   )
 }
 
+/**
+ * Milliseconds left on a cooldown, ticking once a second.
+ *
+ * The clock lives in state and the remainder is derived from it during
+ * render, so nothing calls setState synchronously inside the effect. The
+ * first tick is deferred a frame, which also refreshes a clock that went
+ * stale while no cooldown was running.
+ */
 function useCooldownTimer(cooldownEndsAt: string | null) {
-  const [remaining, setRemaining] = useState<number>(0)
+  const [now, setNow] = useState<number>(() => Date.now())
 
   useEffect(() => {
-    if (!cooldownEndsAt) { setRemaining(0); return }
-    const tick = () => setRemaining(Math.max(0, new Date(cooldownEndsAt).getTime() - Date.now()))
-    tick()
+    if (!cooldownEndsAt) return
+    const tick = () => setNow(Date.now())
+    const first = setTimeout(tick, 0)
     const id = setInterval(tick, 1000)
-    return () => clearInterval(id)
+    return () => { clearTimeout(first); clearInterval(id) }
   }, [cooldownEndsAt])
 
-  return remaining
+  if (!cooldownEndsAt) return 0
+  return Math.max(0, new Date(cooldownEndsAt).getTime() - now)
 }
 
 function formatMmSs(ms: number) {
@@ -104,7 +119,7 @@ function TierCard({ type, tier, reward, state, cooldownEndsAt, onClaim }: TierCa
   const ringColour = state === 'available' ? 'var(--gg-lime)' : tierColour
 
   const info =
-    state === 'available' ? 'GOTOWE · REKLAMA'
+    state === 'available' ? (ADS_AVAILABLE ? 'GOTOWE · REKLAMA' : 'REKLAMY CHWILOWO NIEDOSTĘPNE')
       : state === 'cooldown' ? 'NASTĘPNA DOSTĘPNA ZA'
         : state === 'claimed' ? `ODEBRANE · ${tier}/3`
           : 'ODBLOKUJ POPRZEDNI PRÓG'
@@ -112,7 +127,7 @@ function TierCard({ type, tier, reward, state, cooldownEndsAt, onClaim }: TierCa
   return (
     <GGSurface
       tilt={tier === 2 ? 'r' : 'l'}
-      className={`flex items-center gap-4 p-4 ${state === 'claimed' ? 'opacity-65' : ''} ${state === 'available' ? 'gg-claimable' : ''}`}
+      className={`flex items-center gap-4 p-4 ${state === 'claimed' ? 'opacity-65' : ''} ${state === 'available' && ADS_AVAILABLE ? 'gg-claimable' : ''}`}
     >
       <GGCooldownRing percent={ringPercent} colour={ringColour} size={94}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -133,7 +148,12 @@ function TierCard({ type, tier, reward, state, cooldownEndsAt, onClaim }: TierCa
         <GGMeta className="mt-0.5">{currencyLabel} · {info}</GGMeta>
       </div>
 
-      {state === 'available' && (
+      {state === 'available' && !ADS_AVAILABLE && (
+        <span className="flex-none border-2 border-dashed border-[var(--gg-sketch)] px-3 py-2.5 text-center font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+          Brak reklam
+        </span>
+      )}
+      {state === 'available' && ADS_AVAILABLE && (
         <button
           type="button"
           onClick={onClaim}
@@ -151,8 +171,11 @@ function TierCard({ type, tier, reward, state, cooldownEndsAt, onClaim }: TierCa
         <span className="gg-tape flex-none bg-[var(--gg-lime)] text-[#141118]">✓ Odebrano</span>
       )}
       {state === 'locked' && (
-        <span className="flex-none border-2 border-dashed border-[var(--gg-sketch)] px-3 py-2.5 font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-meta)]">
-          —
+        <span
+          aria-hidden
+          className="flex-none border-2 border-dashed border-[var(--gg-sketch)] px-3 py-2.5 font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-meta)]"
+        >
+          ·
         </span>
       )}
     </GGSurface>
@@ -178,7 +201,7 @@ function GuideRow({ icon, title, children }: { icon: string; title: string; chil
   )
 }
 
-export default function EarnPageClient() {
+export default function EarnPageClient({ seasonLabel = null }: { seasonLabel?: string | null } = {}) {
   const [status, setStatus] = useState<AdStatus | null>(null)
   const [activeModal, setActiveModal] = useState<{ type: 'coins' | 'gems'; tier: number } | null>(null)
   const [codeInput, setCodeInput] = useState('')
@@ -195,9 +218,11 @@ export default function EarnPageClient() {
   }, [])
 
   useEffect(() => {
-    fetchStatus()
+    // First load deferred a tick: fetchStatus sets state, and an effect must
+    // not do that synchronously (react-hooks/set-state-in-effect).
+    const first = setTimeout(fetchStatus, 0)
     const id = setInterval(fetchStatus, 30_000)
-    return () => clearInterval(id)
+    return () => { clearTimeout(first); clearInterval(id) }
   }, [fetchStatus])
 
   async function handleReward() {
@@ -312,9 +337,16 @@ export default function EarnPageClient() {
           </GGHeading>
           <GGSticker art="coinStack" rotate={6} float={4} className="w-[96px]" />
         </div>
-        <p className="m-0 mb-7 max-w-[640px] font-ui text-[15px] text-[var(--gg-muted)]">
+        <p className="m-0 mb-3 max-w-[640px] font-ui text-[15px] text-[var(--gg-muted)]">
           Obejrzyj krótką reklamę, odbierz walutę. Wyższe progi płacą lepiej, a między reklamami
-          obowiązuje 10 minut przerwy — tyle samo na każdym progu. Limit: 3 reklamy dziennie na walutę.
+          obowiązuje 10 minut przerwy, tyle samo na każdym progu. Limit: 3 reklamy dziennie na walutę.
+        </p>
+        {/* Why ads at all: one line from lib/adSlots.ts, the long version on /privacy. */}
+        <p className="m-0 mb-7 max-w-[640px] border-l-4 border-[var(--gg-yellow)] pl-3 font-ui text-[13px] leading-snug text-[var(--gg-muted)]">
+          {AD_SUPPORT_NOTE}{' '}
+          <Link href="/privacy#cookies" className="inline-flex min-h-11 items-center font-bold text-[var(--gg-link)] underline underline-offset-2">
+            Dlaczego są reklamy?
+          </Link>
         </p>
 
         {/* ── COINS ────────────────────────────────────────────────────── */}
@@ -428,7 +460,7 @@ export default function EarnPageClient() {
         >
           <p className="m-0 font-ui text-[13px] leading-relaxed text-[var(--gg-muted)]">
             GórkaGuesser oferuje kilka sposobów na zdobycie monet i gemów – waluty, które możesz
-            wydać w sklepie na ekskluzywne kosmetyki, ramki profilu, motywy i boostery.
+            wydać w sklepie na kosmetyki, ramki profilu, motywy i boostery.
           </p>
 
           <GuideRow icon={ggIcon('fun', 'dice')} title="Grając w GórkaGuesser">
@@ -447,9 +479,11 @@ export default function EarnPageClient() {
             za osiągnięcie określonych celów w grze.
           </GuideRow>
           <GuideRow icon={ggIcon('fun', 'trophy')} title="Karnet Sezonowy (Battle Pass)">
-            Grając regularnie zdobywasz XP i przechodzisz przez poziomy karnetu.
-            Na każdym poziomie czeka nagroda: monety, gemy, ramka profilu, motyw tła lub booster.
-            Sezon 2026/2027 oferuje 25 nagród na poziomach 5–50.
+            Każdy XP z gry to też punkt karnetu, a punkty prowadzą przez jego poziomy.
+            Na każdym poziomie czeka nagroda: kosmetyk, skrzynka, booster albo waluta.
+            {seasonLabel ? `${seasonLabel}: karnet` : 'Karnet'} ma {SEASON_TRACK_LENGTH}{' '}
+            {plural(SEASON_TRACK_LENGTH, 'poziom', 'poziomy', 'poziomów')}, a punkty liczą się
+            od zera w każdym sezonie.
           </GuideRow>
           <GuideRow icon={ggIcon('emoji', 'fist-bump')} title="System poleceń">
             Zaproś znajomych do GórkaGuesser używając swojego unikalnego linku polecającego.

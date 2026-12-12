@@ -20,7 +20,7 @@ export function GGLabel({ className, children, ...rest }: React.HTMLAttributes<H
   return (
     <span
       className={cn(
-        'font-mono text-[9px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]',
+        'font-mono text-[11px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]',
         className,
       )}
       {...rest}
@@ -175,7 +175,7 @@ export function GGStrengthMeter({ score, className }: { score: number; className
         ))}
       </span>
       <span
-        className="flex-none font-mono text-[9px] font-bold tracking-[1px]"
+        className="flex-none font-mono text-[11px] font-bold tracking-[1px]"
         style={{ color: tint }}
       >
         {labels[s]}

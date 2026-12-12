@@ -1,0 +1,1054 @@
+{
+ "date": "2026-12-11",
+ "note": "Read-only audit by 3 agents. Each area: summary, key_files, requests (status/today/plan), bugs (evidence file:line), facts, risks.",
+ "areas": [
+  {
+   "area": "App shell, redesign surface, in-game UI, explore mode, legal pages (gorkaguesser-recoded)",
+   "summary": "The app is Next 16.4.6 App Router on a custom server.ts. There are three shells. `/` (app/page.tsx, 650 lines) is a server-rendered marketing landing that redirects signed-in users to /home. The (app) group adds a sticky Navbar, a fixed MobileNav, AppDocks and template.tsx, which plays a 0.22s gg-page-in fade on every navigation. (public) holds the legal and changelog pages on grid paper with no navbar. /lern-map sits outside both groups. The look comes from globals.css (1862 lines: GG tokens for both schemes, a Tailwind scale remap, 77 @keyframes, 33 @utility) plus about 20 primitives in components/gg. The site still reads as pages, not a game. There are no loading.tsx files and no (app) error boundary. Motion is short CSS enter animations, a GGMatchIntro curtain between rounds and a WebGL GGGrain backdrop. Solo (/game) and guest (/guest-game) are near-duplicate client screens: full-bleed photo-sphere-viewer 5.15.1, a FloorPlanMap drawer over 5 raster 2000×2000 PNG floor plans, a client-only 1s interval timer that only turns the clock pink at ≤10s, and GameSummary. The only shortcuts are M (solo) and Space (submit). Explore is a public client page: AreaMap plan, ExploreViewer sphere and a CSS-perspective ring of floor chevrons. Its arrows are computed on the fly by nearest straight-line distance on the same floor, with no walls and no stored edges. Legal pages exist (privacy, cookies, dostepnosc, regulamin, terms). The cookie list matches the code, but several statements and feature coverage are out of date. /previewtest is a static IA concept (\"Jedna pętla\"), auth-gated and noindex.",
+   "key_files": [
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/layout.tsx",
+     "role": "Root: 17 next/font instances (4 local brand, 2 base, 11 shop), static viewport themeColor #0F0A17, consent and a11y boot scripts, ThemeProvider > AccessibilityProvider, Toaster, CookieConsent"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/globals.css",
+     "role": "Tokens (light :root / .dark), Tailwind remap, 77 keyframes, gg-* utilities, reduced-motion block (l.777), a11y data-attribute rules (l.1797-1862)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(app)/layout.tsx",
+     "role": "App shell: auth + user query, Navbar, VerificationBanner, main#tresc pb-16, MobileNav, AppDocks"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(app)/template.tsx",
+     "role": "gg-page-in enter animation on every navigation; its comment says ViewTransition is unavailable, which is stale (see facts)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/components/Navbar.tsx",
+     "role": "Sticky top bar; NAV_ITEMS (6) shown to guests too; logo links /home"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/components/MobileNav.tsx",
+     "role": "Fixed bottom tabs: AUTH_TABS 6, GUEST_TABS 4; 8px labels; no Play tab"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/components/AppDocks.tsx",
+     "role": "z-index ladder plus the warning against transform/filter on ancestors of fixed elements"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(app)/home/page.tsx",
+     "role": "Signed-in dashboard (355 lines): hero, XP ring, stat tiles, Solo/Versus ModeCards, ad"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/components/HomeHero.tsx",
+     "role": "Quick buttons: Szybka gra, Puzzle dnia, Eksploruj, room-code join"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/page.tsx",
+     "role": "SEO landing: guest nav, hero, 5-step explainer, rewards, FAQ, live counts; redirects signed-in users"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/previewtest",
+     "role": "Redesign IA concept, 1459 lines: ConceptChrome (Dziś/Graj/Karnet/Sklep/Profil), _ui.tsx GainBar/TaskRow/Reward, static mock data"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(app)/game/page.tsx",
+     "role": "Solo game: settings → loading → playing (timer, M key, map drawer) → round result → GameSummary"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(public)/guest-game/page.tsx",
+     "role": "Guest copy of the game screen (392 lines): no timer, no intro curtain, no M key"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/game/FloorPlanMap.tsx",
+     "role": "Raster floor plan, own pan/zoom/pinch, Space submits, floor tabs, fits the whole 2000×2000 image"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/game/PanoramaViewer.tsx",
+     "role": "PSV wrapper; keyboard option bug at l.302"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/components/gg/GGMatchIntro.tsx",
+     "role": "Round-start curtain: min 900/450ms, ceiling 2500ms, lift 380ms"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/constants.ts",
+     "role": "FLOOR_MAP_IMAGES, MAP_SIZE_PX 2000, MAP_PIXELS_PER_METER 25, DISABLED_BUILDINGS ['WF-2']"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/versus/LobbyCountdown.tsx",
+     "role": "60s lobby bar; slam animation in the last 3s"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/versus/GamePodium.tsx",
+     "role": "Final podium: CSS plinths, setTimeout staged reveal, burst, winStamp"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/versus/VersusRoundResultsScreen.tsx",
+     "role": "Per-round results; labels px values as metres"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/lern-map/page.tsx",
+     "role": "Public Eksploruj page (779 lines, client): plan/sphere tabs, tour, search, admin calibration and labels"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/explore/FloorArrows.tsx",
+     "role": "Street View-style chevron ring; one label for the ahead/hovered arrow"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/explore/AreaMap.tsx",
+     "role": "Explore plan (929 lines): second pan/zoom implementation, MapArea shapes, 360 dots, ViewCone"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/mapAreas.ts",
+     "role": "neighboursOf (l.296): auto arrows by distance and bearing; angle helpers; room types"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(app)/admin/lern-map/page.tsx",
+     "role": "Admin MapArea editor: point, pin, rectangle and circle tools"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/prisma/schema.prisma",
+     "role": "Panorama (l.220, northYaw, showInExplore), MapArea (l.844), PanoramaHotspot (l.901)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/proxy.ts",
+     "role": "Route gate: PUBLIC_PATHS / PUBLIC_EXACT / PUBLIC_PREFIX decide the guest flow"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/robots.ts",
+     "role": "Disallows /api,/admin,/home,/game,/queue,/earn,/level-rewards,/referrals,/versus/ and similar"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/sitemap.ts",
+     "role": "Static list of 15 URLs; lastModified=new Date() on every request"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/reducedMotion.ts",
+     "role": "OS-only reduced-motion check used by all JS animations"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/components/ThemeProvider.tsx",
+     "role": "next-themes: class attribute, defaultTheme dark, enableSystem, key gg-theme, MotionConfig"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/components/AccessibilityProvider.tsx",
+     "role": "Settings from lib/accessibility.ts as data-a11y-* attributes; framer MotionConfig 'always' when reduceMotion"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(public)/cookies/page.tsx",
+     "role": "Cookie and storage register (matches code); updated wrzesień 2026"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(public)/dostepnosc/page.tsx",
+     "role": "Accessibility statement and keyboard section; contains an inaccurate panorama-keys claim"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(public)/regulamin/page.tsx",
+     "role": "'use client' ToS, marzec 2026, thin; duplicated by /terms"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/ggAssets.ts",
+     "role": "Art manifest: GG_ART keys, ggIcon/ggSvg/ggAvatar/ggRank/ggBotAvatar/ggPanoStrip/ggVideo"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/docs/design/asset-prompts.md",
+     "role": "Die-cut pipeline (scripts/diecut.mjs), house style prompt for icons and mascot, next-batch prompts"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/docs/design/design-system.md",
+     "role": "Direction, token rules, do-not-restyle list, font licensing"
+    }
+   ],
+   "requests": [
+    {
+     "item": "1. Full redesign: same colours, Y2K style and photos, but feels like a GAME (main menu, home, more transitions and moving UI, better loading between screens)",
+     "status": "partial",
+     "today": "The visual language is complete: globals.css tokens, 77 keyframes and 33 utilities; about 20 GG primitives in components/gg (GGSurface, GGButton, GGSticker, GGMatchIntro, GGCeremony, GGGrain WebGL, GGMarquee, ggStagger). The layout is still a website. /home (app/(app)/home/page.tsx) is a scrolling dashboard with ModeCards and HomeHero buttons. The shell is Navbar plus MobileNav (6 tabs, no Play tab). Screen transitions: template.tsx gg-page-in (opacity plus 8px, 0.22s, enter-only); gg-swap-in, gg-pop-in and gg-stagger; GGMatchIntro curtain between rounds; versus screens swap with gg-swap-in. There is no loading.tsx in any segment, so server pages like /home show nothing while their RSC payload loads. The game loading screen is blob + spinner + TipRotator. /previewtest is an IA concept, not a visual one: 4 static screens (Dziś/Graj/Po grze/Karnet) built on the same primitives. Reusable from it: ConceptChrome's 5-tab model and _ui.tsx GainBar, TaskRow and Reward. It is auth-gated (not in proxy PUBLIC lists) and noindex.",
+     "plan": "(a) Shell: replace Navbar/MobileNav inside (app) with components/shell/GameHud.tsx (top: avatar, level ring, coins, gems, streak) and GameDock.tsx (bottom: Dziś | Karnet | [big GRAJ] | Sklep | Profil, from ConceptChrome), with safe-area padding. (b) /home becomes a full-screen main menu: large tilted mode tiles (Solo bg-solo, Versus bg-versus, Puzzle, Eksploruj, Boty), floating GGStickers, marquee, a daily-plan strip reusing previewtest TaskRow and GainBar. (c) Transitions: React's ViewTransition is available (Next vendors react 19.3.0-canary, which exports it; add `/// <reference types=\"react/canary\" />`). Replace template.tsx with <ViewTransition> plus ::view-transition-* CSS slide/wipe keyframes, use directional transitionTypes on menu Links, and add a rule so ::view-transition animations collapse under [data-a11y-motion]. (d) Loading: app/(app)/loading.tsx and per-segment loading.tsx using a new components/gg/GGLoadingScreen.tsx (blob, progress tape, tips); useLinkStatus pending state on dock buttons; preload the next round's panorama during the result screen. (e) Fix lib/reducedMotion.ts first (see bugs) so new JS motion honours the in-app switch. (f) Optionally trim the 11 shop next/font preloads from the root layout. Effort L."
+    },
+    {
+     "item": "2. Crawler/SEO: Google still sees a website-like, indexable page (landing, legal, changelog) for logged-out and logged-in visitors",
+     "status": "partial",
+     "today": "`/` is a server-rendered landing with an h1 and real DB counts and redirects any session to /home (app/page.tsx:137-138); Googlebot always gets the landing. robots.ts disallows the app routes. sitemap.ts has 15 static URLs. Metadata exports exist only for root, branding, cookies, dostepnosc, privacy, lern-map/layout, previewtest (noindex) and versus/[code]. regulamin and terms are 'use client', so they cannot export metadata. changelog, guest-game, login, register, leaderboard, shop and search use the default title, so many pages share it. leaderboard and shop are client pages that fetch in useEffect, so the server HTML is a shell. /lern-map loads its data client-side. There is no JSON-LD.",
+     "plan": "Keep a crawlable 'site layer' separate from the game UI: (public) plus `/` plus /lern-map plus /guest-game, sharing a SiteHeader and Footer that look the same for guests and signed-in users. Legal and changelog stay reachable for both. Convert regulamin/terms to server components (they use only Link) and add `metadata` with alternates.canonical to every public page. Add app/(public)/guest-game/layout.tsx and changelog metadata. Add JSON-LD (WebSite, VideoGame, FAQPage from the existing FAQ array) in app/page.tsx. Server-render the top 20 rows of /leaderboard as initial data. Set sitemap lastModified from a constant per page. Add /previewtest to robots.txt. Keep the game menu at /home (disallowed). Effort M."
+    },
+    {
+     "item": "3. Works with and without an account (guest flow)",
+     "status": "partial",
+     "today": "Guest-capable today: /guest-game (5 rounds, server-scored via /api/game/guest/start|guess, GuestSession token, register CTA), /lern-map, /leaderboard, /shop, /search, /branding, /profile/<u>, /versus/<code> (link unfurl only), /changelog and the legal pages (proxy.ts:31-56). Protected: /home, /game, /versus, /puzzle, /contact and everything else, which 307s to /login. The (app) layout already renders a guest state (isAuthenticated=false). But Navbar shows all 6 NAV_ITEMS to guests (4 of them protected), the logo and MobileNav 'Główna' point to /home, and /game's client redirect to /guest-game is unreachable because proxy sends guests to /login first. Guest results cannot be claimed after signup.",
+     "plan": "Make /home public (PUBLIC_EXACT) with a guest main menu: Graj jako gość, Eksploruj, Ranking, Sklep (browse), and Zaloguj via GorkaAPI. In proxy, rewrite /game to /guest-game for guests instead of sending them to login. Filter Navbar/Dock items by isAuthenticated and show lock badges on account-only modes. Open '/contact' and POST '/api/contact' to guests; the page and API already support guest name and email; add a rate limit and Turnstile. Extract a shared features/game/GameScreen.tsx so solo and guest stop diverging (guest gets the curtain, hotkeys and the low-time effect). Optional: /api/game/guest/claim that attaches a finished GuestSession to the new account on register. Effort M."
+    },
+    {
+     "item": "4. Dark/light mode optimised for phones",
+     "status": "partial",
+     "today": "next-themes (class attribute, defaultTheme 'dark', enableSystem, key gg-theme). Every surface/ink token has light and dark values; accent colours are identical in both. Navbar, MobileNav and game screens are dark in both schemes (--gg-deep, #1B1524, #140B20). viewport.themeColor is a single '#0F0A17'. The viewport has no viewportFit:'cover', so the 10+ env(safe-area-inset-bottom) paddings always resolve to 0, and MobileNav has no safe-area padding. ThemeToggle appears only in the (app) Navbar, not on the landing or legal pages. MobileNav labels are 8px.",
+     "plan": "Default the theme to 'system'. Set viewport themeColor to [{media light, '#f4efe3' or chrome colour}, {media dark, '#0f0a17'}] plus a small client effect that rewrites meta[name=theme-color] from resolvedTheme. Add viewportFit:'cover' and safe-area padding on GameDock and HUD. Add ThemeToggle to SiteHeader and the settings sheet. Phone pass at 360×640 and 390×844: 11px minimum label size, 44px tap targets, map sheet height. Grep hardcoded hex text on --gg-card surfaces for light-mode contrast. Effort S-M."
+    },
+    {
+     "item": "5. Cookies, ToS (regulamin/terms/privacy) and accessibility (dostepnosc) kept accurate for every new feature",
+     "status": "partial",
+     "today": "/cookies (wrzesień 2026) lists gg_gorkaapi_oidc, gg_did, gdpr_consent, gg_a11y, gg-theme, soloGameSettings, gg-mascot(+seen), gg_daily_seen and gg_daily_muted_for, uploadConsent, gg-gorkaapi:result, gg-versus-seat, verifyBannerDismissed and AdSense. All match the code. /privacy (kwiecień 2026) has no section on GorkaAPI login, versus chat, gifting, referrals, Turnstile or the hosting/R2 processors. /regulamin and /terms (both marzec 2026) overlap, are thin and say nothing about versus chat, gifts, guest mode or Eksploruj. /dostepnosc claims arrow keys rotate the panorama in fullscreen; that is false (PSV keyboard is disabled and there is no fullscreen control). It also does not document M or Space. The landing and earn copy claim 'hala WF / 2 budynki' and '25 nagród 5–50'.",
+     "plan": "Merge /terms into /regulamin (permanent redirect in next.config) and make both server components. Add lib/legalRegistry.ts as the single list of storage keys, cookies and processors that /cookies and /privacy render from, plus scripts/checkLegal.ts that greps localStorage/sessionStorage/cookie writes and fails when a key is unregistered. Render the dostepnosc keyboard table from the same lib/gameHotkeys.ts the game uses. Add sections for GorkaAPI OIDC, versus chat, gifts, referrals, explore and Turnstile. Fix the landing and earn copy to read FLOOR_MAP_IMAGES/DISABLED_BUILDINGS and TRACK_LENGTH. Add a 'legal touch' checkbox to CONTRIBUTING.md. Effort M."
+    },
+    {
+     "item": "6. In-game: red screen vignette and gentle shake that grows near the end of the timer",
+     "status": "missing",
+     "today": "isLowTime = timeLeft<=10 in solo (app/(app)/game/page.tsx:213) and versus (features/versus/VersusPlayingScreen.tsx:68) only recolours the clock chip pink while ggtick keeps pulsing. There is no vignette or shake. BoostEdgeGlow (components/boost/BoostEdgeGlow.tsx) is a ready pattern: a fixed inset box-shadow rim with an opacity-only animation. Timer options are 15/30/60/120s/∞ (SoloSettingsModal.tsx:25). The solo timer starts before the panorama is visible (see bugs).",
+     "plan": "New components/gg/GGLowTimeFx.tsx: a fixed inset-0, pointer-events-none, aria-hidden layer under the HUD, drawn as radial-gradient plus inset box-shadow in rgb(255 61 154) (--gg-pink) or a red. It reads timeLeft and timePerRound: threshold = min(10, ceil(0.34×timePerRound)); urgency = 1 − t/threshold, set as CSS var --gg-urgency with a 1s linear transition. Shake: new @keyframes gg-lowtime-shake in globals.css using the independent `translate` property, amplitude calc(var(--gg-urgency)*4px), applied only to the HUD/panorama inner wrapper, never to the fixed root (containing-block trap), plus a heartbeat in the last 3s. CSS-only, so OS reduced motion and data-a11y-motion collapse the shake while the vignette stays static. Mount in the solo playing view and VersusPlayingScreen; add an aria-live 'zostało 5 s' announcement once. Effort S."
+    },
+    {
+     "item": "7. Keyboard shortcuts in game (M or Tab opens the map, etc.)",
+     "status": "partial",
+     "today": "M toggles the map in solo only (game/page.tsx:139-148; does not set hasOpenedMap). Space submits a placed pin wherever FloorPlanMap is mounted (FloorPlanMap.tsx:362-375). Esc closes GGPanel and GGCeremony. Enter works in chat and the room-code field. Guest game and versus have no map key. Panorama arrow keys never work (PSV keyboard bug). The [M] hint is shown on the map button.",
+     "plan": "lib/gameHotkeys.ts as one table: M/Tab map toggle, Space/Enter guess, 1-5 floor, +/−/0 map zoom/fit, R reset panorama view, N/Enter next round, Esc close map or leave prompt, ? help overlay, arrows/WASD rotate panorama. features/game/useGameHotkeys.ts ignores inputs, contenteditable, modifiers and e.repeat, and is used by solo, guest and versus. Intercept Tab only when focus is on body or the panorama canvas and Shift is not held, so focus navigation keeps working. Set PSV keyboard to 'always' when !noMove. Add a GGHotkeyHelp overlay. Show key hints only on (pointer:fine). Generate the /dostepnosc table from the same map. Effort S-M."
+    },
+    {
+     "item": "8. Better map: SVG floor plans or similar, better on phones",
+     "status": "partial",
+     "today": "5 raster PNGs, public/maps/gg_floor_1..5.png, each 2000×2000 RGBA, 294-524 KB (2.2 MB total). They are hand-drawn: black walls, hatched rooms, a baked-in legend (NIEDOSTĘPNE, NIEISTNIEJĄCE, KLASA, SZAFKI, WC, WYJŚCIE). The building fills only about x 49-1916 × y 450-1489 (≈47% of the canvas); the legend sits at y≈1599-1873. All guesses, answers, MapAreas and scoring use this 2000px space (25 px = 1 m). WF-2 paths (wf2_floor_1/2.png) are referenced but the files are missing (the building is disabled). There are two separate pan/zoom/pinch implementations: FloorPlanMap (682 lines, fits the whole 2000² image, so a 360px phone draws the building at about 335×190 px) and AreaMap (929 lines). On phones the map opens as a bottom sheet of min(72dvh, 540px).",
+     "plan": "Vectorise each floor into public/maps/svg/wf1_floor_N.svg in the same 2000×2000 user space, cropped with viewBox ≈ '30 430 1910 1080'. Layers: walls, doors, rooms (id plus name), stairs, labels. Semi-automate with potrace on the black-wall channel, then hand-fix. Add lib/floorPlans.ts (room polygons, wall segments). Build one components/map/FloorPlanCanvas.tsx (inline SVG, CSS-var colours for light/dark and high contrast, legend as HTML chips, pan/zoom/pinch/double-tap) and use it in both FloorPlanMap and AreaMap. Phone UX: full-height sheet, big floor buttons in thumb reach, draggable pin, confirm bar. Keep the PNG as a fallback behind a flag. Stored coordinates stay valid with no migration. Effort L."
+    },
+    {
+     "item": "9. Better countdown, win screen, podium/stadium",
+     "status": "partial",
+     "today": "LobbyCountdown (55 lines): hourglass and a 60s bar, ggslam on the last 3s; the server countdown is 60_000ms (lib/socket/lobbySettingsHandlers.ts:43). Round start uses the GGMatchIntro 'ticket' curtain. VersusRoundResultsScreen: ranked rows with ggfadeinup stagger and the map. GamePodium (275 lines): CSS plinths 110/150/82px, staged reveal at 400/900/1400ms, burst at 1500ms, GGGrain plus a foil video, trophy float, winStamp shown to everyone. Solo GameSummary (428 lines): framer-motion, XPCountUp, reward flights to the HUD. Unused art: podium.png (512×348), medal-gold/silver/bronze.png, lose-stamp.png, stopwatch.png.",
+     "plan": "components/gg/GGCountdown.tsx: full-screen 3-2-1-GO! in Palamecia numerals with a slam, a ring wipe and a pink flash, CSS-only; use it in the last 3s of the lobby countdown and for versus and solo round starts (replacing or extending GGMatchIntro). Stadium podium: bg-versus backdrop, an SVG crowd silhouette band, CSS conic spotlights sweeping, plinths rising via scaleY from the bottom (no transform on the fixed root), medal-* art on the plinths, CSS confetti, winStamp for rank 1 and loseStamp for others. Solo win screen: grade stamp (S/A/B/C from totalScore/2500) plus per-round strip. Effort M."
+    },
+    {
+     "item": "10. Explore like Google Maps: clickable checkpoints, labels under the arrows, editable labels, no walking through walls; remove the weird arrows",
+     "status": "partial",
+     "today": "/lern-map (public, client) has AreaMap (MapArea rooms as circle/rect/pin, a dot per 360, ViewCone) and ExploreViewer (PSV plus markers plugin for PanoramaHotspot labels). The floor-chevron ring (FloorArrows.tsx) shows a single label, for the ahead/hovered arrow only. Arrows are computed client-side by neighboursOf (lib/mapAreas.ts:296): same building and floor, straight-line distance ≤450px (18 m), or ≤700px if fewer than 2 are near; at most 6; at least 26° apart. There is no wall test, no stored edges and no stair links. A panorama without northYaw gets a fallback chip list ('Dokąd dalej · strzałki jak na planie'). An arrow's label is the covering MapArea name or the panorama name, with no per-arrow override. Hotspot labels: admin can add or delete in the sphere; PATCH exists in app/api/admin/panoramas/[id]/hotspots/route.ts:73 but has no UI. Admin MapArea editor is /admin/lern-map; northYaw is calibrated in /lern-map by an admin.",
+     "plan": "Schema: model PanoramaLink {id, fromId→Panorama, toId→Panorama, label String?, labelBack String?, kind String @default(\"walk\") (walk|stairs|door), isActive Boolean @default(true), createdAt, updatedAt, @@unique([fromId,toId]), @@index([toId])}. Hand-written migration prisma/migrations/20261211000000_panorama_links/migration.sql with CREATE TABLE IF NOT EXISTS. Seed suggestions: neighboursOf plus a line-of-sight test against the SVG wall segments (item 8), or against a raster wall mask sampled every 4px along the segment. The admin then accepts or edits them in /admin/lern-map (new 'Połączenia' tool: draw or delete an edge, edit labels inline). Runtime: GET /api/lern-map returns links; arrows use stored links when present and fall back to auto only for unlinked panoramas. Viewer: replace the ring with ground-anchored chevrons, each with an always-visible label chip under it (collision-avoided), plus a click-the-dot checkpoint flow and a route line on the plan. Admin CRUD at /api/admin/lern-map/links; add the missing hotspot edit UI. Effort L."
+    },
+    {
+     "item": "11. Reference sheet of the visual style so another AI can generate more school photos/art in the same style",
+     "status": "partial",
+     "today": "docs/design/asset-prompts.md (302 lines) has the die-cut pipeline (scripts/diecut.mjs, blob-sm.mjs), the house-style prompt for chunky icons and the blob mascot, and next-batch prompts. design-system.md has tokens and fonts. /branding plus public/branding/gorkaguesser-brand-kit.zip (25 files: palette, logos, mascot, Zupiter) also exist. Nothing covers school scenes or photos. Asset families present: (A) school scene illustrations bg-solo/bg-versus 1024×1024 JPG: ink cross-hatch sketch, one accent (orange autumn trees / magenta dusk). (B) real photo banner-home 1376×768 (night aerial). (C) graffiti walls banner-y2k/urban/spray 1182×665 PNG. (D) die-cut glossy stickers 1024×1024 RGBA with white halo (12 blob-* plus 256px -sm, pin-you/target/rival, win/lose stamps, clash-boom, gorka-chrome). (E) chunky navy-outline game icons, 512px palette PNG (chests, coins, gems, boosts, explore-*, medals, streak-*). (F) 105 PNG icons in icons/<group>/<group>_<name>.png (emoji 20, fun 20, hexbtn 8, logo 1, nature 20, object 20, ui 16) plus 10 line SVGs. (G) pano-01s..06s 2400×1200 strips. (H) 2 texture videos. (I) floor-2.jpg sketch plan art. Totals: 173 files in gg/assets (48 MB), 8.3 MB of icons, 88 game panoramas at 11904×5952 (137 MB).",
+     "plan": "Write docs/design/style-reference.md and a generated contact-sheet page, admin-only /admin/style or an addition to /branding. For each family give: example thumbnails, exact size/format/alpha, naming rule (kebab-case under public/gg/assets, `<family>-<subject>[-variant].png`, a GG_ART key in lib/ggAssets.ts), a palette hex block, and a copy-paste prompt. Example for school scenes: 'ink and pencil cross-hatched architectural sketch of <place> in a Polish secondary school, grey paper, single spot colour <#ff6b1a|#ff3d9a>, dusk violet sky, no people, no text, 1024×1024'. Note the post-processing (diecut.mjs audit) and the rules: no real people's likeness, school-only locations. Effort S."
+    }
+   ],
+   "bugs": [
+    {
+     "title": "Panorama keyboard control is disabled (PSV 'keyboard: true' is a no-op)",
+     "evidence": "features/game/PanoramaViewer.tsx:302 passes `keyboard: !noMove`. In @photo-sphere-viewer/core 5.15.1 keys are enabled only when config.keyboard === 'always' (index.module.js:6059) or === 'fullscreen' on a fullscreen change (index.module.js:5040), and there is no parser that maps `true`. So arrow and zoom keys never work. /dostepnosc (page.tsx 'klawiatura' and 'ograniczenia') says arrows rotate the view in fullscreen, and navbar:false leaves no fullscreen button anyway.",
+     "severity": "medium",
+     "fix": "`keyboard: noMove ? false : 'always'` (or 'fullscreen' plus a fullscreen button), then correct /dostepnosc."
+    },
+    {
+     "title": "Solo round timer runs while the panorama is still loading behind the intro curtain",
+     "evidence": "app/(app)/game/page.tsx:120-133 starts the 1s interval as soon as store.phase==='playing'. The curtain (GGMatchIntro, ceilingMs 2500 at GGMatchIntro.tsx:65) and PSV are still downloading an 11904×5952 JPEG. With the 15s option (+50% gems) on a slow phone, several seconds are gone before the photo shows, and at 0 it auto-submits a zero guess (l.136).",
+     "severity": "medium",
+     "fix": "Start the countdown on PanoramaViewer onReady/introDone (both already in state). Pause the countdown while the curtain is up."
+    },
+    {
+     "title": "Per-round time limit is never enforced on the server, but its gem bonus is paid",
+     "evidence": "app/api/game/guess/route.ts:76-84 records serverElapsedMs but never compares it with GameSession.timePerRound. app/api/game/finish/route.ts:63-65 pays calcGemsBoostFromTime (≤15s → +50%) from the stored setting. The countdown exists only client-side (game/page.tsx:120).",
+     "severity": "medium",
+     "fix": "In /guess, if timePerRound>0 and serverElapsedMs > (timePerRound + grace≈8s)*1000, score the round as timed out (0). Measure from when the round was handed out."
+    },
+    {
+     "title": "Versus results label pixel distance as metres (25× too large)",
+     "evidence": "features/versus/VersusRoundResultsScreen.tsx:92 `Ty · {Math.round(myResult.distance)} m od celu` and :160 `${Math.round(r.distance)} m od celu`. distance is raw floor-plan px (lib/socket/roundLifecycle.ts:238 from lib/scoreUtils.ts:33), and MAP_PIXELS_PER_METER = 25 (lib/constants.ts:48). A 10 m miss reads '250 m'. Solo and guest show 'px' (game/page.tsx ~l.369, guest-game/page.tsx:255).",
+     "severity": "medium",
+     "fix": "Format every distance as Math.round(px / MAP_PIXELS_PER_METER) m through one helper in lib/scoreUtils.ts."
+    },
+    {
+     "title": "In-app 'mniej ruchu' switch does not stop JS-driven animation",
+     "evidence": "lib/reducedMotion.ts only reads matchMedia('(prefers-reduced-motion: reduce)'). The switch sets html[data-a11y-motion], which only collapses CSS (globals.css:1797). These ignore it: GGGrain WebGL rAF (components/gg/GGGrain.tsx), GamePodium setTimeout reveal and burst (GamePodium.tsx useReducedMotion), XPCountUp rAF, flyToTarget/burstAt WAAPI `.animate()` (features/rewards/*), GGMatchIntro and TipRotator. This contradicts AGENTS.md and /dostepnosc.",
+     "severity": "medium",
+     "fix": "prefersReducedMotion() returns true if document.documentElement.hasAttribute('data-a11y-motion'), and useReducedMotion subscribes to a MutationObserver on that attribute."
+    },
+    {
+     "title": "Contact form unreachable for logged-out users although every legal page sends them there",
+     "evidence": "proxy.ts PUBLIC_PATHS/PUBLIC_EXACT (l.31,43) lack '/contact' and '/api/contact'. The page supports guests (app/(app)/contact/page.tsx:226-228 name/email) and POST accepts userId null (app/api/contact/route.ts:30). It is linked from Footer.tsx:15, regulamin/page.tsx:114, dostepnosc/page.tsx:164, verify-required/page.tsx:75, changelog/page.tsx:658 and branding/page.tsx:332, and privacy describes guest contact data.",
+     "severity": "medium",
+     "fix": "Add '/contact' to PUBLIC_EXACT and '/api/contact' (POST only) with a rate limit and Turnstile."
+    },
+    {
+     "title": "Guest navigation points at auth-only routes",
+     "evidence": "components/MobileNav.tsx:24 GUEST_TABS 'Główna' → /home; components/Navbar.tsx:107 logo → /home; Navbar NAV_ITEMS (l.17-24: /home, /klasy, /level-rewards, /profile) is rendered for guests too. proxy.ts does not list /home, so these 307 to /login. Same for /game: proxy redirects to login, so the client fallback to /guest-game (game/page.tsx:104) never runs.",
+     "severity": "low",
+     "fix": "Make /home a public guest menu, or point guest links at '/'. Filter NAV_ITEMS by isAuthenticated. Rewrite /game to /guest-game for guests in proxy."
+    },
+    {
+     "title": "Cookie consent banner hidden under full-screen game screens",
+     "evidence": "components/CookieConsent.tsx:126 is `fixed … z-[60]`, while guest-game screens are `fixed inset-0 z-[100]` (guest-game/page.tsx:160, :301) and the summary CTA bar is z-[120] at bottom-0 (l.70). A visitor landing on /guest-game (sitemap priority 0.9) cannot see or answer the banner during the whole game.",
+     "severity": "low",
+     "fix": "Raise the banner above game layers (e.g. z-[130]), or show it on the game's loading or summary screen."
+    },
+    {
+     "title": "GamePodium shows the WIN stamp to losers",
+     "evidence": "features/versus/GamePodium.tsx:95 renders ggArt('winStamp') unconditionally; loseStamp (lib/ggAssets.ts:130) is never used.",
+     "severity": "low",
+     "fix": "Pick winStamp when myEntry is rank 1 (or wins), else loseStamp."
+    },
+    {
+     "title": "Public pages without metadata share the default title",
+     "evidence": "regulamin/page.tsx and terms/page.tsx start with 'use client' (no metadata export possible); changelog/page.tsx, guest-game/page.tsx and the (auth) login/register have no metadata. Only branding, cookies, dostepnosc and privacy set title and canonical.",
+     "severity": "low",
+     "fix": "Server-component wrappers or layout.tsx per route with title, description and canonical."
+    },
+    {
+     "title": "Landing and earn copy contradict the data",
+     "evidence": "app/page.tsx:51,262,348 advertise 'hala WF' and '2 budynki', but lib/constants.ts:54 DISABLED_BUILDINGS=['WF-2'] and the wf2_floor_*.png files are absent. app/page.tsx:93 and components/ads/EarnPageClient.tsx:452 say '25 nagród na poziomach 5–50', but prisma/seedSummerRewards.ts:22 TRACK_LENGTH=100.",
+     "severity": "low",
+     "fix": "Derive these strings from AVAILABLE_BUILDINGS/FLOORS and the season track constants."
+    },
+    {
+     "title": "No error boundary for the (app) group",
+     "evidence": "Only app/(public)/error.tsx and app/not-found.tsx exist; there is no app/error.tsx, app/(app)/error.tsx or global-error.tsx. A throw in /home, /game or /shop renders Next's default error page.",
+     "severity": "low",
+     "fix": "Add app/(app)/error.tsx in GG style (blobBroken, retry) and app/global-error.tsx."
+    }
+   ],
+   "facts": [
+    "Next 16.4.6 (custom server.ts), react 19.2.4 in package.json, but the App Router uses vendored react 19.3.0-canary-278794d7-20261002, which exports ViewTransition (node_modules/next/dist/compiled/react); types live in @types/react/canary.d.ts. experimental.viewTransition was removed in 16.3; view transitions need no flag.",
+    "Light tokens: --gg-body #f4efe3, --gg-paper #f6f2e7, --gg-card #fdfbf6, --gg-deep #141118, --gg-track #efe9dc, --gg-ink #141118, --gg-muted #5c5448, --gg-meta #8a7f6e, --gg-rule #b7ab98, --gg-link #7b2ff2, --gg-edge #141118, --gg-halo #ffffff, --gg-sketch #141118, --gg-shadow rgb(20 17 24/.18), --gg-grid rgb(46 91 255/.055), --gg-tealtxt #0fa394, --gg-numshadow #ffd02e, cursor cursor-24.png",
+    "Dark tokens: --gg-body #0f0a17, --gg-paper #150f21, --gg-card #241b33, --gg-deep #0b0713, --gg-track #352849, --gg-ink #f5edff, --gg-muted #c2b2d8, --gg-meta #9587ae, --gg-rule #5e4f7c, --gg-link #c9a6ff, --gg-edge #141118, --gg-halo #f3ecde, --gg-sketch #9587ae, --gg-shadow rgb(0 0 0/.5), --gg-grid rgb(178 140 255/.07), --gg-tealtxt #3bdcc6, --gg-numshadow #7b2ff2, --gg-inkart invert(1), cursor cursor-lite-32.png",
+    "Accents, the same in both schemes: pink #ff3d9a, pink-deep #9c0055, yellow #ffd02e, purple #7b2ff2, lime #8fd41f, lime-ink #2f4a08, cyan #22c9e0, orange #ff6b1a. Chrome gradient: #ffffff/#d6dbe6/#98a1b4/#edf0f6/#b7bfce with border #5e6678. GorkaAPI button: #111111 with a #ff2ec4 shadow.",
+    "Fonts: --font-display Zupiter (CC0), --font-num Palamecia Titling (Typodermic desktop EULA, web licence unresolved), --font-ui Pakenham Rg (same EULA issue), --font-hand Gwibble (unverified), --font-sans Space Grotesk, --font-mono Space Mono; plus 11 shop Google fonts. 17 next/font instances are declared in the root layout.",
+    "Surface recipe: border 3px var(--gg-edge), radius 4px, box-shadow 0 0 0 3px var(--gg-halo), 5px 6px 0 var(--gg-shadow). Radius scale flattened to 2-10px. Grid paper 26px. Tilts -2..1.5deg. gg-meta: Space Mono 9px/700, 2px tracking, uppercase.",
+    "Theme: next-themes attribute=class, defaultTheme='dark', enableSystem, storageKey 'gg-theme'. viewport.themeColor '#0F0A17' only, no viewportFit.",
+    "A11y settings: localStorage 'gg_a11y' → html data-a11y-motion|contrast|flat|links|zoom (110/125/150), applied pre-paint by A11Y_BOOT_SCRIPT.",
+    "Floor plans: 5 PNGs, public/maps/gg_floor_{1..5}.png, 2000×2000 RGBA, 294-524 KB. MAP_SIZE_PX 2000, MAP_PIXELS_PER_METER 25. Building bbox ≈ x49-1916, y450-1489; legend y≈1599-1873. Buildings WF-1 (P1-P5) and WF-2 (disabled, files missing).",
+    "Scoring: ROUNDS_PER_GAME 5, MAX_ROUND_SCORE 500, MAX_SCORE_DISTANCE_PX 500. Solo timer options 15/30/60/120/0 s; gem bonus 50% at ≤15s.",
+    "Existing shortcuts: M (solo map toggle), Space (submit pin), Esc (GGPanel/GGCeremony), Enter (chat, room code).",
+    "Explore arrows: NEIGHBOUR_NEAR_PX 450 (18 m), NEIGHBOUR_MAX_DISTANCE_PX 700, NEIGHBOUR_LIMIT 6, NEIGHBOUR_MIN_SEPARATION 26°. Same floor only. Needs Panorama.northYaw.",
+    "GGMatchIntro: minMs 900 (round 1) / 450 (later), ceilingMs 2500, LIFT_MS 380. Lobby countdown 60s server-side.",
+    "Assets: public/gg/assets has 173 files (48 MB, incl. vid-chrome.mp4 and vid-foil.mp4); icons: 105 PNG in 7 groups (emoji 20, fun 20, hexbtn 8, logo 1, nature 20, object 20, ui 16) plus 10 SVG in icons/svg; 88 game panoramas in public/panoramas at 11904×5952 JPG (137 MB, served full-res via /api/game/panorama/[token]).",
+    "Unused art usable for the redesign: podium.png, medal-gold/silver/bronze.png, lose-stamp.png, stopwatch.png.",
+    "Sitemap: 15 static URLs. robots disallow: /api/, /admin, /home, /game, /queue, /earn, /level-rewards, /referrals, /banned, /verify-required, /confirm-email, /reset-password, /forgot-password, /versus/.",
+    "Public routes (proxy.ts): PUBLIC_PATHS (prefix) include /login, /register, /terms, /privacy, /cookies, /dostepnosc, /guest-game, /changelog, /regulamin, /lern-map, /api/lern-map, /api/game/guest*; PUBLIC_EXACT /branding, /shop, /leaderboard, /search; PUBLIC_PREFIX /profile/, /api/users/, /versus/.",
+    "Legal 'updated' stamps: privacy kwiecień 2026, cookies wrzesień 2026, dostepnosc wrzesień 2026, regulamin and terms marzec 2026.",
+    "Z-ladder: docks z-40, ceremony scrim z-45, navs z-50, cookie banner z-60, flight z-60, game screens z-100, guest CTA z-120, modals z-250, ceremony-over-modal z-260.",
+    "Latest migration folder: 20261203000000_security_hardening (30 folders). New ones must sort after it, hand-written SQL with IF NOT EXISTS."
+   ],
+   "risks": [
+    "Containing-block trap (AppDocks.tsx header, globals.css gg-page-in note): a transform, filter, will-change or perspective on any ancestor of fixed elements re-anchors Navbar, GGModal and map drawers. The low-time shake, the menu animations and any new HUD wrapper must animate only leaf elements, use `translate`/opacity, and never sit on the fixed game root.",
+    "ViewTransition relies on the vendored React canary, while package.json pins react 19.2.4; types need react/canary, and behaviour may change on the next Next upgrade.",
+    "SVG floor plans must keep the exact 2000×2000 coordinate space, otherwise stored Panorama.x/y, MapArea, GameRound guesses, puzzle reveals and scoring break. Tracing 5 floors is manual-heavy.",
+    "Hijacking Tab for the map conflicts with the keyboard-navigation promises on /dostepnosc (WCAG 2.1.1/2.4.3). It needs the focus-on-body guard plus documentation.",
+    "Do-not-restyle list (design-system.md): UserAvatar frame gradients, TitleBadge, lib/profileThemes.ts, .theme-zloty-anim and .gg-bg-* rules. Bought cosmetics must look identical after the redesign.",
+    "Font licensing for Palamecia and Pakenham (desktop EULA) is unresolved, and they carry most of the UI. A redesign that leans harder on them increases exposure.",
+    "17 next/font preloads plus full-res 1.5 MB panoramas weigh on phone load time. A 'better loading' effort without lighter panoramas (resized variants) will still feel slow.",
+    "Hand-written migrations only (AGENTS.md): never prisma migrate dev; the schema has drift. The PanoramaLink migration must use IF NOT EXISTS.",
+    "The DB pool is capped at 3 (comments in HomeHero/proxy). New SSR queries in the (app) layout or landing for HUD and SEO data cost connections.",
+    "Bot portraits (bot-bekier/mierzwa/wachala/weglarz) are caricatures of real people. The AI style sheet must forbid likenesses of real staff or students, and regulamin forbids photos of people without consent.",
+    "Two divergent game screens (solo 567 lines, guest 392) and two map implementations (FloorPlanMap 682, AreaMap 929). Redesigning without first extracting shared components doubles the work and the bug surface.",
+    "/previewtest is auth-gated and static. If it is reused as the new shell, its links to the live /shop and /profile must keep working, and it should be deleted after the ideas ship, as its header comment intends."
+   ]
+  },
+  {
+   "area": "Shop, season pass, cosmetics, profiles, friends, chat, notifications, achievements, presence (gorkaguesser-recoded)",
+   "summary": "The season pass (\"Karnet\") is one global 100-level track of LevelReward rows, seeded by prisma/seedSummerRewards.ts. The seed matches rows by requiredLevel and has no season column. Pass tier = User.level. Claims are unique on (userId, rewardId), and the admin season reset (app/api/admin/season-reset/route.ts) wipes every ClaimedReward and resets level/xp/score/games/wins. So a new track today either deletes claim history or shows the new rewards as already claimed. The shop (app/api/shop/route.ts) builds one DailyShopState per UTC day. Every isPermanent item is always shown, 40% of each non-permanent category (min 1) rotates in, and isLimitedEdition/isDailyFree items skip the pool. All 44 season cosmetics and 'Limited Neonowa' are \"limited\" with no end date, so they are always buyable, carry a fake \"Limitowane\" tape, and only ~16 items actually rotate. Cosmetics are code registries keyed from ShopItem: 29 FRAMES / 24 DecorKinds (components/avatarFrames.tsx), 18 THEMES (lib/profileThemes.ts), 12 fonts (lib/shopFonts.ts), 5 title effects (components/TitleBadge.tsx, no length limits), 3 guess pins. Five equip slots are on User. Only the leaderboard renders frame + TitleBadge + font + a name colour (taken from the equipped theme). Versus shows frames and the title as plain text. Chat, friends, search, notifications, klasy, gifts, referrals and the puzzle board show a bare name or an avatar with no frame. Profiles set the bought font on the page container, but the name h1 uses `font-display`, so the font never reaches the name. Friends are one directional Friendship row with only light checks. \"Online\" is lastActiveAt < 5 min, but only GET /api/profile updates it. Chat exists only in versus rooms over Socket.IO. Notifications are a plain table polled every 60 s. There is no achievement/badge system, but streakBest, isModerator/isAdmin, GorkaApiLink (role/class/graduated), discordId and approved Panorama uploads give data for most of the requested badges.",
+   "key_files": [
+    {
+     "path": "/home/user/gorkaguesser-recoded/prisma/schema.prisma",
+     "role": "User (equipped*Id slots L56-60, streakBest L44, isAdmin/isModerator L33-34, mutedUntil L55 unused, lastActiveAt L61), ShopItem L322-375, LevelReward L391-404 (no season), ClaimedReward L406-415, Notification L432-442 (no index), Friendship L453-462, DailyShopState L474-480, Season L495-501 (no name/endsAt), Clan* L974-1060"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/prisma/seedSummerRewards.ts",
+     "role": "Season 2026/2027 track: TRACK_LENGTH=100; 19 FRAMES, 11 BACKGROUNDS, 11 TITLES, 3 GUESS_PINS, 23 SHOP_GRANTS, 10 named CURRENCY; upsertCosmetic sets isLimitedEdition:true on create (L241-243); rows matched by requiredLevel (L301-330); retireReward L251-259"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/prisma/shopSeed.ts",
+     "role": "54 built-in items (3 unlock, 10 frames, 7 themes, 16 titles, 12 fonts, 3 boosts, 3 chests); name is the lookup key; upsert by name"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/prisma/seedTitles.ts",
+     "role": "Create-only title seed, not in prisma/seed.ts SEEDS; Weteran (limited, inactive), Założyciel (admin-only, inactive); Cyrillic typo L107"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/clans.ts",
+     "role": "ensureClassTitle L190-212: class titles created as limited with limitedUntil=epoch (unbuyable, the remaining true exclusives); currentClanSeason L60-66 (pattern for a season helper)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/api/shop/route.ts",
+     "role": "Daily rotation getOrCreateDailyState L44-87 (40%/category, 10-25% on sale), isSpecial L116, listing + isLocked"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/shopPricing.ts",
+     "role": "Shared availability (isItemAvailable L90-94) and sale math (dailySalePercent 5-30%)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/api/shop/buy/route.ts",
+     "role": "Purchase; requirement checks L48-60; unlock -> bannerUnlocked L111"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/equipCategory.ts",
+     "role": "CATEGORY_TO_FIELD: 5 equippable categories -> User columns (add name_style here)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/api/level-rewards/route.ts",
+     "role": "Pass GET/POST; claim lacks isActive/season check (L103-109)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(app)/level-rewards/page.tsx",
+     "role": "Karnet UI; MAX_TIER=100 L205; SEASON_START/END hardcoded L213-214; 'Sezon: 2026/2027' L698"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/api/admin/season-reset/route.ts",
+     "role": "Admin season roll: snapshot top N, close/open Season, reset stats, deleteMany ClaimedReward (L103-105)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/components/avatarFrames.tsx",
+     "role": "FRAMES (29), DecorKind (24), DECOR registry L1162, FrameDecor (decor hidden <22px, sparse <52px), helpers xy/at/spoke/arc/sparkle/tongue/jag"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/globals.css",
+     "role": "ggtitle* keyframes L550-567, 21 gg-fx-* keyframes from L587, 11 gg-bg-* classes L1573-1740, reduced-motion L777 and 'mniej ruchu' L1796 collapse all CSS animation; colour tokens L15-68"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/components/TitleBadge.tsx",
+     "role": "Title renderer: effects none/glow/shiny/rainbow/particles; BASE L12 has no nowrap/max-width/truncate; colours keyed by English item name"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/components/UserAvatar.tsx",
+     "role": "Avatar + frame ring/glow/decor; no online indicator"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/components/ItemArt.tsx",
+     "role": "Shared cosmetic preview (frame/title/font/pin/theme); title well overflow-hidden L81"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/socket/cosmetics.ts",
+     "role": "getUserCosmetics for versus seats: frameEffect, title NAME only, pinEffect (no font, title icon/effect, name style)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/api/leaderboard/route.ts",
+     "role": "Only list that resolves frame+theme+font+title per user (L143-170); archive board sends frameEffect:null"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/api/users/[username]/route.ts",
+     "role": "Public profile payload; selects streak fields but page never shows them; no GorkaAPI/clan/versus/online"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(app)/profile/[username]/page.tsx",
+     "role": "Public profile; name h1 font-display overrides equipped font (L311)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/api/friends/[userId]/route.ts",
+     "role": "Send/accept/reject/remove friend; no target validation or rate limit"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/api/friends/route.ts",
+     "role": "Friends + incoming list, isOnline = lastActiveAt < 5 min"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/profile/FriendsPanel.tsx",
+     "role": "Only friends UI (own /profile); raw <Image>, no frame"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/versus/ChatPanel.tsx",
+     "role": "The only chat UI (versus rooms)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/socket/gameplayHandlers.ts",
+     "role": "send_chat: room mute, guests blocked, 3 msgs/3 s, sanitizeChat"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/notifications.ts",
+     "role": "createNotification (type/title/body/link; no actor), createNotificationForAll"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/notifications/useNotifications.ts",
+     "role": "Global 60 s poll (L39), not paused when the tab is hidden; natural heartbeat for presence"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/api/profile/route.ts",
+     "role": "Own profile; the ONLY lastActiveAt writer (L18-19)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/api/referrals/route.ts",
+     "role": "Referral program: code=username, 50 coins+10 gems each side, qualify 10 games or 1 h"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/api/profile/banner/route.ts",
+     "role": "Banner upload; no bannerUnlocked check"
+    }
+   ],
+   "requests": [
+    {
+     "item": "1. New season with 100 new reward items on the track",
+     "status": "partial",
+     "today": "One global track: 100 LevelReward rows from prisma/seedSummerRewards.ts (67 item levels: 44 own cosmetics + 23 shop grants; 33 coin/gem levels). The label 'Sezon 2026/2027' is hardcoded (Wrzesień 2026 – Czerwiec 2027, level-rewards/page.tsx:213-214, 698; 29 occurrences in 10 files, 16 of them in the seed). Season table has only number/startedAt/endedAt; the live number is only in the DB (CHANGELOG L70 implies ≥2). The seed updates rows in place by requiredLevel, and ClaimedReward is unique on (userId, rewardId), so re-seeding new items marks them claimed for anyone who claimed that level. The admin reset (season-reset/route.ts) avoids that by deleting ALL ClaimedReward rows, which loses the history, and it also resets User.level, which drives the pass.",
+     "plan": "Migration prisma/migrations/20261211000000_season_scoped_pass: Season add name TEXT DEFAULT '' and endsAt TIMESTAMP(3); LevelReward add \"season\" INTEGER NOT NULL DEFAULT 0, backfill from the open Season.number (or 1), index (season, requiredLevel); all IF NOT EXISTS. Add lib/season.ts currentSeason() (move from lib/clans.ts currentClanSeason). Make the seed season-aware (SEASON const, rows matched by (season, requiredLevel); old seasons untouched). level-rewards GET/POST filter by current season, and POST rejects !isActive or another season. season-reset: drop claimedReward.deleteMany, add displayName to the snapshot, accept name/endsAt. Page reads name/dates from the API; MAX_TIER stays = TRACK_LENGTH = 100. Content (100 item levels) depends on items 3/4/5, e.g. ~16 object frames (each needs its own DecorKind per AGENTS.md), ~12 themes with gg-bg classes, ~16 short titles, ~12 name styles, ~6 fonts, ~4 pins, plus chests/boosts. Plumbing M, content L. Decide: keep level reset (pass = User.level) or add separate pass XP."
+    },
+    {
+     "item": "2. Shop rotation with no exclusive items",
+     "status": "partial",
+     "today": "getOrCreateDailyState (shop/route.ts:44-87): every isPermanent item is always shown; 40% per category of non-permanent items (min 1); isDailyFree/isLimitedEdition skip the pool (L116). The daily shelf is ~90 items and only ~16 rotate (4 frames, ~9 titles, 3 chests). 'Exclusive/limited' today: 'Limited Neonowa' (rarity 'limited', no end date, always buyable); all 44 season cosmetics (isLimitedEdition on create, no limitedUntil, always buyable, 'Limitowane' tape forever); class titles 'Ekipa X'/'Legenda X' (limitedUntil=epoch, never sold/gifted, lib/clans.ts:190-212); 'Weteran' and 'Założyciel' (isActive:false; no admin item-grant endpoint exists, grant route does coins/gems only). Column rotationActive is dead (never read).",
+     "plan": "Data migration or seed: isLimitedEdition=false and limitedUntil=NULL for season items and Neonowa (rarity 'limited' -> 'legendary'); activate or retire Weteran/Założyciel; product decision on class titles (keep class-only or sell at a premium). Rewrite rotation: fixed slots per category (e.g. frames 6, themes 4, titles 6, fonts 4, pins 2, name styles 4), picked by oldest lastRotatedAt so every item cycles within ceil(n/slots) days, plus a small 'Stała oferta' (basics, boosts, chests). Make the state create race-safe (upsert / catch P2002). Drop the limited filter/tape in features/shop (ShopItemCard.tsx:59, ItemPreviewModal.tsx:113, filter panel) and replace it with 'Wraca za ~N dni'. Files: app/api/shop/route.ts, lib/shopPricing.ts, features/shop/*, prisma seeds. Effort M."
+    },
+    {
+     "item": "3. Object frames (basketball, chemistry flask) in FRAMES + DecorKind + gg-fx",
+     "status": "missing",
+     "today": "29 FRAMES, 24 DecorKinds, all abstract effects; only crown/wings are objects. DecorProps = {id, dense, a, b}. Geometry: viewBox 150, avatar r=50 at (75,75), decor lives between R and R+25. Helpers: xy/at/spoke/arc/sparkle/tongue/jag. FrameDecor draws nothing under 22 px and a sparse variant under 52 px. 21 gg-fx keyframes; reduced motion already collapses them. Four decors are reused twice (crystals ice/frost, glints gold/gold_lux, bolts energy/storm, beams rainbow/prism; Beams ignores tint, so those two decors are identical).",
+     "plan": "Add DecorKind 'hoop': basketball with black seam lines resting/bouncing at ~5 o'clock, plus an orange rim and net arc under the ring. Keyframes gg-fx-bounce (translate + squash) and gg-fx-net (sway); ring is an orange/black gradient; sparse = ball + rim. It must read by its seams, not as a glowing ball (AGENTS.md). Add 'flask': Erlenmeyer flask at ~4 o'clock with a liquid level, hollow stroked bubble rings rising along the ring and popping. Keyframes gg-fx-bubble and gg-fx-slosh; glass/teal ring. Wire FRAMES keys basketball/chemistry, renderers before the DECOR map (avatarFrames.tsx:1162), CSS in globals.css next to L587-730, and shop/season rows with frameEffect. More object ideas, each its own subject: pencil wrapping the ring, paper plane loop, headphones, ruler+compass, school bell, globe, microscope, gamepad. Effort S-M per frame (2 frames ≈ M)."
+    },
+    {
+     "item": "4. Short tags/titles with new styles (paper tape, glow, DVD shine, wavy)",
+     "status": "partial",
+     "today": "TitleBadge has 4 effects + none (glow, shiny, rainbow, particles), driven by inline animation + ggtitle* keyframes (globals.css:550-567). Colours come from a map keyed by English item names (16); Polish/season titles fall back to default purple. Lucide icons override 7 names. No length limit anywhere (admin POST, seeds, class titles 'Legenda <clan>'). BASE (TitleBadge.tsx:12) has no nowrap/max-width/truncate. Longest seeded names are 14 chars ('Łowca Poziomów', 'Weteran Sezonu', 'Legenda Sezonu'). Bot seats put a premise sentence of up to 44 chars into `title` (matchmakingHandlers.ts:207).",
+     "plan": "TitleBadge: add whitespace-nowrap max-w-full, an inner <span class='min-w-0 truncate'>, and a title attribute. Enforce MAX_TITLE_CHARS≈12 with zod in app/api/admin/cosmetics (+[id]), a seed assert, and a capped clan name in lib/clans.ts. Move colours onto the item (new ShopItem.titleColor or reuse particleColor). New CSS-only effects (ggtitle-*): tape (torn clip-path, tilt, like the gg-tape utility at globals.css:1075), neon (tube text-shadow + flicker), dvd (holographic foil sweep), wavy (per-letter spans with --i delay), sticker (die-cut outline + peeled corner), stamp, chrome, glitch (RGB offset), marker (highlighter swipe). Extend getUserCosmetics to send title icon/effect, render TitleBadge in versus, and stop using bot premise as a title. Effort M."
+    },
+    {
+     "item": "5. Nickname font, colour and gradient as cosmetics",
+     "status": "partial",
+     "today": "Font cosmetic exists: 12 fonts, category 'font', User.equippedFontId, lib/shopFonts.ts. It only reaches a name on the leaderboard (usernameStyle, leaderboard/page.tsx:116-123); on both profile pages the h1 `font-display` class overrides it. Name colour exists only implicitly: leaderboard uses the equipped theme's xpColor. No colour or gradient item, no PlayerName component.",
+     "plan": "Migration: ShopItem add \"nameEffect\" TEXT; User add \"equippedNameStyleId\" INTEGER (IF NOT EXISTS, no FK, like the other slots). New category 'name_style' in lib/equipCategory.ts and CATEGORY_LABELS. Registry lib/nameStyles.ts with solid colours, gradients (background-clip:text) and a few animated gg-name-* CSS classes, each with a 1px outline/text-shadow for contrast on --gg-paper #f6f2e7 and dark #150f21 and for the high-contrast mode. Shared <PlayerName> (font + style). Rename the font copy to 'Czcionka nicku'. Add ItemArt/ShopItemCard/ItemPreviewModal branches previewing the viewer's own nick. Effort M-L."
+    },
+    {
+     "item": "6. Better shop (UX, categories, previews)",
+     "status": "partial",
+     "today": "features/shop has: 5 super-categories (Wszystko, Funkcje, Profil=frame/theme/pin/font, Tytuły, Konsumable) with derived sub-categories; sidebar filters (rarity, currency, min/max price, discount, limited, show unavailable); FeaturedItemBanner (first on-sale item); ShopItemCard; ItemPreviewModal (frame on placeholder avatar 'A', title alone, font as 'Aa'); wishlist, gifting to friends, daily free, ad slot, countdown to UTC midnight. Rotation is barely visible because ~90 items are always on the shelf.",
+     "plan": "Tabs per cosmetic type (Ramki, Motywy, Tytuły, Nick, Pinezki, Boosty i skrzynki). 'Dziś w rotacji' strip with countdown, separate from 'Stała oferta'. Try-on preview of the viewer's own avatar + nick + title + theme together (PlayerCard preview in ItemPreviewModal). Owned/equipped filter, sort (price, rarity, newest), 'Nowość' tag from createdAt, 'Wraca za N dni' on unavailable items, season sets/bundles. Touch app/(app)/shop/page.tsx, features/shop/{shopCatalog,useShopFilters,ShopItemCard,ItemPreviewModal,FeaturedItemBanner}.tsx. Effort M-L."
+    },
+    {
+     "item": "7. Cosmetics displayed everywhere",
+     "status": "partial",
+     "today": "Full (frame+TitleBadge+font+colour): leaderboard live board only. Frame + TitleBadge, but the font is overridden on the name: profile pages. Frame only: Navbar (no name), versus GamePodium, VersusPlayingScreen. Frame + title as plain text: PlayerLobbyCard ('· title'), VersusRoundResultsScreen (unbounded tag). Bare: ChatPanel (raw username, colour by index), RoomCard (UserAvatar, no frame), RoundResultsMap (name label), VersusDock, FriendsPanel (raw Image), SearchBar dropdown + /search (raw Image, /search shows username only), NotificationPanel (no actor at all), /referrals (username text), klasy/[slug] roster (UserAvatar, no frame), GiftFlowModal + GiftCeremony (no frame), puzzle leaderboard (name only), season archive board (frameEffect:null, no title), HomeHero (username). Admin/mod tabs bare (fine).",
+     "plan": "Server: lib/cosmetics.ts loadCosmetics(userIds): one batched findMany over equipped ids, returning {frameEffect, title{name,icon,effect}, fontName, nameEffect, pinEffect}. Replace the ad-hoc resolution in the leaderboard, users/[username], profile, layout and lib/socket/cosmetics.ts. Add it to /api/friends, /api/search + search page, /api/clans/[slug], /api/gifts/recipients, the puzzle board API, the referrals API, and the season snapshot (store frame/title). Client: <PlayerChip size> = UserAvatar + PlayerName + TitleBadge (+ badges/online dot), swapped into every bare spot above. Notification: add actorId (migration) so the panel can show the actor's chip. Effort L."
+    },
+    {
+     "item": "8. Better profiles",
+     "status": "partial",
+     "today": "Public profile shows: banner, avatar+frame, name (font lost), ADMIN/MOD chip, title, LVL, 3 stats (level, games, score), BotEloCard, bio/IG/discord text, owned cosmetics grid, wishlist with gifting, report, mod remove buttons. The API selects dailyStreak/streakBest but they are never shown. Missing: versus stats (versusWins, trophies/trophyTier, versusBestStreak), class (ClanMembership), GorkaAPI verified/class, verified Discord (discordTag), online/last seen, badges, friends/mutual, equipped pin, puzzlesSolved.",
+     "plan": "Extend app/api/users/[username]/route.ts with those fields plus badges and presence. On app/(app)/profile/[username]/page.tsx (and the own profile page): apply the font + name style to the h1, add a badge row, streak card (current via displayStreak / best), versus + puzzle stats, class chip linking /klasy/[slug], 'Zweryfikowany GorkaAPI' chip with class, Discord verified chip, online/last seen, friends count + mutual friends, a showcase of up to 3 pinned cosmetics/badges (User.showcase JSON column). Effort M-L."
+    },
+    {
+     "item": "9. Better inviting and friends",
+     "status": "partial",
+     "today": "Friendship is one directional row with a free-text status; there is no index on addresseeId. POST /api/friends/[userId] does no target-exists/banned/NaN check (NaN -> 500), returns 409 when a reverse request is pending instead of accepting it, and has no rate limit, so it is a notification-spam vector. GET returns friends + incoming only (no outgoing list, unbounded). FriendsPanel exists only on own /profile; the empty state points to /leaderboard. Notifications for request/accept have no inline accept. Referrals: code = username, /register/referral/<code>, 50 coins + 10 gems each side after 10 games or 1 h; clipboard copy only; the referral page has no GorkaAPI path and lib/gorkaapi/accounts.ts never sets referredById; referee is not auto-friended. Versus 'Zaproś' copies /versus/<code>.",
+     "plan": "New /znajomi page (online-first list, incoming/outgoing requests, search-to-add, suggestions from the same klasa / GorkaApiLink.class / referrals / recent versus rooms). Accept/decline buttons inside NotificationPanel (friend_request type). API hardening: validate target, auto-accept a reverse pending request, rate-limit via lib/rateLimit.ts, add unfriend/block. Auto-friend referrer and referee on register. Carry the referral through GorkaAPI sign-up (cookie set before the popup, read in accounts.ts create). Web Share API + QR on /referrals. 'Zaproś znajomego do pokoju' from the versus lobby = notification with /versus/<code>. Migration: CREATE INDEX IF NOT EXISTS on Friendship(addresseeId, status). Effort L."
+    },
+    {
+     "item": "10. Better chat",
+     "status": "partial",
+     "today": "Only versus room chat (features/versus/ChatPanel.tsx + send_chat in lib/socket/gameplayHandlers.ts:22-41). 200 chars, 3 msgs per 3 s per socket, host mute by username, guests blocked. Server HTML-escapes the text, then React escapes it again. Sender is the raw username; colour is picked by group index; no timestamps; always auto-scrolls; no profanity filter (lib/profanity.ts unused here); User.mutedUntil never enforced; no history on rejoin; no message reporting; no DMs or global chat.",
+     "plan": "chat_message payload gets displayName + cosmetics (cached per seat from getUserCosmetics). Render a mini PlayerChip (20 px framed avatar, PlayerName, short title); fallback colour = hash(username). Timestamps; stick to bottom only when already at the bottom, with a 'nowe wiadomości' pill. Quick reactions/emotes (GG, 🔥, 😂) as preset buttons. Mask profanity. Enforce mutedUntil (read at handshake into socket.data) and add a mod mute endpoint. Stop HTML-escaping server-side (strip control chars only). Report a message -> Report row. Keep the last 30 messages on RoomData for rejoin. Friend DMs would need a DirectMessage model + socket namespace (L). Effort M (L with DMs)."
+    },
+    {
+     "item": "11. Achievement badges with icons",
+     "status": "missing",
+     "today": "No badge system; permanent quests (seedQuests.ts L37-42) are the closest thing and are not shown on profiles. Data per requested badge: longest streak = User.streakBest (also dailyStreak, the StreakDay ledger, versusBestStreak). GorkaAPI verified = a GorkaApiLink row (role STUDENT/TEACHER/ADMIN, class, graduated). Official contributor = no field; only proxy is approved Panorama.uploadedById (map/photo contributor). Moderator = User.isModerator / isAdmin. Bug catcher = nothing (ContactThread has no type), so it must be admin-granted. Also available: discordId, puzzlesSolved, botPeakElo, trophies/trophyTier, qualified referrals, accepted Reports by reporterId, createdAt.",
+     "plan": "lib/badges.ts registry {key, label PL, icon, tiers, derive(userRow)} for derived badges (streak 7/30/100/365 from streakBest, gorkaapi_verified, teacher, moderator, admin, discord_verified, photographer = approved panoramas, puzzle/versus tiers). Migration CREATE TABLE IF NOT EXISTS \"UserBadge\"(id SERIAL PK, userId INT FK ON DELETE CASCADE, badgeKey TEXT, grantedById INT NULL, note TEXT DEFAULT '', createdAt TIMESTAMP(3) DEFAULT now(), UNIQUE(userId, badgeKey)) for manual ones (contributor, bug_catcher, founder). Admin POST/DELETE /api/admin/users/[id]/badges + a UsersTab control. <BadgeRow> on profiles, top 1-2 badges in PlayerChip. Icons: reuse public/gg/icons nature_fire, ui_shield, fun_checkmark, fun_flag; new art needed for bug and code-contributor. Effort M."
+    },
+    {
+     "item": "12. Show who is online",
+     "status": "partial",
+     "today": "lastActiveAt is written only by GET /api/profile (profile/route.ts:18-19). /api/friends and /api/gifts/recipients call a user online if lastActiveAt < 5 min; FriendsPanel shows an ONLINE/OFFLINE chip; there is no dot on avatars. Socket.IO connects only on /versus (or with a stored seat). VersusBrowserScreen.tsx:226-229 labels the sum of players in listed rooms as 'graczy online'. Admin stats count users active today.",
+     "plan": "Heartbeat: touch lastActiveAt in GET /api/notifications (already polled every 60 s by NotificationBell) with a conditional updateMany only when older than 45 s, and pause the poll when document.hidden. Online = lastActiveAt > now-2min. Migration: CREATE INDEX IF NOT EXISTS on User(lastActiveAt); add User.showOnline BOOLEAN DEFAULT true (privacy). GET /api/presence (online count + online friends with cosmetics, 30 s in-memory cache). UserAvatar `online` prop (green dot) in friends/search/profile/PlayerChip; 'N graczy online' on home/navbar; 'ostatnio X min temu' on profile. 'W grze/versus' status needs a globalThis-shared map, because Next route modules do not share lib/socket state with server.ts. Effort S-M."
+    }
+   ],
+   "bugs": [
+    {
+     "title": "Season roll either loses claim history or marks new rewards as already claimed",
+     "evidence": "seedSummerRewards.ts:323-330 updates the existing LevelReward row for each requiredLevel in place; ClaimedReward unique (userId, rewardId) (schema L406-415); season-reset/route.ts:103-105 runs prisma.claimedReward.deleteMany({}). Reseeding a new track without a reset makes every new reward on a level someone already claimed show as claimed and unclaimable (level-rewards/route.ts:36, 107).",
+     "severity": "high",
+     "fix": "Add LevelReward.season (migration + backfill), scope seed/GET/POST by the current season, remove deleteMany from season-reset."
+    },
+    {
+     "title": "Banner upload has no server-side unlock check",
+     "evidence": "app/api/profile/banner/route.ts never reads bannerUnlocked (0 matches); only the UI gates it (features/profile/AvatarBannerHeader.tsx:124). A direct POST sets a static banner without buying 'Odblokowanie banera' (2000 coins).",
+     "severity": "medium",
+     "fix": "Select bannerUnlocked in the route and return 403 when false."
+    },
+    {
+     "title": "Any 'unlock' item grants the banner unlock",
+     "evidence": "shop/buy/route.ts:111, level-rewards/route.ts:128-129 and gifts/route.ts:133 set bannerUnlocked:true for every itemType 'unlock', so buying 'Animowany avatar' (150 gems) also unlocks the banner.",
+     "severity": "low",
+     "fix": "Set bannerUnlocked only when item.name === 'Odblokowanie banera' (better: add an unlockKind column)."
+    },
+    {
+     "title": "Equipped font never reaches the player's name on profiles",
+     "evidence": "profile/[username]/page.tsx:252 sets fontFamily on the container, but the name h1 at :311 (and profile/page.tsx:70) has the `font-display` class, which sets its own font-family; stats/meta/bio also use explicit font-* classes.",
+     "severity": "medium",
+     "fix": "Apply getFontFamily() as an inline style on the h1 (or a PlayerName component) so it wins over font-display."
+    },
+    {
+     "title": "Long titles/tags break layouts",
+     "evidence": "TitleBadge BASE (TitleBadge.tsx:12) has no whitespace-nowrap/max-w/truncate. It wraps or overflows in the leaderboard podium column (leaderboard/page.tsx:305-307) and the flex-wrap rows (:414), and is clipped by overflow-hidden in ItemArt (ItemArt.tsx:81). Bot seats send a premise sentence up to 44 chars as title (matchmakingHandlers.ts:207), rendered as an uppercase tag with no width limit (VersusRoundResultsScreen.tsx:145-148) and appended to meta (PlayerLobbyCard.tsx:124). No length validation in admin cosmetics POST or seeds.",
+     "severity": "medium",
+     "fix": "nowrap + max-w-full + inner truncate in TitleBadge; cap title names (~12 chars) in admin/seeds/clans; stop using bot premise as title."
+    },
+    {
+     "title": "Chat text is double-escaped",
+     "evidence": "sanitizeChat (lib/socket/sanitize.ts:10-12) HTML-encodes < > & \" ' `, and ChatPanel renders {m.text} as React text (ChatPanel.tsx:84), so '<3' shows as '&lt;3' and 'R&D' as 'R&amp;D'.",
+     "severity": "low",
+     "fix": "Drop entity encoding server-side (React escapes); keep trim/length and strip control chars."
+    },
+    {
+     "title": "Global moderator mute is never enforced; chat has no profanity filter",
+     "evidence": "User.mutedUntil (schema L55) has zero reads outside the generated client; send_chat (gameplayHandlers.ts:22-41) checks only the room host mute and guests; containsProfanity is used only on register/rename.",
+     "severity": "medium",
+     "fix": "Load mutedUntil at socket handshake and reject while it is in the future; add a mod mute endpoint; mask profanity in send_chat."
+    },
+    {
+     "title": "Chat nick colour changes per message group",
+     "evidence": "ChatPanel.tsx:71 colours by NICK_COLOURS[gi % 5] (group index), not by sender, so the same player changes colour every time someone else speaks; the sender is shown as raw username (:73), not displayName.",
+     "severity": "low",
+     "fix": "Colour = hash(username) or the player's name style; show displayName."
+    },
+    {
+     "title": "Online status is mostly wrong",
+     "evidence": "lastActiveAt is only written by GET /api/profile (profile/route.ts:18-19). Players who play without opening a page that fetches /api/profile show OFFLINE in FriendsPanel (FriendsPanel.tsx:125-130) and the gift picker (gifts/recipients/route.ts:87).",
+     "severity": "medium",
+     "fix": "Throttled heartbeat in the 60 s notifications poll; index lastActiveAt."
+    },
+    {
+     "title": "Friend request endpoint lacks validation",
+     "evidence": "friends/[userId]/route.ts:11-31: parseInt with no NaN/exists/banned check and no try/catch (Prisma error -> 500); a reverse pending request returns 409 'Zaproszenie już istnieje' instead of accepting; no rate limit, so each POST to a new id creates a notification. PUT (:51) does not validate the body.",
+     "severity": "low",
+     "fix": "zod-validate, check the target exists and is not banned, auto-accept reverse pending, rate-limit."
+    },
+    {
+     "title": "/search page misses results that the dropdown finds",
+     "evidence": "search/page.tsx:34-40 uses username contains (case-sensitive) only; /api/search/route.ts:20-28 uses mode:'insensitive' over username OR displayName.",
+     "severity": "low",
+     "fix": "Reuse the same where clause, select displayName."
+    },
+    {
+     "title": "Shop rotation creation can 500 at midnight",
+     "evidence": "shop/route.ts:47-87: findUnique then create on DailyShopState.date (@unique). Two concurrent first requests both create, and the loser throws P2002, which the outer catch turns into 500.",
+     "severity": "low",
+     "fix": "Catch P2002 and re-read, or upsert."
+    },
+    {
+     "title": "Account-age requirement not enforced on purchase",
+     "evidence": "shop/route.ts:183-189 marks items locked by requiredAccountAgeDays, but shop/buy/route.ts:48-60 never checks it ('Veteran' requires 60 days in shopSeed).",
+     "severity": "low",
+     "fix": "Add the accountAgeDays check to buy (and the gift rule)."
+    },
+    {
+     "title": "Level reward claim ignores isActive",
+     "evidence": "level-rewards/route.ts:103-109 loads the reward by id without checking isActive; retireReward (seedSummerRewards.ts:251-259) keeps claimed rows as isActive:false, and they stay claimable by id.",
+     "severity": "low",
+     "fix": "Reject !reward.isActive (and other-season rows after the migration)."
+    },
+    {
+     "title": "Season archive snapshot drops displayName",
+     "evidence": "season-reset/route.ts:63-81 selects and writes no displayName although SeasonLeaderboardEntry has the column; the archived board falls back to username (leaderboard/route.ts:69).",
+     "severity": "low",
+     "fix": "Select and store displayName (and frame/title keys)."
+    },
+    {
+     "title": "Frames that read the same (AGENTS.md violation)",
+     "evidence": "avatarFrames.tsx FRAMES: ice & frost share 'crystals', gold & gold_lux 'glints', energy & storm 'bolts', rainbow & prism 'beams'; Beams (L733) ignores the tint so those two decors are identical. Item names 'Lodowa Ramka' (shop) and 'Ramka Lodowa' (season) also collide.",
+     "severity": "low",
+     "fix": "Give one of each pair its own DecorKind; rename one of the ice frames."
+    },
+    {
+     "title": "Admin cosmetics form cannot create working frames/pins/fonts",
+     "evidence": "app/api/admin/cosmetics/route.ts:119 never writes frameEffect/pinEffect; CosmeticFormModal.tsx:90-96 offers no 'font' or 'guess_pin' category.",
+     "severity": "low",
+     "fix": "Add frameEffect/pinEffect selects (from FRAME_KEYS/PIN_KEYS) and the missing categories."
+    },
+    {
+     "title": "Cyrillic letters in a seeded title description",
+     "evidence": "prisma/seedTitles.ts:107 'dyrektор' contains U+043E/U+0440. The file is also create-only and not in prisma/seed.ts SEEDS, so edits never reach prod.",
+     "severity": "low",
+     "fix": "Fix the string; fold the titles into shopSeed.ts (upsert)."
+    },
+    {
+     "title": "Misleading 'graczy online' counter",
+     "evidence": "VersusBrowserScreen.tsx:226-229 sums currentPlayers of listed rooms and labels it 'graczy online'.",
+     "severity": "low",
+     "fix": "Relabel ('w pokojach') or feed it from real presence."
+    }
+   ],
+   "facts": [
+    "FRAMES: 29 keys. 10 shop: plain, silver, gold, diamond, rainbow, fire, ice, energy, cosmic, neon. 19 season: aurora, emerald_glow, frost, starfield, gold_lux, crimson_flare, nebula, void, prism, solar, tide, storm, bloom, magma, runic, quantum, eclipse, phoenix, mythic. 'plain' has no decor.",
+    "DecorKind: 24 (sheen glints facets beams flames crystals bolts orbit tube ribbons dust sparks leaves embers tendrils rays petals cracks waves runes quantum wings crown corona). Viewbox 150, avatar r=50 at (75,75), decor between R and R+25; decor hidden <22px, sparse <52px.",
+    "globals.css: 21 @keyframes gg-fx-*, 24 .gg-fx-* classes, 4 ggtitle* keyframes (L550-567), 11 .gg-bg-* classes; reduced-motion and data-a11y-motion force animation-duration 0.01ms on every element.",
+    "Themes: 18 (7 static shop: Ciemny, Neonowy, Sakura, Kosmos, Złoty, Mroczna Siatka, Głęboki Szkarłat; 11 animated season themes).",
+    "Fonts: 12 (Rajdhani, Orbitron, Crimson Pro, Exo 2, Cinzel, Share Tech Mono, Playfair Display, Space Grotesk, Nunito, Bebas Neue, Dancing Script, Fira Code) via next/font CSS vars; CSP font-src 'self'.",
+    "Title effects: none, glow, shiny, rainbow, particles. Guess pins: compass, sonar, meteor.",
+    "shopSeed.ts: 54 items = 3 unlock, 10 frames, 7 themes, 16 titles, 12 fonts, 3 boosts, 3 chests. Non-permanent (rotating): 4 frames, 6 titles (+3 from seedTitles), 3 chests.",
+    "Season track: TRACK_LENGTH=100 = MAX_TIER (level-rewards/page.tsx:205). 44 own cosmetics (19 frames, 11 themes, 11 titles, 3 pins) + 23 SHOP_GRANTS = 67 item levels, 33 coin/gem levels. Label 'Sezon 2026/2027', Wrzesień 2026–Czerwiec 2027.",
+    "Equip slots on User: equippedFrameId, equippedThemeId, equippedTitleId, equippedFontId, equippedPinId (no FKs); map in lib/equipCategory.ts.",
+    "Rotation: all isPermanent always; Math.max(1, round(0.4*n)) per non-permanent category; sale on 10-25% of the shelf at 5-30% (5 + (id*17 + day) % 26).",
+    "Season reset (admin, confirm:true + password step-up): snapshot top 100 (gamesPlayed>0), Season N -> N+1, resets level/experience/totalScore/gamesPlayed/wins for all users, deletes ALL ClaimedReward; coins/gems/inventory kept; clan points keyed by Season.number.",
+    "Presence: online threshold 5 min (friends/route.ts:24, gifts/recipients); notifications poll 60 s (useNotifications.ts:39), not paused when the tab is hidden.",
+    "Chat: max 200 chars, 3 msgs / 3 s per socket, host mute by username, guests ('#guest' suffix) blocked.",
+    "Referral: 50 coins + 10 gems to each side; qualify after 10 games or 1 h playtime; code = username.",
+    "GorkaAPI roles: STUDENT | TEACHER | ADMIN (gorkaapi prisma enum Role); GorkaApiLink stores sub, username, displayName, email, class, role, graduated, linkedAt, lastLoginAt.",
+    "Badge data present: User.streakBest, dailyStreak, versusBestStreak, isAdmin, isModerator, discordId/discordTag, puzzlesSolved, botPeakElo, trophies/trophyTier, Panorama.uploadedById+status, Report.reporterId+status. No contributor or bug-report field.",
+    "Prisma pool max 3 connections (lib/prisma.ts:12); client import from '@/lib/generated/prisma/client'.",
+    "Last migration folder: 20261203000000_security_hardening; new folders must sort after it (e.g. 20261211000000_*), hand-written SQL with IF NOT EXISTS, never migrate dev.",
+    "Colour tokens light: --gg-paper #f6f2e7, --gg-card #fdfbf6, --gg-ink #141118, --gg-pink #ff3d9a, --gg-yellow #ffd02e, --gg-purple #7b2ff2, --gg-lime #8fd41f, --gg-cyan #22c9e0, --gg-orange #ff6b1a; dark: --gg-paper #150f21, --gg-card #241b33, --gg-ink #f5edff.",
+    "Rarity tape keys: common, uncommon, rare, epic, legendary, limited (components/gg/GGBadges.tsx).",
+    "Available icon art for badges: public/gg/icons/{emoji,fun,hexbtn,logo,nature,object,svg,ui} (130 files): nature_fire, ui_shield, fun_checkmark, fun_flag, fun_trophy; no bug or code icon."
+   ],
+   "risks": [
+    "Schema drift between schema.prisma and the live DB (AGENTS.md): every new column/table needs hand-written IF NOT EXISTS SQL; never prisma migrate dev / db push.",
+    "AGENTS.md: Next.js 16 has breaking changes; read node_modules/next/dist/docs before touching routes or layouts. node_modules may still be installing.",
+    "The pass is tied to User.level. A new season without a level reset would unlock dozens of tiers at once; with a reset, shop requiredLevel gates and 'reach_level' quests re-lock too.",
+    "ShopItem.name is a lookup key for themes (THEMES), fonts (FONT_FAMILIES), seeds, boosts and the GIF unlocks (profile/avatar & banner routes). Shortening or renaming titles/items creates new rows unless migrated by id.",
+    "seedTitles.ts is create-only and not run by prisma/seed.ts or /api/admin/seed, so changes there silently never reach prod.",
+    "Making season cosmetics rotate (no longer always-on 'limited') shrinks their buy window; communicate it, or keep them on a permanent shelf.",
+    "Pool max 3: presence writes, cosmetics joins on every list and notification polling must stay batched and throttled.",
+    "Next route handlers do not share module state with server.ts's socket rooms; 'in-game' presence needs a globalThis bridge or a DB write.",
+    "Name colours/gradients must stay legible in light (#f6f2e7) and dark (#150f21) themes and in the high-contrast a11y override (globals.css:1827-1835).",
+    "100 new reward items is mostly art: AGENTS.md requires a unique DecorKind per frame (no orbiting dots or glowing balls) and a matching gg-bg class per theme, which bounds how many frames/themes can ship per season.",
+    "'No exclusives' conflicts with class-only titles (Ekipa/Legenda X), whose CHANGELOG entry promises they 'cannot be bought in the shop'. This needs a product decision.",
+    "Changing the chat sanitizer must keep XSS-safe rendering: the text must stay a React text node, never dangerouslySetInnerHTML."
+   ]
+  },
+  {
+   "area": "Versus/lobbies/realtime (gorkaguesser-recoded) + GorkaAPI login/registration (gorkaapi) + Railway test deploy",
+   "summary": "Versus runs on Socket.IO attached to the custom server (server.ts -> lib/socket.ts, path /api/socket). All live state is in in-process Maps (`rooms`, `quickMatchQueue` in lib/socket/roomState.ts). The Prisma `Room` table only mirrors rooms for the browser list, and its waiting/playing rows are deleted on boot. Identity comes from the NextAuth JWT cookie, checked in an io.use() middleware (lib/socket/auth.ts) with one DB read per handshake. On a drop the server holds the seat for 45 s (playerCleanup.holdSeat) so the client can reclaim it with a seat token kept in sessionStorage. The client socket is a module singleton (features/versus/versusSocket.ts), but only the /versus page and VersusDock open it. There is no global per-user socket, no server-side presence and no push notifications. Notifications are polled every 60 s, and \"online\" is lastActiveAt within 5 min. There are 3 game modes (standard, health_loss, best_score), 4 panorama restrictions, 8 modifiers, Guess Stress, quick match (25 s, then a bot offer) and 11 roster bots with ELO; there are no power-ups. The worst problems are on the client. The /versus page never restores its phase from the held seat, it throws the player back to the room browser after 6 s offline, and `?join=` replays on refresh and deletes the player's own seat. On the server, HP mode is tuned for a 5000-point scale while a round is worth at most 500, and elimination modes rank the winner by total score. GorkaAPI (Express + oidc-provider, no JavaScript allowed by its CSP) already has a 3-step school registration (email -> 6-digit code -> profile). gorkaguesser already has a working OIDC login and account linking, but on both auth pages the password form is still the main path and GorkaAPI is a secondary button.",
+   "key_files": [
+    {
+     "path": "/home/user/gorkaguesser-recoded/server.ts",
+     "role": "Custom HTTP server: Next handler plus getSocketIO; no SIGTERM handling"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/socket.ts",
+     "role": "Socket.IO setup (ping 25s/20s, 64KB buffer), auth middleware, boot Room cleanup, 60s janitor, handler registration"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/socket/roomState.ts",
+     "role": "In-memory rooms/queue Maps, MAX_ROUNDS=50, QUICK_MATCH_TIMEOUT_MS=25s, seat counting, roomIsAbandoned, destroyRoom"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/socket/roomLifecycleHandlers.ts",
+     "role": "create_room/join_room/rejoin_room/kick/leave/disconnect"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/socket/playerCleanup.ts",
+     "role": "SEAT_GRACE_MS=45s holdSeat, host handover, cleanupPlayer"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/socket/lobbySettingsHandlers.ts",
+     "role": "set_ready (host-ready starts a 60s countdown), change_settings, suggest_settings, mute"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/socket/roundLifecycle.ts",
+     "role": "applyGuess, startRound, resolveRound: HP threshold, best_score elimination, game-over rule"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/socket/matchFinish.ts",
+     "role": "finishGame payouts, ranked by total score; settleBotMatch ELO"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/socket/matchmakingHandlers.ts",
+     "role": "Quick match queue (fixed 5x60s standard rooms), bot_match:start"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/versusTypes.ts",
+     "role": "Wire contract: Gamemode/Restriction/RoomSettings, 14 client->server and 22 server->client events"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/versus/versusSocket.ts",
+     "role": "Client singleton socket, zustand seat store, auto rejoin_room on connect"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(app)/versus/page.tsx",
+     "role": "Client state machine (browser/lobby/playing/...); the 6s disconnect kick, ?join auto-join"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/versus/CreateRoomModal.tsx",
+     "role": "Create/settings form; hardcoded defaults; rounds slider always shown"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/versus/VersusLobbyScreen.tsx",
+     "role": "Lobby UI; reuses CreateRoomModal for settings without the room's current values"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/features/versus/VersusPlayingScreen.tsx",
+     "role": "In-round HUD; map button occupies bottom-right (line 260)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/components/versus/VersusDock.tsx",
+     "role": "'Wciąż w pokoju' dock; the 'Wróć' link goes to /versus, which ignores the seat"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/api/versus/rooms/route.ts",
+     "role": "DB-backed room list, polled every 5s, no isPrivate filter"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/proxy.ts",
+     "role": "Auth gate; PUBLIC_PATHS/EXACT/PREFIX (no /contact)"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/gorkaapi/accounts.ts",
+     "role": "OIDC claims -> user; email_taken refusal, never auto-merge; linkAccount"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/lib/gorkaapi/config.ts",
+     "role": "GORKAAPI_* env; redirect defaults to SITE_URL/api/auth/gorkaapi/callback"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(auth)/login/LoginForm.tsx",
+     "role": "Password form first; GorkaAPI button below 'albo'; guest button"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/(auth)/register/RegisterForm.tsx",
+     "role": "Classic registration with Turnstile is primary; GorkaAPI button last"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/app/api/contact/route.ts",
+     "role": "Ticket creation; supports guests in code, but proxy blocks guests"
+    },
+    {
+     "path": "/home/user/gorkaguesser-recoded/railway.json",
+     "role": "NIXPACKS build (Dockerfile ignored), no healthcheck/replicas/drain settings"
+    },
+    {
+     "path": "/home/user/gorkaapi/src/services/registration.ts",
+     "role": "3-step registration: send code, verify, complete"
+    },
+    {
+     "path": "/home/user/gorkaapi/src/routes/register.ts",
+     "role": "GET /register, POST /register/email|verify|complete, /register/code|profile pages, gorka_reg cookies"
+    },
+    {
+     "path": "/home/user/gorkaapi/src/lib/email.ts",
+     "role": "Exact-match domain allowlist, local-part completion, normalisation"
+    },
+    {
+     "path": "/home/user/gorkaapi/src/env.ts",
+     "role": "Env schema (ISSUER_URL, SESSION_SECRET, ALLOWED_EMAIL_DOMAINS, JWKS, MAIL_*, TRUST_PROXY, SCHOOL_WEBMAIL_URL...)"
+    },
+    {
+     "path": "/home/user/gorkaapi/src/app.ts",
+     "role": "helmet CSP script-src 'none', CORS for redirect-URI origins, router mounts"
+    },
+    {
+     "path": "/home/user/gorkaapi/src/public/style.css",
+     "role": "Design tokens (:root line 107), reduced-motion handling, a11y-motion"
+    }
+   ],
+   "requests": [
+    {
+     "item": "1. Faster lobbies without bugs (players get kicked a lot)",
+     "status": "partial",
+     "today": "Already built: seat tokens plus a 45s server-side seat hold (lib/socket/playerCleanup.ts:9); a client singleton that sends rejoin_room on every connect (features/versus/versusSocket.ts:112-123); VersusDock; a 60s janitor (lib/socket.ts:88-97). Causes of kicks, all confirmed in code (details under bugs): (a) after a reload or the dock's 'Wróć', page.tsx starts in phase 'browser' and never reads the seat store; (b) page.tsx:333-346 sends the player to the room browser after 6s offline; (c) refreshing /versus?join=CODE makes join_room delete the player's own seat; (d) create_room silently does nothing while a reclaimed seat exists; (e) a room is destroyed the moment its connected count hits 0, so the grace never applies to a lone host or to everyone dropping at once; (f) the host loses host on refresh; (g) no connect_error handling, so an auth-middleware failure leaves the socket dead; (h) quick-match rooms need both players to press ready; the lobby countdown is 60s; (i) a Railway redeploy wipes every room silently, and more than 1 replica is unsupported (no adapter; polling needs sticky sessions).",
+     "plan": "Client (M): in app/(app)/versus/page.tsx, read useVersusSession on mount and on seat_reclaimed, and map room.status to phase. Add a server ack event `sync_state` returning {room, round:{imageUrl, roundNumber, roundEndsAt, initialYaw, hasGuessed, modifiers, restriction}} so a mid-round reload can re-enter. Delete the 6s kick timer; leave only when rejoin_room acks false. router.replace('/versus') after the ?join auto-join. In versusSocket.ts: add a connect_error handler with backoff that calls socket.connect(); use io({path, transports:['websocket','polling']}). Server (M): make join_room idempotent when socket.data.roomCode===code and the seat exists. create_room: clean up the old seat or cb an error. Add RoomData.hostUserId and restore host on rejoin. roomIsAbandoned: true only when no seat is connected or inside grace (separate LOBBY_GRACE_MS of about 3 min for a lone host). Cancel countdownTimer in cleanupPlayer when fewer than 2 players remain. Re-check capacity and duplicates after the awaits in join_room. Quick match: seat both players ready plus a 5s auto-start. Lobby: start a 15s countdown when 2 or more players are ready instead of waiting for the host; all ready starts immediately. Enable Socket.IO connectionStateRecovery {maxDisconnectionDuration:45000}. Push the room list over the socket (`rooms:list` channel) instead of the 5s DB poll; filter isPrivate and bot/quick rooms; include players. Ops (S): SIGTERM handler in server.ts that emits `server_restarting`, refuses new rooms and lets running matches finish up to N s; railway.json deploy.healthcheckPath '/api/health', numReplicas 1, overlapSeconds/drainingSeconds. Document the single-instance constraint (multi-instance would need @socket.io/redis-adapter plus shared room state, so not now). Total effort L."
+    },
+    {
+     "item": "2. Old online modes work; fix HP + rounds confusion in settings",
+     "status": "partial",
+     "today": "standard ends correctly at `rounds` (roundLifecycle.ts:304). health_loss: every seat starts at hp 2000 (hardcoded in 6+ places). Each round a player loses (500*1.1^(r-1) - score) when below that threshold (roundLifecycle.ts:219,246-252), but MAX_ROUND_SCORE=500 (lib/constants.ts:2). So from round 2 everyone loses HP even with a perfect guess: a perfect player dies in round 9 (cumulative 2290), a 250-average player in round 6, a 0-score player in round 4. `rounds` is ignored in elimination modes: the game ends at 1 or fewer survivors or at MAX_ROUNDS 50, and extra panoramas are picked one at a time and can repeat (roundLifecycle.ts:84-87). best_score eliminates the lowest round score(s); with 2 players the match is 1 round. The winner is ranked by total score, not by survival (matchFinish.ts:156,284). UI: the 'Rundy' slider (3-10) is always shown (CreateRoomModal.tsx:87-94). The lobby chip says '5 rund'. game_started sends totalRounds 0, so the screens show 'Runda 3/0', 'z 0' and 'Wyniki rundy 3/0', and the next-round badge counts 8s instead of 5s. The settings modal opens with defaults, not the room's values (VersusLobbyScreen.tsx:119-127). showHp sticks from the previous match (page.tsx:120). The tighter_guess modifier has no effect on versus scoring (roundLifecycle.ts:232-236). Restrictions, the 7 other modifiers and Guess Stress work.",
+     "plan": "Settings form: CreateRoomModal gets an `initial?: Partial<RoomSettings>` prop, passed room.settings from VersusLobbyScreen. In elimination modes, relabel the slider 'Limit rund' with the hint 'gra trwa do ostatniego gracza albo limitu', or hide it for best_score. Make health_loss use `rounds` as a hard cap: when the cap is hit, most HP wins. Rebalance HP for the 500 scale: startHp 1000 and threshold 250*1.12^(r-1), or switch to duel-style damage (see 3). Add `startHp` to RoomSettings (lib/versusTypes.ts, sanitize, HpBar max). Add PlayerState.eliminatedAtRound and rank in finishGame by (survivor, eliminatedAtRound desc, hp desc, score desc). Server sends totalRounds = cap and the client shows 'Runda N' when there is no cap; seed the next-round gap from a server-sent `gapMs`. showHp only from room.settings.gamemode. Pass tighterGuess in resolveRound. Exclude used ids in the elimination panorama pick. Clamp timePerRound to [10,300] or 0 on the server. Add a short 'Jak działa HP' line under the mode buttons. No DB migration. Effort M."
+    },
+    {
+     "item": "3. More online modes (3-5)",
+     "status": "missing",
+     "today": "3 gamemodes are hardcoded in VALID_GAMEMODES (lib/socket/sanitize.ts:6), the Gamemode union (lib/versusTypes.ts:32), GAMEMODE_META (features/versus/versusMeta.tsx:47-51), the if-branches in resolveRound and gemsFromScore (matchFinish.ts:29). Useful engine hooks already exist: guess.submittedAt (types.ts:303), wrongFloor in calculateRoundScore, the bot guess engine, GorkaApiLink.class and class clans (lib/clans.ts).",
+     "plan": "First refactor resolveRound and finishGame into per-mode strategies in lib/socket/modes/{standard,healthLoss,bestScore}.ts with {scoreRound, applyRoundOutcome, isGameOver, rank} (M). Proposed modes: (1) 'Pojedynek' duel: 1000 HP each; the lower scorer takes damage = difference x round multiplier (1.0, +0.5 every 2 rounds from round 4); fixes HP for 1v1 and is bot-compatible (S-M). (2) 'Blitz': 20s rounds, score x (0.5 + 0.5 x timeLeft/time) from guess.submittedAt (S). (3) 'Klasa na klasę' teams: PlayerState.team chosen in the lobby or auto-assigned from GorkaApiLink.class; team total or average; feeds clan points (M-L: lobby team picker, payouts). (4) 'Razem na Węglarza' co-op: all humans vs one roster bot, team average vs the bot's score per round. Needs the bot seat outside the strict 1v1 botMatch path; settleBotMatch currently takes the first human (matchFinish.ts:58) (M). (5) 'Piętrowa nagła śmierć': a wrong floor eliminates you, otherwise standard scoring; ends at 1 survivor or the round cap (S). Each mode also needs a GAMEMODE_META entry with its own icon, a gem bonus in gemsFromScore and a Room.gamemode string (no migration; free text)."
+    },
+    {
+     "item": "4. Power-ups (bottom-right, earned in game, can be disabled)",
+     "status": "missing",
+     "today": "Nothing exists. Bottom-right of VersusPlayingScreen is taken by the map button (bottom-5 right-4, 78/104px, line 260) and the map drawer (line 273). The round timer is room-wide (room.guessTimeout/roundEndsAt), so per-player extra time needs a server change. User a11y prefs live in localStorage (lib/accessibility.ts); per-user DB prefs would need a column.",
+     "plan": "Server-authoritative. New lib/powerUps.ts with definitions, each with its own icon/shape. 'Dodatkowe 15 s': personal deadline; applyGuess rejects after the player's own deadline; the round timer becomes max(personal deadlines) and still resolves early when all have guessed. 'Podpowiedź piętra': emits the correct floor only to that socket. 'Zawężenie': emits a circle that contains the answer, offset randomly, to that socket. 'Tarcza': cancels the next HP or duel damage. 'Czysty obraz': removes visual modifiers for that player for the round. Earning: score ≥400/500 in a round, 2 rounds ≥300 in a row, or a comeback charge for last place; max 2 held, 1 use per round. Wire: PowerUpKey in lib/versusTypes.ts; events powerup:granted, powerup:use (C->S with ack), powerup:applied, powerup:hint; PlayerState.powerUps/deadlineAt; strip from getRoomState. RoomSettings.powerUps boolean: host toggle in CreateRoomModal; off in rated bot matches and quick match by default. Personal opt-out: migration `ALTER TABLE \"User\" ADD COLUMN IF NOT EXISTS \"powerUpsEnabled\" BOOLEAN NOT NULL DEFAULT true`, read at seat creation like getUserCosmetics, with a switch on the settings page. UI: features/versus/PowerUpTray.tsx stacked above the map button (bottom-[110px] sm:bottom-[140px] right-4), hidden while the map drawer is open, keys 1/2, CSS keyframes in app/globals.css honoring data-a11y-motion. Effort L."
+    },
+    {
+     "item": "5. Duel challenges and party invites with pop-up; show who is online",
+     "status": "missing",
+     "today": "There is no global socket. It is opened only by /versus (page.tsx:204) or by VersusDock when sessionStorage holds a seat (VersusDock.tsx:44-47), one per tab. There are no user:<id> rooms and no presence Map. 'Online' = lastActiveAt < 5 min (app/api/friends/route.ts:24); lastActiveAt is touched only by GET /api/profile (app/api/profile/route.ts:18-19). Notifications are polled every 60s (features/notifications/useNotifications.ts:38). The sonner Toaster is mounted (app/layout.tsx:19). Invites today are only a copied /versus/CODE link.",
+     "plan": "Rename getVersusSocket to getGameSocket. Mount components/realtime/RealtimeProvider.tsx in app/(app)/layout.tsx for authenticated users. Server lib/socket/presenceHandlers.ts: on connection socket.join(`user:${userId}`); onlineUsers Map<userId, Set<socketId>>; status 'online' or 'w grze' (from socket.data.roomCode); events presence:list (ack, friends plus a capped global list), presence:update to friends. Duel: duel:challenge {targetUserId, settings} -> validate (online, not in a match, 1 per 10s per target) -> duel:incoming {challengeId, from, expiresAt +30s} to user:<id> -> toast Akceptuj/Odrzuć -> duel:respond. On accept, a shared createSeatedRoom() helper (extracted from quickMatch:join) seats both players and emits duel:start {roomCode}. Party: party:invite {roomCode, targetUserId} from the lobby -> party:incoming toast -> /versus?join=CODE. If the target is offline, write a Notification row (type 'duel_invite'/'party_invite' with link). Online list panel on /versus and green dots in FriendsPanel from presence instead of lastActiveAt. Privacy: migration adding `User.showOnline BOOLEAN NOT NULL DEFAULT true`. Effort L. Depends on item 1 (seat restore by roomCode)."
+    },
+    {
+     "item": "6. GorkaAPI as the main login",
+     "status": "partial",
+     "today": "The full OIDC flow (PKCE, popup or redirect, /gorkaapi/done, 2-min hashed login tickets, account creation, linking/unlinking from the profile) works when GORKAAPI_ISSUER/CLIENT_ID/CLIENT_SECRET are set (lib/gorkaapi/config.ts:43-56). It is secondary: LoginForm.tsx shows the username+password form first and GorkaAPI after 'albo' (lines 200-210). RegisterForm.tsx is the classic form (username, displayName, email, password x2, terms, Turnstile) with GorkaAPI last (302-310). A first GorkaAPI login whose email matches a local account is refused with 'email_taken', never auto-merged (lib/gorkaapi/accounts.ts:228-229).",
+     "plan": "LoginForm: GorkaApiButton first and large ('Zaloguj szkolnym kontem'). Move the password form into a disclosure 'Mam stare konto Górka Guesser'. Keep the guest button. /register becomes the wizard (item 7); move the classic form to app/(auth)/register/konto/page.tsx and link it as 'Nie mam szkolnego maila'. After a password login by an unlinked user, show a 'Połącz z GorkaAPI' banner (the link flow exists: app/api/profile/gorkaapi). Make the email_taken error text point to 'zaloguj się hasłem i połącz konto'. Update /versus/[code] invite CTAs. Effort S-M; no migration."
+    },
+    {
+     "item": "7. GorkaAPI help wizard for account creation",
+     "status": "missing",
+     "today": "GorkaAPI registration (gorkaapi src/routes/register.ts): step 1 GET /register -> POST /register/email asks only for the local part (single domain lo2rabka.nowotarski.edu.pl, format nazwisko.imie) and mails a 6-digit code. Step 2 /register/code -> POST /register/verify, which also shows the webmail link SCHOOL_WEBMAIL_URL=https://outlook.office.com/. Step 3 /register/profile -> POST /register/complete: username 3-30, displayName ≤80, class ≤10 like '3b', password ≥10. The gorkaapi login page shows a 'create account' link carrying returnTo=/interaction/<uid>, so registration started from a gorkaguesser sign-in returns into it. GorkaAPI CSP is script-src 'none' (src/app.ts:59), so CSS-only, no client logic. No prefill parameters exist and there is no login_hint/extraParams support. gorkaguesser has no wizard. Guests cannot file tickets because /contact and /api/contact are not public in proxy.ts.",
+     "plan": "Where: gorkaguesser at app/(auth)/register/page.tsx (already public through the '/register' prefix in proxy.ts:31), with components in features/auth/gorkaapi/wizard/ (WizardShell, StepCard, DeskNoteIntro with the note card sliding onto a desk, GorkaApiPreview rendering mock gorkaapi pages with its tokens). CSS keyframes `gg-wiz-*` in app/globals.css honoring data-a11y-motion and prefers-reduced-motion. Steps that live only in the wizard: 'Masz szkolny mail? Pamiętasz hasło do Outlooka?'; first and last name -> a suggested nazwisko.imie (diacritics stripped) shown with the domain. Branches: 'Mam inny' -> ticket; 'Nie znam swojego' -> card telling them to ask the informatyk or wychowawca; 'Mam szkolny, ale inny' (old or other domain) -> report ticket with the typed address (admin may add a domain to ALLOWED_EMAIL_DOMAINS, but a 2nd domain turns off the half-field form); 'Chcę własny' -> explain that school mail is the proof of Górka membership and offer the classic gorkaguesser account (/register/konto) as a fallback. Steps that map onto existing gorkaapi pages: 'Zaloguj się do Outlooka' = the webmail link on step 2; 'Wyślij kod' = gorkaapi step 1; 'Wpisz kod' = step 2 (10-min TTL, 5 tries; preview the English mail 'Your GorkaAPI verification code'); name = step 3 displayName. Hand-off: the last button goes to /api/auth/gorkaapi/start?intent=login&display=redirect. gorkaapi changes (S-M): accept `?email=` on GET /register to prefill the local part; carry the displayName prefill in the gorka_reg cookie; register extraParams ['screen'] in src/oidc/provider.ts so screen=register makes the interaction route 303 to registerHref; Polish verification mail. Tickets: add /contact and /api/contact to the public lists in proxy.ts; add Turnstile for guests; migration `ALTER TABLE \"ContactThread\" ADD COLUMN IF NOT EXISTS \"category\" TEXT`. Effort L (wizard) + M (gorkaapi and contact)."
+    },
+    {
+     "item": "8. Testing deployment on a Railway testing subdomain for 5 days",
+     "status": "missing",
+     "today": "There is no staging. gorkaguesser railway.json uses NIXPACKS, so the Dockerfile is ignored, including its NODE_OPTIONS 256MB heap cap and Turnstile build ARG. Start runs `prisma migrate deploy` then `tsx server.ts`; there is no healthcheck. On boot the server deletes waiting/playing Room rows (lib/socket.ts:79). gorkaapi: Dockerfile build, /healthz healthcheck, numReplicas 1, migrations on start, graceful SIGTERM. NEXT_PUBLIC_SITE_URL is inlined at build and falls back to https://gorkaguesser.pl; GorkaAPI redirect URI, socket CORS and origin checks all derive from SITE_URL, NEXT_PUBLIC_APP_URL and NEXTAUTH_URL.",
+     "plan": "gorkaguesser: create a Railway environment 'testing' with its OWN Postgres; never the production DB, because boot runs migrate deploy and Room.deleteMany. Seed with migrations plus the db:seed* scripts, or a sanitized prod dump. Vars: DATABASE_URL=${{Postgres.DATABASE_URL}}; a new AUTH_SECRET; NEXTAUTH_URL, NEXT_PUBLIC_APP_URL and NEXT_PUBLIC_SITE_URL = https://<test>.up.railway.app, set before the first build; NODE_OPTIONS=--max-old-space-size=256; Turnstile: add the test hostname to the widget, or use Cloudflare test keys (site 1x00000000000000000000AA, secret 1x0000000000000000000000000000000AA); GORKAAPI_ISSUER=https://gorkaapi.pl plus a NEW client 'gorkaguesser-test' with redirect https://<test>/api/auth/gorkaapi/callback (gorkaapi /dev/apps, or `tsx scripts/seed-test-client.ts gorkaguesser-test \"Górka Guesser TEST\" <uri>` via railway run). CORS and CSP form-action pick up that origin automatically. R2_* unset (uploads fail, panorama reads still work) or a separate bucket; RESEND optional; PUZZLE_CRON=off; BOT_API_TOKEN and ADSENSE unset. Cookies are host-only and *.up.railway.app is on the Public Suffix List, so no clash with prod. Keep 1 replica. Add a NEXT_PUBLIC_ENV=test banner and noindex (S). Only if the gorkaapi changes from item 7 are tested: a gorkaAPI 'testing' environment with its own Postgres, new JWKS (`npm run jwks:generate -- --stdout`), ISSUER_URL = test URL, SESSION_SECRET ≥32 chars, ALLOWED_EMAIL_DOMAINS=lo2rabka.nowotarski.edu.pl, MAIL_TRANSPORT=resend + RESEND_API_KEY + MAIL_FROM on gorkaapi.pl (codes must reach real school inboxes), TRUST_PROXY=1; register the test client there. Delete both environments after 5 days. Effort S-M (mostly ops)."
+    }
+   ],
+   "bugs": [
+    {
+     "title": "Versus page never restores the held seat after a reload or the dock's 'Wróć'",
+     "evidence": "app/(app)/versus/page.tsx:61-63 starts phase='browser' with room=null; line 10 imports only getVersusSocket/leaveVersusRoom, never useVersusSession; no 'seat_reclaimed' listener (emitted only at lib/socket/roomLifecycleHandlers.ts:239); components/versus/VersusDock.tsx:117 'Wróć' links to /versus. Meanwhile versusSocket.ts:112-123 silently rejoins the seat.",
+     "severity": "high",
+     "fix": "On mount and on seat_reclaimed, set roomCode and phase from the useVersusSession room; add a sync_state ack event that returns the current round so a reload mid-round can resume."
+    },
+    {
+     "title": "Client sends the player to the browser after 6 s offline while the server holds the seat 45 s",
+     "evidence": "app/(app)/versus/page.tsx:333-346 setTimeout 6000 -> setPhase('browser'), clears room; server SEAT_GRACE_MS=45_000 (lib/socket/playerCleanup.ts:9); ping detection alone can take up to 45 s (lib/socket.ts pingInterval 25000 + pingTimeout 20000). After reconnect the singleton reclaims the seat, so the player is a connected ghost who scores 0 every round.",
+     "severity": "high",
+     "fix": "Remove the timer; keep the overlay until rejoin_room acks; go to the browser only on ack false."
+    },
+    {
+     "title": "Refreshing /versus?join=CODE mid-game deletes the player's own seat",
+     "evidence": "page.tsx:178-186 auto-joins 600 ms after load and ?join is never removed from the URL (no router.replace). join_room first runs cleanupPlayer(socket.id, socket.data.roomCode) (roomLifecycleHandlers.ts:96-101), where roomCode was just set by the auto rejoin, then rejects 'Gra już trwa' (line 105).",
+     "severity": "high",
+     "fix": "join_room: if socket.data.roomCode===data.roomCode and the seat exists, cb(true) without cleanup; strip ?join after joining."
+    },
+    {
+     "title": "create_room silently does nothing when the socket still holds a seat",
+     "evidence": "lib/socket/roomLifecycleHandlers.ts:82 `if (socket.data.roomCode) return` never calls cb; after the auto rejoin (bugs above) the 'Stwórz pokój' button does nothing.",
+     "severity": "high",
+     "fix": "Release the old seat (cleanupPlayer plus leave) or cb with an error the UI shows."
+    },
+    {
+     "title": "Room destroyed instantly when its last connected player drops, ignoring the grace",
+     "evidence": "holdSeat calls roomIsAbandoned -> destroyRoom (playerCleanup.ts:334-341); roomIsAbandoned only checks connectedPlayerCount (roomState.ts:84-88); the janitor does the same (lib/socket.ts:88-93). A host alone in the lobby who refreshes or backgrounds a phone to share the link loses the room; a proxy blip that drops every socket kills every match.",
+     "severity": "high",
+     "fix": "Abandon only when no seat is connected or inside grace; use a longer lobby grace for a lone host; the janitor uses the same rule."
+    },
+    {
+     "title": "HP mode tuned for a 5000-point scale; round score max is 500",
+     "evidence": "roundLifecycle.ts:219 threshold=round(500*1.1^(r-1)) and line 246 HP loss when score<threshold; lib/constants.ts:2 MAX_ROUND_SCORE=500; HP 2000 (roomLifecycleHandlers.ts:117,185). A perfect player loses 0,50,105,166,232,305,386,474,572 and is eliminated in round 9; a 0-score player in round 4. The rounds setting is ignored (line 304).",
+     "severity": "high",
+     "fix": "Rescale the threshold and start HP, make rounds a hard cap, or replace with duel-style damage."
+    },
+    {
+     "title": "Elimination modes crown the highest total score, not the survivor",
+     "evidence": "lib/socket/matchFinish.ts:156 sorts by p.score only; rank 1 gets wins/versusWins (line 284). In best_score or health_loss, a player eliminated with a higher running total outranks the last survivor.",
+     "severity": "high",
+     "fix": "Track eliminatedAtRound; rank survivors first, then later eliminations, then hp, then score."
+    },
+    {
+     "title": "Lobby settings modal resets every setting to defaults",
+     "evidence": "features/versus/VersusLobbyScreen.tsx:119-127 renders CreateRoomModal without the current settings; CreateRoomModal.tsx:24-33 useState defaults (maxPlayers 10, rounds 5, time 60, standard, none, no modifiers, guessStress off). Saving to change one field overwrites all others via change_settings; suggestions also carry the defaults.",
+     "severity": "high",
+     "fix": "Add an `initial` prop seeded from room.settings; send only changed fields."
+    },
+    {
+     "title": "Elimination-mode round counters show '/0' and the wrong gap",
+     "evidence": "roundLifecycle.ts:109 totalRounds: 0 for elimination modes -> VersusPlayingScreen.tsx:131 'Runda N/0', :96 'z 0', VersusRoundResultsScreen.tsx:58 'Wyniki rundy N/0'; page.tsx:366 uses FINISH_GAP_MS (8 s) every round because roundNumber>=0, while the server waits ROUND_GAP_MS 5 s; the lobby chip shows 'N rund' (VersusLobbyScreen.tsx:94).",
+     "severity": "medium",
+     "fix": "Send the round cap or null plus gapMs; render 'Runda N' without a total."
+    },
+    {
+     "title": "HP bar visibility sticks from the previous match",
+     "evidence": "app/(app)/versus/page.tsx:120 showHp = gamemode==='health_loss' || room.settings.gamemode==='health_loss'; `gamemode` state is only set at game_started, so after switching an HP room to standard the lobby still shows HP bars.",
+     "severity": "low",
+     "fix": "Derive showHp only from room.settings.gamemode."
+    },
+    {
+     "title": "'Precyzja' (tighter_guess) modifier does nothing in versus but still pays +20%",
+     "evidence": "roundLifecycle.ts:232-236 calls calculateRoundScore without the 8th tighterGuess arg; lib/gameSettings.ts:37 xpBoost/coinsBoost 0.20; the bot does use the tight radius (roundLifecycle.ts:171), so humans score on a looser radius than the bot aims for.",
+     "severity": "medium",
+     "fix": "Pass room.settings.modifiers.includes('tighter_guess')."
+    },
+    {
+     "title": "Private rooms are listed publicly with their code and a Join button",
+     "evidence": "app/api/versus/rooms/route.ts:263-267 findMany has no isPrivate filter; features/versus/RoomCard.tsx:45-50 only adds a 'Prywatny' badge, and the Join button (84-90) is enabled. Quick-match and bot rooms (isPrivate true) also show up.",
+     "severity": "medium",
+     "fix": "Filter isPrivate=false (and bot/quick rooms) in the query."
+    },
+    {
+     "title": "Logged-out users cannot send a contact ticket",
+     "evidence": "proxy.ts:31,43,56 do not include /contact or /api/contact, so guests are redirected to /login; app/api/contact/route.ts:30-62 and app/(app)/contact/page.tsx:226-228 are written to accept guests.",
+     "severity": "medium",
+     "fix": "Add /contact and /api/contact to the public lists; add Turnstile on guest POSTs."
+    },
+    {
+     "title": "Host loses host on refresh",
+     "evidence": "holdSeat hands host to another live player immediately (playerCleanup.ts:345-352); rejoin_room restores it only if hostSocketId is still the old id (roomLifecycleHandlers.ts:289).",
+     "severity": "medium",
+     "fix": "Store hostUserId; on rejoin within grace, give host back."
+    },
+    {
+     "title": "An auth-middleware rejection leaves the socket permanently dead",
+     "evidence": "lib/socket/auth.ts:53-55 maps any exception, including a DB error with a pool of max 3 (lib/prisma.ts:11), to 'unauthorized'; socket.io-client does not auto-reconnect after a middleware error, and there is no connect_error handler anywhere in features/, components/, app/ or lib/. The dock shows 'Wracam do pokoju…' forever.",
+     "severity": "medium",
+     "fix": "Add a connect_error handler that retries with backoff; send a distinct error for transient DB failures."
+    },
+    {
+     "title": "Quick-match lobby stalls unless both players ready up",
+     "evidence": "matchmakingHandlers.ts:92-93 seats both with ready:false; a start needs all ready, or the host readying, which starts a 60 s countdown (lobbySettingsHandlers.ts:36-54); a non-host ready alone does nothing.",
+     "severity": "medium",
+     "fix": "Seat both ready and auto-start after about 5 s."
+    },
+    {
+     "title": "Lobby countdown not cancelled when players leave",
+     "evidence": "lobbySettingsHandlers.ts:49-53 startRound after 60 s regardless of player count; cleanupPlayer (playerCleanup.ts:377-416) never clears countdownTimer, so a 1-player game starts, ends after round 1 (gameOver when stillActive<=1, roundLifecycle.ts:304) and pays out.",
+     "severity": "low",
+     "fix": "Clear the countdown and emit lobby_countdown_cancelled when fewer than 2 players remain."
+    },
+    {
+     "title": "A Railway redeploy kills every live match silently",
+     "evidence": "server.ts has no SIGTERM handler; all state is in in-memory Maps (lib/socket/roomState.ts:8-9); railway.json has no healthcheck or overlap/drain settings; the rejoin after restart fails with 'Pokój już nie istnieje' and versusSocket clears the seat. More than 1 replica: no adapter, and polling transport without sticky sessions.",
+     "severity": "medium",
+     "fix": "Graceful drain plus a server_restarting event; set healthcheckPath and numReplicas 1; deploy outside peak hours."
+    },
+    {
+     "title": "change_settings race can score against a different panorama than shown",
+     "evidence": "lobbySettingsHandlers.ts:105-110 awaits pickRandomPanoramaIds before un-readying players (line 117). An all-ready start during that await uses the old ids (startRound), then room.panoramaIds is replaced, and resolveRound reads the new ids (roundLifecycle.ts:202).",
+     "severity": "low",
+     "fix": "Un-ready and cancel the countdown before the await; ignore the result if status !== 'lobby'."
+    },
+    {
+     "title": "Elimination modes can repeat panoramas",
+     "evidence": "roundLifecycle.ts:84-87 pickRandomPanoramaIds(1) without excluding room.panoramaIds.",
+     "severity": "low",
+     "fix": "Exclude used ids in the query."
+    },
+    {
+     "title": "join_room capacity and duplicate checks run before awaits",
+     "evidence": "roomLifecycleHandlers.ts:162 (capacity) and 172 (same account) run before the awaits at 168/176, then the seat is set at 178, so concurrent joins can exceed maxPlayers.",
+     "severity": "low",
+     "fix": "Re-check both after the awaits, before room.players.set."
+    },
+    {
+     "title": "Quick match can seat a dead socket or orphan an old seat",
+     "evidence": "matchmakingHandlers.ts:69-80 dequeues, then awaits; a socket that disconnects during the await gets a seat (101-102) that holdSeat never saw. quickMatch:join never checks socket.data.roomCode, so the old seat is orphaned when roomCode is overwritten.",
+     "severity": "low",
+     "fix": "Re-check that both sockets are live after the await; clean up an existing room first."
+    },
+    {
+     "title": "timePerRound not clamped on the server",
+     "evidence": "roomLifecycleHandlers.ts:102 and lobbySettingsHandlers.ts:99 use Math.max(0, x): NaN means no timeout, so a round hangs until everyone guesses; values over 2^31 ms overflow setTimeout and the round resolves immediately.",
+     "severity": "low",
+     "fix": "Number.isFinite check and clamp to [10,300] or 0."
+    }
+   ],
+   "facts": [
+    "Gamemodes: standard ('Klasyk'), health_loss ('Utrata HP', +25% gems), best_score ('Najlepszy wynik', elimination, +20% gems). Restrictions: none, no_zoom (+20% gems), no_move (+25%), no_move_no_zoom 'Hardcore' (+50%). Time gem bonus: ≤15s +50%, ≤30s +30%, ≤45s +15%.",
+    "8 modifiers (lib/gameSettings.ts:29-38): pixelated, grayscale (+10% XP/coins each), fog_of_war, mirror, tighter_guess (+20%), cropped_view, zoomed_in (+15%), inverted (+25%). Plus Guess Stress: a guess cuts the others' remaining time by 5-75% (default 25%, min 1s).",
+    "Server limits: rounds 1-20, maxPlayers 2-16, timePerRound ≥0 (0 = unlimited). UI limits (CreateRoomModal): players 2-10 (default 10), rounds 3-10 (default 5), time 15-180 step 15 (default 60). Bot match: rounds 1-10, time 0-300, standard only.",
+    "Timers: SEAT_GRACE_MS 45s, QUICK_MATCH_TIMEOUT_MS 25s, lobby countdown 60s, ROUND_GAP_MS 5s, FINISH_GAP_MS 8s, MAX_ROUNDS 50, janitor 60s, pingInterval 25s, pingTimeout 20s, client disconnect kick 6s, room list poll 5s.",
+    "Scoring: MAX_ROUND_SCORE 500, MAX_SCORE_DISTANCE_PX 500, PERFECT_RADIUS 30px (tight 15px), ROUNDS_PER_GAME 5, COINS_PER_SCORE_POINT 0.1; crowd XP x(1+0.1*(humans-1)); HP start 2000.",
+    "Wire contract: 14 client->server events and 22 server->client events (lib/versusTypes.ts). Socket path /api/socket, maxHttpBufferSize 64KB.",
+    "Bots: 11 roster bots, ELO 100 (bekier) to 3000 (weglarz-7); bot payouts capped per UTC day; rated via BotMatch.matchRef idempotency.",
+    "Prisma pg pool max 3 (lib/prisma.ts:11); Room.hostId written as 0 for human rooms; /api/game/quickplay has no callers.",
+    "No power-ups, no presence, no user:<id> socket rooms; 'online' = lastActiveAt within 5 min, touched only by GET /api/profile; notifications polled every 60s; sonner Toaster mounted in app/layout.tsx.",
+    "GorkaAPI school domain: ALLOWED_EMAIL_DOMAINS=lo2rabka.nowotarski.edu.pl (.env.example, docker-compose); format nazwisko.imie; exact-equality match; with one domain the forms take only the local part and the server appends the domain; normalised lowercase with +tag stripped.",
+    "GorkaAPI code: 6 digits from randomInt, argon2id-hashed, TTL 10 min, 5 attempts, a new code consumes the old. Sent via Resend (MAIL_TRANSPORT=resend in prod, console in dev) from MAIL_FROM on gorkaapi.pl. Plain-text English mail 'Your GorkaAPI verification code'. Webmail link SCHOOL_WEBMAIL_URL default https://outlook.office.com/.",
+    "GorkaAPI rate limits: send per email 1/min, 5/h; per IP 30/min, 60/h. Verify per email 10/min, 30/h; per IP 100/min, 300/h. The school is behind one NAT, so TRUST_PROXY=1 is required on Railway.",
+    "Unknown emails: no roster check. Any valid local part on the domain gets 'code sent', and a non-existent mailbox simply never receives it. Wrong domain -> 400 domain_not_allowed; registered -> 409 email_taken (rate limit charged first).",
+    "GorkaAPI registration step 3: username /^[a-z0-9](?:[a-z0-9._-]{1,28})[a-z0-9]$/, displayName ≤80, class ≤10 alnum ('3b'), password ≥10; the registration ticket is HMAC-signed, valid 30 min, in cookie gorka_reg; the returnTo cookie gorka_reg_return (path /register) brings the user back to /interaction/<uid>.",
+    "GorkaAPI CSP: script-src 'none', style-src 'self', form-action 'self' plus redirect-URI origins; CORS (credentials:false) allows registered redirect-URI origins plus EXTRA_CORS_ORIGINS; i18n: ?lang -> gorka_lang cookie (1 year) -> Accept-Language -> default 'pl'.",
+    "GorkaAPI style tokens (src/public/style.css:107-126): --ink #111111, --paper #f7f7f4, --magenta #ff2ec4, --purple #9b4dff, --cyan #00d4ff, --lime #c6ff3d, --yellow #ffd400, --orange #ff6b2c, --red #ff3b3b, --border 3px, --radius 14px, --radius-lg 18px; fonts Archivo, DM Mono, Overload (display).",
+    "gorkaguesser tokens: --gg-pink #ff3d9a, --gg-yellow #ffd02e, --gg-purple #7b2ff2, --gg-lime #8fd41f, --gg-cyan #22c9e0, --gg-ink #141118; --gg-paper #f6f2e7 (dark #150f21); --gg-card #fdfbf6 (dark #241b33).",
+    "GorkaAPI env: NODE_ENV, PORT, DATABASE_URL, ISSUER_URL, SESSION_SECRET (≥32), ALLOWED_EMAIL_DOMAINS, JWKS (required in prod), JWKS_PATH, MAIL_TRANSPORT, RESEND_API_KEY, MAIL_FROM, TRUST_PROXY, LOG_LEVEL, COOKIE_SECURE, SCHOOL_WEBMAIL_URL, EXTRA_CORS_ORIGINS.",
+    "gorkaguesser env: DATABASE_URL, AUTH_SECRET (or NEXTAUTH_SECRET; also signs panorama tokens), NEXTAUTH_URL, NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_SITE_URL (build-time, fallback https://gorkaguesser.pl), TURNSTILE_SECRET_KEY, NEXT_PUBLIC_TURNSTILE_SITE_KEY, RESEND_API_KEY/SMTP_PASS, SMTP_FROM, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME (default 'panoramas'), R2_PUBLIC_URL, GORKAAPI_ISSUER, GORKAAPI_CLIENT_ID, GORKAAPI_CLIENT_SECRET, GORKAAPI_REDIRECT_URI, BOT_API_TOKEN, TRUSTED_PROXY_HOPS, PUZZLE_CRON, 6x NEXT_PUBLIC_ADSENSE_SLOT_*, PORT; seed-only ADMIN_USERNAME/ADMIN_PASSWORD/ADMIN_EMAIL/SEED_ADMIN_PASSWORD.",
+    "gorkaguesser GorkaAPI scope 'openid profile email class'; GorkaApiLink stores sub, class, role, graduated; login tickets live 2 min, stored hashed; the first GorkaAPI login creates the account unless the email belongs to a local account (then email_taken).",
+    "Contact: ContactThread has guestName/guestEmail and no category; guests are rate-limited 3 per 10 min per IP, users 10/h; admins get a Notification 'contact_new' with link /moderate?tab=messages&thread=<id>.",
+    "Deploy: gorkaguesser railway.json builder NIXPACKS (Dockerfile ignored on Railway), start runs `prisma migrate resolve --rolled-back 20260325183030_init || true && prisma migrate deploy && tsx server.ts`, no healthcheck; gorkaapi builder DOCKERFILE, healthcheck /healthz (60s), numReplicas 1, live at https://gorkaapi.pl.",
+    "'/register' is matched by prefix in proxy.ts PUBLIC_PATHS, so any /register/* sub-route is public; /gorkaapi/done is public exact; '/versus/' prefix public, '/versus' itself gated."
+   ],
+   "risks": [
+    "Single-process in-memory state: every deploy drops live matches until graceful drain or state snapshotting exists; scaling past 1 replica needs a Redis adapter plus shared room state (no Redis in deps).",
+    "A global socket for presence means 1 connection per logged-in tab and 1 DB query per handshake (auth.ts), against a pg pool of 3 and a 256MB heap; reconnect storms after a deploy can saturate the pool.",
+    "Per-player deadlines for the '+time' power-up change the core round-resolution invariant (one shared timer); Guess Stress, early resolve, bots and holdSeat all touch room.guessTimeout.",
+    "Fixing HP math and ranking changes payouts and versusWins semantics; players may notice balance changes. Announce in the changelog.",
+    "A test env sharing the prod DB would run new migrations against prod and delete prod Room rows on boot; it must have its own Postgres. AGENTS.md warns of schema drift, so a DB built from migrations alone may not match prod.",
+    "NEXT_PUBLIC_SITE_URL and NEXT_PUBLIC_TURNSTILE_SITE_KEY are build-time; setting them after the first test build requires a rebuild, otherwise OAuth redirects and links point at production.",
+    "The wizard's 'styled preview' of the Outlook login must not copy Microsoft's sign-in page: teaching students to type their school password into a lookalike inside another site is a phishing pattern. Use a generic illustration and link to the real URL.",
+    "GorkaAPI per-IP send limit of 60/h behind the school NAT can block a whole class registering in one lesson; TRUST_PROXY misconfiguration makes it global.",
+    "No roster check in GorkaAPI: typos like nazwisko.imie vs imie.nazwisko silently send codes to non-existent mailboxes, so the wizard's name->email suggestion must be shown and confirmable.",
+    "Wizard collects first/last name and alternate emails from minors (tickets); needs a privacy-policy mention and minimal retention.",
+    "Making GorkaAPI the main login strands users whose local account email equals their school email (email_taken); the link-from-profile path must be obvious.",
+    "Adding a second domain to ALLOWED_EMAIL_DOMAINS (old addresses) switches GorkaAPI forms from local-part-only to full-address mode for everyone."
+   ]
+  }
+ ]
+}

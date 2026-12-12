@@ -41,7 +41,7 @@ interface Row {
 const CARD =
   'rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-3.5 shadow-[0_0_0_3px_var(--gg-halo),5px_6px_0_var(--gg-shadow)]'
 const BTN =
-  'cursor-pointer border-[3px] border-[var(--gg-edge)] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] disabled:cursor-not-allowed disabled:opacity-50'
+  'cursor-pointer border-[3px] border-[var(--gg-edge)] px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] disabled:cursor-not-allowed disabled:opacity-50'
 
 export default function AdminPuzzlePage() {
   const [rows, setRows] = useState<Row[] | null>(null)
@@ -114,7 +114,7 @@ export default function AdminPuzzlePage() {
       <div className={CARD}>
         <p className="m-0 font-ui text-[13px] text-[var(--gg-muted)]">
           {todayRow?.generated
-            ? `Dzisiejsza układanka istnieje — ${todayRow.panoramaName} (${todayRow.building}, piętro ${todayRow.floor}), ${todayRow.attempts} podejść.`
+            ? `Dzisiejsza układanka istnieje: ${todayRow.panoramaName} (${todayRow.building}, piętro ${todayRow.floor}), ${todayRow.attempts} podejść.`
             : 'Na dziś nie ma jeszcze układanki. Wygeneruj ją, zanim ktoś wejdzie na /puzzle.'}
         </p>
 
@@ -147,8 +147,8 @@ export default function AdminPuzzlePage() {
           </button>
         </div>
 
-        <p className="m-0 mt-2.5 font-mono text-[9px] font-bold uppercase leading-relaxed tracking-[1px] text-[var(--gg-meta)]">
-          Nadpisanie kasuje wybrane zdjęcie, ale nie kasuje podejść graczy — kto
+        <p className="m-0 mt-2.5 font-mono text-[11px] font-bold uppercase leading-relaxed tracking-[1px] text-[var(--gg-meta)]">
+          Nadpisanie kasuje wybrane zdjęcie, ale nie kasuje podejść graczy: kto
           już rozwiązał, zachowuje wynik. Rób to rano, zanim ktoś zagra.
         </p>
       </div>
@@ -174,19 +174,19 @@ export default function AdminPuzzlePage() {
               <span className="w-[92px] flex-none font-num text-[13px] text-[var(--gg-ink)]">{r.date}</span>
               <span className="min-w-0 flex-1 truncate font-ui text-[12px] text-[var(--gg-ink)]">
                 {r.panoramaName}
-                <span className="ml-1.5 font-mono text-[9px] uppercase text-[var(--gg-meta)]">
+                <span className="ml-1.5 font-mono text-[11px] uppercase text-[var(--gg-meta)]">
                   {r.building} · p{r.floor} · #{r.panoramaId}
                 </span>
               </span>
               {r.recipe < PUZZLE_RECIPE && (
                 <span
                   title="Wycięte starszą wersją generatora. Nocny przebieg odbuduje ten dzień, o ile nikt go jeszcze nie grał."
-                  className="flex-none border-2 border-[var(--gg-edge)] bg-[var(--gg-orange)] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[1px] text-[#141118]"
+                  className="flex-none border-2 border-[var(--gg-edge)] bg-[var(--gg-orange)] px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118]"
                 >
                   stary krój
                 </span>
               )}
-              <span className="flex-none font-mono text-[9px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+              <span className="flex-none font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
                 {r.attempts} podejść
               </span>
               <button

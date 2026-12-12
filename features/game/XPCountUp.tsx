@@ -1,13 +1,13 @@
 'use client'
 
 /**
- * XPCountUp — the XP number on the solo results, arriving instead of appearing.
+ * XPCountUp: the XP number on the solo results, arriving instead of appearing.
  *
  * The point is the boost. `/api/game/finish` multiplies the earned XP by the
  * player's active boost and, until now, said nothing about it: the tile just
  * showed a bigger number than it would have otherwise, with no way to tell the
  * boost from a good round. So the count-up runs to the FULL granted amount and
- * then, one beat later, admits where part of it came from — `+N z boosta` on
+ * then, one beat later, admits where part of it came from: `+N z boosta` on
  * its own line.
  *
  * `prefers-reduced-motion` skips the whole thing: final value, bonus line
@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils'
 import { prefersReducedMotion } from '@/lib/reducedMotion'
 
 export interface XPCountUpProps {
-  /** XP actually granted — boost included. The count-up lands here. */
+  /** XP actually granted, boost included. The count-up lands here. */
   total: number
   /** Of that total, how much came from the boost. 0 hides the bonus line. */
   bonus?: number
@@ -60,7 +60,7 @@ export default function XPCountUp({
 
   useEffect(() => {
     // State already initialises to the finished value, so there is nothing to
-    // do here — and writing it back would be a synchronous setState in an
+    // do here, and writing it back would be a synchronous setState in an
     // effect.
     if (prefersReducedMotion()) return
 
@@ -107,7 +107,7 @@ export default function XPCountUp({
       {boostBonus > 0 && (
         <span
           className={cn(
-            'mt-1 font-mono text-[9px] font-bold uppercase tracking-[0.5px] text-[var(--gg-lime)]',
+            'mt-1 font-mono text-[11px] font-bold uppercase tracking-[0.5px] text-[var(--gg-lime)]',
             'transition-all duration-300',
             bonusIn ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0',
           )}

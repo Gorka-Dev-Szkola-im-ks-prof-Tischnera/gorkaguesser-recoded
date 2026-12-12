@@ -121,7 +121,7 @@ export default function ChestCeremony() {
         type="button"
         onClick={strike}
         disabled={opened}
-        aria-label={opened ? 'Skrzynka otwarta' : `Uderz w skrzynkę — zostało ${remaining}`}
+        aria-label={opened ? 'Skrzynka otwarta' : `Uderz w skrzynkę, zostało ${remaining}`}
         className="relative mt-2 cursor-pointer border-0 bg-transparent p-0 disabled:cursor-default"
       >
         <img
@@ -177,7 +177,7 @@ export default function ChestCeremony() {
                 <span className="font-num text-[17px] text-[var(--gg-ink)]">
                   {d.kind === 'item' ? (d.label ?? 'Przedmiot') : `+${d.amount}`}
                 </span>
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
                   {DROP_LABEL[d.kind] ?? ''}
                 </span>
               </li>

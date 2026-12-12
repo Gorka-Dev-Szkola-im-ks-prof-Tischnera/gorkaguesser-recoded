@@ -6,9 +6,34 @@ import PanoramaViewer, { type PanoramaViewerHandle } from '@/features/game/Panor
 import FloorPlanMap from '@/features/game/FloorPlanMap'
 import GameSummary from '@/features/game/GameSummary'
 import type { Floor } from '@/lib/constants'
+import { formatDistance } from '@/lib/scoreUtils'
 import { ggArt, ggIcon } from '@/lib/ggAssets'
+import GGCountdown from '@/components/gg/GGCountdown'
+import { useGameHotkeys } from '@/features/game/useGameHotkeys'
+import { roundHotkeys, useRoundMap } from '@/features/game/screen/useRoundMap'
+import {
+  HudButton,
+  KeyHint,
+  MapKeysChip,
+  MapLauncher,
+  MapNudge,
+  RoundBottomLeft,
+  RoundPlate,
+  RoundTopBar,
+  ScorePlate,
+} from '@/features/game/screen/RoundHud'
+import HotkeyHelp from '@/features/game/screen/HotkeyHelp'
+import GameLoadError from '@/features/game/screen/GameLoadError'
 import { Loader2 } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+
+/*
+ * /guest-game: the full game without an account. Same round screen as /game
+ * (features/game/screen/), same keys, no clock, no settings, no rewards. The
+ * next round's sphere is downloaded while the result is on screen, since the
+ * guess response already names it and there is no clock to protect.
+ */
 
 function scoreColor(score: number) {
   if (score >= 400) return 'var(--gg-lime)'
@@ -26,7 +51,7 @@ function scoreBlob(score: number, wrongFloor: boolean) {
 /** The yellow "GOŚĆ" tape that marks every guest surface. */
 function GuestTape({ className = '' }: { className?: string }) {
   return (
-    <span className={`inline-block -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-[2px] font-mono text-[9px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] ${className}`}>
+    <span className={`inline-block -rotate-2 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-[2px] font-mono text-[11px] font-bold uppercase tracking-[2px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)] ${className}`}>
       Gość
     </span>
   )
@@ -35,23 +60,79 @@ function GuestTape({ className = '' }: { className?: string }) {
 /** Full-bleed dark wall with the halftone dot grid. */
 function GameWall({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#1B1524] px-4">
+    <div className="flex min-h-screen items-center justify-center bg-[#1B1524] px-4 py-8">
       <span aria-hidden className="gg-dots pointer-events-none fixed inset-0" />
-      <div className="relative">{children}</div>
+      <div className="relative flex w-full justify-center">{children}</div>
     </div>
   )
 }
 
 export default function GuestGamePage() {
   const store = useGuestGameStore()
+  const router = useRouter()
   const [showMap, setShowMap] = useState(false)
   const [hasOpenedMap, setHasOpenedMap] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const panoRef = useRef<PanoramaViewerHandle>(null)
   const resultPanoRef = useRef<PanoramaViewerHandle>(null)
+  // A START flash once the round's sphere is on screen. No clock here, so
+  // nothing waits on it and it never blocks the pointer.
+  const [panoReady, setPanoReady] = useState(false)
+  const [startShown, setStartShown] = useState(false)
+  const [round, setRound] = useState(store.currentRound)
+  if (round !== store.currentRound) {
+    setRound(store.currentRound)
+    setPanoReady(false)
+    setStartShown(false)
+    setShowMap(false)
+  }
+
+  const roundKey = `guest-${store.sessionId}-${store.currentRound}`
+  const map = useRoundMap(roundKey)
 
   useEffect(() => {
     if (store.phase === 'idle') store.startGame()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  function openMap() {
+    setShowMap(true)
+    setHasOpenedMap(true)
+  }
+
+  function handleGuess(x: number, y: number, floor: Floor) {
+    if (store.phase !== 'playing') return
+    store.submitGuess(x, y, floor)
+    setShowMap(false)
+  }
+
+  function handleNext() {
+    if (store.phase !== 'round-result') return
+    if (store.currentRound >= store.totalRounds) {
+      store.finishGame()
+    } else {
+      store.advanceRound()
+      setShowMap(false)
+    }
+  }
+
+  const inRound = store.phase === 'playing' && Boolean(store.currentPanorama)
+  const inResult = store.phase === 'round-result'
+  useGameHotkeys(
+    () => roundHotkeys({
+      mapAvailable: inRound,
+      mapOpen: inRound && showMap,
+      setMapOpen: (open) => (open ? openMap() : setShowMap(false)),
+      map,
+      canGuess: inRound && !store.submitting,
+      onGuess: (pin) => handleGuess(pin.x, pin.y, pin.floor),
+      pano: () => (inResult ? resultPanoRef.current : panoRef.current),
+      helpOpen,
+      setHelpOpen,
+      onNext: inResult ? handleNext : undefined,
+    }),
+    { enabled: inRound || inResult },
+  )
 
   if (store.phase === 'finished') {
     return (
@@ -83,27 +164,17 @@ export default function GuestGamePage() {
   if (store.loadError) {
     return (
       <GameWall>
-        <div className="gg-surface flex max-w-sm -rotate-1 flex-col items-center gap-3 p-6 text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={ggArt('blobBroken')}
-            alt=""
-            aria-hidden
-            draggable={false}
-            width={80}
-            height={80}
-            className="w-20 select-none object-contain"
-            style={{ filter: 'drop-shadow(3px 4px 0 rgb(0 0 0 / 0.3))' }}
-          />
-          <p className="m-0 font-display text-lg uppercase tracking-[1px] text-[var(--gg-ink)]">Nie można załadować gry</p>
-          <p className="m-0 font-mono text-[11px] text-[var(--gg-meta)]">{store.loadError}</p>
-          <button type="button" onClick={() => store.startGame()} className="gg-submit px-5 py-2.5 text-sm">
-            Spróbuj ponownie
-          </button>
-          <Link href="/" className="font-mono text-[11px] text-[var(--gg-link)] no-underline hover:text-[var(--gg-pink)]">
-            ← wróć do strony głównej
-          </Link>
-        </div>
+        <GameLoadError
+          title="Nie można załadować gry"
+          message={
+            /brak|panoram/i.test(store.loadError)
+              ? 'Nie ma teraz panoram do gry bez konta. Zajrzyj za chwilę.'
+              : 'Serwer nie wystartował gry. Sprawdź internet i spróbuj jeszcze raz.'
+          }
+          onRetry={() => store.startGame()}
+          onBack={() => router.push('/')}
+          backLabel="Strona główna"
+        />
       </GameWall>
     )
   }
@@ -132,82 +203,68 @@ export default function GuestGamePage() {
 
   const currentResult = store.rounds.find((r) => r.roundNumber === store.currentRound) ?? null
   const hasGuessed = store.phase === 'round-result'
-
-  function openMap() {
-    setShowMap(true)
-    setHasOpenedMap(true)
-  }
-
-  function handleGuess(x: number, y: number, floor: Floor) {
-    store.submitGuess(x, y, floor)
-    setShowMap(false)
-  }
-
-  function handleNext() {
-    if (store.phase !== 'round-result') return
-    if (store.currentRound >= store.totalRounds) {
-      store.finishGame()
-    } else {
-      store.advanceRound()
-      setShowMap(false)
-    }
-  }
+  const viewerUrl = store.currentPanorama.viewerUrl ?? store.currentPanorama.imageUrl
 
   // ── Round result ─────────────────────────────────────────────────────────────
 
   if (hasGuessed && currentResult) {
     return (
       <div className="fixed inset-0 z-[100] flex flex-col overflow-hidden bg-[#1B1524]">
+        <HotkeyHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
 
-        {/* Panorama — takes every pixel the paper panel below doesn't need */}
+        {/* Panorama: takes every pixel the paper panel below doesn't need */}
         <section aria-label="Panorama rundy" className="relative min-h-[190px] flex-1 overflow-hidden">
           <PanoramaViewer
             ref={resultPanoRef}
-            panoramaPath={store.currentPanorama.imageUrl}
+            panoramaPath={viewerUrl}
             className="h-full w-full"
+            keysEnabled={!helpOpen}
           />
 
-          <div className="pointer-events-none absolute left-4 top-4 z-10 flex max-w-[60%] flex-col items-start gap-2">
-            <GuestTape />
-            <span
-              className="max-w-full truncate border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]"
-              style={{ animation: 'ggfadeinup 0.4s ease-out' }}
-            >
-              {currentResult.correctName} · piętro {currentResult.correctFloor}
-            </span>
-          </div>
+          <div className="gg-round-top pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3">
+            <div className="flex min-w-0 max-w-[60%] flex-col items-start gap-2">
+              <GuestTape />
+              <span
+                className="max-w-full truncate border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]"
+                style={{ animation: 'ggfadeinup 0.4s ease-out' }}
+              >
+                {currentResult.correctName} · piętro {currentResult.correctFloor}
+              </span>
+            </div>
 
-          {/* Reset view — flies the camera back to where the round started */}
-          <button
-            type="button"
-            onClick={() => resultPanoRef.current?.resetView()}
-            aria-label="Wróć do pozycji startowej"
-            title="Wróć do pozycji startowej"
-            className="group absolute right-4 top-4 z-10 flex h-12 w-12 gg-press cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:-translate-y-0.5 hover:-rotate-3 active:translate-y-[2px] active:shadow-[0_0_0_3px_var(--gg-halo),1px_1px_0_rgb(0_0_0_/_0.45)]"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={ggIcon('nature', 'compass')}
-              alt=""
-              aria-hidden
-              draggable={false}
-              width={30}
-              height={30}
-              className="w-[30px] select-none object-contain transition-transform duration-300 group-hover:rotate-[-20deg]"
-            />
-          </button>
+            {/* Reset view: flies the camera back to where the round started */}
+            <button
+              type="button"
+              onClick={() => resultPanoRef.current?.resetView()}
+              aria-label="Wróć do pozycji startowej"
+              title="Wróć do pozycji startowej [R]"
+              className="group pointer-events-auto relative flex h-12 w-12 flex-none gg-press cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] transition-[translate,rotate] duration-150 hover:-translate-y-0.5 hover:-rotate-3"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={ggIcon('nature', 'compass')}
+                alt=""
+                aria-hidden
+                draggable={false}
+                width={30}
+                height={30}
+                className="w-[30px] select-none object-contain transition-[rotate] duration-300 group-hover:rotate-[-20deg]"
+              />
+              <KeyHint className="absolute -bottom-2 -right-2 min-w-[18px]">R</KeyHint>
+            </button>
+          </div>
         </section>
 
-        {/* Paper panel — content-sized, pinned to the bottom edge */}
+        {/* Paper panel: content-sized, pinned to the bottom edge */}
         <div
           className="relative max-h-[62dvh] shrink-0 overflow-y-auto border-t-4 border-[var(--gg-edge)] bg-[var(--gg-paper)]"
           style={{ boxShadow: '0 -8px 0 rgb(0 0 0 / 0.3)', animation: 'ggslideup 0.28s ease-out' }}
         >
-          <div className="mx-auto grid max-w-[1100px] grid-cols-1 gap-5 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:gap-6 sm:p-6 md:grid-cols-2 md:items-stretch">
+          <div className="mx-auto grid max-w-[1100px] grid-cols-1 gap-5 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:gap-6 sm:p-6 md:grid-cols-2 md:items-stretch">
 
             {/* Answer map */}
             <div className="h-[254px] -rotate-[0.5deg] shadow-[0_0_0_3px_var(--gg-halo),7px_8px_0_var(--gg-shadow)] sm:h-[272px] md:h-auto md:min-h-[264px]">
-              <FloorPlanMap onGuess={() => {}} hasGuessed result={currentResult} className="h-full" />
+              <FloorPlanMap onGuess={() => {}} hasGuessed result={currentResult} className="h-full" hotkeys={false} />
             </div>
 
             {/* Score card */}
@@ -231,7 +288,7 @@ export default function GuestGamePage() {
               />
 
               <span
-                className={`relative inline-block -rotate-2 border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[2px] shadow-[2px_2px_0_var(--gg-shadow)] ${
+                className={`relative inline-block -rotate-2 border-2 border-[var(--gg-edge)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[2px] shadow-[2px_2px_0_var(--gg-shadow)] ${
                   currentResult.wrongFloor ? 'bg-[var(--gg-pink)] text-white' : 'bg-[var(--gg-lime)] text-[#141118]'
                 }`}
               >
@@ -250,10 +307,10 @@ export default function GuestGamePage() {
 
               <p className="relative mt-1.5 mb-0 font-mono text-[12px] text-[var(--gg-muted)]">
                 {currentResult.wrongFloor
-                  ? 'pinezka na złym piętrze — runda bez punktów'
+                  ? 'pinezka na złym piętrze, runda bez punktów'
                   : currentResult.distance !== null
-                    ? `odległość: ${Math.round(currentResult.distance)} px od celu`
-                    : 'odległość: — px'}
+                    ? `odległość: ${formatDistance(currentResult.distance)} od celu`
+                    : 'odległość: brak pomiaru'}
               </p>
 
               <div
@@ -272,13 +329,15 @@ export default function GuestGamePage() {
               <button
                 type="button"
                 onClick={handleNext}
-                className="relative mt-5 w-full gg-press cursor-pointer rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-5 py-3 font-display text-[16px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-edge)] transition-[transform,box-shadow] duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-[3px] active:shadow-[0_0_0_2px_var(--gg-halo),1px_1px_0_var(--gg-edge)]"
+                aria-keyshortcuts="N"
+                className="relative mt-5 flex min-h-11 w-full gg-press cursor-pointer items-center justify-center gap-2.5 rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-pink)] px-5 py-3 font-display text-[16px] uppercase tracking-[1px] text-white shadow-[0_0_0_2px_var(--gg-halo),4px_5px_0_var(--gg-edge)] transition-[translate,box-shadow] duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-[3px] active:shadow-[0_0_0_2px_var(--gg-halo),1px_1px_0_var(--gg-edge)]"
                 style={{ textShadow: '1px 1px 0 var(--gg-pink-deep)' }}
               >
                 {store.currentRound >= store.totalRounds ? 'Koniec gry →' : 'Następna runda →'}
+                <KeyHint>N</KeyHint>
               </button>
 
-              <p className="relative mb-0 mt-3.5 font-mono text-[10px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">
+              <p className="relative mb-0 mt-3.5 font-mono text-[11px] font-bold uppercase tracking-[2px] text-[var(--gg-meta)]">
                 Runda {store.currentRound}/{store.totalRounds}
               </p>
 
@@ -299,94 +358,72 @@ export default function GuestGamePage() {
 
   return (
     <div className="fixed inset-0 z-[100] overflow-hidden bg-[#1B1524]">
-      <PanoramaViewer panoramaPath={store.currentPanorama.imageUrl} className="h-full w-full" />
+      {/* The stage. No clock in the guest game, so it never shakes; the
+          structure matches /game so the map sheet and dialogs sit beside it. */}
+      <div className="absolute inset-0" data-gg-stage>
+        <div className="gg-round-pano">
+          <PanoramaViewer
+            ref={panoRef}
+            panoramaPath={viewerUrl}
+            className="h-full w-full"
+            onReady={() => setPanoReady(true)}
+            keysEnabled={!showMap && !helpOpen}
+          />
+        </div>
 
-      {/* TOP LEFT: round tape */}
-      <div className="absolute left-3 top-3 z-10 flex flex-col items-start gap-2 sm:left-[18px] sm:top-4">
-        <span className="-rotate-[1.5deg] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-2.5 py-1.5 font-num text-[13px] tracking-[2px] text-white shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] sm:px-3.5 sm:py-2 sm:text-[16px]">
-          Runda {store.currentRound}/{store.totalRounds}
-        </span>
-        <GuestTape />
+        <RoundTopBar
+          left={
+            <>
+              <RoundPlate round={store.currentRound} total={store.totalRounds} />
+              <GuestTape />
+            </>
+          }
+          right={
+            <>
+              <ScorePlate score={store.totalScore} />
+              <HudButton label="Klawisze" onClick={() => setHelpOpen(true)} keyHint="?" className="hidden [@media(hover:hover)_and_(pointer:fine)]:flex">
+                ?
+              </HudButton>
+              <Link
+                href="/login"
+                aria-label="Wyjdź z gry"
+                title="Wyjdź z gry"
+                className="gg-press flex h-11 w-11 flex-none items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] font-mono text-lg font-bold text-[var(--gg-ink)] no-underline shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_rgb(0_0_0_/_0.45)] transition-[rotate,color] duration-150 hover:rotate-90 hover:text-[var(--gg-pink)]"
+              >
+                ×
+              </Link>
+            </>
+          }
+        />
+
+        {!showMap && <MapLauncher onOpen={openMap} hasPin={Boolean(map.pin)} />}
+        {showMap && <MapKeysChip canGuess={Boolean(map.pin)} />}
+
+        {!hasOpenedMap && !showMap && (
+          <RoundBottomLeft>
+            <MapNudge />
+          </RoundBottomLeft>
+        )}
       </div>
 
-      {/* TOP RIGHT: score tape + exit */}
-      <div className="absolute right-3 top-3 z-10 flex items-center gap-2 sm:right-[18px] sm:top-4 sm:gap-3">
-        <span className="inline-flex rotate-[1.5deg] items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-2.5 py-1.5 shadow-[0_0_0_3px_var(--gg-halo),4px_5px_0_rgb(0_0_0_/_0.45)] sm:px-3.5 sm:py-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={ggIcon('fun', 'trophy')} alt="" aria-hidden draggable={false} width={18} height={18} className="w-4 select-none sm:w-[18px]" />
-          <span className="font-num text-[14px] leading-none text-[var(--gg-yellow)] sm:text-[16px]">
-            {store.totalScore.toLocaleString('pl-PL')}
-          </span>
-          <span className="hidden font-mono text-[9px] font-bold tracking-[1px] text-[#9587AE] sm:inline">PKT</span>
-        </span>
-        <Link
-          href="/login"
-          aria-label="Wyjdź z gry"
-          title="Wyjdź z gry"
-          className="flex h-10 w-10 items-center justify-center border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] font-mono text-lg font-bold text-[var(--gg-ink)] no-underline shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_rgb(0_0_0_/_0.45)] transition-transform duration-150 hover:rotate-90 hover:text-[var(--gg-pink)]"
-        >
-          ×
-        </Link>
-      </div>
+      <FloorPlanMap
+        key={roundKey}
+        presentation="sheet"
+        open={showMap}
+        onOpenChange={(open) => (open ? openMap() : setShowMap(false))}
+        onGuess={handleGuess}
+        hasGuessed={store.submitting}
+        persistKey={roundKey}
+        floor={map.floor}
+        onFloorChange={map.setFloor}
+        viewCommand={map.viewCommand}
+        onPinChange={map.setPin}
+        hotkeys={false}
+      />
 
-      {/* BOTTOM RIGHT: the graph-paper map button */}
-      {!showMap && (
-        <button
-          type="button"
-          onClick={openMap}
-          aria-label="Otwórz mapę"
-          className="gg-graph absolute bottom-5 right-4 z-10 flex h-[78px] w-[78px] cursor-pointer items-center justify-center border-[3px] border-[var(--gg-edge)] shadow-[0_0_0_3px_var(--gg-halo),5px_7px_0_rgb(0_0_0_/_0.5)] transition-transform duration-150 hover:-rotate-2 hover:scale-105 sm:bottom-[18px] sm:right-[18px] sm:h-[104px] sm:w-[104px]"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={ggArt('crosshair')} alt="" aria-hidden draggable={false} className="w-9 select-none sm:w-[46px]" />
-          <span className="absolute -bottom-[11px] left-1/2 -translate-x-1/2 -rotate-2 whitespace-nowrap border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-[2px] font-mono text-[9px] font-bold tracking-[1px] text-[#141118]">
-            Mapa
-          </span>
-        </button>
-      )}
+      {panoReady && !startShown && <GGCountdown auto from={0} blocking={false} onDone={() => setStartShown(true)} />}
 
-      {/* Map drawer */}
-      {showMap && (
-        <aside
-          className="absolute inset-x-0 bottom-0 z-20 flex h-[min(72dvh,540px)] flex-col border-t-4 border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_-10px_0_rgb(0_0_0_/_0.35)] sm:inset-y-0 sm:left-auto sm:right-0 sm:h-auto sm:w-[min(400px,92vw)] sm:border-l-4 sm:border-t-0 sm:shadow-[-10px_0_0_rgb(0_0_0_/_0.35)]"
-          style={{ animation: 'ggslideup 0.2s ease-out' }}
-          aria-label="Plan szkoły"
-        >
-          <div className="flex shrink-0 items-center justify-between gap-2.5 border-b-[3px] border-[var(--gg-edge)] bg-[var(--gg-deep)] px-4 py-3">
-            <span className="font-display text-[17px] uppercase tracking-[1px] text-white" style={{ textShadow: '2px 2px 0 var(--gg-purple)' }}>
-              Plan szkoły
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowMap(false)}
-              aria-label="Zamknij mapę"
-              className="flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center border-0 bg-transparent font-mono text-lg font-bold text-white transition-colors hover:text-[var(--gg-pink)]"
-            >
-              ×
-            </button>
-          </div>
-
-          <div className="min-h-0 flex-1 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <FloorPlanMap
-              onGuess={handleGuess}
-              hasGuessed={false}
-              className="h-full"
-              persistKey={`guest-${store.sessionId}-${store.currentRound}`}
-            />
-          </div>
-        </aside>
-      )}
-
-      {/* BOTTOM LEFT: handwritten nudge */}
-      {!hasOpenedMap && !showMap && (
-        <span
-          className="absolute bottom-5 left-4 z-10 max-w-[52vw] -rotate-2 border-2 border-[var(--gg-edge)] bg-[rgb(11_7_19_/_0.6)] px-3 py-1 font-hand text-[17px] text-white sm:max-w-none sm:text-[22px]"
-          style={{ textShadow: '2px 2px 0 var(--gg-pink-deep)' }}
-        >
-          <span className="hidden sm:inline">rozejrzyj się i otwórz mapę!</span>
-          <span className="sm:hidden">otwórz mapę!</span>
-        </span>
-      )}
+      <HotkeyHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   )
 }
