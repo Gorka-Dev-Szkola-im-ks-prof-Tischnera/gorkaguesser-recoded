@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jak grać w GórkaGuessera · poradnik</title>
+  <meta name="description" content="Runda krok po kroku, jak liczone są punkty (do 500 za rundę), obsługa planu szkoły, skróty klawiszowe, efekt kończącego się czasu i porady dla nowych graczy.">
+  <link rel="canonical" href="https://gorkaguesser.pl/jak-grac">
+  <meta name="google-adsense-account" content="ca-pub-1822577494437935">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0F0A17" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F4EFE3" media="(prefers-color-scheme: light)">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/favicon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GórkaGuesser">
+  <meta property="og:locale" content="pl_PL">
+  <meta property="og:url" content="https://gorkaguesser.pl/jak-grac">
+  <meta property="og:title" content="Jak grać w GórkaGuessera · poradnik">
+  <meta property="og:description" content="Punkty, plan szkoły, skróty klawiszowe i porady. Wszystko, żeby trafiać bliżej.">
+  <meta property="og:image" content="https://gorkaguesser.pl/assets/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Logo GórkaGuesser nad szkołą nocą i napis: Zgadnij, gdzie w szkole zrobiono to zdjęcie">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="preload" href="/fonts/Zupiter.otf" as="font" type="font/otf" crossorigin>
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#tresc">Przejdź do treści</a>
+
+  <header class="site-header wrap">
+    <a class="brand" href="/" aria-label="GórkaGuesser, strona startowa">
+      <img src="/assets/logo.png" alt="" width="720" height="737">
+    </a>
+    <nav aria-label="Główne menu">
+      <ul class="nav-list">
+        <li><a class="nav-link" href="/">Start</a></li>
+        <li><a class="nav-link" href="/jak-grac" aria-current="page">Jak grać</a></li>
+        <li><a class="nav-link" href="/tryby">Tryby</a></li>
+        <li><a class="nav-link" href="/nowosci">Nowości</a></li>
+        <li><a class="nav-link" href="/faq">FAQ</a></li>
+        <li><a class="nav-link" href="/o-nas">O nas</a></li>
+        <li><a class="nav-link" href="/kontakt">Kontakt</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="tresc" class="wrap">
+    <article class="card page" aria-labelledby="title">
+      <span class="tape" aria-hidden="true"></span>
+      <p class="chip">Poradnik gracza</p>
+      <h1 id="title">Jak grać</h1>
+      <p class="lead">GórkaGuesser to zgadywanie, gdzie w Szkole Górki zrobiono zdjęcie. Tu masz wszystko po kolei: jak wygląda runda, skąd się biorą punkty, jak obsłużyć plan szkoły i klawiaturę, a na koniec nasze porady i błędy, które kosztują najwięcej.</p>
+
+      <nav class="toc" aria-label="Na tej stronie">
+        <p class="toc-title">Na tej stronie</p>
+        <ul>
+          <li><a href="#runda">Runda</a></li>
+          <li><a href="#punkty">Punkty</a></li>
+          <li><a href="#ustawienia">Ustawienia solo</a></li>
+          <li><a href="#mapa">Plan szkoły</a></li>
+          <li><a href="#klawisze">Skróty</a></li>
+          <li><a href="#czas">Koniec czasu</a></li>
+          <li><a href="#porady">Porady</a></li>
+          <li><a href="#bledy">Błędy</a></li>
+        </ul>
+      </nav>
+
+      <h2 id="runda">Runda krok po kroku</h2>
+      <ol class="steps">
+        <li>Dostajesz zdjęcie 360° z jakiegoś miejsca w szkole. Przeciągnij palcem albo myszką, żeby się rozejrzeć, i przybliż to, co ciekawe: numer sali, plakat, gablotę, kaloryfer.</li>
+        <li>Otwierasz mapę przyciskiem Mapa albo klawiszem <kbd>M</kbd> lub <kbd>Tab</kbd>. To plan głównego budynku szkoły, podzielony na pięć pięter: od P1 do P5.</li>
+        <li>Wybierasz piętro i stukasz w plan tam, gdzie Twoim zdaniem stał aparat. Pinezkę możesz przesuwać, dopóki nie zgadniesz.</li>
+        <li>Klikasz Zgadnij albo wciskasz <kbd>Spację</kbd> lub <kbd>Enter</kbd>. Serwer liczy punkty i pokazuje na planie Twoją pinezkę, prawdziwe miejsce i odległość w metrach.</li>
+        <li>Po ostatniej rundzie widzisz podsumowanie: sumę punktów, pasek z wynikiem każdej rundy i ocenę od S do C.</li>
+      </ol>
+      <p>Każda runda zaczyna się odliczaniem 3, 2, 1. Zegar rusza dopiero wtedy, gdy zdjęcie jest już na ekranie, więc wolniejszy internet nie zjada Ci czasu. Zwykła gra solo to 5 rund po minucie.</p>
+      <p>Bez konta zagrasz od razu w grę dla gości: też 5 rund i te same zasady liczenia punktów. Konto dokłada do tego XP, monety i punkty karnetu sezonu.</p>
+
+      <h2 id="punkty">Jak liczone są punkty</h2>
+      <p>Za jedną rundę dostajesz od 0 do 500 punktów, więc gra z 5 rund daje najwyżej 2500. Punkty liczy serwer, nie Twoja przeglądarka, a prawdziwe miejsce zdjęcia trafia do Ciebie dopiero po strzale.</p>
+      <ul class="plain">
+        <li><b>Najpierw piętro.</b> Złe piętro to zawsze 0 punktów, nawet jeśli pinezka stoi idealnie nad właściwym miejscem, tylko piętro niżej. Kilka panoram ma więcej niż jedno dobre piętro i wtedy liczy się każde z nich.</li>
+        <li><b>Potem odległość.</b> Wokół prawdziwego miejsca jest strefa idealnego trafienia: 30 pikseli planu, czyli około 1,2 metra. Wszystko w tej strefie daje pełne 500.</li>
+        <li><b>Każdy metr dalej kosztuje.</b> Plan ma 25 pikseli na metr, a poza strefą każdy piksel odejmuje punkt. Metr pomyłki to więc 25 punktów mniej.</li>
+      </ul>
+      <div class="table-wrap">
+        <table class="table">
+          <caption>Ile punktów za pomyłkę (na dobrym piętrze)</caption>
+          <thead>
+            <tr><th scope="col">Odległość od celu</th><th scope="col" class="num">Punkty</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>do 1,2 m</td><td class="num">500</td></tr>
+            <tr><td>2 m</td><td class="num">480</td></tr>
+            <tr><td>5 m</td><td class="num">405</td></tr>
+            <tr><td>10 m</td><td class="num">280</td></tr>
+            <tr><td>15 m</td><td class="num">155</td></tr>
+            <tr><td>około 21 m i więcej</td><td class="num">0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Ocena w podsumowaniu zależy od średniego wyniku na rundę, więc gry z 3 i z 10 rund ocenia się tak samo:</p>
+      <ul class="plain">
+        <li><b>S</b>, czyli „Znasz tę szkołę na pamięć”: co najmniej 90% maksimum, średnio 450 punktów na rundę.</li>
+        <li><b>A</b>, „Świetna gra”: co najmniej 75%, średnio 375.</li>
+        <li><b>B</b>, „Solidnie, coś jeszcze umyka”: co najmniej 50%, średnio 250.</li>
+        <li><b>C</b>, „Rozejrzyj się po korytarzach”: mniej niż połowa.</li>
+      </ul>
+      <p>Z kontem za każde 10 punktów dostajesz monetę i tyle samo XP. Pełna gra za 2500 punktów to 250 monet, zanim doliczą się premie z modyfikatorów.</p>
+
+      <h2 id="ustawienia">Ustawienia gry solo</h2>
+      <p>Przed grą solo możesz zmienić liczbę rund (1, 3, 5, 7 albo 10) i czas na rundę: 15 sekund, 30 sekund, minutę, 2 minuty albo bez limitu. Krótszy czas daje więcej diamentów: 15 sekund to +50%, 30 sekund to +30%.</p>
+      <h3>Utrudnienia</h3>
+      <ul class="plain">
+        <li><b>Standard:</b> bez ograniczeń.</li>
+        <li><b>Bez zoomu:</b> nie przybliżysz zdjęcia, +20% diamentów.</li>
+        <li><b>Nie ruszaj się:</b> nie obrócisz kamery, +25% diamentów.</li>
+        <li><b>Hardcore:</b> ani ruchu, ani zoomu, +50% diamentów.</li>
+      </ul>
+      <h3>Modyfikatory</h3>
+      <p>Modyfikatory nic nie kosztują, a każdy dokłada procent do XP i monet. Możesz łączyć kilka naraz.</p>
+      <ul class="plain">
+        <li><b>Pikselowane</b> (+10%): obraz podzielony na duże piksele.</li>
+        <li><b>Szarość</b> (+10%): panorama bez kolorów.</li>
+        <li><b>Kadr</b> (+15%): widać tylko wycinek panoramy.</li>
+        <li><b>Zoom</b> (+15%): mocno przybliżony widok.</li>
+        <li><b>Mgła Wojny</b> (+20%): widoczny jest tylko środek.</li>
+        <li><b>Lustro</b> (+20%): panorama odbita w poziomie, lewa strona jest prawą.</li>
+        <li><b>Precyzja</b> (+20%): strefa pełnych 500 punktów zwęża się z 30 do 15 pikseli.</li>
+        <li><b>Inwersja</b> (+25%): odwrócone kolory.</li>
+      </ul>
+
+      <h2 id="mapa">Plan szkoły i sterowanie mapą</h2>
+      <p>Mapa to narysowany plan pięciu pięter głównego budynku: sale, ściany, drzwi, schody i podpisy. Każde piętro ma tę samą skalę, 25 pikseli planu na metr, a odległość po rundzie zawsze podajemy w metrach.</p>
+      <ul class="plain">
+        <li>Piętra przełączasz zakładkami P1 do P5 albo klawiszami <kbd>1</kbd> do <kbd>5</kbd>.</li>
+        <li>Przeciągnięcie przesuwa plan. Kółko myszy i dwa palce przybliżają, podwójne stuknięcie też przybliża.</li>
+        <li>Klawisze <kbd>+</kbd> i <kbd>-</kbd> przybliżają i oddalają plan, a <kbd>0</kbd> pokazuje cały budynek.</li>
+        <li>Na telefonie mapa wysuwa się na całą wysokość ekranu, a przyciski są na tyle duże, żeby łatwo trafić w nie kciukiem.</li>
+        <li>Zamknięcie mapy nie kasuje pinezki. Po ponownym otwarciu stoi tam, gdzie była, na tym samym piętrze.</li>
+      </ul>
+
+      <h2 id="klawisze">Skróty klawiszowe</h2>
+      <p>W trakcie rundy klawisz <kbd>?</kbd> pokazuje tę samą listę. Skróty z <kbd>Ctrl</kbd>, <kbd>Alt</kbd> i <kbd>Cmd</kbd> nie należą do gry, więc polskie litery pisane z AltGr działają normalnie.</p>
+      <div class="table-wrap">
+        <table class="table keys">
+          <caption>Klawisze w rundzie</caption>
+          <thead>
+            <tr><th scope="col">Klawisz</th><th scope="col">Co robi</th></tr>
+          </thead>
+          <tbody>
+            <tr class="group"><th scope="rowgroup" colspan="2">Mapa</th></tr>
+            <tr><td><kbd>M</kbd> <kbd>Tab</kbd></td><td>Otwiera albo chowa mapę. Tab działa, gdy nic nie jest zaznaczone.</td></tr>
+            <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></td><td>Pokazuje piętro na mapie.</td></tr>
+            <tr><td><kbd>+</kbd></td><td>Przybliża mapę, a przy zamkniętej mapie panoramę.</td></tr>
+            <tr><td><kbd>-</kbd></td><td>Oddala mapę, a przy zamkniętej mapie panoramę.</td></tr>
+            <tr><td><kbd>0</kbd></td><td>Pokazuje cały budynek.</td></tr>
+          </tbody>
+          <tbody>
+            <tr class="group"><th scope="rowgroup" colspan="2">Panorama</th></tr>
+            <tr><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Obraca panoramę.</td></tr>
+            <tr><td><kbd>R</kbd></td><td>Wraca do widoku startowego.</td></tr>
+          </tbody>
+          <tbody>
+            <tr class="group"><th scope="rowgroup" colspan="2">Runda</th></tr>
+            <tr><td><kbd>Spacja</kbd> <kbd>Enter</kbd></td><td>Zgaduje, gdy pinezka stoi na mapie.</td></tr>
+            <tr><td><kbd>N</kbd></td><td>Następna runda (solo i gra bez konta).</td></tr>
+            <tr><td><kbd>Q</kbd></td><td>Używa pierwszego power-upa (online, gdy pokój ma power-upy).</td></tr>
+            <tr><td><kbd>E</kbd></td><td>Używa drugiego power-upa (online, gdy pokój ma power-upy).</td></tr>
+          </tbody>
+          <tbody>
+            <tr class="group"><th scope="rowgroup" colspan="2">Pomoc</th></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Zamyka mapę albo okno.</td></tr>
+            <tr><td><kbd>?</kbd></td><td>Pokazuje listę klawiszy.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Litery <kbd>M</kbd>, <kbd>N</kbd>, <kbd>R</kbd> i <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> działają według układu klawiatury. <kbd>Q</kbd> i <kbd>E</kbd> działają według miejsca klawisza, więc zostają pod lewą ręką na każdym układzie.</p>
+
+      <h2 id="czas">Kiedy kończy się czas</h2>
+      <p>W ostatnich sekundach rundy ekran daje znać, że czas ucieka: brzegi robią się czerwone i zaciskają się coraz mocniej, obraz lekko drży, a przez ostatnie 3 sekundy czerwień pulsuje jak bicie serca. Czytnik ekranu raz to ogłasza.</p>
+      <p>Efekt zaczyna się 10 sekund przed końcem, a w krótkiej rundzie dopiero w jej ostatniej jednej trzeciej. W rundzie na 15 sekund czerwień trwa więc 5 sekund, a nie 10.</p>
+      <ul class="plain">
+        <li>Efekt wyłączysz w Ustawieniach gry: przełącznik „Efekt kończącego się czasu”.</li>
+        <li>Z włączonym „Mniej ruchu” (albo ograniczeniem ruchu w systemie) nic nie drży i nie pulsuje. Zostaje tylko spokojna czerwona krawędź.</li>
+        <li>Gdy zegar dojdzie do zera, runda kończy się wynikiem 0 i napisem „Za późno!”. Serwer daje kilka sekund zapasu na wolne łącze, ale nie da się przedłużyć rundy z przeglądarki.</li>
+      </ul>
+
+      <h2 id="porady">Porady</h2>
+      <ol class="plain">
+        <li><b>Najpierw piętro, potem miejsce.</b> Złe piętro to twarde zero. Zanim zaczniesz celować w salę, upewnij się, że patrzysz na dobry poziom.</li>
+        <li><b>Obróć się dookoła.</b> Nie strzelaj z pierwszego widoku. Numery sal, gabloty i tablice zdradzają więcej niż sam korytarz.</li>
+        <li><b>Przeklikaj piętra przed strzałem.</b> Korytarze na P1 i P3 potrafią wyglądać bliźniaczo. Porównaj układ drzwi i schodów na planie z tym, co widzisz.</li>
+        <li><b>Strzał na czuja bije brak strzału.</b> Gdy czas się kończy, postaw pinezkę gdziekolwiek na najbardziej prawdopodobnym piętrze. Brak pinezki to zawsze 0.</li>
+        <li><b>Celuj w środek strefy.</b> Pełne 500 masz w promieniu 30 pikseli, czyli trochę ponad metr. Z Precyzją to tylko 15 pikseli, więc przybliż plan przed strzałem.</li>
+        <li><b>Ucz się szkoły w Eksploruj.</b> Bez zegara chodzisz po strzałkach na podłodze, a każda ma podpis, dokąd prowadzi. To najlepszy trening przed grą na punkty.</li>
+        <li><b>Szukaj sali przez „Jak dojść do…”.</b> W Eksploruj wpisz salę i idź po wyznaczonej trasie, ze schodami włącznie.</li>
+        <li><b>Krótsza runda to więcej diamentów.</b> 15 sekund daje +50%, 30 sekund +30%. Hardcore, czyli bez ruchu i bez zoomu, dokłada kolejne +50%.</li>
+        <li><b>Modyfikatory są za darmo.</b> Inwersja dokłada 25% XP i monet, Mgła Wojny 20%. Jeśli znasz szkołę, warto je włączać.</li>
+        <li><b>Boosty odpalaj, gdy siadasz do grania.</b> XP Boost i Coins Boost działają po 20 minut, więc nie włączaj ich na zapas.</li>
+        <li><b>Nie przerywaj serii.</b> Codzienna skrzynka rośnie z serią dni: +5% za każdy dzień, do +50%, a co 5. dzień dosypuje 10 diamentów.</li>
+        <li><b>Zaglądaj na Karnet.</b> Czekają tam zadania dzienne i tygodniowe, które odświeżają się same i płacą monetami.</li>
+        <li><b>Zapisz się do klasy.</b> Każda Twoja gra dorzuca klasie punkty, a klasowy karnet odblokowujecie razem.</li>
+      </ol>
+
+      <h2 id="bledy">Najczęstsze błędy</h2>
+      <ul class="plain">
+        <li><b>Dobre miejsce, złe piętro.</b> Najdroższa pomyłka w grze: 0 punktów zamiast 500. Łatwo o nią, gdy przeglądasz kilka pięter i stawiasz pinezkę na tym, które akurat zostało otwarte. Przed strzałem spójrz na zakładkę piętra.</li>
+        <li><b>Pinezka przy złej ścianie.</b> Sąsiednia sala to często kilka metrów, a każdy metr to 25 punktów. Przybliż plan i postaw pinezkę dokładnie po tej stronie ściany, którą widać na zdjęciu.</li>
+        <li><b>Strzał bez rozglądania się.</b> Pierwszy kadr bywa pustą ścianą. Pół obrotu często pokazuje drzwi z numerem.</li>
+        <li><b>Czekanie do ostatniej sekundy.</b> Runda zakończona przez zegar to „Za późno!” i 0. Zostaw sobie chwilę, szczególnie na słabym internecie.</li>
+        <li><b>Lustro bez pamiętania o lustrze.</b> Z modyfikatorem Lustro to, co widzisz po lewej, na planie jest po prawej.</li>
+        <li><b>Mylenie stron budynku.</b> Patrz, gdzie są okna i schody na zdjęciu, i porównaj to z planem, zanim postawisz pinezkę.</li>
+      </ul>
+
+      <div class="cta-strip">
+        <p>Znasz już zasady. Zobacz, w co zagrasz online.</p>
+        <a class="btn btn-yellow" href="/tryby">Tryby gry</a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer wrap">
+    <nav class="footer-nav" aria-label="Stopka">
+      <div class="footer-group">
+        <p class="footer-head">Gra</p>
+        <ul class="footer-links">
+          <li><a href="/">Start</a></li>
+          <li><a href="/o-grze">O grze</a></li>
+          <li><a href="/jak-grac" aria-current="page">Jak grać</a></li>
+          <li><a href="/tryby">Tryby gry</a></li>
+          <li><a href="/nowosci">Nowości</a></li>
+          <li><a href="/faq">FAQ</a></li>
+        </ul>
+      </div>
+      <div class="footer-group">
+        <p class="footer-head">Projekt</p>
+        <ul class="footer-links">
+          <li><a href="/o-nas">O nas</a></li>
+          <li><a href="/kontakt">Kontakt</a></li>
+          <li><a href="https://discord.gg/EeStgVSB4R" target="_blank" rel="noopener">Discord<span class="sr-only"> (otwiera się w nowej karcie)</span></a></li>
+          <li><a href="https://www.patreon.com/ReimaginedPixel" target="_blank" rel="noopener">Patreon<span class="sr-only"> (otwiera się w nowej karcie)</span></a></li>
+        </ul>
+      </div>
+      <div class="footer-group">
+        <p class="footer-head">Zasady</p>
+        <ul class="footer-links">
+          <li><a href="/regulamin">Regulamin</a></li>
+          <li><a href="/prywatnosc">Prywatność</a></li>
+          <li><a href="/cookies">Cookies</a></li>
+        </ul>
+      </div>
+    </nav>
+    <p>GórkaGuesser, gra o Szkole Górki. Wracamy 1 stycznia 2027.</p>
+  </footer>
+</body>
+</html>

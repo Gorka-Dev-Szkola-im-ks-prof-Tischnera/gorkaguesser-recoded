@@ -3,20 +3,55 @@
 Mała strona w czystym HTML, którą Railway może serwować zamiast całej gry, tak
 jak `maintenance/`. Zamiast „nieczynne” pokazuje odliczanie do sezonu
 **Plan lekcji** (1 stycznia 2027, 00:00), drop nowych monet z zamazanym
-zdjęciem (15 grudnia 2026, 18:00) i kilka zwykłych podstron. Serwuje ją Caddy,
-który zużywa kilka MB RAM, więc koszt na Railway jest praktycznie zerowy.
+zdjęciem (15 grudnia 2026, 18:00) i podstrony o grze: poradnik, tryby, nowości,
+pytania, o projekcie, kontakt i zasady. Serwuje ją Caddy, który zużywa kilka MB
+RAM, więc koszt na Railway jest praktycznie zerowy.
 
-Każdy stary adres gry (np. `/play`, `/profile/ktos`, `/shop`) pokazuje stronę
-startową, więc stare linki nie kończą się błędem. Wyjątek: `/api/...` zwraca
-404, żeby odliczanie wiedziało, że gra jeszcze nie działa.
+## Adresy
+
+| Adres | Co dostaje gość |
+|---|---|
+| `/`, `/o-grze`, `/jak-grac`, `/tryby`, `/nowosci`, `/faq`, `/o-nas`, `/kontakt`, `/regulamin`, `/prywatnosc`, `/cookies` | strona (200) |
+| `/o-grze.html`, `/o-grze/`, `/index.html`, `/index` | 308 na czysty adres |
+| `/terms` | 301 na `/regulamin` (na stałe, gra robi to samo) |
+| `/privacy`, `/contact`, `/changelog`, `/discord` | 302 na `/prywatnosc`, `/kontakt`, `/nowosci` i serwer Discord |
+| `/branding`, `/branding/...`, `/dostepnosc` | 302 na `/o-nas#marka` i `/faq#granie` |
+| pozostałe adresy gry, np. `/play`, `/shop`, `/profile/ktos`, `/versus/ABC123`, `/login` | 302 na `/`, bo gra wraca 1 stycznia |
+| `/api/...`, `/_next/...` | gołe 404 |
+| brakujący plik w `/assets/` albo `/fonts/` | gołe 404 |
+| każdy inny adres, także `/404` i `/404.html` | `404.html` z prawdziwym kodem 404 |
+| `/ads.txt`, `/robots.txt` | zwykły tekst |
+| `/sitemap.xml` | mapa strony (XML) |
+
+`/api/health` musi dawać 404, żeby odliczanie po starcie sezonu wiedziało, że
+gra jeszcze nie działa. Tak samo brakujące `assets/drop-reveal.webp`: po 404
+odliczanie wie, że zdjęcia dropu jeszcze nie ma. Listę adresów gry (wyrażenie
+`@game` w `Caddyfile`) wzięliśmy z `PAGE_SEGMENTS` w `proxy.ts`, bez stron,
+które są też tutaj, i bez tych, które mają własne przekierowanie wyżej. Doszło
+też `/play`, na wszelki wypadek, choć gra nie ma takiej strony.
+
+Wszystkie przekierowania na adresy gry poza `/terms` są tymczasowe (302), bo
+gra wraca pod te adresy 1 stycznia. Stałe 301 kazałoby Google zapomnieć np.
+`/privacy`, a po powrocie gry ten adres znowu ma działać.
 
 ```
 countdown/
   index.html        start: odliczanie do sezonu, co nowego, drop, wsparcie
-  o-grze.html       /o-grze: o grze, tryby, pytania
+  o-grze.html       /o-grze: krótko o grze, linki do reszty
+  jak-grac.html     /jak-grac: poradnik (runda, punkty, ustawienia, skróty)
+  tryby.html        /tryby: solo, puzzle dnia, eksploruj, osiem trybów online
+  nowosci.html      /nowosci: co nowego w 3.0 i historia wersji
+  faq.html          /faq: najczęstsze pytania
+  o-nas.html        /o-nas: kto robi grę, skąd zdjęcia, jak pomóc, logo
+  kontakt.html      /kontakt: Discord i e-mail, co napisać
   regulamin.html    /regulamin: zasady tej strony
-  prywatnosc.html   /prywatnosc: prywatność i cookies
-  kontakt.html      /kontakt: Discord
+  prywatnosc.html   /prywatnosc: dane, logi, reklamy Google, prawa RODO
+  cookies.html      /cookies: cookies dziś (żadnych) i po włączeniu reklam
+  404.html          strona dla nieznanego adresu
+  ads.txt           to samo co public/ads.txt w grze
+  robots.txt        wszystko dozwolone, także dla Mediapartners-Google
+  sitemap.xml       wszystkie strony poza 404
+  favicon.ico       ikonka dla przeglądarek, które pytają o /favicon.ico
   assets/
     site.css        wspólny wygląd wszystkich stron
     countdown.js    odliczanie (tu są daty)
@@ -35,6 +70,23 @@ i nie ładuje niczego z zewnątrz. Caddy wysyła nagłówek Content-Security-Pol
 który na to nie pozwala, więc nie dopisuj skryptów ani stylów wprost w HTML
 (`<script>…</script>`, `style="…"`): wszystko idzie do `assets/`.
 
+Nagłówek, menu i stopka są wpisane w każdy plik HTML osobno (nie ma tu
+generatora ani szablonów). Jeśli zmieniasz menu albo stopkę, popraw wszystkie
+dwanaście plików `*.html`.
+
+### Nowa podstrona
+
+1. Skopiuj podobny plik, np. `o-nas.html`, jako `nazwa.html`.
+2. Zmień `<title>`, `description`, `canonical`, `og:url`, `og:title` i
+   `og:description`. Każda strona ma mieć własny tytuł i opis.
+3. Przestaw `aria-current="page"` na właściwy link w menu albo w stopce.
+4. Dodaj adres do `sitemap.xml` i, jeśli trzeba, do menu i stopki we
+   wszystkich plikach.
+5. Jeśli nazwa jest też adresem gry z wyrażenia `@game` w `Caddyfile`, usuń ją
+   stamtąd, bo inaczej adres przekieruje na start.
+
+Caddy sam znajdzie plik pod czystym adresem (`/nazwa`), nic więcej nie trzeba.
+
 ## Jak włączyć na Railway (domena zostaje ta sama)
 
 1. Railway, projekt, serwis z grą, zakładka **Settings**.
@@ -48,6 +100,34 @@ Jeśli teraz działa `maintenance/`, zmieniasz tylko te dwie ścieżki z
 `/maintenance` na `/countdown`.
 
 ## Jak wrócić z grą
+
+### Zanim przełączysz Railway
+
+Google zdąży zaindeksować adresy tej strony, a AdSense sprawdzi je przy
+wniosku. Gra ma u siebie tylko `/`, `/cookies` i `/regulamin`. Reszta
+(`/o-grze`, `/jak-grac`, `/tryby`, `/nowosci`, `/faq`, `/o-nas`, `/kontakt`,
+`/prywatnosc`) po powrocie gry dałaby 404, także polityka prywatności, którą
+oglądał AdSense. Dlatego przed powrotem, w kodzie gry:
+
+1. **Przekierowania.** W `next.config.ts`, w `redirects()`, obok `/terms`,
+   dodaj tymczasowe przekierowania (`permanent: false`) ze starych adresów:
+   `/prywatnosc` na `/privacy`, `/kontakt` na `/contact`, `/nowosci` na
+   `/changelog`, `/o-nas` na `/branding`, a `/o-grze`, `/jak-grac`, `/tryby`
+   i `/faq` na `/` albo na strony, na które przeniesiesz te treści. Potem
+   sprawdź na serwerze testowym, że te adresy naprawdę przekierowują, a nie
+   kończą się 404 w `proxy.ts` (`PAGE_SEGMENTS`).
+2. **Polityka prywatności gry.** Strona `/privacy` w grze
+   (`app/(public)/(site)/privacy/page.tsx`) nie ma dziś tekstu, którego AdSense
+   wymaga od strony z reklamami: zewnętrzni dostawcy i pliki cookie Google na
+   podstawie wcześniejszych wizyt, link do
+   `https://policies.google.com/technologies/partner-sites` i rezygnacja z
+   personalizacji (`adssettings.google.com`, `aboutads.info`,
+   `youronlinechoices.eu`). Przenieś tam sekcję „Reklamy Google (AdSense)” z
+   `prywatnosc.html`, zanim gra zacznie pokazywać reklamy.
+3. **Potwierdzenie konta AdSense.** Zostaw w grze `public/ads.txt` i metatag
+   `google-adsense-account` w `app/layout.tsx`. Mają tę samą wartość co tutaj.
+
+### Przełączenie
 
 1. **Root Directory:** wyczyść pole.
 2. **Railway Config File:** ustaw z powrotem `/railway.json` albo wyczyść pole.
@@ -96,8 +176,13 @@ widać jednak też w tekstach, więc przy zmianie popraw je ręcznie (szukaj
 
 - `index.html`: elementy `<time>` (tekst i atrybut `datetime`), zdania dla
   czytników ekranu (`data-sentence`), `description` i `og:description`;
-- stopki wszystkich stron i teksty w `o-grze.html`, `regulamin.html`,
-  `prywatnosc.html`.
+- stopki wszystkich stron (zdanie „Wracamy 1 stycznia 2027.”);
+- teksty o powrocie gry na prawie każdej podstronie, najwięcej w `o-grze.html`,
+  `nowosci.html`, `faq.html`, `regulamin.html` i `prywatnosc.html`.
+
+Data „12 grudnia 2026” w `regulamin.html`, `prywatnosc.html` i `cookies.html` to
+data ostatniej zmiany tych dokumentów. Zmieniaj ją tylko wtedy, kiedy zmieniasz
+ich treść. Daty `lastmod` w `sitemap.xml` popraw przy każdej zmianie strony.
 
 Strony, CSS i skrypt nie siedzą w cache przeglądarki, więc zmiana działa od
 razu po deployu. Grafiki i fonty siedzą w cache dzień.
@@ -110,6 +195,12 @@ odliczanie zgadza się, nawet jeśli komuś telefon się spieszy.
 Na karcie dropu jest `assets/drop-blur.webp`: zdjęcie zamazane tak mocno, że
 nic na nim nie widać, pod fioletowo-białym gradientem i wielkim „???”. Teraz to
 zastępstwo zrobione z grafiki monet z gry (`public/gg/assets/coin-spill.png`).
+
+CSS odbarwia samo zamazane zdjęcie (`grayscale` na `.drop-blur`), żeby złote
+monety pod spodem nie barwiły gradientu na brzoskwiniowo. Filtr siedzi tylko na
+obrazku, nie na żadnym rodzicu, bo `filter` na rodzicu psuje elementy
+`position: fixed`. Gradient (`.drop-veil`) powoli się przesuwa, a przy
+włączonym „ogranicz ruch” stoi w miejscu.
 
 **Nigdy nie wrzucaj tu oryginału.** Zamazany plik zrób skryptem, z katalogu
 głównego repo (potrzebuje `sharp` z `node_modules`, czyli po `npm install`):
@@ -146,9 +237,133 @@ Co się dzieje o godzinie dropu: strona sprawdza (zapytaniem HEAD), czy
   2 godziny strona co minutę sprawdza jeszcze raz, więc spóźniony deploy też
   odsłoni zdjęcie bez odświeżania.
 
+## AdSense
+
+### Co już jest
+
+- Na każdej stronie, także na `404.html`, jest
+  `<meta name="google-adsense-account" content="ca-pub-1822577494437935">`.
+  Tym Google sprawdza, że strona należy do konta AdSense.
+- `ads.txt` ma tę samą linijkę co `public/ads.txt` w grze:
+  `google.com, pub-1822577494437935, DIRECT, f08c47fec0942fa0`.
+- `robots.txt` wpuszcza wszystkie roboty, także robota reklam
+  (`Mediapartners-Google`), i wskazuje `sitemap.xml`.
+- Każda strona ma własny tytuł, opis, adres kanoniczny i tagi `og:`.
+- Treść, której Google szuka przy ocenie: poradnik, tryby, nowości, pytania,
+  strona o projekcie, kontakt, regulamin, polityka prywatności z sekcją o
+  reklamach Google i osobna polityka cookies.
+
+Skrypt reklam (`adsbygoogle.js`) **nie** jest wczytywany. Strona nie ustawia
+cookies, a Content-Security-Policy i tak by go zablokował. Reklamy włączamy
+dopiero po akceptacji, i to w kolejności opisanej niżej.
+
+### Jak złożyć wniosek
+
+1. Wdróż tę wersję i sprawdź, że działają `https://gorkaguesser.pl/ads.txt`
+   i `https://gorkaguesser.pl/robots.txt`.
+2. W AdSense otwórz **Witryny**, dodaj nową witrynę i wpisz `gorkaguesser.pl`.
+3. Jako sposób potwierdzenia wybierz metatag. Tag już jest na stronach, więc
+   od razu możesz potwierdzić. Fragment `ads.txt` też jest na miejscu, gdyby
+   ta metoda okazała się wygodniejsza.
+4. Poproś o sprawdzenie witryny i czekaj. Zwykle trwa to kilka dni, czasem 2
+   do 4 tygodni. Przez ten czas strona musi działać pod tym adresem. Powrót
+   gry 1 stycznia w niczym nie przeszkadza, bo domena zostaje ta sama. Status
+   `ads.txt` w AdSense może przez kilka dni pokazywać „Nie znaleziono”, zanim
+   robot go odwiedzi.
+
+Ryzyko: to strona przejściowa, z odliczaniem na starcie, a sama gra jest
+wyłączona. Google może uznać ją za „treść o niskiej wartości” i odrzucić
+wniosek. Jeśli tak się stanie, złóż go jeszcze raz po 1 stycznia, kiedy pod
+tym samym adresem znowu będzie gra. Akceptacja dotyczy domeny, więc po powrocie
+gry nie trzeba składać nowego wniosku. Gra ma własne `public/ads.txt` z tą samą
+linijką.
+
+### Jak włączyć reklamy po akceptacji
+
+Kolejność ma znaczenie: najpierw okienko zgody, potem reklamy. W UE, w
+Wielkiej Brytanii i w Szwajcarii Google wymaga zgody zebranej przez
+certyfikowaną platformę zgód (CMP). Bez niej Google ograniczy albo wyłączy
+reklamy dla gości z tych krajów.
+
+1. **Okienko zgody.** W AdSense: **Prywatność i wiadomości**, wiadomość o
+   zgodzie dla przepisów europejskich (RODO). To certyfikowana platforma Google i
+   najprostsza droga. Ustaw język polski, linki do `/prywatnosc` i `/cookies`
+   i zostaw graczom sposób na zmianę decyzji później (link do ustawień
+   prywatności), bo `/prywatnosc` obiecuje, że zgodę można wycofać w każdej
+   chwili. Opublikuj wiadomość dla `gorkaguesser.pl`. Wyświetla ją ten sam
+   kod AdSense, więc nie dochodzi osobny skrypt.
+2. **Wiek graczy.** Większość graczy to uczniowie, a w Polsce zgodę na usługi
+   internetowe samodzielnie daje się od 16 lat. `/prywatnosc` zapowiada więc,
+   tak jak w grze (`requestNonPersonalizedAds = 1` w
+   `components/ads/AdBanner.tsx`), wyłącznie reklamy niespersonalizowane.
+   Ustaw to tym samym ustawieniem w pliku w `assets/` albo w ustawieniach
+   personalizacji w AdSense. Sprawdź też, co mówią zasady AdSense o treściach
+   dla dzieci i młodzieży.
+3. **Content-Security-Policy w `Caddyfile`.** Dzisiejsza linijka zablokuje
+   reklamy. Trzeba dopuścić domeny Google w `script-src`, `connect-src` i
+   `frame-src` (tego dziś nie ma, więc działa `default-src 'self'`), obrazki
+   z `https:` w `img-src` i style wstawiane przez reklamy w `style-src`.
+   Punkt wyjścia:
+
+   ```
+   default-src 'self';
+   script-src 'self' https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.gstatic.com https://*.doubleclick.net https://*.adtrafficquality.google;
+   style-src 'self' 'unsafe-inline';
+   img-src 'self' https: data:;
+   font-src 'self';
+   connect-src 'self' https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google;
+   frame-src https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com;
+   object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+   ```
+
+   Google zmienia listę domen, a reklamy sięgają czasem też po domeny krajowe
+   (np. `google.pl`). Po wdrożeniu otwórz `https://gorkaguesser.pl` z konsolą
+   przeglądarki i dopisz każdą domenę z komunikatów „Refused to load”. Na
+   `localhost` Google reklam nie pokazuje, więc lokalnie tego nie sprawdzisz. Fragment z `push({})` dla ręcznych bloków reklam
+   wrzuć do pliku w `assets/`, nie wprost do HTML, to `'unsafe-inline'` w
+   `script-src` nie będzie potrzebne.
+4. **Skrypt reklam.** Dopiero teraz dodaj w `<head>` każdej strony, na której
+   mają być reklamy:
+
+   ```html
+   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1822577494437935" crossorigin="anonymous"></script>
+   ```
+
+   Reklamy automatyczne same znajdą miejsce. Bez nich trzeba wstawić bloki
+   reklam ręcznie.
+5. **Teksty na stronach.** Zmień zdania, które dziś mówią, że reklam nie ma:
+   ramkę „W skrócie” i sekcję „Reklamy Google (AdSense)” w `prywatnosc.html`,
+   ramkę „Zero cookies” i sekcje „Ta strona dziś” oraz „Co się zmieni, jeśli
+   włączymy reklamy Google” w `cookies.html`, punkt o reklamach w
+   `regulamin.html` i odpowiedź „Czy są reklamy?” w `faq.html`. W trzech
+   dokumentach popraw datę ostatniej zmiany i daj znać na Discordzie, bo tak
+   obiecuje regulamin.
+6. **Sprawdź.** W nowym oknie prywatnym otwórz stronę, a w narzędziach
+   przeglądarki zakładkę z cookies. Przed kliknięciem w okienku zgody nie
+   powinno tam być reklamowych plików Google (`__gads`, `__gpi`, `__eoi`,
+   `IDE`). Po odmowie też nie: Google pokazuje wtedy najwyżej reklamy
+   ograniczone, bez reklamowych cookies. Po każdej decyzji pojawią się za to
+   `FCCDCF` i `FCNEC`, w których okienko zgody pamięta wybór. Tak ma być i
+   tak opisuje to `/cookies`.
+
 ## Co jeszcze do potwierdzenia
 
-W `o-grze.html` (pytanie „Czy moje konto przetrwa?”) i w `prywatnosc.html`
-(„Konto w grze”) są komentarze `<!-- OWNER: confirm accounts were kept -->`.
-Te zdania celowo nic nie obiecują. Kiedy będzie wiadomo, co z kontami, wpisz tam
-konkretną odpowiedź i usuń komentarz.
+- Konta: potwierdzone, że czekają w bazie gry. `faq.html` („Czy moje konto
+  przetrwa?”) i `prywatnosc.html` („Konto w grze”) mówią to wprost. Gdyby
+  przed 1 stycznia coś się zmieniło, popraw te dwa miejsca.
+- `kontakt@gorkaguesser.pl` (w `kontakt.html`, w jej opisie `description` i w
+  `prywatnosc.html`): pocztę na ten adres przesyła usługa `mail-forwarder/`
+  (osobny serwis na Railway, opis w jej README). Zanim wyślesz wniosek do
+  AdSense, wdróż ją i wyślij mail testowy. Jeśli z jakiegoś powodu nie
+  zadziała, zmień albo usuń adres we wszystkich trzech miejscach.
+- `prywatnosc.html` („Kto odpowiada za dane”) i `regulamin.html` (punkt 1):
+  komentarz o administratorze danych. „Uczniowski zespół” to za mało dla
+  RODO, a konto AdSense może mieć tylko osoba pełnoletnia. Przed wnioskiem
+  wpisz tam osobę dorosłą, która odpowiada za stronę (najlepiej właściciela
+  konta AdSense), albo szkołę, jeśli się zgodzi, razem z adresem do kontaktu.
+- `prywatnosc.html` (sekcja „Reklamy Google (AdSense)”): komentarz o
+  reklamach spersonalizowanych. Strona zapowiada, tak jak gra, tylko reklamy
+  niespersonalizowane. Jeśli zdecydujesz inaczej, popraw ten akapit.
+- `o-nas.html`: komentarz
+  `<!-- OWNER: add the GitHub repository link here once the repository is public -->`.
+  Repozytorium nie jest jeszcze publiczne, więc strona nie linkuje do kodu.

@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Prywatność i cookies · GórkaGuesser</title>
-  <meta name="description" content="Strona z odliczaniem nie ustawia cookies, niczego nie zapisuje w przeglądarce i nie ma analityki ani reklam. Szczegóły w jednym miejscu.">
+  <title>Polityka prywatności · GórkaGuesser</title>
+  <meta name="description" content="Jakie dane widzi ta strona (tylko logi serwera), co się zmieni po włączeniu reklam Google AdSense i jakie masz prawa według RODO.">
   <link rel="canonical" href="https://gorkaguesser.pl/prywatnosc">
+  <meta name="google-adsense-account" content="ca-pub-1822577494437935">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0F0A17" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F4EFE3" media="(prefers-color-scheme: light)">
@@ -16,8 +17,8 @@
   <meta property="og:site_name" content="GórkaGuesser">
   <meta property="og:locale" content="pl_PL">
   <meta property="og:url" content="https://gorkaguesser.pl/prywatnosc">
-  <meta property="og:title" content="Prywatność i cookies · GórkaGuesser">
-  <meta property="og:description" content="Zero cookies, zero analityki, zero reklam. Prywatność na stronie z odliczaniem.">
+  <meta property="og:title" content="Polityka prywatności · GórkaGuesser">
+  <meta property="og:description" content="Ta strona nie zbiera danych ani nie ustawia cookies. Szczegóły i Twoje prawa.">
   <meta property="og:image" content="https://gorkaguesser.pl/assets/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -37,9 +38,11 @@
     <nav aria-label="Główne menu">
       <ul class="nav-list">
         <li><a class="nav-link" href="/">Start</a></li>
-        <li><a class="nav-link" href="/o-grze">O grze</a></li>
-        <li><a class="nav-link" href="/regulamin">Regulamin</a></li>
-        <li><a class="nav-link" href="/prywatnosc" aria-current="page">Prywatność</a></li>
+        <li><a class="nav-link" href="/jak-grac">Jak grać</a></li>
+        <li><a class="nav-link" href="/tryby">Tryby</a></li>
+        <li><a class="nav-link" href="/nowosci">Nowości</a></li>
+        <li><a class="nav-link" href="/faq">FAQ</a></li>
+        <li><a class="nav-link" href="/o-nas">O nas</a></li>
         <li><a class="nav-link" href="/kontakt">Kontakt</a></li>
       </ul>
     </nav>
@@ -49,47 +52,136 @@
     <article class="card page" aria-labelledby="title">
       <span class="tape" aria-hidden="true"></span>
       <p class="chip">Prywatność i cookies</p>
-      <h1 id="title">Prywatność</h1>
-      <p class="lead">W skrócie: ta strona nic o Tobie nie zbiera.</p>
+      <h1 id="title">Polityka prywatności</h1>
+      <p class="lead">Ta polityka dotyczy strony gorkaguesser.pl w czasie przerwy przed sezonem: odliczania i stron o grze. Pełna polityka prywatności samej gry wraca razem z grą 1 stycznia 2027.</p>
+      <p class="updated">Ostatnia zmiana: <time datetime="2026-12-12">12 grudnia 2026</time></p>
 
-      <h2>Cookies i pamięć przeglądarki</h2>
+      <div class="box">
+        <p class="box-title">W skrócie</p>
+        <ul class="plain">
+          <li>Dziś ta strona nie ustawia żadnych cookies i niczego nie zapisuje w przeglądarce.</li>
+          <li>Nie ma analityki ani reklam. Nie ładuje się żaden skrypt z innej strony.</li>
+          <li>Jedyne dane, jakie powstają, to standardowe logi serwera.</li>
+          <li>Jeśli kiedyś włączymy reklamy Google, najpierw zapytamy Cię o zgodę na reklamowe pliki cookie.</li>
+        </ul>
+      </div>
+
+      <nav class="toc" aria-label="Na tej stronie">
+        <p class="toc-title">Na tej stronie</p>
+        <ul>
+          <li><a href="#administrator">Administrator</a></li>
+          <li><a href="#cookies">Cookies</a></li>
+          <li><a href="#logi">Logi serwera</a></li>
+          <li><a href="#kontakt">Wiadomości</a></li>
+          <li><a href="#reklamy">Reklamy Google</a></li>
+          <li><a href="#prawa">Prawa RODO</a></li>
+        </ul>
+      </nav>
+
+      <h2 id="administrator">Kto odpowiada za dane</h2>
+      <!-- OWNER: a student team is not an identifiable data controller under the GDPR, and the AdSense account holder must be 18 or older. Before applying, name the responsible adult (ideally the AdSense account holder) or the school, if it agrees, here and in regulamin.html section 1, with a contact address. -->
+      <p>Administratorem danych jest Górka Dev, uczniowski zespół, który prowadzi GórkaGuessera, grę dla Szkoły Górki. We wszystkich sprawach dotyczących danych możesz do nas napisać:</p>
+      <ul class="plain">
+        <li>e-mailem na <a href="mailto:kontakt@gorkaguesser.pl">kontakt@gorkaguesser.pl</a>,</li>
+        <li>na <a href="https://discord.gg/EeStgVSB4R" target="_blank" rel="noopener">Discordzie<span class="sr-only"> (otwiera się w nowej karcie)</span></a>, jeśli sprawa nie jest poufna.</li>
+      </ul>
+      <p>Wszystkie sposoby kontaktu są na stronie <a href="/kontakt">Kontakt</a>.</p>
+
+      <h2 id="cookies">Cookies i pamięć przeglądarki</h2>
       <ul class="plain">
         <li>Strona nie ustawia żadnych cookies.</li>
         <li>Niczego nie zapisuje w przeglądarce: ani w localStorage, ani w sessionStorage.</li>
-        <li>Dlatego nie ma tu banera z pytaniem o zgodę. Nie ma o co pytać.</li>
+        <li>Dlatego dziś nie ma tu banera z pytaniem o zgodę. Nie ma o co pytać.</li>
       </ul>
+      <p>Co to są cookies i co się zmieni, jeśli pojawią się reklamy, opisujemy w <a href="/cookies">polityce cookies</a>.</p>
 
-      <h2>Analityka, reklamy i skrypty</h2>
+      <h2>Analityka i skrypty</h2>
       <ul class="plain">
-        <li>Nie ma analityki, reklam ani skryptów z innych stron.</li>
+        <li>Nie ma analityki ani skryptów z innych stron. Nasz serwer wysyła przeglądarce zasady bezpieczeństwa, które na to nie pozwalają.</li>
         <li>Czcionki, grafiki i skrypt odliczania ładują się z tego samego serwera.</li>
         <li>Odliczanie raz pyta nasz serwer o godzinę, żeby zegar był dokładny. Po starcie sezonu co 30 sekund sprawdza, czy gra już działa. Te zapytania nie wysyłają nic o Tobie poza tym, co widzi każdy serwer (o tym niżej).</li>
       </ul>
 
-      <h2>Logi serwera</h2>
-      <p>Stronę hostuje Railway. Jak każdy serwer, zapisuje standardowe logi: adres IP, czas, otwarty adres i rodzaj przeglądarki. Służą do ochrony przed atakami i naprawiania błędów.</p>
+      <h2 id="logi">Logi serwera</h2>
+      <p>Stronę hostuje Railway. Jak każdy serwer, zapisuje standardowe logi: adres IP, czas, otwarty adres i rodzaj przeglądarki. Służą do ochrony przed atakami i naprawiania błędów. Podstawą jest nasz prawnie uzasadniony interes, czyli bezpieczeństwo i działanie strony (art. 6 ust. 1 lit. f RODO).</p>
+      <p>Nie łączymy logów z innymi danymi i nie używamy ich do śledzenia ani profilowania. Przechowuje je Railway i usuwa automatycznie według swoich zasad. Railway to firma z USA. Jeśli serwer stoi poza Europejskim Obszarem Gospodarczym, przekazanie danych opiera się na standardowych klauzulach umownych z umowy powierzenia Railway. Więcej w <a href="https://railway.com/legal/privacy" target="_blank" rel="noopener">polityce prywatności Railway<span class="sr-only"> (otwiera się w nowej karcie)</span></a>.</p>
+
+      <h2 id="kontakt">Kiedy do nas piszesz</h2>
+      <p>Jeśli wyślesz e-mail, dostajemy Twój adres i treść wiadomości. Na Discordzie widzimy Twój nick i to, co napiszesz. Używamy tego tylko po to, żeby odpowiedzieć i załatwić sprawę, i nie trzymamy dłużej, niż to potrzebne. Podstawą jest prawnie uzasadniony interes: odpowiedź na Twoją wiadomość.</p>
 
       <h2>Discord i Patreon</h2>
       <p>To osobne serwisy. Kiedy klikniesz link do nich, przechodzisz na ich strony i obowiązują ich zasady prywatności.</p>
 
       <h2>Konto w grze</h2>
-      <!-- OWNER: confirm accounts were kept -->
-      <p>Sprawy dotyczące konta w grze, na przykład prośbę o dane albo o usunięcie konta, wysyłasz w czasie przerwy przez <a href="/kontakt">stronę kontaktu</a>.</p>
+      <p>Konta z gry, razem z postępami, są przechowywane w bazie gry także w czasie przerwy. Sprawy dotyczące konta w grze, na przykład prośbę o dane albo o usunięcie konta, wysyłasz w czasie przerwy przez <a href="/kontakt">stronę kontaktu</a>.</p>
       <p>Pełna polityka prywatności gry wraca razem z grą 1 stycznia 2027.</p>
+
+      <h2 id="reklamy">Reklamy Google (AdSense)</h2>
+      <div class="box box-pink">
+        <p><b>Dziś na tej stronie nie ładują się żadne reklamy i nie są ustawiane żadne cookies.</b> Ta część opisuje, co się zmieni, jeśli włączymy reklamy Google AdSense. Zanim jakikolwiek reklamowy plik cookie trafi do Twojej przeglądarki, strona zapyta Cię o zgodę.</p>
+      </div>
+      <p>Jeśli reklamy zostaną włączone, będzie je wyświetlać Google AdSense. Wtedy:</p>
+      <ul class="plain">
+        <li>Zewnętrzni dostawcy, w tym Google, używają plików cookie do wyświetlania reklam na podstawie wcześniejszych wizyt użytkownika na tej stronie i na innych stronach internetowych.</li>
+        <li>Dzięki reklamowym plikom cookie Google i jego partnerzy mogą wyświetlać reklamy na podstawie wizyt na tej stronie i na innych stronach w internecie.</li>
+        <li>Spersonalizowane reklamy wyłączysz w <a href="https://adssettings.google.com" target="_blank" rel="noopener">Ustawieniach reklam Google<span class="sr-only"> (otwiera się w nowej karcie)</span></a>. Reklamy innych dostawców, którzy używają plików cookie do personalizacji, wyłączysz na <a href="https://www.aboutads.info" target="_blank" rel="noopener">www.aboutads.info<span class="sr-only"> (otwiera się w nowej karcie)</span></a> albo na <a href="https://www.youronlinechoices.eu" target="_blank" rel="noopener">youronlinechoices.eu<span class="sr-only"> (otwiera się w nowej karcie)</span></a>.</li>
+        <li>Jak Google wykorzystuje dane ze stron, które korzystają z jego usług, opisuje strona <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">„Jak Google wykorzystuje informacje ze stron i aplikacji, które używają naszych usług”<span class="sr-only"> (otwiera się w nowej karcie)</span></a>.</li>
+        <li>W Unii Europejskiej przy pierwszej wizycie zobaczysz okienko z pytaniem o zgodę. Zanim zdecydujesz, żaden reklamowy plik cookie nie trafi do Twojej przeglądarki. Zgodę możesz w każdej chwili zmienić albo wycofać.</li>
+        <li>To, jakie reklamy zobaczysz, zależy od Twojej decyzji. Ze zgodą na wszystko reklamy mogą być spersonalizowane. Ze zgodą na cookies, ale bez personalizacji, będą niespersonalizowane: nie biorą pod uwagę Twojej historii, ale nadal używają plików cookie, na przykład do ograniczania powtórzeń tej samej reklamy i do wykrywania oszustw. Bez zgody Google może pokazać reklamy ograniczone, bez reklamowych plików cookie. Listę plików opisujemy w <a href="/cookies">polityce cookies</a>.</li>
+      </ul>
+      <!-- OWNER: decide personalised or non-personalised ads before enabling AdSense; the game itself requests non-personalised ads only (components/ads/AdBanner.tsx). -->
+      <p>Większość osób, które tu zaglądają, to uczniowie. Za osobę poniżej 16 lat zgodę na reklamy spersonalizowane musi dać albo zatwierdzić rodzic (art. 8 RODO). Dlatego tutaj, tak jak w grze, chcemy pokazywać wyłącznie reklamy niespersonalizowane.</p>
+      <p>Przy wyświetlaniu reklamy Google dostaje adres IP, informacje o przeglądarce i adres strony, na której jest reklama. Podstawą przetwarzania danych w reklamach będzie Twoja zgoda (art. 6 ust. 1 lit. a RODO). Kiedy reklamy ruszą, zaktualizujemy tę stronę i <a href="/cookies">politykę cookies</a>.</p>
+
+      <h2 id="prawa">Twoje prawa według RODO</h2>
+      <p>W sprawie swoich danych możesz:</p>
+      <ul class="plain">
+        <li><b>dostać do nich dostęp</b> i kopię (art. 15),</li>
+        <li><b>poprawić</b> nieprawdziwe dane (art. 16),</li>
+        <li><b>usunąć</b> dane (art. 17),</li>
+        <li><b>ograniczyć</b> ich przetwarzanie (art. 18),</li>
+        <li><b>przenieść</b> je w formacie do odczytu maszynowego (art. 20),</li>
+        <li><b>sprzeciwić się</b> przetwarzaniu opartemu na prawnie uzasadnionym interesie (art. 21),</li>
+        <li><b>wycofać zgodę</b> w każdej chwili, jeśli przetwarzanie się na niej opiera (art. 7 ust. 3), bez wpływu na to, co działo się przed wycofaniem,</li>
+        <li><b>złożyć skargę</b> do Prezesa Urzędu Ochrony Danych Osobowych (art. 77), <a href="https://uodo.gov.pl" target="_blank" rel="noopener">uodo.gov.pl<span class="sr-only"> (otwiera się w nowej karcie)</span></a>.</li>
+      </ul>
+      <p>Żeby skorzystać z tych praw, napisz do nas (dane kontaktowe są wyżej). Odpowiemy najpóźniej w ciągu miesiąca. Nie podejmujemy decyzji wyłącznie automatycznie i nie sprzedajemy danych.</p>
+
+      <h2>Zmiany tej polityki</h2>
+      <p>Kiedy coś się zmieni, na przykład gdy włączymy reklamy albo wróci gra, zaktualizujemy tę stronę i datę ostatniej zmiany na górze.</p>
     </article>
   </main>
 
   <footer class="site-footer wrap">
-    <nav aria-label="Stopka">
-      <ul class="footer-links">
-        <li><a href="/">Start</a></li>
-        <li><a href="/o-grze">O grze</a></li>
-        <li><a href="/regulamin">Regulamin</a></li>
-        <li><a href="/prywatnosc">Prywatność</a></li>
-        <li><a href="/kontakt">Kontakt</a></li>
-        <li><a href="https://discord.gg/EeStgVSB4R" target="_blank" rel="noopener">Discord<span class="sr-only"> (otwiera się w nowej karcie)</span></a></li>
-        <li><a href="https://www.patreon.com/ReimaginedPixel" target="_blank" rel="noopener">Patreon<span class="sr-only"> (otwiera się w nowej karcie)</span></a></li>
-      </ul>
+    <nav class="footer-nav" aria-label="Stopka">
+      <div class="footer-group">
+        <p class="footer-head">Gra</p>
+        <ul class="footer-links">
+          <li><a href="/">Start</a></li>
+          <li><a href="/o-grze">O grze</a></li>
+          <li><a href="/jak-grac">Jak grać</a></li>
+          <li><a href="/tryby">Tryby gry</a></li>
+          <li><a href="/nowosci">Nowości</a></li>
+          <li><a href="/faq">FAQ</a></li>
+        </ul>
+      </div>
+      <div class="footer-group">
+        <p class="footer-head">Projekt</p>
+        <ul class="footer-links">
+          <li><a href="/o-nas">O nas</a></li>
+          <li><a href="/kontakt">Kontakt</a></li>
+          <li><a href="https://discord.gg/EeStgVSB4R" target="_blank" rel="noopener">Discord<span class="sr-only"> (otwiera się w nowej karcie)</span></a></li>
+          <li><a href="https://www.patreon.com/ReimaginedPixel" target="_blank" rel="noopener">Patreon<span class="sr-only"> (otwiera się w nowej karcie)</span></a></li>
+        </ul>
+      </div>
+      <div class="footer-group">
+        <p class="footer-head">Zasady</p>
+        <ul class="footer-links">
+          <li><a href="/regulamin">Regulamin</a></li>
+          <li><a href="/prywatnosc" aria-current="page">Prywatność</a></li>
+          <li><a href="/cookies">Cookies</a></li>
+        </ul>
+      </div>
     </nav>
     <p>GórkaGuesser, gra o Szkole Górki. Wracamy 1 stycznia 2027.</p>
   </footer>
