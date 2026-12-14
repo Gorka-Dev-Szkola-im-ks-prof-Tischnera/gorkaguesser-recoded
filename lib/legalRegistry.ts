@@ -47,6 +47,7 @@ export type LegalPageId = 'cookies' | 'privacy' | 'regulamin' | 'dostepnosc'
 /** "Co się zmieniło": what this revision changed, per page, newest first. */
 export const LEGAL_CHANGES: Readonly<Record<LegalPageId, readonly string[]>> = {
   cookies: [
+    'Sekcja o zgodzie opisuje trzy sytuacje: zanim wybierzesz, po „Tylko niezbędne” i po „Akceptuj”, a także gdzie zapisujemy Twój wybór i co się dzieje z plikami Google, gdy zmienisz zdanie.',
     'Lista powstaje z jednego rejestru, który skrypt porównuje z kodem gry, więc nie ma na niej nic, czego nie zapisujemy, i nie brakuje niczego, co zapisujemy.',
     'Każdy wpis ma kategorię (niezbędne, bezpieczeństwo, funkcjonalne, reklamowe), informację, czy jest nasz, czy zewnętrzny, i funkcję, która go ustawia.',
     'Panel zgody na tej stronie ma teraz te same dwa przyciski co baner: „Tylko niezbędne” i „Akceptuj”.',
@@ -54,6 +55,7 @@ export const LEGAL_CHANGES: Readonly<Record<LegalPageId, readonly string[]>> = {
     'Nowa sekcja o tym, gdzie mogą się pojawić reklamy, a gdzie nie pojawią się nigdy.',
   ],
   privacy: [
+    'Nowa sekcja „Reklamy Google (AdSense)”: pliki cookie dostawców reklam, co z tego dzieje się u nas, jak wyłączyć reklamy dopasowane do Ciebie i zasady dla osób poniżej 16 lat.',
     'Nowe kategorie danych: znajomi i blokady, status online, czat w wersusie, odznaki, polecenia, karnet sezonowy i ustawienia power-upów.',
     'Lista firm i usług, które przetwarzają dane w naszym imieniu, z informacją, kiedy dostają dane.',
     'Uczciwie o usuwaniu i eksporcie: w aplikacji nie ma jeszcze przycisku, prośbę wysyłasz przez formularz kontaktowy.',
@@ -104,7 +106,7 @@ export const STORAGE_CATEGORIES: Readonly<
   funkcjonalne: {
     label: 'Funkcjonalne',
     summary:
-      'Twoje własne ustawienia i drobne notatki strony, zapisane tylko w tej przeglądarce. Nie wymagają zgody, bo służą wyłącznie temu, o co sam prosisz.',
+      'Twoje własne ustawienia i drobne notatki strony, zapisane tylko w tej przeglądarce. Nie wymagają zgody, bo służą wyłącznie temu, o co prosisz.',
     consent: false,
   },
   reklamowe: {
@@ -405,7 +407,7 @@ export const STORAGE_ENTRIES: readonly StorageEntry[] = [
     category: 'funkcjonalne',
     purpose: 'Potwierdzenie zasad przesyłania zdjęć, żeby nie pokazywać ich przy każdym przesyłaniu.',
     lifetime: UNTIL_CLEARED,
-    setBy: 'Przesyłanie avatara, banera i lokacji',
+    setBy: 'Przesyłanie awatara, banera i lokacji',
     source: CODE,
   },
   {
@@ -489,12 +491,12 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
     id: 'konto',
     title: 'Konto',
     data:
-      'Nazwa użytkownika, nazwa wyświetlana, adres e-mail, data założenia, rola (gracz, moderator, administrator), opcjonalne bio, nicki z Instagrama i Discorda, które sam wpiszesz, avatar i baner. Przy starych kontach z hasłem: skrót hasła (bcrypt), nigdy samo hasło. Przez kilka minut lub godzin: kody potwierdzające e-mail i link do zmiany hasła.',
+      'Nazwa użytkownika, nazwa wyświetlana, adres e-mail, data założenia, rola (gracz, moderator, administrator), opcjonalne bio, nicki z Instagrama i Discorda, jeśli je wpiszesz, awatar i baner. Przy starych kontach z hasłem: skrót hasła (bcrypt), nigdy samo hasło. Przez kilka minut lub godzin: kody potwierdzające e-mail i link do zmiany hasła.',
     purpose: 'Prowadzenie konta, logowanie, odzyskiwanie dostępu i pokazywanie profilu.',
     basis: ['umowa'],
     retention: 'Do usunięcia konta. Kody i linki wygasają same.',
     visibleTo:
-      'Wszyscy: nazwa, nazwa wyświetlana, avatar, baner, bio, nicki, data dołączenia i rola. Adres e-mail: tylko Ty i administratorzy.',
+      'Wszyscy: nazwa, nazwa wyświetlana, awatar, baner, bio, nicki, data dołączenia i rola. Adres e-mail: tylko Ty i administratorzy.',
   },
   {
     id: 'gorkaapi',
@@ -562,7 +564,7 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
     id: 'znajomi',
     title: 'Znajomi i blokady',
     data:
-      'Wysłane i otrzymane zaproszenia do znajomych, lista znajomych i blokady (kto kogo zablokował). Przez dobę serwer pamięta też, z kim ostatnio grałeś, żeby podsuwać propozycje znajomych.',
+      'Wysłane i otrzymane zaproszenia do znajomych, lista znajomych i blokady (kto kogo zablokował). Przez dobę serwer pamięta też Twoich ostatnich współgraczy, żeby podsuwać propozycje znajomych.',
     purpose: 'Lista znajomych, propozycje, blokowanie i zaproszenia do gry.',
     basis: ['umowa'],
     retention: 'Do usunięcia znajomości, zdjęcia blokady albo usunięcia konta. Lista ostatnich współgraczy tylko w pamięci, do 24 godzin.',
@@ -681,11 +683,11 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
   {
     id: 'tresci',
     title: 'Przesłane zdjęcia',
-    data: 'Avatar, baner profilu i panoramy przesłane jako nowe lokacje, wraz z informacją, kto je przesłał.',
+    data: 'Awatar, baner profilu i panoramy przesłane jako nowe lokacje, wraz z informacją, kto je przesłał.',
     purpose: 'Profil i nowe miejsca w grze. Każda przesłana lokacja przechodzi przez moderatora.',
     basis: ['umowa'],
-    retention: 'Avatar i baner do zmiany albo usunięcia konta. Panoramy do usunięcia przez moderację.',
-    visibleTo: 'Avatar i baner: wszyscy. Panorama: gracze, gdy moderator ją zaakceptuje.',
+    retention: 'Awatar i baner do zmiany albo usunięcia konta. Panoramy do usunięcia przez moderację.',
+    visibleTo: 'Awatar i baner: wszyscy. Panorama: gracze, gdy moderator ją zaakceptuje.',
   },
   {
     id: 'discord',
@@ -738,9 +740,9 @@ export const PROCESSORS: readonly Processor[] = [
   {
     id: 'r2',
     name: 'Cloudflare R2 (przechowywanie zdjęć)',
-    role: 'Przechowuje i podaje avatary, banery i przesłane panoramy.',
+    role: 'Przechowuje i podaje awatary, banery i przesłane panoramy.',
     data: 'Same pliki zdjęć. Twoja przeglądarka pobiera je z serwerów Cloudflare, więc Cloudflare widzi jej adres IP.',
-    when: 'Gdy przesyłasz zdjęcie albo oglądasz cudzy avatar, baner lub przesłaną panoramę.',
+    when: 'Gdy przesyłasz zdjęcie albo oglądasz cudzy awatar, baner lub przesłaną panoramę.',
     policy: { href: 'https://www.cloudflare.com/privacypolicy/', label: 'polityka prywatności Cloudflare' },
     evidence: [{ file: 'lib/s3.ts', includes: 'r2.cloudflarestorage.com' }],
   },
@@ -829,4 +831,4 @@ export const AD_NEVER: readonly string[] = ['w trakcie rundy', 'w lobby', 'na ma
 
 /** The opt-in ads: nobody sees these without pressing a button for them. */
 export const AD_REWARDED =
-  'Reklamy z nagrodą oglądasz tylko wtedy, gdy sam naciśniesz przycisk: na stronie Zarabiaj i przy „Pomnóż nagrody ×1.5” po grze.'
+  'Reklamy z nagrodą oglądasz tylko wtedy, gdy samodzielnie naciśniesz przycisk: na stronie Zarabiaj i przy „Pomnóż nagrody ×1.5” po grze.'

@@ -48,7 +48,10 @@ const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/cookies', '
 // /api/contact/threads stay behind auth. The API route checks the rest itself:
 // GET still needs a session, and a guest POST needs a Turnstile token on top
 // of the per-IP rate limit.
-const PUBLIC_EXACT = ['/branding', '/shop', '/leaderboard', '/search', '/api/shop', '/api/leaderboard', '/api/seasons', '/api/search', '/gorkaapi/done', '/contact', '/api/contact']
+//
+// '/jak-grac', '/tryby', '/faq' and '/o-nas' are the player guides in
+// app/(public)/(site)/: plain content pages with no children, so exact.
+const PUBLIC_EXACT = ['/branding', '/shop', '/leaderboard', '/search', '/api/shop', '/api/leaderboard', '/api/seasons', '/api/search', '/gorkaapi/done', '/contact', '/api/contact', '/jak-grac', '/tryby', '/faq', '/o-nas']
 
 // Public read-only *sub*-trees. The trailing slash matters: '/profile/' opens
 // '/profile/someone' (another player's public card) while leaving '/profile'
@@ -81,11 +84,17 @@ const MOD_PREFIX = ['/api/admin/panoramas', '/admin/lern-map', '/api/admin/lern-
 // top-level page missing here answers guests with a 404, never with the page.
 // Regenerate with:
 //   find app -name 'page.ts*' | sed -E 's#^app/##; s#\([^)]*\)/##g; s#/?page\.tsx?$##' | cut -d/ -f1 | sort -u
+//
+// The countdown's old addresses (/prywatnosc, /kontakt, /nowosci, /o-grze)
+// are not here and need not be: the redirects in next.config.ts run before
+// this proxy (Next's order is config headers, config redirects, then Proxy),
+// so those requests are answered with a 307 and never reach route() below.
 const PAGE_SEGMENTS = new Set([
   '', 'admin', 'banned', 'branding', 'changelog', 'confirm-email', 'contact', 'cookies', 'dostepnosc', 'earn',
-  'forgot-password', 'game', 'gorkaapi', 'guest-game', 'home', 'klasy', 'leaderboard', 'lern-map', 'level-rewards',
-  'link', 'login', 'moderate', 'privacy', 'profile', 'puzzle', 'queue', 'referrals', 'register', 'regulamin',
-  'reset-password', 'search', 'shop', 'submit-location', 'verify-email', 'verify-required', 'versus', 'znajomi',
+  'faq', 'forgot-password', 'game', 'gorkaapi', 'guest-game', 'home', 'jak-grac', 'klasy', 'leaderboard', 'lern-map',
+  'level-rewards', 'link', 'login', 'moderate', 'o-nas', 'privacy', 'profile', 'puzzle', 'queue', 'referrals',
+  'register', 'regulamin', 'reset-password', 'search', 'shop', 'submit-location', 'tryby', 'verify-email',
+  'verify-required', 'versus', 'znajomi',
 ])
 
 /** An internal path no route answers: rewriting to it renders app/not-found.tsx with a 404. */

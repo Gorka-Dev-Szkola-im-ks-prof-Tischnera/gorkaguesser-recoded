@@ -63,7 +63,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/discord',
-        destination: 'https://discord.gg/8ZwGyV73E8',
+        destination: 'https://discord.gg/EeStgVSB4R',
         permanent: false,
       },
       {
@@ -79,6 +79,35 @@ const nextConfig: NextConfig = {
         source: '/terms',
         destination: '/regulamin',
         permanent: true,
+      },
+      // The countdown site (countdown/) served the break under Polish paths.
+      // Links to it from Discord, search results and bookmarks land on the
+      // game's own pages. Temporary (307), not 308, on purpose: the countdown
+      // Caddyfile redirects the other way (/privacy -> /prywatnosc, /contact ->
+      // /kontakt, /changelog -> /nowosci), so a browser that cached a permanent
+      // hop in this direction would loop between the two the next time the
+      // countdown is up.
+      // /jak-grac, /tryby, /faq and /o-nas need no entry: the game has pages
+      // there under the same names.
+      {
+        source: '/prywatnosc',
+        destination: '/privacy',
+        permanent: false,
+      },
+      {
+        source: '/kontakt',
+        destination: '/contact',
+        permanent: false,
+      },
+      {
+        source: '/nowosci',
+        destination: '/changelog',
+        permanent: false,
+      },
+      {
+        source: '/o-grze',
+        destination: '/',
+        permanent: false,
       },
     ]
   },

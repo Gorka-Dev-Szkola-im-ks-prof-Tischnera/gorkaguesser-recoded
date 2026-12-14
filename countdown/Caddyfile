@@ -16,9 +16,12 @@
 		X-Frame-Options DENY
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		# Wszystko ładuje się z tego serwera. Nic z zewnątrz i nic inline.
+		# Reklamy Google wymagają zmiany tej linijki, patrz README, sekcja AdSense.
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-		-Server
 	}
+	# Osobno, bo usuwanie nagłówka czeka na odpowiedź. W jednym bloku z resztą
+	# strona 404 wychodziła bez CSP i pozostałych nagłówków.
+	header -Server
 
 	# Grafiki i fonty mogą siedzieć w cache dzień. Strony, CSS, skrypt i obrazki
 	# dropu są zawsze sprawdzane od nowa, żeby zmiana daty albo zdjęcia działała
@@ -37,15 +40,20 @@
 	# Go nie zna typu .otf, więc podajemy go sami.
 	header /fonts/*.otf Content-Type font/otf
 	header /fonts/*.ttf Content-Type font/ttf
+	# ads.txt i robots.txt jako zwykły tekst, mapa strony jako XML.
+	header /ads.txt Content-Type "text/plain; charset=utf-8"
+	header /robots.txt Content-Type "text/plain; charset=utf-8"
+	header /sitemap.xml Content-Type "application/xml; charset=utf-8"
 
 	# Gra jest wyłączona, więc API nie ma. Prawdziwe 404, żeby odliczanie nie
 	# wzięło tej strony za działającą grę (po starcie sezonu sprawdza /api/health).
-	@api path /api /api/*
+	# Pliki Next.js ze starych kart gry też dostają gołe 404, a nie stronę.
+	@api path /api /api/* /_next/*
 	handle @api {
 		respond 404
 	}
 
-	# Brakujący plik w assets albo fonts to też 404, a nie strona startowa.
+	# Brakujący plik w assets albo fonts to też gołe 404 (patrz handle_errors).
 	# Tak odliczanie sprawdza, czy jest już assets/drop-reveal.webp.
 	handle @files {
 		file_server
@@ -54,17 +62,56 @@
 	handle {
 		# /index.html, /o-grze.html i /o-grze/ prowadzą na czyste adresy.
 		redir /index.html / 308
+		redir /index / 308
 		@html {
 			path_regexp html ^(/.+)\.html$
-			not path /index.html
+			not path /index.html /404.html
 		}
 		redir @html {re.html.1} 308
 		@slash path_regexp slash ^(/.+)/$
 		redir @slash {re.slash.1} 308
 
-		# Czyste adresy (/o-grze), a każdy stary adres gry (np. /play,
-		# /profile/ktos, /shop) pokazuje stronę startową z kodem 200.
-		try_files {path} {path}.html {path}/index.html /index.html
+		# Stare adresy gry, które mają tu odpowiednik.
+		# Na stałe tylko /terms: gra też kieruje je na /regulamin na stałe.
+		redir /terms /regulamin 301
+		# Tymczasowo: te strony gra ma u siebie i wrócą razem z nią.
+		redir /privacy /prywatnosc 302
+		redir /contact /kontakt 302
+		redir /changelog /nowosci 302
+		redir /discord https://discord.gg/EeStgVSB4R 302
+		@branding path /branding /branding/*
+		redir @branding /o-nas#marka 302
+		redir /dostepnosc /faq#granie 302
+
+		# Pozostałe adresy gry (PAGE_SEGMENTS w proxy.ts, bez stron, które są
+		# też tutaj) prowadzą na start z kodem 302, bo gra wraca 1 stycznia.
+		# Np. /play, /shop, /profile/ktos, /versus/ABC123, /login.
+		@game path_regexp game ^/(admin|banned|confirm-email|earn|forgot-password|game|gorkaapi|guest-game|home|klasy|leaderboard|lern-map|level-rewards|link|login|moderate|play|profile|puzzle|queue|referrals|register|reset-password|search|shop|submit-location|verify-email|verify-required|versus|znajomi)(/.*)?$
+		redir @game / 302
+
+		# Strona błędu jest tylko odpowiedzią na nieznany adres.
+		@notfound path /404 /404.html
+		error @notfound 404
+
+		# Czyste adresy (/o-grze). Czego nie ma, kończy się błędem 404.
+		try_files {path} {path}.html
 		file_server
+	}
+
+	# Nieznany adres: przyjazna strona 404 z prawdziwym kodem 404.
+	# Brakujący plik w assets albo fonts: gołe 404, bez strony.
+	handle_errors {
+		# Błąd nie zostaje w cache, nawet dla grafik.
+		header Cache-Control "no-cache"
+		header -Server
+		@asset path /assets/* /fonts/*
+		handle @asset {
+			header Content-Type "text/plain; charset=utf-8"
+			respond "{err.status_code}" {err.status_code}
+		}
+		handle {
+			rewrite * /404.html
+			file_server
+		}
 	}
 }

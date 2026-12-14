@@ -60,9 +60,14 @@ const SECTIONS: LegalSection[] = [
       <>
         <LegalP>
           Przy pierwszej wizycie baner pyta o zgodę i daje dwie odpowiedzi. Panel poniżej ma dokładnie te same dwie,
-          więc możesz zmienić zdanie w każdej chwili, bez podawania powodu:
+          więc możesz zmienić zdanie w każdej chwili, bez podawania powodu. Możliwe są trzy sytuacje:
         </LegalP>
         <LegalList>
+          <LegalItem>
+            <LegalTerm>Zanim wybierzesz</LegalTerm> (baner jest na ekranie albo go pomijasz): wszystkie sygnały zgody
+            dla Google są ustawione na „odmowa”. Google nie zapisuje ani nie odczytuje swoich plików. Reklama może
+            się pokazać, ale bez plików cookie.
+          </LegalItem>
           <LegalItem>
             <LegalTerm>„Tylko niezbędne”</LegalTerm>: zapisujemy wyłącznie to, bez czego gra nie działa, i Twoje
             ustawienia. Google nie zapisuje ani nie odczytuje swoich plików. Reklamy mogą się nadal pokazywać w tych
@@ -73,10 +78,28 @@ const SECTIONS: LegalSection[] = [
             reklam, liczenia wyświetleń i wykrywania oszustw. Personalizacja reklam zostaje wyłączona.
           </LegalItem>
         </LegalList>
+        <LegalP>
+          Trzeciego przycisku, z reklamami spersonalizowanymi, nie ma: GórkaGuesser przy każdym wyborze prosi Google
+          wyłącznie o reklamy niespersonalizowane, które nie biorą pod uwagę Twojej historii w internecie.
+        </LegalP>
         <CookiePreferences />
         <LegalP>
-          Wybór obowiązuje na tym urządzeniu i w tej przeglądarce. Jeśli masz mniej niż 16 lat, zgodę na pliki
-          reklamowe może dać tylko rodzic lub opiekun: bez niej wybierz „Tylko niezbędne”.
+          Twoją decyzję zapisujemy w pamięci przeglądarki jako <LegalTerm>gdpr_consent</LegalTerm> (jest na liście
+          niżej), żeby baner nie pytał przy każdej wizycie. To wpis niezbędny, nie reklamowy. Wybór obowiązuje na tym
+          urządzeniu i w tej przeglądarce.
+        </LegalP>
+        <LegalP>
+          Gdy zmienisz „Akceptuj” na „Tylko niezbędne”, Google od tej chwili przestaje zapisywać i odczytywać swoje
+          pliki. Te, które zdążył zapisać wcześniej, zostają w przeglądarce do końca swojego terminu, chyba że je
+          skasujesz (jak, piszemy w{' '}
+          <a href="#przegladarka" className={LINK}>
+            części o przeglądarce
+          </a>
+          ).
+        </LegalP>
+        <LegalP>
+          Jeśli masz mniej niż 16 lat, zgodę na pliki reklamowe może dać tylko rodzic lub opiekun: bez niej wybierz
+          „Tylko niezbędne”.
         </LegalP>
       </>
     ),
@@ -107,7 +130,8 @@ const SECTIONS: LegalSection[] = [
       <>
         <LegalP>
           <LegalTerm>Google AdSense</LegalTerm> ładuje się tylko wtedy, gdy w serwisie jest włączone choć jedno miejsce
-          reklamowe. Nazwy i czasy jego plików ustala Google i mogą się zmienić; aktualny opis jest w{' '}
+          reklamowe, i wtedy bez względu na Twój wybór: zgoda decyduje o plikach cookie, nie o tym, czy reklama się
+          pokaże. Nazwy i czasy jego plików ustala Google i mogą się zmienić; aktualny opis jest w{' '}
           <a href="https://policies.google.com/technologies/cookies" target="_blank" rel="noopener noreferrer" className={LINK}>
             opisie plików cookie Google
           </a>
@@ -177,7 +201,7 @@ const SECTIONS: LegalSection[] = [
       <>
         <LegalP>
           Zapisywanie informacji w Twojej przeglądarce reguluje art. 399 ustawy Prawo komunikacji elektronicznej.
-          Wpisy niezbędne, bezpieczeństwa i funkcjonalne służą usłudze, o którą sam prosisz (logowanie, gra, Twoje
+          Wpisy niezbędne, bezpieczeństwa i funkcjonalne służą usłudze, o którą prosisz (logowanie, gra, Twoje
           ustawienia), więc nie wymagają zgody. Pliki reklamowe wymagają zgody (art. 6 ust. 1 lit. a RODO), którą
           możesz wycofać w panelu powyżej.
         </LegalP>

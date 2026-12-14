@@ -3,6 +3,7 @@ FROM caddy:2.10-alpine
 
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY *.html /srv/
+COPY ads.txt robots.txt sitemap.xml favicon.ico /srv/
 COPY assets /srv/assets
 COPY fonts /srv/fonts
 

@@ -173,7 +173,7 @@ export default function CookieConsent() {
             Ciasteczka?
           </h2>
           <p className="m-0 mt-1 font-ui text-[14px] leading-snug text-[var(--gg-muted)]">
-            Niezbędne pliki trzymają Cię zalogowanym. Za zgodą Google AdSense zapisze też swoje, do
+            Niezbędne pliki utrzymują Twoje logowanie. Za zgodą Google AdSense zapisze też swoje, do
             liczenia i limitu reklam. Reklamy są zawsze niespersonalizowane.{' '}
             <Link
               href="/cookies"

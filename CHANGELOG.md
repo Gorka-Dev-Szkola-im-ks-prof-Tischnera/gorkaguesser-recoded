@@ -22,6 +22,7 @@ A test build of the redesign and the season "Plan lekcji", for the test server b
 - **School-account login first.** "Zaloguj szkolnym kontem" (GorkaAPI) leads the login page, with a step-by-step helper for a first sign-in on GorkaAPI's own `/pomoc`; the password form folds under "Mam stare konto". `/register` starts the GorkaAPI sign-up, a referral code survives it, and a banner offers password players a link to their school account. Classic registration stays in the code behind `CLASSIC_REGISTRATION=on`.
 - **Contact categories.** `/contact` takes a category (konto, błąd, pomysł, gracz, inne), can be prefilled from a link, and is open to guests behind Turnstile.
 - **A public site layer.** One header and footer for public pages, metadata and canonical URLs on each of them, JSON-LD on the landing page, a server-rendered leaderboard, a sitemap and robots rules.
+- **Player guides.** `/jak-grac`, `/tryby`, `/faq` and `/o-nas` carry the countdown site's guides over to the running game, with numbers read from the game's own code; the countdown's `/prywatnosc`, `/kontakt`, `/nowosci` and `/o-grze` redirect (307) to the game's pages, and `/privacy` gains a "Reklamy Google (AdSense)" section.
 - **"Co nowego w 3.0?" in the game.** The stack on `/home` walks through this release, and the loading-screen tips are rewritten for the eight modes, power-ups, shortcuts, the pass, the shop, friends and the walk.
 
 ### Changed
