@@ -109,6 +109,14 @@ const nextConfig: NextConfig = {
         destination: '/',
         permanent: false,
       },
+      // The coin drop page. The QR on the printed coins points at /earn, which
+      // the countdown sends to /monety; once the game is back, the code box on
+      // /earn is where the coins pay out, so /monety leads there.
+      {
+        source: '/monety',
+        destination: '/earn',
+        permanent: false,
+      },
     ]
   },
   async headers() {

@@ -116,7 +116,7 @@
       <section class="card drop" aria-labelledby="drop-title"
                data-countdown="drop" data-state="static"
                data-sentence-prefix="Do dropu monet"
-               data-reveal-alt="Nowe monety GórkaGuesser"
+               data-reveal-alt="Nowe monety GórkaGuesser: z przodu litera G na fioletowych falach, z tyłu kod QR i numer monety"
                data-done-announce="Drop nowych monet już jest.">
         <span class="tape tape-label" aria-hidden="true">DROP</span>
         <img class="drop-gorek" src="/assets/gorek.png" alt="" width="256" height="256">
@@ -141,13 +141,21 @@
 
         <p class="when before">Odsłona: <time datetime="2026-12-15T18:00:00+01:00">15 grudnia 2026, 18:00</time></p>
 
+        <!-- Po odsłonie. Kto rozdaje monety, piszemy też na /monety (monety.html). -->
         <div class="after">
           <strong>Drop już jest!</strong>
-          <p class="after-photo">Oto one. Pogadamy o nich na Discordzie.</p>
-          <p class="after-plain">Zobacz nowe monety na Discordzie.</p>
-          <a class="btn btn-discord" href="https://discord.gg/EeStgVSB4R" target="_blank" rel="noopener">
-            Wbijaj na Discorda<span class="sr-only"> (otwiera się w nowej karcie)</span>
-          </a>
+          <p class="after-photo">Oto one: prawdziwe monety z drukarki 3D. Każda ma swój numer i kod QR, a za każdą czekają w grze dodatkowe nagrody.</p>
+          <p class="after-plain">Prawdziwe monety z drukarki 3D, każda z własnym numerem i kodem QR. Za każdą czekają w grze dodatkowe nagrody.</p>
+          <div class="drop-how">
+            <p class="drop-how-title">Jak zdobyć?</p>
+            <p>Monety rozdają twórcy gry. Część ma trafić też do nauczycieli informatyki: p.&nbsp;Mierzwy i p.&nbsp;Wąchały.</p>
+          </div>
+          <div class="drop-actions">
+            <a class="btn btn-yellow" href="/monety">Zobacz monety</a>
+            <a class="btn btn-discord" href="https://discord.gg/EeStgVSB4R" target="_blank" rel="noopener">
+              Discord<span class="sr-only"> (otwiera się w nowej karcie)</span>
+            </a>
+          </div>
         </div>
       </section>
 
@@ -188,6 +196,7 @@
         <ul class="footer-links">
           <li><a href="/o-nas">O nas</a></li>
           <li><a href="/kontakt">Kontakt</a></li>
+          <li><a href="/monety">Monety</a></li>
           <li><a href="https://discord.gg/EeStgVSB4R" target="_blank" rel="noopener">Discord<span class="sr-only"> (otwiera się w nowej karcie)</span></a></li>
           <li><a href="https://www.patreon.com/ReimaginedPixel" target="_blank" rel="noopener">Patreon<span class="sr-only"> (otwiera się w nowej karcie)</span></a></li>
         </ul>

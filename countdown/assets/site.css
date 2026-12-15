@@ -665,7 +665,33 @@ h1, h2, h3 { text-wrap: balance; }
   text-shadow: 2px 2px 0 var(--lilac);
 }
 
-.drop .after .btn { margin-top: 6px; }
+/* Po odsłonie: kto rozdaje monety i przyciski. */
+.drop-how {
+  margin: 12px 0 14px;
+  padding: 12px 14px 2px;
+  background: rgb(192 144 240 / 0.22);
+  border: 2px dashed var(--ink);
+  border-radius: 4px;
+}
+
+.drop-how-title {
+  margin: 0 0 4px !important;
+  font: 400 1.2rem/1.05 var(--display);
+  text-transform: uppercase;
+}
+
+.drop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.drop-actions .btn {
+  flex: 1 1 140px;
+  min-height: 50px;
+  padding: 10px 12px;
+  font-size: 1rem;
+}
 
 /* Bez zdjęcia na odsłonięcie przycisk Discorda, ze zdjęciem krótszy tekst. */
 [data-state="revealed"] .after-plain,
@@ -1238,11 +1264,139 @@ kbd {
 
 .footer-links a:hover { color: var(--pink); }
 
+/* Z linkiem do monet stopka ma 14 linków: ciaśniej, żeby na komputerze
+   dalej mieściła się w jednym rzędzie. */
+@media (min-width: 720px) {
+  .footer-nav { gap: 20px; }
+  .footer-links a { padding: 0 5px; }
+}
+
 .site-footer p {
   margin: 0;
   font-size: 0.875rem;
   color: var(--meta);
 }
+
+/* ── Monety (/monety) ────────────────────────────────── */
+
+.coins { --shadow: var(--purple); }
+
+.coins h1 { text-shadow: 2px 2px 0 var(--lilac); }
+
+/* Ta sama scena co karta dropu: obrót tylko jako animowany obrazek. */
+.coin-stage {
+  margin: 18px 0 14px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--night);
+  border: 3px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 5px 5px 0 var(--ink);
+  transform: rotate(0.4deg);
+}
+
+.coin-stage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.coin-facts { margin-bottom: 18px; }
+
+.coin-facts li { background: rgb(192 144 240 / 0.24); }
+
+.givers {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.givers li {
+  padding: 12px 14px 2px;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-left-width: 8px;
+  border-radius: 3px;
+}
+
+.givers li:nth-child(1) { border-left-color: var(--yellow); }
+.givers li:nth-child(2) { border-left-color: var(--purple); }
+
+.page .giver-title {
+  margin: 0 0 2px;
+  font: 400 1.15rem/1.1 var(--display);
+  text-transform: uppercase;
+}
+
+.coin-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 6px 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.coin-gallery li {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  padding: 10px 10px 0;
+  background:
+    linear-gradient(rgb(123 47 242 / 0.07) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(90deg, rgb(123 47 242 / 0.07) 1px, transparent 1px) 0 0 / 16px 16px,
+    #f6f1ff;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+}
+
+.coin-gallery li:nth-child(odd) { transform: rotate(-0.8deg); }
+.coin-gallery li:nth-child(even) { transform: rotate(0.7deg); }
+
+.coin-gallery img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 260px;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.page .coin-gallery p {
+  margin: 6px 0 8px;
+  font: 800 0.8125rem/1.2 var(--ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.coin-video {
+  margin: 6px 0 10px;
+  overflow: hidden;
+  background: var(--night);
+  border: 3px solid var(--ink);
+  border-radius: 4px;
+}
+
+.coin-video video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.transcript {
+  margin: 0 0 8px;
+  font-size: 0.9375rem;
+}
+
+.transcript summary {
+  cursor: pointer;
+  font-weight: 750;
+}
+
+.transcript p { margin-top: 6px; }
 
 /* ── Większe ekrany ──────────────────────────────────── */
 

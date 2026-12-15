@@ -85,7 +85,7 @@ const MOD_PREFIX = ['/api/admin/panoramas', '/admin/lern-map', '/api/admin/lern-
 // Regenerate with:
 //   find app -name 'page.ts*' | sed -E 's#^app/##; s#\([^)]*\)/##g; s#/?page\.tsx?$##' | cut -d/ -f1 | sort -u
 //
-// The countdown's old addresses (/prywatnosc, /kontakt, /nowosci, /o-grze)
+// The countdown's old addresses (/prywatnosc, /kontakt, /nowosci, /o-grze, /monety)
 // are not here and need not be: the redirects in next.config.ts run before
 // this proxy (Next's order is config headers, config redirects, then Proxy),
 // so those requests are answered with a 307 and never reach route() below.
