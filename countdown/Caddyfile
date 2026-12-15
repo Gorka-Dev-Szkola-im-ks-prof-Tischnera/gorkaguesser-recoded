@@ -82,11 +82,15 @@
 		@branding path /branding /branding/*
 		redir @branding /o-nas#marka 302
 		redir /dostepnosc /faq#granie 302
+		# Kod QR na monetach z dropu prowadzi na /earn. Do powrotu gry
+		# pokazujemy tam stronę o monetach, a od 1 stycznia /earn jest w grze.
+		@earn path /earn /earn/*
+		redir @earn /monety 302
 
 		# Pozostałe adresy gry (PAGE_SEGMENTS w proxy.ts, bez stron, które są
 		# też tutaj) prowadzą na start z kodem 302, bo gra wraca 1 stycznia.
 		# Np. /play, /shop, /profile/ktos, /versus/ABC123, /login.
-		@game path_regexp game ^/(admin|banned|confirm-email|earn|forgot-password|game|gorkaapi|guest-game|home|klasy|leaderboard|lern-map|level-rewards|link|login|moderate|play|profile|puzzle|queue|referrals|register|reset-password|search|shop|submit-location|verify-email|verify-required|versus|znajomi)(/.*)?$
+		@game path_regexp game ^/(admin|banned|confirm-email|forgot-password|game|gorkaapi|guest-game|home|klasy|leaderboard|lern-map|level-rewards|link|login|moderate|play|profile|puzzle|queue|referrals|register|reset-password|search|shop|submit-location|verify-email|verify-required|versus|znajomi)(/.*)?$
 		redir @game / 302
 
 		# Strona błędu jest tylko odpowiedzią na nieznany adres.

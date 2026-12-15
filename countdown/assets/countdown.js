@@ -20,6 +20,9 @@
     drop: '2026-12-15T17:00:00Z',
     // Ostre zdjęcie dropu. Dopóki go nie ma, karta pokazuje "Drop już jest!".
     revealImage: '/assets/drop-reveal.webp',
+    // Obracająca się moneta (animowany WebP) w miejscu zdjęcia. Dostaje ją
+    // tylko ktoś bez "ogranicz ruch", reszta widzi nieruchome zdjęcie.
+    revealMotion: '/assets/drop-spin.webp',
     // Po starcie sezonu strona co 30 s pyta grę, czy już działa.
     healthUrl: '/api/health',
     healthEveryMs: 30000,
@@ -246,11 +249,22 @@
   async function revealOrWait(timer, live) {
     const { section } = timer
     if (await revealExists()) {
+      // <picture>: animacja tylko bez "ogranicz ruch" (wybiera przeglądarka,
+      // więc zmiana ustawienia w systemie działa od razu), inaczej zdjęcie.
+      const picture = document.createElement('picture')
+      if (CONFIG.revealMotion) {
+        const moving = document.createElement('source')
+        moving.type = 'image/webp'
+        moving.media = '(prefers-reduced-motion: no-preference)'
+        moving.srcset = CONFIG.revealMotion
+        picture.append(moving)
+      }
       const img = new Image()
       img.className = 'drop-reveal'
       img.alt = section.dataset.revealAlt || ''
       img.width = 640
       img.height = 400
+      picture.append(img)
       img.src = CONFIG.revealImage
       try {
         await img.decode()
@@ -262,7 +276,7 @@
       }
       revealed = true
       const pic = section.querySelector('[data-drop-pic]')
-      if (pic) pic.append(img)
+      if (pic) pic.append(picture)
       section.dataset.state = 'revealed'
       if (live) announce(section.dataset.doneAnnounce)
       return

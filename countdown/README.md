@@ -3,19 +3,21 @@
 Mała strona w czystym HTML, którą Railway może serwować zamiast całej gry, tak
 jak `maintenance/`. Zamiast „nieczynne” pokazuje odliczanie do sezonu
 **Plan lekcji** (1 stycznia 2027, 00:00), drop nowych monet z zamazanym
-zdjęciem (15 grudnia 2026, 18:00) i podstrony o grze: poradnik, tryby, nowości,
-pytania, o projekcie, kontakt i zasady. Serwuje ją Caddy, który zużywa kilka MB
+zdjęciem (15 grudnia 2026, 18:00), stronę o monetach z dropu (`/monety`) i
+podstrony o grze: poradnik, tryby, nowości, pytania, o projekcie, kontakt i
+zasady. Serwuje ją Caddy, który zużywa kilka MB
 RAM, więc koszt na Railway jest praktycznie zerowy.
 
 ## Adresy
 
 | Adres | Co dostaje gość |
 |---|---|
-| `/`, `/o-grze`, `/jak-grac`, `/tryby`, `/nowosci`, `/faq`, `/o-nas`, `/kontakt`, `/regulamin`, `/prywatnosc`, `/cookies` | strona (200) |
+| `/`, `/o-grze`, `/jak-grac`, `/tryby`, `/nowosci`, `/monety`, `/faq`, `/o-nas`, `/kontakt`, `/regulamin`, `/prywatnosc`, `/cookies` | strona (200) |
 | `/o-grze.html`, `/o-grze/`, `/index.html`, `/index` | 308 na czysty adres |
 | `/terms` | 301 na `/regulamin` (na stałe, gra robi to samo) |
 | `/privacy`, `/contact`, `/changelog`, `/discord` | 302 na `/prywatnosc`, `/kontakt`, `/nowosci` i serwer Discord |
 | `/branding`, `/branding/...`, `/dostepnosc` | 302 na `/o-nas#marka` i `/faq#granie` |
+| `/earn`, `/earn/...` | 302 na `/monety`: tam prowadzi kod QR z monet, a gra wraca 1 stycznia |
 | pozostałe adresy gry, np. `/play`, `/shop`, `/profile/ktos`, `/versus/ABC123`, `/login` | 302 na `/`, bo gra wraca 1 stycznia |
 | `/api/...`, `/_next/...` | gołe 404 |
 | brakujący plik w `/assets/` albo `/fonts/` | gołe 404 |
@@ -41,6 +43,7 @@ countdown/
   jak-grac.html     /jak-grac: poradnik (runda, punkty, ustawienia, skróty)
   tryby.html        /tryby: solo, puzzle dnia, eksploruj, osiem trybów online
   nowosci.html      /nowosci: co nowego w 3.0 i historia wersji
+  monety.html       /monety: monety z dropu, kto je rozdaje, jak odebrać nagrody
   faq.html          /faq: najczęstsze pytania
   o-nas.html        /o-nas: kto robi grę, skąd zdjęcia, jak pomóc, logo
   kontakt.html      /kontakt: Discord i e-mail, co napisać
@@ -56,6 +59,11 @@ countdown/
     site.css        wspólny wygląd wszystkich stron
     countdown.js    odliczanie (tu są daty)
     drop-blur.webp  zamazany podgląd dropu
+    drop-reveal.webp  ostre zdjęcie dropu (dwie monety), 1280×800
+    drop-spin.webp  obracająca się moneta (animowany WebP), 800×500
+    coin-*.webp     rendery monet do galerii na /monety
+    coin-promo.mp4, coin-promo.jpg  wideo z dropu (720p) i jego okładka
+    og-monety.jpg   obrazek podglądu linku do /monety (1200×630)
     gorek.png, logo.png, favicon.png, og.jpg
   fonts/            Zupiter i Gwibble
   tools/
@@ -72,7 +80,7 @@ który na to nie pozwala, więc nie dopisuj skryptów ani stylów wprost w HTML
 
 Nagłówek, menu i stopka są wpisane w każdy plik HTML osobno (nie ma tu
 generatora ani szablonów). Jeśli zmieniasz menu albo stopkę, popraw wszystkie
-dwanaście plików `*.html`.
+trzynaście plików `*.html`.
 
 ### Nowa podstrona
 
@@ -254,6 +262,14 @@ odtworzyć oryginału. Sam oryginał trzymaj poza folderem `countdown/`. Folder
 
 ## Jak odsłonić drop
 
+Drop 15 grudnia 2026 jest już przygotowany: `drop-reveal.webp`,
+`drop-spin.webp`, strona `monety.html` i link „Monety” w stopce są w repo.
+Zostaje tylko krok 2, czyli deploy tuż przed 18:00 (najlepiej 17:45-17:55).
+Wcześniejszy deploy zdradzi monety: link „Monety” w stopce i strona `/monety`
+działają od chwili deployu, nie od 18:00.
+
+Na następny drop:
+
 1. Zrób ostre zdjęcie w formacie WebP:
    ```
    node countdown/tools/blur-drop.mjs ~/Pobrane/monety.jpg --reveal
@@ -270,10 +286,32 @@ Co się dzieje o godzinie dropu: strona sprawdza (zapytaniem HEAD), czy
 `drop-reveal.webp` istnieje.
 
 - Jest: zdjęcie wyjeżdża z rozmycia, gradient i „???” znikają, pod spodem
-  „Drop już jest!” i przycisk Discorda.
-- Nie ma: „Drop już jest!” i przycisk Discorda bez zdjęcia. Przez kolejne
+  „Drop już jest!”, kto rozdaje monety i przyciski „Zobacz monety” i
+  Discord. Kto nie ma w systemie „ogranicz ruch”, zamiast zdjęcia widzi
+  obracającą się monetę (`revealMotion` w `CONFIG`, `drop-spin.webp`). Wybiera
+  przeglądarka przez `<picture>`, więc to nie jest animacja z JS.
+- Nie ma: „Drop już jest!” i te same przyciski bez zdjęcia. Przez kolejne
   2 godziny strona co minutę sprawdza jeszcze raz, więc spóźniony deploy też
   odsłoni zdjęcie bez odświeżania.
+
+## Strona o monetach (`/monety`)
+
+`monety.html` mówi, jak wyglądają monety, kto je rozdaje i jak odebrać za nie
+nagrody. Kto rozdaje monety, jest napisane w dwóch miejscach: na tej stronie
+(sekcja „Jak zdobyć monetę”) i w karcie dropu w `index.html` (ramka „Jak
+zdobyć?”). Zmieniasz nazwiska albo zasady, popraw oba.
+
+Kod QR na monetach prowadzi na `https://gorkaguesser.pl/earn`. Dopóki działa
+ta strona, `Caddyfile` przekierowuje `/earn` na `/monety` (302), więc ktoś,
+kto dostał monetę przed 1 stycznia, trafia na wyjaśnienie, a nie na odliczanie.
+Kiedy wróci gra, `/earn` to jej strona „Zdobywaj” z polem „Masz kod?”, a
+`next.config.ts` przekierowuje `/monety` na `/earn` (307). Oba przekierowania
+są tymczasowe, więc nie zrobią pętli, kiedy odliczanie wróci.
+
+Obracająca się moneta (`drop-spin.webp`) to render plików do druku 3D
+(`newcoin_black.stl`, `newcoin_cream.stl`, `newcoin_purple.stl`), a nie zdjęcie.
+Rendery w galerii (`coin-*.webp`) i wideo pochodzą z paczki GorkaCoin. Samych
+plików STL i pełnych filmów nie ma w repo.
 
 ## AdSense
 
