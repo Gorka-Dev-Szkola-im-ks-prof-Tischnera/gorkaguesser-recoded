@@ -294,7 +294,7 @@ export function AuthCountChip({ over, children }: { over: boolean; children: Rea
   )
 }
 
-/** Body copy inside a card: Pakenham, muted. */
+/** Body copy inside a card: the UI face (font-ui), muted. */
 export function AuthText({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
     <p className={cn('m-0 font-ui text-[15px] leading-[1.5] text-[var(--gg-muted)]', className)}>

@@ -7,12 +7,11 @@
  * child needs an explicit `display: flex`, and there is no cascade. Keep it to
  * flexbox, solid fills, borders and absolute positioning.
  *
- * Type: Zupiter only. The other three brand faces (Palamecia Titling, Pakenham
- * Rg) ship under a Typodermic *desktop* EULA whose coverage of embedding is
- * unresolved (see docs/design/design-system.md), and an OG card bakes glyph outlines into
- * a PNG that is then redistributed by whoever shares the link. Zupiter is
- * already served publicly as a webfont by app/layout.tsx, so it adds no new
- * exposure; the other two would.
+ * Type: Zupiter only. The other brand faces used to be commercial Typodermic
+ * fonts, and an OG card bakes glyph outlines into a PNG that is then
+ * redistributed by whoever shares the link. Their open-licence stand-ins
+ * (Paytone One, Saira Semi Condensed; see docs/design/design-system.md) would
+ * be fine here too; the card simply keeps to one face.
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'

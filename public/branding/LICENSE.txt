@@ -19,9 +19,9 @@ NIE MOŻESZ
 
 CZCIONKI
   Zupiter jest w domenie publicznej (CC0) i jest dołączony do paczki.
-  Palamecia Titling i Pakenham są fontami komercyjnymi Typodermic Fonts i nie
-  wolno ich redystrybuować, dlatego nie ma ich w paczce. Zamienniki: Space
-  Grotesk i Space Mono (SIL OFL 1.1, Google Fonts).
+  Paytone One (liczby) i Saira Semi Condensed (etykiety) są na licencji
+  SIL OFL 1.1, pobierzesz je z Google Fonts. Tekst ciągły: Space Grotesk
+  i Space Mono (też SIL OFL 1.1).
 
 PALETA
   Kody kolorów możesz stosować swobodnie w materiałach o GórkaGuesserze.

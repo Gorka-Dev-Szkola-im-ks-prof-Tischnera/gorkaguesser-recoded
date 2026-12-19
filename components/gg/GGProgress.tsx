@@ -171,7 +171,7 @@ export function GGSkeleton({
   )
 }
 
-/** Icon + Palamecia numeral + micro-caption. The home stat tile. */
+/** Icon + font-num numeral + micro-caption. The home stat tile. */
 export function GGStat({
   icon,
   value,

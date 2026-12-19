@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { META_LINE } from './styleTokens'
 
-/** A KPI tile: die-cut card, icon + micro-label, Palamecia figure, delta line. */
+/** A KPI tile: die-cut card, icon + micro-label, font-num figure, delta line. */
 export default function StatCard({ icon, label, value, sub, accent, tilt = 0 }: { icon: ReactNode; label: string; value: string | number; sub?: string; accent?: string; tilt?: number }) {
   return (
     <div

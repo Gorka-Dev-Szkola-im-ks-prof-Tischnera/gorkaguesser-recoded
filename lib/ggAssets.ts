@@ -225,13 +225,6 @@ export const GG_ART = {
   stopwatch: A('/gg/assets/stopwatch.png'),
   hourglass: A('/gg/assets/hourglass.png'),
   ticket: A('/gg/assets/ticket.png'),
-
-  // ── Bot opponents ────────────────────────────────────────────────────────
-  // Also reachable by roster key through `ggBotAvatar()` below.
-  botBekier: A('/gg/assets/bot-bekier.png'),
-  botMierzwa: A('/gg/assets/bot-mierzwa.png'),
-  botWachala: A('/gg/assets/bot-wachala.png'),
-  botWeglarz: A('/gg/assets/bot-weglarz.png'),
 } as const satisfies Record<string, GGAsset>
 
 export type GGArtKey = keyof typeof GG_ART
@@ -268,9 +261,22 @@ export function ggRank(tier: number): string {
 export const GG_BOTS = ['bekier', 'mierzwa', 'wachala', 'weglarz'] as const
 export type GGBot = (typeof GG_BOTS)[number]
 
-/** Portrait for one of the four bot opponents, addressed by roster key. */
+/**
+ * Folder that holds the bot portraits (`bot-<key>.png`). They are drawn after
+ * real teachers, so they are not in the public repository: the deployment
+ * points this at wherever it keeps them (for example the R2 bucket). Read at
+ * build time (NEXT_PUBLIC_), so a change needs a rebuild.
+ */
+const BOT_PORTRAITS_URL = (process.env.NEXT_PUBLIC_BOT_PORTRAITS_URL ?? '').replace(/\/+$/, '')
+
+/**
+ * Portrait for one of the four bot opponents, addressed by roster key.
+ * Without NEXT_PUBLIC_BOT_PORTRAITS_URL each bot gets one of the default
+ * avatars instead, so a fresh clone still renders the whole bot ladder.
+ */
 export function ggBotAvatar(key: GGBot): string {
-  return `/gg/assets/bot-${key}.png`
+  if (BOT_PORTRAITS_URL) return `${BOT_PORTRAITS_URL}/bot-${key}.png`
+  return ggAvatar(GG_BOTS.indexOf(key) + 1)
 }
 
 /**

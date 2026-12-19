@@ -1,7 +1,7 @@
 /* ── The admin voice ──────────────────────────────────────────────────────
    This screen is a working tool, so it leans on the flat/dense end of the
    design: hard edges and dashed row rules instead of the heavy halo card,
-   status tape instead of pill badges, Palamecia on every figure, and tilt
+   status tape instead of pill badges, font-num on every figure, and tilt
    kept to a fraction of a degree so long tables stay readable.
 
    Shared design tokens for every admin/moderator tab split out of

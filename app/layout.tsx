@@ -29,27 +29,15 @@ import { AD_CLIENT, anyAdSlotConfigured } from '@/lib/adSlots'
 import { siteNoindex } from '@/lib/siteIndexing'
 
 /* ── Brand faces ──────────────────────────────────────────────────────────
-   Zupiter carries the headlines, Palamecia every numeral, Pakenham the UI
-   labels, Gwibble the handwritten asides. Self-hosted from public/gg/fonts.
+   Zupiter carries the headlines (self-hosted below). The numeral, label and
+   handwritten faces are open-licence stand-ins declared with @font-face at the
+   top of app/globals.css: Paytone One, Saira Semi Condensed and Rubik Doodle
+   Shadow. They replaced commercial fonts that could not be published with the
+   code; the redesign is free to pick the final set.
    ─────────────────────────────────────────────────────────────────────────── */
 const zupiter = localFont({
   src: '../public/gg/fonts/Zupiter.otf',
   variable: '--font-zupiter',
-  display: 'swap',
-})
-const palamecia = localFont({
-  src: '../public/gg/fonts/PalameciaTitling.otf',
-  variable: '--font-palamecia',
-  display: 'swap',
-})
-const pakenham = localFont({
-  src: '../public/gg/fonts/PakenhamRg.otf',
-  variable: '--font-pakenham',
-  display: 'swap',
-})
-const gwibble = localFont({
-  src: '../public/gg/fonts/Gwibble.ttf',
-  variable: '--font-gwibble',
   display: 'swap',
 })
 
@@ -74,7 +62,7 @@ const dancing = Dancing_Script({ subsets: ['latin'], variable: '--font-shop-danc
 const firaCode = Fira_Code({ subsets: ['latin'], variable: '--font-shop-fira', display: 'swap' })
 
 const fontVars = [
-  zupiter, palamecia, pakenham, gwibble,
+  zupiter,
   spaceGrotesk, spaceMono,
   rajdhani, orbitron, crimsonPro, exo2, cinzel, shareTechMono,
   playfair, nunito, bebas, dancing, firaCode,

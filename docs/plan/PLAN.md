@@ -23,7 +23,7 @@ UI copy is Polish, code and comments English. Never write the character "—"
 8. Test environment: separate Postgres with a copy of prod; `*.up.railway.app` URL.
 9. Ads: fix the rewarded flow and placements, but every slot stays env-gated
    (no ad renders unless its slot id is set). Non-personalised only.
-10. Brand fonts (Palamecia, Pakenham): unchanged for now (licence question open).
+10. Brand fonts: Palamecia, Pakenham (Typodermic) and Gwibble were replaced in December 2026 with OFL stand-ins (Paytone One, Saira Semi Condensed, Rubik Doodle Shadow); the redesign picks the final set.
 
 ## Ground rules (all phases)
 

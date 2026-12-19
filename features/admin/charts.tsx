@@ -58,7 +58,7 @@ export function MiniBarChart({ data, color = 'var(--gg-purple)' }: { data: DayPo
   )
 }
 
-/** Inset track + hard-edged accent fill + Palamecia figure. */
+/** Inset track + hard-edged accent fill + font-num figure. */
 export function HorizBarChart({ data, color = 'var(--gg-purple)' }: { data: { label: string; value: number }[]; color?: string }) {
   const max = Math.max(...data.map(d => d.value), 1)
   return (

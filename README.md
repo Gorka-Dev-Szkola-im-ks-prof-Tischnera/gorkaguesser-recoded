@@ -330,8 +330,6 @@ put one on the battle pass, use the helpers in `prisma/seasonTrack.ts`.
 - A fresh clone has no real panorama answers (see above), and explore mode has no map data or panorama links.
 - Presence, duel challenges, chat history and versus rooms live in process memory, so the app runs as one replica (`railway.json`). More would need Redis or sticky sessions.
 - `npm run lint` reports existing problems.
-- The fonts `PakenhamRg.otf` and `PalameciaTitling.otf` in `public/gg/fonts/` are commercial Typodermic fonts. `public/branding/LICENSE.txt` says they may not be redistributed, so their licence has to be sorted out before the repository goes public.
-- The bot portraits `public/gg/assets/bot-*.png` are drawn after real teachers.
 
 ## Project status
 
@@ -367,3 +365,14 @@ art pipeline) and `docs/archive/` (old planning notes, not kept up to date).
 
 Code: MIT, see [LICENSE](LICENSE). Logos, mascot and other brand art follow
 [public/branding/LICENSE.txt](public/branding/LICENSE.txt).
+
+Fonts: Zupiter is CC0. Paytone One, Saira Semi Condensed and Rubik Doodle
+Shadow are under the SIL Open Font License 1.1, with the licence texts next to
+the files in `public/gg/fonts/`, `countdown/fonts/` and `maintenance/fonts/`.
+Rubik Doodle Shadow is subset to Latin and Latin Extended-A. They stand in for
+commercial fonts that could not be published with the code.
+
+The bot portraits are drawn after real teachers, so they are not in the
+repository. Set `NEXT_PUBLIC_BOT_PORTRAITS_URL` to a folder that holds
+`bot-<key>.png` (for example in the R2 bucket) to show them; without it the
+bots use the default avatars.

@@ -12,7 +12,7 @@ export interface LegalSection {
   content: React.ReactNode
 }
 
-/** Pakenham body copy inside a legal section. */
+/** UI-face (font-ui) body copy inside a legal section. */
 export function LegalP({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <p className={cn('m-0 font-ui text-[14px] leading-[1.6] text-[var(--gg-muted)]', className)} style={{ textWrap: 'pretty' }}>

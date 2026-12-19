@@ -219,12 +219,12 @@ export default function BrandingPage() {
                   className={cn(
                     'text-[28px] leading-none text-[var(--gg-ink)]',
                     font.name === 'Zupiter' && 'font-display uppercase',
-                    font.name === 'Palamecia Titling' && 'font-num',
-                    font.name === 'Pakenham' && 'font-ui',
+                    font.name === 'Paytone One' && 'font-num',
+                    font.name === 'Saira Semi Condensed' && 'font-ui',
                     font.name.startsWith('Space') && 'font-sans',
                   )}
                 >
-                  {font.name === 'Palamecia Titling' ? '1 250 PKT' : 'Zgadnij gdzie'}
+                  {font.name === 'Paytone One' ? '1 250 PKT' : 'Zgadnij gdzie'}
                 </span>
                 <span className="font-ui text-[14px] font-bold text-[var(--gg-ink)]">{font.name}</span>
                 <span className="font-ui text-[13px] text-[var(--gg-muted)]">{font.role}</span>
@@ -307,7 +307,7 @@ export default function BrandingPage() {
               ))}
             </div>
             <p className="m-0 font-ui text-[14px] leading-[1.6] text-[var(--gg-muted)]">
-              Fonty Palamecia Titling i Pakenham są komercyjne (Typodermic Fonts), dlatego nie ma ich w zipie. Kody
+              Fonty Paytone One i Saira Semi Condensed (SIL OFL 1.1) pobierzesz z Google Fonts. Kody
               kolorów możesz stosować swobodnie. Możemy zmienić te warunki, aktualna wersja zawsze jest na tej stronie.
             </p>
           </div>

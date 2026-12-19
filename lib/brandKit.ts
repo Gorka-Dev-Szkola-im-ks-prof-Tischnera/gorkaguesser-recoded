@@ -53,18 +53,18 @@ export interface BrandFont {
 export const BRAND_FONTS: BrandFont[] = [
   { name: 'Zupiter', role: 'Nagłówki, przyciski', license: 'CC0', bundled: true },
   {
-    name: 'Palamecia Titling',
+    name: 'Paytone One',
     role: 'Liczby, wyniki, waluta',
-    license: 'Typodermic (komercyjna)',
+    license: 'SIL OFL 1.1',
     bundled: false,
-    source: 'https://typodermicfonts.com',
+    source: 'https://fonts.google.com/specimen/Paytone+One',
   },
   {
-    name: 'Pakenham',
+    name: 'Saira Semi Condensed',
     role: 'Etykiety, tekst UI',
-    license: 'Typodermic (komercyjna)',
+    license: 'SIL OFL 1.1',
     bundled: false,
-    source: 'https://typodermicfonts.com',
+    source: 'https://fonts.google.com/specimen/Saira+Semi+Condensed',
   },
   {
     name: 'Space Grotesk / Space Mono',

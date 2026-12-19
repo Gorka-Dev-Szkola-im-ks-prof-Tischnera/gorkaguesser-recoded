@@ -3,6 +3,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ── Open-licence brand faces ────────────────────────────────────────────────
+   Stand-ins for the commercial fonts the game started with, all under the SIL
+   Open Font License 1.1 (licence texts next to the files in public/gg/fonts).
+   Declared under plain family names so the @theme tokens below resolve to them.
+   ─────────────────────────────────────────────────────────────────────────── */
+@font-face { font-family: "Paytone One"; src: url("/gg/fonts/PaytoneOne-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Saira Semi Condensed"; src: url("/gg/fonts/SairaSemiCondensed-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Rubik Doodle Shadow"; src: url("/gg/fonts/RubikDoodleShadow-Regular.woff2") format("woff2"); font-display: swap; }
+
 /* ══════════════════════════════════════════════════════════════════════════
    GÓRKA GUESSER — design system
    Y2K × graffiti × wlepki. Ciemna ściana z siatką jako baza, spray i naklejki
@@ -99,9 +108,9 @@
    ─────────────────────────────────────────────────────────────────────────── */
 @theme {
   --font-display: "Zupiter", "Space Grotesk", system-ui, sans-serif;
-  --font-num: "Palamecia", "Space Mono", ui-monospace, monospace;
-  --font-ui: "Pakenham", "Space Grotesk", system-ui, sans-serif;
-  --font-hand: "Gwibble", "Pakenham", system-ui, cursive;
+  --font-num: "Paytone One", "Space Mono", ui-monospace, monospace;
+  --font-ui: "Saira Semi Condensed", "Space Grotesk", system-ui, sans-serif;
+  --font-hand: "Rubik Doodle Shadow", "Saira Semi Condensed", system-ui, cursive;
   --font-sans: "Space Grotesk", system-ui, sans-serif;
   --font-mono: "Space Mono", ui-monospace, monospace;
   --font-heading: "Zupiter", "Space Grotesk", system-ui, sans-serif;

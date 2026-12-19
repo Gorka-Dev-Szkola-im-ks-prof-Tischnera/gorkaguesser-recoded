@@ -1,9 +1,9 @@
 /**
  * The bot ladder.
  *
- * Ten opponents spanning 100–3000 ELO, built from the four portraits that ship
- * in `public/gg/assets` (`bot-bekier`, `bot-mierzwa`, `bot-wachala`,
- * `bot-weglarz`). The six in between are *tier variants* of those four rather
+ * Ten opponents spanning 100–3000 ELO, built from four portraits (`bot-bekier`,
+ * `bot-mierzwa`, `bot-wachala`, `bot-weglarz`; kept outside the repository, see
+ * `ggBotAvatar` in lib/ggAssets.ts). The six in between are *tier variants* of those four rather
  * than new characters, because new characters would need six faces that do not
  * exist — and a ladder gated on art nobody has drawn is a ladder that never
  * ships. Each variant is the same person in different circumstances, which is

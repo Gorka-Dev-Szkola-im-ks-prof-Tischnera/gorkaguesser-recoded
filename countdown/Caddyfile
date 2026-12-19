@@ -40,6 +40,7 @@
 	# Go nie zna typu .otf, więc podajemy go sami.
 	header /fonts/*.otf Content-Type font/otf
 	header /fonts/*.ttf Content-Type font/ttf
+	header /fonts/*.woff2 Content-Type font/woff2
 	# ads.txt i robots.txt jako zwykły tekst, mapa strony jako XML.
 	header /ads.txt Content-Type "text/plain; charset=utf-8"
 	header /robots.txt Content-Type "text/plain; charset=utf-8"

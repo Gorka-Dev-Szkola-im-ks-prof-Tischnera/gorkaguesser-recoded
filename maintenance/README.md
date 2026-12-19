@@ -9,7 +9,7 @@ koszt na Railway jest praktycznie zerowy. Każdy stary adres (np. `/play`,
 maintenance/
   index.html     strona
   assets/        logo, maskotka, favicon, obrazek do podglądu linku
-  fonts/         Zupiter i Gwibble
+  fonts/         Zupiter i Rubik Doodle Shadow (OFL)
   Caddyfile      konfiguracja serwera
   Dockerfile     obraz z Caddy
   railway.json   konfiguracja Railway dla tej strony

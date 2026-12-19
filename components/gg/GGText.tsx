@@ -34,7 +34,7 @@ export function GGMeta({ className, children, ...rest }: React.HTMLAttributes<HT
   )
 }
 
-/** Palamecia numeral — every score, count and currency value. */
+/** font-num numeral: every score, count and currency value. */
 export function GGNum({ className, children, ...rest }: React.HTMLAttributes<HTMLSpanElement>) {
   return (
     <span className={cn('font-num leading-none tabular-nums', className)} {...rest}>

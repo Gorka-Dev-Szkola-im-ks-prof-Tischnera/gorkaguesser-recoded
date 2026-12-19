@@ -84,3 +84,10 @@ Thumbs.db
 # Codex renders waiting for scripts/intakeArt.mjs; only the README is tracked
 /incoming-art/*
 !/incoming-art/README.md
+
+# Commercial fonts and the teacher-based bot portraits must never be committed
+# again: the public history was cleaned of them in December 2026.
+**/PakenhamRg.otf
+**/PalameciaTitling.otf
+**/Gwibble.ttf
+public/gg/assets/bot-*.png

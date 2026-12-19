@@ -73,7 +73,7 @@ die-cut transparent PNGs are now in place.
 | `public/gg/assets/` | The artwork and the two video loops (chrome, foil). |
 | `public/gg/icons/<group>/` | 105 icons, named `<group>_<name>.png`. |
 | `public/gg/icons/svg/` | 10 line SVGs. |
-| `public/gg/fonts/` | Zupiter, Palamecia Titling, Pakenham Rg, Gwibble. |
+| `public/gg/fonts/` | Zupiter, Paytone One, Saira Semi Condensed, Rubik Doodle Shadow, with their licence texts. |
 
 ## Using it
 
@@ -92,9 +92,9 @@ Adding an asset is one file drop plus one line in `GG_ART`.
 
 ### Fonts
 
-`font-display` Zupiter (headlines, buttons) · `font-num` Palamecia (**every**
-numeral, score and currency value) · `font-ui` Pakenham (labels, body) ·
-`font-hand` Gwibble (handwritten asides) · `font-mono` Space Mono (micro-caps
+`font-display` Zupiter (headlines, buttons) · `font-num` Paytone One (**every**
+numeral, score and currency value) · `font-ui` Saira Semi Condensed (labels, body) ·
+`font-hand` Rubik Doodle Shadow (handwritten asides) · `font-mono` Space Mono (micro-caps
 captions) · `font-sans` Space Grotesk (default).
 
 ### Tailwind scale remap
@@ -123,24 +123,22 @@ Restyling the chrome *around* them is fine.
 
 ---
 
-## Licensing — resolve before launch
+## Licensing
 
 | Font | Role | Licence |
 |---|---|---|
-| Zupiter | Display / headlines | **CC0** — confirmed in the font's own metadata, safe to embed |
-| Palamecia Titling | Numerals, stat values | Typodermic — folder ships a **Desktop EULA** |
-| Pakenham Rg | UI labels, body | Typodermic — folder ships a **Desktop EULA** |
-| Gwibble | Handwritten accents | Not verified |
+| Zupiter | Display / headlines | **CC0**, confirmed in the font's own metadata |
+| Paytone One | Numerals, stat values | **SIL OFL 1.1** |
+| Saira Semi Condensed | UI labels, body | **SIL OFL 1.1** (Reserved Font Name "Saira", shipped unmodified) |
+| Rubik Doodle Shadow | Handwritten accents | **SIL OFL 1.1**, subset to Latin and Latin Extended-A |
 
-Typodermic's *desktop* licence generally does **not** cover `@font-face` web
-embedding, and Palamecia and Pakenham carry most of the interface. Confirm with
-Typodermic, or buy a webfont licence, before this ships.
-
-If the licence does not permit web use the fallback is already wired: both faces
-list Space Grotesk / Space Mono after them in `--font-num` / `--font-ui`, and
-both fallbacks are OFL and already self-hosted. Removing the two `localFont`
-blocks from `app/layout.tsx` and the corresponding entries from those two
-variables is a clean two-file change.
+Until December 2026 the numeral, label and handwritten faces were Palamecia
+Titling and Pakenham Rg (Typodermic desktop EULA, no redistribution) and
+Gwibble (no licence at all). They were replaced with the open-licence faces
+above and removed from the repository's history so the code could be published.
+The licence texts sit next to the font files. The redesign is free to pick a
+final set; anything new has to allow redistribution, because the fonts live in
+this public repository.
 
 ---
 

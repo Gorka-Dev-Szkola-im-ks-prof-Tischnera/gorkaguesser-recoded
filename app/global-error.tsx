@@ -20,8 +20,8 @@ import { ggArt } from '@/lib/ggAssets'
 
 const FONT_FACES = `
 @font-face { font-family: "Zupiter"; src: url("/gg/fonts/Zupiter.otf") format("opentype"); font-display: swap; }
-@font-face { font-family: "Pakenham"; src: url("/gg/fonts/PakenhamRg.otf") format("opentype"); font-display: swap; }
-@font-face { font-family: "Gwibble"; src: url("/gg/fonts/Gwibble.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Saira Semi Condensed"; src: url("/gg/fonts/SairaSemiCondensed-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Rubik Doodle Shadow"; src: url("/gg/fonts/RubikDoodleShadow-Regular.woff2") format("woff2"); font-display: swap; }
 `
 
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {

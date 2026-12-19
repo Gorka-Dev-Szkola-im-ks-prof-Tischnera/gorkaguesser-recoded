@@ -8,7 +8,7 @@ import { GGSurface, type GGTilt } from './GGSurface'
  * A die-cut panel with the dark title bar bolted across the top.
  *
  * Every sidebar, list card and modal in the design is this shape: hard edge,
- * cream halo, `--gg-deep` header in Palamecia small caps, body below.
+ * cream halo, `--gg-deep` header in font-num small caps, body below.
  */
 export function GGPanel({
   title,
