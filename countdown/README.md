@@ -65,7 +65,7 @@ countdown/
     coin-promo.mp4, coin-promo.jpg  wideo z dropu (720p) i jego okładka
     og-monety.jpg   obrazek podglądu linku do /monety (1200×630)
     gorek.png, logo.png, favicon.png, og.jpg
-  fonts/            Zupiter i Rubik Doodle Shadow (OFL)
+  fonts/            Zupiter i GG Bazgrol (OFL)
   tools/
     blur-drop.mjs   robi zamazany podgląd (i ostre zdjęcie) dropu
   Caddyfile         konfiguracja serwera

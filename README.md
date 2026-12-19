@@ -366,11 +366,12 @@ art pipeline) and `docs/archive/` (old planning notes, not kept up to date).
 Code: MIT, see [LICENSE](LICENSE). Logos, mascot and other brand art follow
 [public/branding/LICENSE.txt](public/branding/LICENSE.txt).
 
-Fonts: Zupiter is CC0. Paytone One, Saira Semi Condensed and Rubik Doodle
-Shadow are under the SIL Open Font License 1.1, with the licence texts next to
-the files in `public/gg/fonts/`, `countdown/fonts/` and `maintenance/fonts/`.
-Rubik Doodle Shadow is subset to Latin and Latin Extended-A. They stand in for
-commercial fonts that could not be published with the code.
+Fonts: Zupiter is CC0. Paytone One and Saira Semi Condensed are under the SIL
+Open Font License 1.1. GG Bazgrol, the handwritten face, is our own: it is
+generated from Baloo 2 by `scripts/fonts/gg-bazgrol.py` and is under the SIL OFL
+1.1 too. The licence texts sit next to the files in `public/gg/fonts/`,
+`countdown/fonts/` and `maintenance/fonts/`. These faces stand in for commercial
+fonts that could not be published with the code.
 
 The bot portraits are drawn after real teachers, so they are not in the
 repository. Set `NEXT_PUBLIC_BOT_PORTRAITS_URL` to a folder that holds

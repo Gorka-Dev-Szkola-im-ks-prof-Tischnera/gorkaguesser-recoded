@@ -73,7 +73,7 @@ die-cut transparent PNGs are now in place.
 | `public/gg/assets/` | The artwork and the two video loops (chrome, foil). |
 | `public/gg/icons/<group>/` | 105 icons, named `<group>_<name>.png`. |
 | `public/gg/icons/svg/` | 10 line SVGs. |
-| `public/gg/fonts/` | Zupiter, Paytone One, Saira Semi Condensed, Rubik Doodle Shadow, with their licence texts. |
+| `public/gg/fonts/` | Zupiter, Paytone One, Saira Semi Condensed, GG Bazgrol, with their licence texts. |
 
 ## Using it
 
@@ -94,7 +94,7 @@ Adding an asset is one file drop plus one line in `GG_ART`.
 
 `font-display` Zupiter (headlines, buttons) · `font-num` Paytone One (**every**
 numeral, score and currency value) · `font-ui` Saira Semi Condensed (labels, body) ·
-`font-hand` Rubik Doodle Shadow (handwritten asides) · `font-mono` Space Mono (micro-caps
+`font-hand` GG Bazgrol (handwritten asides) · `font-mono` Space Mono (micro-caps
 captions) · `font-sans` Space Grotesk (default).
 
 ### Tailwind scale remap
@@ -130,7 +130,7 @@ Restyling the chrome *around* them is fine.
 | Zupiter | Display / headlines | **CC0**, confirmed in the font's own metadata |
 | Paytone One | Numerals, stat values | **SIL OFL 1.1** |
 | Saira Semi Condensed | UI labels, body | **SIL OFL 1.1** (Reserved Font Name "Saira", shipped unmodified) |
-| Rubik Doodle Shadow | Handwritten accents | **SIL OFL 1.1**, subset to Latin and Latin Extended-A |
+| GG Bazgrol | Handwritten accents | **SIL OFL 1.1**, our own face, generated from Baloo 2 by `scripts/fonts/gg-bazgrol.py` |
 
 Until December 2026 the numeral, label and handwritten faces were Palamecia
 Titling and Pakenham Rg (Typodermic desktop EULA, no redistribution) and

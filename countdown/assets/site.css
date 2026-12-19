@@ -2,7 +2,8 @@
  * Wspólny wygląd strony z odliczaniem. Ten sam styl co maintenance/:
  * ciemna ściana z kratką, naklejki z papieru z czarnym obrysem i cieniem
  * przesuniętym w bok, washi tape, Zupiter do nagłówków.
- * Rubik Doodle Shadow (SIL OFL 1.1) do odręcznych dopisków, ma też polskie znaki.
+ * GG Bazgrol (nasz font, SIL OFL 1.1, scripts/fonts/gg-bazgrol.py) do odręcznych
+ * dopisków, ma polskie znaki.
  * Ruch tylko w CSS; prefers-reduced-motion wyłącza go na dole pliku.
  */
 
@@ -13,8 +14,8 @@
 }
 
 @font-face {
-  font-family: "Rubik Doodle Shadow";
-  src: url("/fonts/RubikDoodleShadow-Regular.woff2") format("woff2");
+  font-family: "GG Bazgrol";
+  src: url("/fonts/GGBazgrol-Regular.woff2") format("woff2");
   font-display: swap;
 }
 
@@ -44,7 +45,7 @@
 
   --display: "Zupiter", "Arial Black", system-ui, sans-serif;
   --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --hand: "Rubik Doodle Shadow", "Zupiter", system-ui, sans-serif;
+  --hand: "GG Bazgrol", "Zupiter", system-ui, sans-serif;
 
   color-scheme: dark;
 }
