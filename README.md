@@ -133,7 +133,7 @@ You need Node.js 20.19 or newer (`.node-version` pins 24, the Dockerfile uses
 22) and a PostgreSQL database you can write to (development uses PostgreSQL 16).
 
 ```bash
-git clone https://github.com/ReimaginedPixel/gorkaguesser-recoded.git
+git clone https://github.com/Gorka-Dev-Szkola-im-ks-prof-Tischnera/gorkaguesser-recoded.git
 cd gorkaguesser-recoded
 npm install                # postinstall runs `prisma generate`
 cp .env.example .env.local # then edit it, see Configuration
@@ -337,8 +337,7 @@ put one on the battle pass, use the helpers in `prisma/seasonTrack.ts`.
 
 Active, December 2026. Maintained by [Górka Dev](https://github.com/Gorka-Dev-Szkola-im-ks-prof-Tischnera),
 students of Szkoła im. ks. prof. Tischnera in Rabka-Zdrój. First version by
-[ReimaginedPixel](https://github.com/ReimaginedPixel). The repository is moving
-to the Górka Dev organisation.
+[ReimaginedPixel](https://github.com/ReimaginedPixel).
 
 The project belongs to the school, not to one person. If you are leaving
 school, hand over access to the hosting, the database and the secrets to the
