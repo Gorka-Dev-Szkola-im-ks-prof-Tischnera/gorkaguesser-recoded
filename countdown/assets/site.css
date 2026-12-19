@@ -352,11 +352,27 @@ h1, h2, h3 { text-wrap: balance; }
   min-width: 0;
 }
 
+/*
+ * Klips wokół pary cyfr. Bez niego cała strona co sekundę na chwilę się
+ * rozmywała: przez czas obrotu klapki (0,42 s) Chrome zakłada, że obracana
+ * cyfra może zasłonić wszystko, co rysuje się po niej, aż do najbliższego
+ * klipu, a bez klipu to cały ekran. Te elementy idą wtedy na osobne warstwy,
+ * a w przekrzywionych kartach taka warstwa jest rysowana prosto i dopiero
+ * potem obracana, więc tekst traci ostrość. Klip zamyka to w samych cyfrach.
+ *
+ * Padding to zapas: 10 px po bokach na poszerzenie klapki w perspektywie i
+ * 4 px na cień pod kafelkiem. Musi zostać mniejszy niż odstęp do sąsiedniej
+ * pary (min. 12 px) i do podpisu pod cyframi (6 px), inaczej one też się
+ * rozmyją. Ujemny margines znosi padding, więc układ się nie zmienia.
+ */
 .digits {
   display: flex;
   justify-content: center;
   gap: 3px;
-  width: 100%;
+  justify-self: stretch;
+  margin: -4px -10px;
+  padding: 4px 10px;
+  overflow: clip;
   perspective: 300px;
 }
 
