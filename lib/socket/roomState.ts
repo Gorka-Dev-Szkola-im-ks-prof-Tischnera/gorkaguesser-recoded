@@ -2,7 +2,7 @@ import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import type { QuickMatchMode } from '@/lib/versusTypes'
 import { io } from './io'
-import type { RoomData } from './types'
+import type { PlayerState, RoomData } from './types'
 
 // ── Global State ───────────────────────────────────────────────────────────────
 
@@ -14,6 +14,19 @@ export interface QuickMatchEntry {
   username: string
   userId: number
   mode: QuickMatchMode
+  /**
+   * The hidden quick match rating (lib/versusRating.ts); null while it is being
+   * read, and nobody is paired before that. Server only, like everything here.
+   */
+  rating: number | null
+  /** performance.now() when the wait began: no clock change can touch it. */
+  queuedAt: number
+  /**
+   * A match is being set up for them. They stay in the queue meanwhile, so that
+   * cancelling, dropping or going elsewhere works as for anybody in it, and a
+   * pairing that falls through costs no waiting time.
+   */
+  pairing: boolean
 }
 export const quickMatchQueue = new Map<string, QuickMatchEntry>()
 
@@ -25,8 +38,9 @@ export const quickMatchQueue = new Map<string, QuickMatchEntry>()
 export function emitQuickMatchCounts(): void {
   if (!io) return
   const counts = new Map<QuickMatchMode, number>()
-  for (const e of quickMatchQueue.values()) counts.set(e.mode, (counts.get(e.mode) ?? 0) + 1)
-  for (const [id, e] of quickMatchQueue) io.sockets.sockets.get(id)?.emit('quickMatch:queueCount', counts.get(e.mode) ?? 0)
+  const waiting = Array.from(quickMatchQueue.values()).filter((e) => !e.pairing)
+  for (const e of waiting) counts.set(e.mode, (counts.get(e.mode) ?? 0) + 1)
+  for (const e of waiting) io.sockets.sockets.get(e.socketId)?.emit('quickMatch:queueCount', counts.get(e.mode) ?? 0)
 }
 
 /**
@@ -108,6 +122,11 @@ export function connectedHumanCount(room: RoomData): number {
     if (!p.bot && io.sockets.sockets.has(p.socketId)) n++
   }
   return n
+}
+
+/** This account's seat in the room, under its socket id. A bot is nobody's account. */
+export function findSeatByUser(room: RoomData, userId: number): [string, PlayerState] | undefined {
+  return Array.from(room.players.entries()).find(([, p]) => !p.bot && p.userId === userId)
 }
 
 /**

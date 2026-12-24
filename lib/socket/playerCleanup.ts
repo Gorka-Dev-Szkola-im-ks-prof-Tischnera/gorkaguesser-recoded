@@ -4,6 +4,7 @@ import { rooms, roomIsAbandoned, destroyRoom, humanSeatCount, occupiedSeatCount,
 import { getRoomState } from './roomView'
 import { resolveRound } from './roundLifecycle'
 import { settleBotMatch } from './matchFinish'
+import { quickSeatGone, settleQuickForfeit } from './quickRating'
 import { evaluateLobbyStart } from './lobbyStart'
 import { canStillGuess } from './powerUps'
 import type { PlayerState, RoomData } from './types'
@@ -120,6 +121,8 @@ export function reclaimSeat(room: RoomData, player: PlayerState, oldSocketId: st
   if (room.hostUserId !== undefined && player.userId === room.hostUserId) {
     room.hostSocketId = newSocketId
   }
+  // The other one may have given up while this seat was held.
+  settleQuickForfeit(room)
 }
 
 export function cleanupPlayer(socketId: string, code: string | null) {
@@ -129,7 +132,9 @@ export function cleanupPlayer(socketId: string, code: string | null) {
 
   clearGraceTimer(socketId)
 
+  const gone = room.players.get(socketId)
   if (!room.players.delete(socketId)) return
+  quickSeatGone(room, gone?.userId)
 
   /* A bot match whose human has gone is finished, not merely quiet. Settle it as
      a forfeit, which counts as a loss (the chess.com rule), so "quit before

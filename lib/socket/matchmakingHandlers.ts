@@ -2,7 +2,8 @@ import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { ROUNDS_PER_GAME } from '@/lib/constants'
 import { DEFAULT_START_HP, QUICK_MATCH_START_MS, type QuickMatchMode, type RoomSettings } from '@/lib/versusTypes'
-import { MODE_RULES, sanitizeQuickMatchMode } from '@/lib/versusModes'
+import { MODE_RULES, QUICK_MATCH_MODES, sanitizeQuickMatchMode } from '@/lib/versusModes'
+import { QUICK_LOOK_AGAIN_MS, QUICK_NO_PANORAMA_WAIT_MS, QUICK_RATING_READS_PER_MINUTE, QUICK_RATING_START } from '@/lib/versusRating'
 import { getBot, closestBot } from '@/lib/bots/roster'
 import { ggBotAvatar } from '@/lib/ggAssets'
 import { io, type VersusSocket } from './io'
@@ -29,9 +30,10 @@ import { sanitizeGamemode, sanitizeTimePerRound } from './sanitize'
 import { startLobbyCountdown } from './lobbyStart'
 import { busySockets, leaveQuickMatchQueue, releaseSeat } from './roomLifecycleHandlers'
 import { normalizeSettings } from './modes'
+import { pairQueue } from './quickPairing'
+import { newQuickRated } from './quickRating'
+import { allow } from './social'
 import type { RoomData } from './types'
-
-type QueueEntry = QuickMatchEntry
 
 const QUICK_SETTINGS: RoomSettings = {
   gamemode: 'standard',
@@ -43,7 +45,7 @@ const QUICK_SETTINGS: RoomSettings = {
   guessStress: false,
   guessStressPercent: 25,
   startHp: DEFAULT_START_HP,
-  // Off in quick match; the host may switch them on in the lobby.
+  // Off, and like the rest of these nobody can change it in the lobby.
   powerUps: false,
 }
 
@@ -68,64 +70,120 @@ function emitQueueCount(): void {
   emitQuickMatchCounts()
 }
 
-/** Arm the "nobody came, want a bot?" offer for a queued socket. */
-function armNoOpponentTimer(socket: VersusSocket, username: string): void {
+/**
+ * Where the queue gets a rating. The database, always, on the server. Swappable
+ * only so that quickPairingHeadless.ts can hold a read up or let it fail.
+ */
+export const ratingSource = {
+  read: async (userId: number): Promise<number | undefined> =>
+    (await prisma.user.findUnique({ where: { id: userId }, select: { quickRating: true } }))?.quickRating,
+}
+
+/**
+ * What the queue pairs by. Nothing here may keep anybody from playing, so if the
+ * database does not answer it is the start value. The same goes for an account
+ * that joins over and over: joining is free for a script, and the whole site
+ * shares 3 database connections (lib/prisma.ts).
+ */
+async function readRating(userId: number): Promise<number> {
+  if (!allow(userId, 'quickMatch:rating', QUICK_RATING_READS_PER_MINUTE, 60_000)) return QUICK_RATING_START
+  try {
+    return (await ratingSource.read(userId)) ?? QUICK_RATING_START
+  } catch {
+    return QUICK_RATING_START
+  }
+}
+
+/**
+ * The bot to offer: one near the player's own level, so the offer is a real
+ * match rather than a random difficulty. The bot ladder knows that level best;
+ * for somebody who is not on it yet, the quick match rating has to do.
+ */
+export async function suggestBot(userId: number): Promise<string> {
+  let rating = QUICK_RATING_START
+  try {
+    const u = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { botElo: true, botMatchesPlayed: true, quickRating: true },
+    })
+    if (u) rating = u.botMatchesPlayed > 0 ? u.botElo : u.quickRating
+  } catch { /* the rating is a nicety; the offer still stands without it */ }
+  return closestBot(rating).key
+}
+
+/** Arm the "nobody came, want a bot?" offer. The player stays in the queue with it. */
+function armNoOpponentTimer(socket: VersusSocket, entry: QuickMatchEntry, delayMs = QUICK_MATCH_TIMEOUT_MS): void {
   clearQuickMatchTimer(socket.id)
   quickMatchTimers.set(
     socket.id,
     setTimeout(async () => {
       quickMatchTimers.delete(socket.id)
-      if (!quickMatchQueue.has(socket.id)) return
-
-      // Suggest an opponent near the player's own rating, so the offer is a
-      // real match rather than a random difficulty.
-      let elo = 1000
-      try {
-        const u = await prisma.user.findUnique({ where: { username }, select: { botElo: true } })
-        if (u) elo = u.botElo
-      } catch { /* the rating is a nicety; the offer still stands without it */ }
-
-      socket.emit('quickMatch:noOpponent', {
-        suggestedBotKey: closestBot(elo).key,
-        waitedMs: QUICK_MATCH_TIMEOUT_MS,
-      })
-    }, QUICK_MATCH_TIMEOUT_MS),
+      const suggestedBotKey = await suggestBot(entry.userId)
+      if (quickMatchQueue.get(socket.id) !== entry) return
+      // Somebody was found this very moment. If that falls through, ask then.
+      if (entry.pairing) { armNoOpponentTimer(socket, entry, QUICK_LOOK_AGAIN_MS); return }
+      socket.emit('quickMatch:noOpponent', { suggestedBotKey, waitedMs: QUICK_MATCH_TIMEOUT_MS })
+    }, delayMs),
   )
 }
 
-/** Put a socket back at the front of the queue after a failed pairing. */
-function requeueFront(socket: VersusSocket, entry: QueueEntry): void {
-  const rest = Array.from(quickMatchQueue.entries()).filter(([id]) => id !== socket.id)
-  quickMatchQueue.clear()
-  quickMatchQueue.set(socket.id, entry)
-  for (const [id, e] of rest) quickMatchQueue.set(id, e)
-  socket.join('quickMatchQueue')
-  armNoOpponentTimer(socket, entry.username)
+let watch: ReturnType<typeof setInterval> | undefined
+
+/**
+ * The windows in pairQueue grow without anybody joining, so while two or more
+ * people wait in one queue it is looked at again every second. drainSockets
+ * switches this off, and it does not keep the process alive.
+ */
+export function watchQuickMatchQueue(on: boolean): void {
+  if (on && !watch) {
+    watch = setInterval(matchWaiting, QUICK_LOOK_AGAIN_MS)
+    watch.unref()
+  } else if (!on && watch) {
+    clearInterval(watch)
+    watch = undefined
+  }
+}
+
+/** For the headless test: is that timer running? */
+export function queueIsWatched(): boolean {
+  return watch !== undefined
+}
+
+/** No pairing before this moment (performance.now()): there was nothing to play. */
+let noPanoramaUntil = 0
+
+/** Start a match for every two people who fit right now (quickPairing.ts). */
+function matchWaiting(): void {
+  let changed = false
+  for (const id of Array.from(quickMatchQueue.keys())) {
+    if (!availableSocket(id)) { quickMatchQueue.delete(id); clearQuickMatchTimer(id); changed = true }
+  }
+  const now = performance.now()
+  const waiting = Array.from(quickMatchQueue.values())
+    .filter((e): e is QuickMatchEntry & { rating: number } => e.rating !== null && !e.pairing)
+  const pairs = now < noPanoramaUntil ? [] : pairQueue(waiting, now)
+  for (const [p1, p2] of pairs) {
+    p1.pairing = true
+    p2.pairing = true
+    changed = true
+    void tryMatch(p1, p2)
+  }
+  if (changed) emitQueueCount()
+  watchQuickMatchQueue(QUICK_MATCH_MODES.some((mode) => waiting.filter((e) => e.mode === mode && !e.pairing).length > 1))
 }
 
 /**
- * Pair the two oldest live entries of one mode's queue.
+ * Seat two people the queue paired; the one who waited longer is the host.
  *
- * Both sockets are checked again AFTER the awaits: a player who closed the
- * tab during them used to get a seat that holdSeat never saw, and a dead seat
- * in a 2-seat room is a match nobody can finish.
+ * Both are checked again AFTER the awaits: a player who closed the tab during
+ * them used to get a seat that holdSeat never saw, and a dead seat in a 2-seat
+ * room is a match nobody can finish. Being out of the queue counts as gone too:
+ * they cancelled, switched queues, sat down elsewhere, or the server is
+ * draining (drainSockets has told them). Whoever is left still has their place
+ * in the queue and the time they have waited.
  */
-async function tryMatch(mode: QuickMatchMode): Promise<void> {
-  for (const id of Array.from(quickMatchQueue.keys())) {
-    if (!availableSocket(id)) { quickMatchQueue.delete(id); clearQuickMatchTimer(id) }
-  }
-  const waiting = Array.from(quickMatchQueue.entries()).filter(([, e]) => e.mode === mode)
-  if (waiting.length < 2) { emitQueueCount(); return }
-
-  const [[id1, p1], [id2, p2]] = waiting.slice(0, 2) as [[string, QueueEntry], [string, QueueEntry]]
-  quickMatchQueue.delete(id1)
-  quickMatchQueue.delete(id2)
-  clearQuickMatchTimer(id1)
-  clearQuickMatchTimer(id2)
-  io?.sockets.sockets.get(id1)?.leave('quickMatchQueue')
-  io?.sockets.sockets.get(id2)?.leave('quickMatchQueue')
-  emitQueueCount()
-
+async function tryMatch(p1: QuickMatchEntry, p2: QuickMatchEntry): Promise<void> {
+  const [id1, id2, mode] = [p1.socketId, p2.socketId, p1.mode]
   const settings: RoomSettings = quickSettings(mode)
   let selected: number[] = []
   let c1: Awaited<ReturnType<typeof getUserCosmetics>> | null = null
@@ -138,21 +196,25 @@ async function tryMatch(mode: QuickMatchMode): Promise<void> {
     ])
   } catch { /* handled as "no panoramas" below */ }
 
-  const s1 = availableSocket(id1)
-  const s2 = availableSocket(id2)
-  if (!s1 || !s2 || !c1 || !c2 || selected.length === 0 || serverState.draining) {
-    // Whoever is still here goes back to the front of the line.
-    if (s2) requeueFront(s2, p2)
-    if (s1) requeueFront(s1, p1)
-    if (selected.length === 0 && !serverState.draining) {
+  const s1 = quickMatchQueue.get(id1) === p1 ? availableSocket(id1) : undefined
+  const s2 = quickMatchQueue.get(id2) === p2 ? availableSocket(id2) : undefined
+  p1.pairing = false
+  p2.pairing = false
+  if (!s1 || !s2 || !c1 || !c2 || selected.length === 0) {
+    if (selected.length === 0) {
+      noPanoramaUntil = performance.now() + QUICK_NO_PANORAMA_WAIT_MS
       s1?.emit('error', 'Brak dostępnych panoram')
       s2?.emit('error', 'Brak dostępnych panoram')
     }
-    if (serverState.draining) {
-      for (const s of [s1, s2]) if (s) { leaveQuickMatchQueue(s); s.emit('error', DRAINING_MESSAGE) }
-    }
     emitQueueCount()
+    // Somebody else may fit whoever is left.
+    matchWaiting()
     return
+  }
+  for (const s of [s1, s2]) {
+    quickMatchQueue.delete(s.id)
+    clearQuickMatchTimer(s.id)
+    s.leave('quickMatchQueue')
   }
 
   const code = generateRoomCode()
@@ -179,6 +241,7 @@ async function tryMatch(mode: QuickMatchMode): Promise<void> {
     settings,
     settingsVersion: 0,
     modeState: {},
+    quickRated: newQuickRated(p1.userId, p2.userId),
   }
   rooms.set(code, room)
 
@@ -238,16 +301,21 @@ export function registerMatchmakingHandlers(socket: VersusSocket): void {
     // to be orphaned when `roomCode` was overwritten by the match.
     releaseSeat(socket)
 
-    // A re-join (switching Klasyk to Blitz while queued) moves to the back
-    // of the other mode's line.
-    quickMatchQueue.delete(socket.id)
-    quickMatchQueue.set(socket.id, { socketId: socket.id, username, userId, mode })
+    // In the queue at once, so that whatever happens while the rating is read
+    // finds it there: a cancel, a drop, a second tab. A re-join (switching
+    // Klasyk to Blitz while queued) is a new entry with a new wait.
+    const entry: QuickMatchEntry = { socketId: socket.id, username, userId, mode, rating: null, queuedAt: performance.now(), pairing: false }
+    quickMatchQueue.set(socket.id, entry)
     socket.join('quickMatchQueue')
     emitQueueCount()
     // Offer a bot if nobody turns up, instead of waiting forever.
-    armNoOpponentTimer(socket, username)
+    armNoOpponentTimer(socket, entry)
 
-    await tryMatch(mode)
+    const rating = await readRating(userId)
+    // Gone, or queued again, in the meantime: this entry is not in use any more.
+    if (quickMatchQueue.get(socket.id) !== entry) return
+    entry.rating = rating
+    matchWaiting()
   })
 
   socket.on('quickMatch:cancel', () => {

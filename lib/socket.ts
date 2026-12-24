@@ -16,11 +16,12 @@ import {
 import { registerRoomLifecycleHandlers } from './socket/roomLifecycleHandlers'
 import { registerLobbySettingsHandlers } from './socket/lobbySettingsHandlers'
 import { registerGameplayHandlers } from './socket/gameplayHandlers'
-import { registerMatchmakingHandlers } from './socket/matchmakingHandlers'
+import { registerMatchmakingHandlers, watchQuickMatchQueue } from './socket/matchmakingHandlers'
 import { authenticateSocket } from './socket/auth'
 import { cleanupPlayer, reclaimSeat, seatGraceTimers, LOBBY_GRACE_MS, SEAT_GRACE_MS } from './socket/playerCleanup'
 import { cancelLobbyCountdown } from './socket/lobbyStart'
 import { getRoomState } from './socket/roomView'
+import { pendingQuickRatings } from './socket/quickRating'
 import { registerRealtimeHandlers, startRealtime } from './socket/realtime'
 
 /*
@@ -62,6 +63,9 @@ import { registerRealtimeHandlers, startRealtime } from './socket/realtime'
  *   results  matchFinish.finishGame (or settleBotMatch for bot games) writes
  *            match history, ELO, coins and XP by user id, then emits
  *            game_finished.
+ * The quick match queue pairs people by a hidden rating (socket/quickPairing.ts)
+ * and the match it makes moves that rating for both: socket/quickRating.ts,
+ * called from every way such a match can end.
  *
  * Reconnects: on join the server sends a `seat_token`. If the socket drops,
  * playerCleanup.holdSeat keeps the seat for SEAT_GRACE_MS (45 s; 3 min for a
@@ -195,7 +199,8 @@ function liveMatchCount(): number {
  * Called by server.ts on SIGTERM. Tells every client a restart is coming,
  * stops anything new from starting (create/join/queue/bot and lobby starts
  * all check `serverState.draining`), and resolves once every running match
- * has finished or `maxMs` has passed, whichever comes first.
+ * has finished (and its rating is written) or `maxMs` has passed, whichever
+ * comes first.
  */
 export async function drainSockets(maxMs: number): Promise<void> {
   if (!io) return
@@ -211,12 +216,13 @@ export async function drainSockets(maxMs: number): Promise<void> {
     s?.leave('quickMatchQueue')
     s?.emit('error', DRAINING_MESSAGE)
   }
+  watchQuickMatchQueue(false)
   // A lobby about to start would only be cut off.
   for (const [code, room] of rooms) {
     if (room.status === 'lobby') cancelLobbyCountdown(room, code)
   }
 
-  while (Date.now() < drainDeadline && liveMatchCount() > 0) {
+  while (Date.now() < drainDeadline && (liveMatchCount() > 0 || pendingQuickRatings() > 0)) {
     await new Promise((resolve) => setTimeout(resolve, 1000))
   }
 }

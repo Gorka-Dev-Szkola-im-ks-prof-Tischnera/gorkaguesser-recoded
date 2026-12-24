@@ -165,6 +165,26 @@ export interface BotMatchState {
   guessTimer?: ReturnType<typeof setTimeout>
 }
 
+/**
+ * The rating side of a room that the quick match queue made. All the rules are
+ * in lib/socket/quickRating.ts. Server only: `getRoomState` never sends it.
+ */
+export interface QuickRatedState {
+  /** Idempotency key, minted with the room: a room has one rated match. */
+  matchRef: string
+  /** The two accounts the queue paired, lower id first. */
+  pair: [number, number]
+  /**
+   * waiting   no round one yet
+   * starting  round one is loading
+   * running   round one was shown: from here on, whoever leaves loses
+   * closed    rated, called off or not rateable. Final, so rematches stay out.
+   */
+  phase: 'waiting' | 'starting' | 'running' | 'closed'
+  /** Who gave the match up, while the other one is still reconnecting. */
+  goneUserId?: number
+}
+
 export interface RoomData {
   code: string
   hostSocketId: string
@@ -223,6 +243,8 @@ export interface RoomData {
   settingsVersion: number
   /** Present only for a match against a roster bot. */
   botMatch?: BotMatchState
+  /** Present only in a room the quick match queue made. */
+  quickRated?: QuickRatedState
   /** Present only in a `coop` room: Węglarz's guess seed and timer. */
   coopBot?: CoopBotState
   /**

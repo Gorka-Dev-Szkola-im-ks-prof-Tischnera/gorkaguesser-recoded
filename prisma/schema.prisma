@@ -126,6 +126,16 @@ model User {
   botLastPlayedAt   DateTime?
   botMatches        BotMatch[]
 
+  /// Rating for quick matches between two people (lib/versusRating.ts). Not
+  /// shown to players: keep it out of every API select, payload and socket
+  /// event. Separate from `botElo` (the bot ladder) and `versusWins`.
+  quickRating       Int       @default(1000)
+  /// Rated matches so far, a draw that moved nothing included. In the first 15
+  /// the rating moves further (lib/bots/elo.ts).
+  quickRatedMatches Int       @default(0)
+  quickMatchesA     QuickRatedMatch[] @relation("QuickRatedA")
+  quickMatchesB     QuickRatedMatch[] @relation("QuickRatedB")
+
   /// Lifetime puzzles solved. There is deliberately no separate puzzle streak:
   /// a solve is a StreakDay with source "puzzle", so one number and one calendar
   /// serve every feature instead of two that drift apart.
@@ -1068,6 +1078,33 @@ model BotMatch {
 
   @@index([userId, createdAt])
   @@index([botKey])
+}
+
+/// One rated quick match between two people, written together with both new
+/// ratings by lib/socket/quickRating.ts.
+model QuickRatedMatch {
+  id            Int      @id @default(autoincrement())
+  /// Minted when the queue makes the room. THE idempotency key, as in BotMatch:
+  /// a match that is settled twice loses on this index and rolls back.
+  matchRef      String   @unique
+  /// The account with the lower id. Never the same account twice (a CHECK in
+  /// the migration).
+  playerAId     Int
+  playerA       User     @relation("QuickRatedA", fields: [playerAId], references: [id], onDelete: Cascade)
+  playerBId     Int
+  playerB       User     @relation("QuickRatedB", fields: [playerBId], references: [id], onDelete: Cascade)
+  ratingABefore Int
+  ratingAAfter  Int
+  ratingBBefore Int
+  ratingBAfter  Int
+  /// a_won | b_won | draw | a_left | b_left (left: gave the match up, a loss)
+  result        String
+  gamemode      String
+  roomCode      String
+  createdAt     DateTime @default(now())
+
+  @@index([playerAId, createdAt])
+  @@index([playerBId, createdAt])
 }
 
 model ChestOpening {
