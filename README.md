@@ -215,9 +215,11 @@ npx tsx lib/socket/modes/dev/strategies.ts    # every mode's rules, no server, n
 npx tsx lib/socket/modes/dev/parity.ts        # new strategies vs the old engine, no DB
 npx tsx lib/socket/dev/powerUps.ts            # power-up rules, no server, no DB
 npx tsx lib/socket/dev/quickRating.ts         # quick match rating: maths and rules, no DB
+npx tsx lib/socket/dev/quickPairing.ts        # quick match queue: who fits whom and when, no DB
 npx tsx lib/socket/modes/dev/headless.ts      # DB: every versus mode over real sockets
 npx tsx lib/socket/dev/powerUpsHeadless.ts    # DB: power-ups over real sockets
 npx tsx lib/socket/dev/quickRatingHeadless.ts # DB: quick match rating, every way a match ends
+npx tsx lib/socket/dev/quickPairingHeadless.ts # DB: quick match queue, people leaving it, the bot offer
 npx tsx lib/socket/dev/realtimeHeadless.ts    # DB: presence, duels, invites, blocks
 npx tsx lib/socket/dev/chatHeadless.ts        # DB: chat history, stickers, reactions, reports
 ```
