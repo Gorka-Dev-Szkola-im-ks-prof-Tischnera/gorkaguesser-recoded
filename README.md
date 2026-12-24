@@ -220,6 +220,7 @@ npx tsx lib/socket/modes/dev/headless.ts      # DB: every versus mode over real 
 npx tsx lib/socket/dev/powerUpsHeadless.ts    # DB: power-ups over real sockets
 npx tsx lib/socket/dev/quickRatingHeadless.ts # DB: quick match rating, every way a match ends
 npx tsx lib/socket/dev/quickPairingHeadless.ts # DB: quick match queue, people leaving it, the bot offer
+npx tsx lib/socket/dev/quickMatchHeadless.ts  # DB: quick match as players see it, from the queue to the podium
 npx tsx lib/socket/dev/realtimeHeadless.ts    # DB: presence, duels, invites, blocks
 npx tsx lib/socket/dev/chatHeadless.ts        # DB: chat history, stickers, reactions, reports
 ```
