@@ -179,8 +179,11 @@ export async function writeQuickRating(match: QuickMatchResult): Promise<boolean
   }
 }
 
-/** Waits between tries. The matchRef makes a repeat safe. */
-const RETRY_MS = [500, 2_000]
+/**
+ * The waits between tries, 32 s in all, so that a match survives a database that
+ * restarts. The matchRef makes a repeat safe.
+ */
+const RETRY_MS = [500, 2_000, 5_000, 10_000, 15_000]
 
 const pending = new Set<Promise<void>>()
 
