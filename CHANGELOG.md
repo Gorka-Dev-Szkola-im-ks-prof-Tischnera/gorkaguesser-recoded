@@ -31,6 +31,7 @@ A test build of the redesign and the season "Plan lekcji", for the test server b
 - **No exclusives.** Every cosmetic on the pass is also an ordinary shop item, priced by rarity, that comes and goes with the rotation; the old "limited" rarity is folded into legendary. Class titles stay class rewards.
 - **Cosmetics everywhere.** Frames, nickname styles, fonts and tags show on the leaderboard, profiles, the HUD, lobbies, round results, the podium, chat, friends, search, classes, notifications, gifts, referrals and the puzzle board.
 - **The solo clock starts when the panorama is on screen**, and the server enforces the limit with 8 s of slack. A round ended by the clock reads "Za późno!".
+- **Quick match looks for a similar level.** The queue pairs the two players whose results in earlier quick matches are closest. The longer you wait, the bigger the difference may be, and after 15 seconds anyone fits. The bot offered after 25 seconds is of your level even if you have never played a bot. The numbers are in `lib/versusRating.ts`.
 - **Phones load smaller panoramas** (640, 2048 or 4096 px wide, resized once and cached), and the next round is fetched during the results without starting its clock.
 - **Ads only where they belong.** Each slot is switched on by its own `NEXT_PUBLIC_ADSENSE_SLOT_*` variable, ads are always non-personalised, there is at most one per screen, and never one in a round, a lobby, the map or chat.
 - **Referrals ask first.** Signing up through a friend's link sends them a friend request instead of making you friends on the spot.
@@ -52,7 +53,7 @@ A test build of the redesign and the season "Plan lekcji", for the test server b
 - **One match per account:** a second tab cannot sit in another match, and an accepted duel waits as "Pojedynek czeka" instead of pulling you out of a solo round.
 - **Versus clocks** count down against the server's clock, so a phone whose clock is a few seconds off shows the right time left and the low-time effect at the right moment.
 - **After a versus match** the HUD's coins, gems, XP and level update at the podium instead of on the next page.
-- **Quick match:** the seat that happens to be host can no longer change the room's settings or switch power-ups on.
+- **Quick match:** the seat that happens to be host can no longer change the room's settings, switch power-ups on or remove the other player in the middle of a match.
 - **Chat mutes:** staff can block a player's chat for 1 hour to 30 days from "Zgłoszenia" in `/moderate`, the sanction the rules describe.
 
 ### Security
