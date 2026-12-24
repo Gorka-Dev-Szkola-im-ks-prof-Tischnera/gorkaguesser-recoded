@@ -130,7 +130,8 @@ model User {
   /// shown to players: keep it out of every API select, payload and socket
   /// event. Separate from `botElo` (the bot ladder) and `versusWins`.
   quickRating       Int       @default(1000)
-  /// Matches that moved `quickRating`. The first ones move it further.
+  /// Rated matches so far, a draw that moved nothing included. In the first 15
+  /// the rating moves further (lib/bots/elo.ts).
   quickRatedMatches Int       @default(0)
   quickMatchesA     QuickRatedMatch[] @relation("QuickRatedA")
   quickMatchesB     QuickRatedMatch[] @relation("QuickRatedB")

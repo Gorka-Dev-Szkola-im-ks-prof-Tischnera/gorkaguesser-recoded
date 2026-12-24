@@ -177,7 +177,7 @@ export interface QuickRatedState {
   /**
    * waiting   no round one yet
    * starting  round one is loading
-   * running   round one was shown, so the match will have a result
+   * running   round one was shown: from here on, whoever leaves loses
    * closed    rated, called off or not rateable. Final, so rematches stay out.
    */
   phase: 'waiting' | 'starting' | 'running' | 'closed'

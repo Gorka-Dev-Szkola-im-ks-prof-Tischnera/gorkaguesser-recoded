@@ -17,7 +17,7 @@ import { pickRandomPanoramaIds, loadRoundPanorama } from './panoramaPool'
 import { isValidCoord } from './sanitize'
 import { getRoomState, roundCap } from './roomView'
 import { finishGame } from './matchFinish'
-import { quickRatedAborted, quickRatedStarted, quickRatedStarting, settleQuickByScore } from './quickRating'
+import { callOffQuickRating, checkQueuePair, markRoundOneShown, settleQuickByScore } from './quickRating'
 import { getMode } from './modes'
 import { parseValidFloors, scoreRoundCore } from './modes/engine'
 import {
@@ -184,7 +184,7 @@ export async function startRound(room: RoomData, code: string) {
     mode.beginMatch(room)
     // Power-ups are earned in the match and gone at its end.
     resetPowerUpsForMatch(room)
-    quickRatedStarting(room)
+    checkQueuePair(room)
   }
 
   room.currentRound++
@@ -215,7 +215,7 @@ export async function startRound(room: RoomData, code: string) {
   ])
   if (rooms.get(code) !== room || room.status !== 'playing') return
   if (!panorama) {
-    quickRatedAborted(room)
+    callOffQuickRating(room)
     io!.to(code).emit('error', 'Nie można załadować panoramy, przerywam grę')
     room.status = 'lobby'
     room.currentRound = 0
@@ -251,7 +251,7 @@ export async function startRound(room: RoomData, code: string) {
     ? versusPreloadKey(preload.nonce).toString('base64url')
     : undefined
 
-  quickRatedStarted(room)
+  markRoundOneShown(room)
   io!.to(code).emit('game_started', {
     panorama: { imageUrl },
     roundNumber: room.currentRound,
@@ -361,7 +361,7 @@ export async function resolveRound(room: RoomData, code: string) {
     // strand it in the rooms map forever. Reset to lobby so it can recover (and
     // become eligible for the janitor sweep once empty).
     if (room.resolveTimer) { clearTimeout(room.resolveTimer); room.resolveTimer = undefined }
-    quickRatedAborted(room)
+    callOffQuickRating(room)
     room.status = 'lobby'
     room.currentRound = 0
     room.currentPanoramaId = undefined

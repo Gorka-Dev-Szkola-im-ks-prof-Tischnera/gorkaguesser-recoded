@@ -1,9 +1,9 @@
 import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { rateQuickMatch, type QuickScore } from '@/lib/versusRating'
-import { serverState } from './roomState'
+import { findSeatByUser, serverState } from './roomState'
 import { getMode } from './modes'
-import type { PlayerState, QuickRatedState, RoomData } from './types'
+import type { QuickRatedState, RoomData } from './types'
 
 /*
  * Rating the match that the quick match queue made.
@@ -16,8 +16,9 @@ import type { PlayerState, QuickRatedState, RoomData } from './types'
  * How a match ends, and what that does to the rating:
  *
  *   last round scored, both seated       by score (resolveRound)
- *   one left, or did not come back       that one loses, the other wins
- *   both gone                            nothing: nobody stayed to win
+ *   one leaves, or does not come back    that one loses, the other wins
+ *   both leave                           the first one out loses, the other wins
+ *   both drop and neither comes back     nothing: nobody stayed to win
  *   left before round one was on screen  nothing
  *   a panorama does not load             nothing, for good
  *   left while the server is draining    nothing: people were told it restarts
@@ -38,31 +39,28 @@ export function newQuickRated(userIdA: number, userIdB: number): QuickRatedState
   }
 }
 
-function seatOfUser(room: RoomData, userId: number): PlayerState | undefined {
-  return Array.from(room.players.values()).find((p) => !p.bot && p.userId === userId)
-}
-
 /**
- * A first round was asked for. Only the first time in this room can be rated,
- * and only with the two people and the settings the queue put in it: somebody
- * who left the lobby may have been replaced by a friend with the code.
+ * A match starts, round one is about to load. Only the first match in this room
+ * can be rated, and only with the two people and the settings the queue put in
+ * it: somebody who left the lobby may have been replaced by a friend with the
+ * code.
  */
-export function quickRatedStarting(room: RoomData): void {
+export function checkQueuePair(room: RoomData): void {
   const rated = room.quickRated
   if (!rated) return
   const asQueued = room.players.size === 2
-    && rated.pair.every((id) => seatOfUser(room, id))
+    && rated.pair.every((id) => findSeatByUser(room, id))
     && room.settingsVersion === 0
   rated.phase = rated.phase === 'waiting' && asQueued ? 'starting' : 'closed'
 }
 
 /** Round one is on screen: from here on leaving is a loss. */
-export function quickRatedStarted(room: RoomData): void {
+export function markRoundOneShown(room: RoomData): void {
   if (room.quickRated?.phase === 'starting') room.quickRated.phase = 'running'
 }
 
 /** The match was called off by the server (a panorama that does not load). */
-export function quickRatedAborted(room: RoomData): void {
+export function callOffQuickRating(room: RoomData): void {
   if (room.quickRated) room.quickRated.phase = 'closed'
 }
 
@@ -70,8 +68,8 @@ export function quickRatedAborted(room: RoomData): void {
 export function settleQuickByScore(room: RoomData): void {
   const rated = room.quickRated
   if (rated?.phase !== 'running') return
-  const a = seatOfUser(room, rated.pair[0])
-  const b = seatOfUser(room, rated.pair[1])
+  const a = findSeatByUser(room, rated.pair[0])?.[1]
+  const b = findSeatByUser(room, rated.pair[1])?.[1]
   // A round also resolves as "over" when one seat is left. That is a forfeit,
   // and the two functions below have it.
   if (!a || !b) return
@@ -101,29 +99,59 @@ export function settleQuickForfeit(room: RoomData): void {
   const rated = room.quickRated
   if (rated?.phase !== 'running' || rated.goneUserId === undefined) return
   const aLeft = rated.goneUserId === rated.pair[0]
-  const stayed = seatOfUser(room, aLeft ? rated.pair[1] : rated.pair[0])
+  const stayed = findSeatByUser(room, aLeft ? rated.pair[1] : rated.pair[0])?.[1]
   if (!stayed || stayed.disconnectedAt !== null) return
   decide(room, rated, aLeft ? 'a_left' : 'b_left')
 }
 
+/** The result is final from here on. It is saved in the background. */
 function decide(room: RoomData, rated: QuickRatedState, result: QuickResult): void {
   rated.phase = 'closed'
-  record({
+  const saving = saveWithRetry({
     matchRef: rated.matchRef,
     pair: rated.pair,
     result,
     gamemode: room.settings.gamemode,
     roomCode: room.code,
-  })
+  }).finally(() => { pending.delete(saving) })
+  pending.add(saving)
 }
 
-/* ---------------------------------------------------------- the write ------ */
+/* ------------------------------------------------------------- saving it -- */
+
+/** Results still on their way to the database; a shutdown waits for them. */
+const pending = new Set<Promise<void>>()
+export function pendingQuickRatings(): number {
+  return pending.size
+}
+
+/**
+ * The waits between tries, 32 s in all, so that a match survives a database that
+ * restarts. The matchRef makes a repeat safe.
+ */
+const SAVE_RETRY_MS = [500, 2_000, 5_000, 10_000, 15_000]
+
+/** Never throws: a rating that cannot be written must not take the room with it. */
+async function saveWithRetry(match: MatchOutcome): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await writeQuickRating(match)
+      return
+    } catch (err) {
+      if (attempt >= SAVE_RETRY_MS.length) {
+        console.error(`[quick rating] match ${match.matchRef} was not rated`, err)
+        return
+      }
+      await new Promise((resolve) => setTimeout(resolve, SAVE_RETRY_MS[attempt]))
+    }
+  }
+}
 
 /** `QuickRatedMatch.result`, and what each one is worth to player A. */
 const SCORE_A = { a_won: 1, b_left: 1, draw: 0.5, b_won: 0, a_left: 0 } satisfies Record<string, QuickScore>
 export type QuickResult = keyof typeof SCORE_A
 
-export interface QuickMatchResult {
+export interface MatchOutcome {
   matchRef: string
   pair: [number, number]
   result: QuickResult
@@ -142,7 +170,7 @@ export interface QuickMatchResult {
  * NO KEY UPDATE, because a plain FOR UPDATE would also hold up every insert that
  * only refers to one of the two accounts (a gift, a notification).
  */
-export async function writeQuickRating(match: QuickMatchResult): Promise<boolean> {
+export async function writeQuickRating(match: MatchOutcome): Promise<boolean> {
   const [idA, idB] = match.pair
   try {
     return await prisma.$transaction(async (tx) => {
@@ -176,39 +204,5 @@ export async function writeQuickRating(match: QuickMatchResult): Promise<boolean
   } catch (err) {
     if ((err as { code?: string } | null)?.code === 'P2002') return false
     throw err
-  }
-}
-
-/**
- * The waits between tries, 32 s in all, so that a match survives a database that
- * restarts. The matchRef makes a repeat safe.
- */
-const RETRY_MS = [500, 2_000, 5_000, 10_000, 15_000]
-
-const pending = new Set<Promise<void>>()
-
-/** Ratings still on their way to the database; a shutdown waits for them. */
-export function pendingQuickRatings(): number {
-  return pending.size
-}
-
-function record(match: QuickMatchResult): void {
-  const job = recordWithRetry(match).finally(() => { pending.delete(job) })
-  pending.add(job)
-}
-
-/** Never throws: a rating that cannot be written must not take the room with it. */
-async function recordWithRetry(match: QuickMatchResult): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await writeQuickRating(match)
-      return
-    } catch (err) {
-      if (attempt >= RETRY_MS.length) {
-        console.error(`[quick rating] match ${match.matchRef} was not rated`, err)
-        return
-      }
-      await new Promise((resolve) => setTimeout(resolve, RETRY_MS[attempt]))
-    }
   }
 }

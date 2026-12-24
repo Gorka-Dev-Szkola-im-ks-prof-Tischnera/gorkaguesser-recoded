@@ -24,6 +24,7 @@ import {
   generateRoomCode,
   generateSeatToken,
   occupiedSeatCount,
+  findSeatByUser,
   serverState,
   DRAINING_MESSAGE,
   accountInRunningMatch,
@@ -37,7 +38,7 @@ import { normalizeSettings } from './modes'
 import { syncCoopSeat } from './modes/coop'
 import { emitSelfState } from './powerUps'
 import { emitChatHistory } from './chat'
-import type { PlayerState, RoomData } from './types'
+import type { RoomData } from './types'
 
 /**
  * Sockets with a create/join in flight. A WeakSet of the socket objects, not
@@ -75,10 +76,6 @@ function detachSocket(socketId: string, code: string): void {
   old.leave(code)
   if (old.data.roomCode === code) old.data.roomCode = undefined
   old.emit('seat_moved')
-}
-
-function findSeatByUser(room: RoomData, userId: number): [string, PlayerState] | undefined {
-  return Array.from(room.players.entries()).find(([, p]) => !p.bot && p.userId === userId)
 }
 
 /** Registrar for room-membership socket events. */

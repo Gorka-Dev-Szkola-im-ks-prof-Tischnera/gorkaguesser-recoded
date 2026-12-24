@@ -7,9 +7,8 @@
  *
  * What does move a rating is written to a database: quickRatingHeadless.ts.
  */
-import { K_PROVISIONAL, K_SETTLED, PROVISIONAL_MATCHES } from '@/lib/bots/elo'
+import { PROVISIONAL_MATCHES } from '@/lib/bots/elo'
 import {
-  QUICK_LOSS_FACTOR,
   QUICK_RATING_FLOOR,
   QUICK_RATING_START,
   rateQuickMatch,
@@ -17,11 +16,11 @@ import {
 } from '@/lib/versusRating'
 import { check, eq, failureCount, rng, room, seat, settingsFor } from '../modes/dev/fixtures'
 import {
+  callOffQuickRating,
+  checkQueuePair,
+  markRoundOneShown,
   newQuickRated,
   pendingQuickRatings,
-  quickRatedAborted,
-  quickRatedStarted,
-  quickRatedStarting,
   quickSeatGone,
   settleQuickByScore,
   settleQuickForfeit,
@@ -47,33 +46,43 @@ eq(change(S, S, 0, NEW), [-12, 16], 'the same from the other side')
 eq(change(S, S, 1), [12, -9], 'two settled players: +12 and -9')
 eq(change(S, S, 0.5, NEW), [0, 0], 'a draw between equals moves nobody')
 
-eq(change(S, S, 1, NEW, SETTLED), [K_PROVISIONAL / 2, -(K_SETTLED / 2) * QUICK_LOSS_FACTOR], 'each side has its own K')
 eq(change(S, S, 1, SETTLED - 1)[0], 16, 'the last provisional match')
 eq(change(S, S, 1, SETTLED)[0], 12, 'the first settled one')
 
 eq(change(1600, 1000, 1), [1, -1], 'a favourite by 600 wins next to nothing')
-eq(change(1600, 1000, 0), [-17, 23], 'and loses a lot, still less than the other one wins')
+eq(change(1600, 1000, 0), [-17, 23], 'and loses a lot')
 eq(change(1600, 1000, 0.5), [-8, 11], 'a draw costs the favourite')
 
 eq(change(QUICK_RATING_FLOOR, QUICK_RATING_FLOOR, 0), [0, 12], 'nobody drops below the floor, the winner still gains')
 eq(change(QUICK_RATING_FLOOR + 4, QUICK_RATING_FLOOR + 4, 0), [-4, 12], 'a loss stops at the floor')
 
-let grows = true
-let strictly = true
-let mirrored = true
-for (const matches of [NEW, SETTLED]) {
+{
+  // Every gap up to 2000, with every mix of new and settled players.
+  let easy = true
+  let taken = 0
+  let addedBySettledOverNew = 0
+  let mirrored = true
   for (let gap = -2000; gap <= 2000; gap++) {
-    const [win, loss] = change(3000 + gap, 3000, 1, matches)
-    if (win < -loss) grows = false
-    // Under 4 points both can round to the same number.
-    if (win >= 4 && win <= -loss) strictly = false
-    const [otherLoss, otherWin] = change(3000, 3000 + gap, 0, matches)
-    if (otherWin !== win || otherLoss !== loss) mirrored = false
+    for (const [mine, theirs] of [[NEW, NEW], [SETTLED, SETTLED], [NEW, SETTLED], [SETTLED, NEW]]) {
+      for (const score of [1, 0.5, 0] as const) {
+        const [a, b] = change(3000 + gap, 3000, score, mine, theirs)
+        taken = Math.min(taken, a + b)
+        if (score === 1 && mine === SETTLED && theirs === NEW) addedBySettledOverNew = Math.max(addedBySettledOverNew, a + b)
+        if (change(3000, 3000 + gap, (1 - score) as QuickScore, theirs, mine).join() !== [b, a].join()) mirrored = false
+      }
+      // One player's own win and loss, against the same strength from both sides.
+      const [win] = change(3000 + gap, 3000, 1, mine, theirs)
+      const [loss] = change(3000 - gap, 3000, 0, mine, theirs)
+      if (win < -loss || (win >= 4 && win === -loss)) easy = false
+    }
   }
+  check(easy, 'a win gives a player more than the same loss takes from them, unless both are under 4 points')
+  eq(taken, 0, 'no match takes points out of the game')
+  eq(addedBySettledOverNew, 0, 'and a settled player who beats a new one adds none')
+  eq(change(S, S, 1, SETTLED, NEW), [12, -12], 'between equals that is +12 and -12')
+  eq(change(S, S, 1, NEW, SETTLED), [16, -9], 'the other way round +16 and -9')
+  check(mirrored, 'the order of the two players does not matter')
 }
-check(grows, 'at any gap the win gives at least what the loss takes')
-check(strictly, 'and more than that from 4 points up')
-check(mirrored, 'the order of the two players does not matter')
 
 {
   // 40 players of the same skill, 100 matches each against random others.
@@ -109,8 +118,8 @@ function queueRoom(names: Array<[string, number]> = [['ania', ANIA], ['bartek', 
   return r
 }
 function start(r: RoomData): void {
-  quickRatedStarting(r)
-  quickRatedStarted(r)
+  checkQueuePair(r)
+  markRoundOneShown(r)
 }
 function seatNamed(r: RoomData, name: string): PlayerState {
   const found = Array.from(r.players.values()).find((p) => p.username === name)
@@ -141,12 +150,12 @@ check(newQuickRated(ANIA, BARTEK)?.matchRef !== newQuickRated(ANIA, BARTEK)?.mat
 }
 {
   const r = queueRoom()
-  quickRatedStarting(r)
+  checkQueuePair(r)
   leave(r, 'ania')
-  quickRatedStarted(r)
+  markRoundOneShown(r)
   settleQuickForfeit(r)
   none('leaving before round one is on screen')
-  quickRatedStarting(r)
+  checkQueuePair(r)
   eq(r.quickRated?.phase, 'closed', 'and that room does not get a second chance')
 }
 {
@@ -168,12 +177,14 @@ check(newQuickRated(ANIA, BARTEK)?.matchRef !== newQuickRated(ANIA, BARTEK)?.mat
 {
   const r = queueRoom()
   start(r)
-  quickRatedAborted(r)
+  callOffQuickRating(r)
+  settleQuickByScore(r)
+  none('a panorama that does not load')
+  start(r)
+  eq(r.quickRated?.phase, 'closed', 'the same two start again in that room: not rated')
   settleQuickByScore(r)
   leave(r, 'ania')
-  start(r)
-  settleQuickByScore(r)
-  none('a panorama that does not load, and the match after it')
+  none('whoever leaves that one')
 }
 {
   const r = queueRoom()

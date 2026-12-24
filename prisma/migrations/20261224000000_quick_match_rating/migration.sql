@@ -4,8 +4,8 @@
 -- throughout, so a second run changes nothing.
 --
 --   * "quickRating" is separate from "botElo" (the bot ladder) and from
---     "versusWins" (a plain count). "quickRatedMatches" counts only the matches
---     that moved it, because the first ones move it further (lib/bots/elo.ts).
+--     "versusWins" (a plain count). "quickRatedMatches" counts the rated matches,
+--     because in the first 15 the rating moves further (lib/bots/elo.ts).
 --   * One "QuickRatedMatch" row per rated match, for both players. "matchRef"
 --     is minted when the queue makes the room and is UNIQUE, so a match that is
 --     settled twice loses on the index and rolls back (the "BotMatch" rule).

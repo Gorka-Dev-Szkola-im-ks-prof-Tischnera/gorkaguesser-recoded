@@ -2,7 +2,7 @@ import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import type { QuickMatchMode } from '@/lib/versusTypes'
 import { io } from './io'
-import type { RoomData } from './types'
+import type { PlayerState, RoomData } from './types'
 
 // ── Global State ───────────────────────────────────────────────────────────────
 
@@ -122,6 +122,11 @@ export function connectedHumanCount(room: RoomData): number {
     if (!p.bot && io.sockets.sockets.has(p.socketId)) n++
   }
   return n
+}
+
+/** This account's seat in the room, under its socket id. A bot is nobody's account. */
+export function findSeatByUser(room: RoomData, userId: number): [string, PlayerState] | undefined {
+  return Array.from(room.players.entries()).find(([, p]) => !p.bot && p.userId === userId)
 }
 
 /**

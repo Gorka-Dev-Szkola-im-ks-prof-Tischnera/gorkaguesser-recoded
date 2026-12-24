@@ -1,4 +1,4 @@
-import { ELO_FLOOR, ELO_START, expectedScore, kFactor } from '@/lib/bots/elo'
+import { expectedScore, kFactor } from '@/lib/bots/elo'
 
 /**
  * The rating for quick matches between two people: the numbers and the maths,
@@ -10,22 +10,31 @@ import { ELO_FLOOR, ELO_START, expectedScore, kFactor } from '@/lib/bots/elo'
  * payload, a socket event or a leaderboard.
  */
 
-/* ------------------------------------------------- the numbers, all of them */
+/* ------------------------------------------------------------ the numbers -- */
 
-/** Everyone starts here, the same as on the bot ladder. */
-export const QUICK_RATING_START = ELO_START
+/**
+ * Everyone starts here. A new account gets this from the DATABASE, as the
+ * default of `User.quickRating`; the code uses the constant when a rating cannot
+ * be read. So a new start value needs a migration that changes that default, and
+ * this line. quickRatingHeadless.ts fails if the two differ.
+ */
+export const QUICK_RATING_START = 1000
 
 /** Nobody drops below this. */
-export const QUICK_RATING_FLOOR = ELO_FLOOR
+export const QUICK_RATING_FLOOR = 100
 
 /**
  * A change that goes down is multiplied by this; one that goes up stays whole.
  * Between equals a win is +16 and a loss -12 in the first 15 matches (K 32),
  * then +12 and -9 (K 24). So winning 3 matches in 7 is enough to stand still.
  *
- * Every decided match therefore adds points, and the average rating of active
- * players rises for as long as they play. That is wanted (it should be easy to
- * earn), but it means a rating says a little about how much somebody plays, too.
+ * That is about ONE player's wins and losses. Over both players of a match no
+ * points are ever lost and usually some are added, 4 or 3 between equals. Nothing
+ * is added when somebody past those 15 matches beats somebody new (32 x 0.75 is
+ * 24), or when the win is worth so little that both sides round to the same
+ * number. So the average rating of active players rises for as long as they play.
+ * That is wanted (it should be easy to earn), but it means a rating says a little
+ * about how much somebody plays, too.
  */
 export const QUICK_LOSS_FACTOR = 0.75
 
@@ -36,8 +45,8 @@ export const QUICK_LOSS_FACTOR = 0.75
  * about 76 and 400 about 91.
  *
  * The last step lets anyone in and has to stay well under the 25 s after which
- * a bot is offered (QUICK_MATCH_TIMEOUT_MS), so that two people in a queue
- * always get each other.
+ * a bot is offered (QUICK_MATCH_TIMEOUT_MS in lib/socket/roomState.ts), so that
+ * two people in a queue always get each other.
  */
 export const QUICK_WINDOWS: ReadonlyArray<{ afterMs: number; within: number }> = [
   { afterMs: 0, within: 100 },
@@ -50,7 +59,7 @@ export const QUICK_WINDOWS: ReadonlyArray<{ afterMs: number; within: number }> =
 export const QUICK_LOOK_AGAIN_MS = 1_000
 
 /** The wait after a pairing that failed because there was no panorama to play. */
-export const QUICK_RETRY_MS = 5_000
+export const QUICK_NO_PANORAMA_WAIT_MS = 5_000
 
 /** How often a minute one account may have its rating read by joining the queue. */
 export const QUICK_RATING_READS_PER_MINUTE = 30

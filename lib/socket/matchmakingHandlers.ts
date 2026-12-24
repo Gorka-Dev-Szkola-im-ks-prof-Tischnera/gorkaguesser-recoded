@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { ROUNDS_PER_GAME } from '@/lib/constants'
 import { DEFAULT_START_HP, QUICK_MATCH_START_MS, type QuickMatchMode, type RoomSettings } from '@/lib/versusTypes'
 import { MODE_RULES, QUICK_MATCH_MODES, sanitizeQuickMatchMode } from '@/lib/versusModes'
-import { QUICK_LOOK_AGAIN_MS, QUICK_RATING_READS_PER_MINUTE, QUICK_RATING_START, QUICK_RETRY_MS } from '@/lib/versusRating'
+import { QUICK_LOOK_AGAIN_MS, QUICK_NO_PANORAMA_WAIT_MS, QUICK_RATING_READS_PER_MINUTE, QUICK_RATING_START } from '@/lib/versusRating'
 import { getBot, closestBot } from '@/lib/bots/roster'
 import { ggBotAvatar } from '@/lib/ggAssets'
 import { io, type VersusSocket } from './io'
@@ -71,6 +71,15 @@ function emitQueueCount(): void {
 }
 
 /**
+ * Where the queue gets a rating. The database, always, on the server. Swappable
+ * only so that quickPairingHeadless.ts can hold a read up or let it fail.
+ */
+export const ratingSource = {
+  read: async (userId: number): Promise<number | undefined> =>
+    (await prisma.user.findUnique({ where: { id: userId }, select: { quickRating: true } }))?.quickRating,
+}
+
+/**
  * What the queue pairs by. Nothing here may keep anybody from playing, so if the
  * database does not answer it is the start value. The same goes for an account
  * that joins over and over: joining is free for a script, and the whole site
@@ -79,8 +88,7 @@ function emitQueueCount(): void {
 async function readRating(userId: number): Promise<number> {
   if (!allow(userId, 'quickMatch:rating', QUICK_RATING_READS_PER_MINUTE, 60_000)) return QUICK_RATING_START
   try {
-    const u = await prisma.user.findUnique({ where: { id: userId }, select: { quickRating: true } })
-    return u?.quickRating ?? QUICK_RATING_START
+    return (await ratingSource.read(userId)) ?? QUICK_RATING_START
   } catch {
     return QUICK_RATING_START
   }
@@ -136,8 +144,13 @@ export function watchQuickMatchQueue(on: boolean): void {
   }
 }
 
+/** For the headless test: is that timer running? */
+export function queueIsWatched(): boolean {
+  return watch !== undefined
+}
+
 /** No pairing before this moment (performance.now()): there was nothing to play. */
-let retryAt = 0
+let noPanoramaUntil = 0
 
 /** Start a match for every two people who fit right now (quickPairing.ts). */
 function matchWaiting(): void {
@@ -148,7 +161,7 @@ function matchWaiting(): void {
   const now = performance.now()
   const waiting = Array.from(quickMatchQueue.values())
     .filter((e): e is QuickMatchEntry & { rating: number } => e.rating !== null && !e.pairing)
-  const pairs = now < retryAt ? [] : pairQueue(waiting, now)
+  const pairs = now < noPanoramaUntil ? [] : pairQueue(waiting, now)
   for (const [p1, p2] of pairs) {
     p1.pairing = true
     p2.pairing = true
@@ -189,7 +202,7 @@ async function tryMatch(p1: QuickMatchEntry, p2: QuickMatchEntry): Promise<void>
   p2.pairing = false
   if (!s1 || !s2 || !c1 || !c2 || selected.length === 0) {
     if (selected.length === 0) {
-      retryAt = performance.now() + QUICK_RETRY_MS
+      noPanoramaUntil = performance.now() + QUICK_NO_PANORAMA_WAIT_MS
       s1?.emit('error', 'Brak dostępnych panoram')
       s2?.emit('error', 'Brak dostępnych panoram')
     }
