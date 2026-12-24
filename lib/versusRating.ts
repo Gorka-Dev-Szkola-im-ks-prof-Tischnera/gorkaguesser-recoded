@@ -52,6 +52,9 @@ export const QUICK_LOOK_AGAIN_MS = 1_000
 /** The wait after a pairing that failed because there was no panorama to play. */
 export const QUICK_RETRY_MS = 5_000
 
+/** How often a minute one account may have its rating read by joining the queue. */
+export const QUICK_RATING_READS_PER_MINUTE = 30
+
 /* ------------------------------------------------------------------ maths -- */
 
 /** Who won, from player A's side: 1 A won, 0.5 a draw, 0 B won. */

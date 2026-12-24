@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { ROUNDS_PER_GAME } from '@/lib/constants'
 import { DEFAULT_START_HP, QUICK_MATCH_START_MS, type QuickMatchMode, type RoomSettings } from '@/lib/versusTypes'
 import { MODE_RULES, QUICK_MATCH_MODES, sanitizeQuickMatchMode } from '@/lib/versusModes'
-import { QUICK_LOOK_AGAIN_MS, QUICK_RATING_START, QUICK_RETRY_MS } from '@/lib/versusRating'
+import { QUICK_LOOK_AGAIN_MS, QUICK_RATING_READS_PER_MINUTE, QUICK_RATING_START, QUICK_RETRY_MS } from '@/lib/versusRating'
 import { getBot, closestBot } from '@/lib/bots/roster'
 import { ggBotAvatar } from '@/lib/ggAssets'
 import { io, type VersusSocket } from './io'
@@ -32,6 +32,7 @@ import { busySockets, leaveQuickMatchQueue, releaseSeat } from './roomLifecycleH
 import { normalizeSettings } from './modes'
 import { pairQueue } from './quickPairing'
 import { newQuickRated } from './quickRating'
+import { allow } from './social'
 import type { RoomData } from './types'
 
 const QUICK_SETTINGS: RoomSettings = {
@@ -69,8 +70,14 @@ function emitQueueCount(): void {
   emitQuickMatchCounts()
 }
 
-/** What the queue pairs by. A database error must not keep anybody from playing. */
+/**
+ * What the queue pairs by. Nothing here may keep anybody from playing, so if the
+ * database does not answer it is the start value. The same goes for an account
+ * that joins over and over: joining is free for a script, and the whole site
+ * shares 3 database connections (lib/prisma.ts).
+ */
 async function readRating(userId: number): Promise<number> {
+  if (!allow(userId, 'quickMatch:rating', QUICK_RATING_READS_PER_MINUTE, 60_000)) return QUICK_RATING_START
   try {
     const u = await prisma.user.findUnique({ where: { id: userId }, select: { quickRating: true } })
     return u?.quickRating ?? QUICK_RATING_START
