@@ -372,6 +372,10 @@ export function registerRoomLifecycleHandlers(socket: VersusSocket): void {
     const room = rooms.get(code)
     if (!room || room.hostSocketId !== socket.id) return
     if (typeof targetUsername !== 'string') return
+    // The host of a quick match is only whoever queued first. Mid-match a kick
+    // would be a free win, and a rating loss for the other one. The button is
+    // in the lobby only, so this stops nobody who plays through the game.
+    if (room.kind === 'quick' && room.status !== 'lobby') return
 
     const targetEntry = Array.from(room.players.entries()).find(([, p]) => p.username === targetUsername)
     if (!targetEntry) return
