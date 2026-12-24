@@ -29,6 +29,7 @@ import { sanitizeGamemode, sanitizeTimePerRound } from './sanitize'
 import { startLobbyCountdown } from './lobbyStart'
 import { busySockets, leaveQuickMatchQueue, releaseSeat } from './roomLifecycleHandlers'
 import { normalizeSettings } from './modes'
+import { newQuickRated } from './quickRating'
 import type { RoomData } from './types'
 
 type QueueEntry = QuickMatchEntry
@@ -179,6 +180,7 @@ async function tryMatch(mode: QuickMatchMode): Promise<void> {
     settings,
     settingsVersion: 0,
     modeState: {},
+    quickRated: newQuickRated(p1.userId, p2.userId),
   }
   rooms.set(code, room)
 

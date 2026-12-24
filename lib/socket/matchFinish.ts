@@ -21,6 +21,7 @@ import { getRoomState } from './roomView'
 import { pickRandomPanoramaIds, panoramaCountFor } from './panoramaPool'
 import { getMode } from './modes'
 import { reseedCoopBot } from './modes/coop'
+import { settleQuickByScore } from './quickRating'
 import type { PlayerState, RoomData } from './types'
 
 /** Final standings for the last-seat modes; now lives with the modes. */
@@ -190,6 +191,8 @@ async function finishGameOnce(room: RoomData, code: string) {
   if (room.guessTimeout) { clearTimeout(room.guessTimeout); room.guessTimeout = undefined }
   if (room.resolveTimer) { clearTimeout(room.resolveTimer); room.resolveTimer = undefined }
   room.status = 'results'
+  // Already fixed by resolveRound; this is for a match that ends another way.
+  settleQuickByScore(room)
   // Only players who are actually here earn the crowd bonus. Counting
   // `room.players.size` paid the bonus for seats whose owner had dropped — and
   // once bots exist it would pay a human for playing against fake opponents.
