@@ -1,7 +1,8 @@
 import { ELO_FLOOR, ELO_START, expectedScore, kFactor } from '@/lib/bots/elo'
 
 /**
- * The rating for quick matches between two people: maths only, no database.
+ * The rating for quick matches between two people: the numbers and the maths,
+ * no database.
  *
  * It uses the formula of the bot ladder (lib/bots/elo.ts) with one change: a
  * loss takes less than the same win gives. The rating exists to pair players of
@@ -27,6 +28,29 @@ export const QUICK_RATING_FLOOR = ELO_FLOOR
  * earn), but it means a rating says a little about how much somebody plays, too.
  */
 export const QUICK_LOSS_FACTOR = 0.75
+
+/**
+ * How far apart two ratings may be for the quick match queue to pair them, by
+ * how long the player who waited longer has been there (quickPairing.ts). On
+ * this scale 100 points mean the better one wins about 64 of 100 matches, 200
+ * about 76 and 400 about 91.
+ *
+ * The last step lets anyone in and has to stay well under the 25 s after which
+ * a bot is offered (QUICK_MATCH_TIMEOUT_MS), so that two people in a queue
+ * always get each other.
+ */
+export const QUICK_WINDOWS: ReadonlyArray<{ afterMs: number; within: number }> = [
+  { afterMs: 0, within: 100 },
+  { afterMs: 5_000, within: 200 },
+  { afterMs: 10_000, within: 400 },
+  { afterMs: 15_000, within: Infinity },
+]
+
+/** How often a queue with two or more people in it is looked at again. */
+export const QUICK_LOOK_AGAIN_MS = 1_000
+
+/** The wait after a pairing that failed because there was no panorama to play. */
+export const QUICK_RETRY_MS = 5_000
 
 /* ------------------------------------------------------------------ maths -- */
 
