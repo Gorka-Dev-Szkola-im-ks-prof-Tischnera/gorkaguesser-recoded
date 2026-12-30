@@ -1,122 +1,52 @@
-/**
- * The particle burst, generalised out of the gift ceremony.
- *
- * `GiftCeremony` computed a twelve-spark fan in a `useMemo` and rendered it as
- * React elements. That fan is the single best-liked piece of motion in the
- * game, and every other celebration wants it: the podium, a level-up, a solved
- * puzzle, a purchase. Two things come out of here so the two versions cannot
- * drift:
- *
- *   `sparkFan()`  the pure vector maths, still used by the React version
- *   `burstAt()`   the same fan injected straight into the DOM
- *
- * The DOM version follows `flyToTarget`'s contract to the letter, because it is
- * the same kind of thing: decoration must never block, never throw, and quietly
- * do nothing when there is nowhere to draw or the player asked for reduced
- * motion. The reward was banked by the API, not by this file.
- */
-import { ggArt, type GGArtKey } from '@/lib/ggAssets'
-import { GG_FLIGHT_LAYER_ID } from '@/components/appDocksLayers'
 import { prefersReducedMotion } from '@/lib/reducedMotion'
+import { FLIGHT_LAYER_ID } from './flightLayer'
 
-export interface SparkFanOptions {
-  /** How far out the sparks travel, in px, before the per-index spread. */
-  distance?: number
-  /** Art for the two alternating particle sizes. */
-  art?: readonly [GGArtKey, GGArtKey]
-}
+/** Scraps of paper in the colours of the stickers, with a star between them now and then. */
+const PAPER = ['#ff3d9a', '#ffd02e', '#22c9e0', '#8fd41f', '#fff8ec', '#7b2ff2']
+const CUT = ['polygon(8% 0,100% 12%,88% 100%,0 86%)', 'polygon(0 10%,92% 0,100% 88%,14% 100%)', 'polygon(50% 0,100% 100%,0 84%)']
 
-export interface Spark {
-  x: number
-  y: number
-  delay: number
-  size: number
-  art: string
-}
+/** More than this is snow, not a burst. */
+const MOST = 24
 
-/** More than this and it stops reading as a burst and starts reading as snow. */
-const MAX_SPARKS = 24
-
-/**
- * An even fan, jittered by index so it does not look like a clock face.
- *
- * Deterministic on purpose: `Math.random` here would give a different fan on
- * every render for no visible benefit, and would make the React and DOM
- * versions of the same burst disagree.
- */
-export function sparkFan(count = 12, opts: SparkFanOptions = {}): Spark[] {
-  const n = Math.min(count, MAX_SPARKS)
-  const base = opts.distance ?? 92
-  const [artA, artB] = opts.art ?? (['sparkleWhite', 'star'] as const)
-  return Array.from({ length: n }, (_, i) => {
-    const angle = (i / n) * Math.PI * 2 + (i % 3) * 0.22
-    const distance = base + (i % 4) * 26
-    return {
-      x: Math.round(Math.cos(angle) * distance),
-      y: Math.round(Math.sin(angle) * distance),
-      delay: 0.02 * i,
-      size: i % 3 === 0 ? 22 : 15,
-      art: ggArt(i % 2 === 0 ? artA : artB),
-    }
-  })
-}
-
-export interface BurstOptions extends SparkFanOptions {
+export interface BurstOptions {
   count?: number
-  /**
-   * Where to draw.
-   *
-   * Defaults to the flight layer in `AppDocks` (z-60), which is right for
-   * anything on an ordinary page. A ceremony at z-260, or a match curtain
-   * inside a fullscreen game root, has to pass its own container or the sparks
-   * paint underneath it.
-   */
+  /** how far they fly, in pixels */
+  distance?: number
+  /** where to draw: something fixed over the whole window. The layer of AppOver, which lies over every page and loot screen, when left out */
   layer?: HTMLElement | null
 }
 
-/** Fire a burst centred on a viewport point. */
-export function burstAt(x: number, y: number, opts: BurstOptions = {}): void {
-  if (typeof document === 'undefined') return
-  if (prefersReducedMotion()) return
-
-  const layer = opts.layer ?? document.getElementById(GG_FLIGHT_LAYER_ID)
-  if (!layer) return
-
-  for (const s of sparkFan(opts.count ?? 12, opts)) {
-    const pip = document.createElement('img')
-    pip.src = s.art
-    pip.alt = ''
-    pip.setAttribute('aria-hidden', 'true')
-    pip.style.cssText = [
-      'position:fixed',
-      `left:${x}px`,
-      `top:${y}px`,
-      `width:${s.size}px;height:auto`,
-      'translate:-50% -50%',
-      'pointer-events:none',
-      'will-change:transform,opacity',
-      `--gg-spark-x:${s.x}px`,
-      `--gg-spark-y:${s.y}px`,
-      `animation:ggspark 0.9s ease-out ${s.delay}s forwards`,
-    ].join(';')
-    // `animationend` rather than a timer: a cancelled or never-started
-    // animation would otherwise leave the node in the layer forever.
-    pip.addEventListener('animationend', () => pip.remove(), { once: true })
-    pip.addEventListener('animationcancel', () => pip.remove(), { once: true })
-    layer.appendChild(pip)
+/** Paper scraps from one point of the window. Decoration, like flyToTarget: nothing with reduced motion. */
+export function burstAt(x: number, y: number, { count = 14, distance = 92, layer }: BurstOptions = {}): void {
+  if (typeof document === 'undefined' || prefersReducedMotion()) return
+  const sky = layer ?? document.getElementById(FLIGHT_LAYER_ID)
+  if (!sky) return
+  const n = Math.min(count, MOST)
+  for (let i = 0; i < n; i++) {
+    const angle = (i / n) * Math.PI * 2 + (i % 3) * 0.22
+    const far = distance + (i % 4) * distance * 0.28
+    const star = i % 5 === 0
+    const side = star ? 26 : 11 + (i % 3) * 4
+    const bit = document.createElement('i')
+    bit.style.cssText = `position:absolute;left:${x - side / 2}px;top:${y - side / 2}px;width:${side}px;height:${star ? side : side * 1.5}px;${star ? 'background:url(/gg/r/3d/star.webp) center/contain no-repeat' : `background:${PAPER[i % PAPER.length]};clip-path:${CUT[i % CUT.length]}`}`
+    sky.append(bit)
+    const dx = Math.cos(angle) * far
+    const dy = Math.sin(angle) * far
+    const turn = (i % 2 ? 1 : -1) * (160 + (i % 4) * 90)
+    const flight = bit.animate(
+      [
+        { transform: 'scale(.4)', opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) rotate(${turn * 0.7}deg)`, opacity: 1, offset: 0.55, easing: 'cubic-bezier(.4,0,1,1)' },
+        { transform: `translate(${dx * 1.15}px, ${dy + distance * 0.9}px) rotate(${turn}deg) scale(.7)`, opacity: 0 },
+      ],
+      { duration: 860 + (i % 4) * 80, easing: 'cubic-bezier(.1,.8,.3,1)' },
+    )
+    flight.onfinish = flight.oncancel = () => bit.remove()
   }
 }
 
-/**
- * Fire a burst from the centre of an element.
- *
- * A no-op when the element is missing or measures 0x0 — a hidden button is
- * still perfectly truthy, and without the size test every burst from one would
- * go off in the top-left corner. Same lesson as `flyToTarget`'s landing point.
- */
-export function burstFromElement(el: Element | null, opts: BurstOptions = {}): void {
-  if (!el) return
-  const r = el.getBoundingClientRect()
-  if (r.width === 0 && r.height === 0) return
-  burstAt(r.left + r.width / 2, r.top + r.height / 2, opts)
+/** The same from the middle of an element. Nothing when it is not on the screen. */
+export function burstFromElement(el: Element | null, options: BurstOptions = {}): void {
+  const at = el?.getBoundingClientRect()
+  if (at && (at.width || at.height)) burstAt(at.left + at.width / 2, at.top + at.height / 2, options)
 }

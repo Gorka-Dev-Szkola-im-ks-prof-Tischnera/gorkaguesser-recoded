@@ -12,7 +12,7 @@ const schema = z.object({
   gameId: z.union([
     z.string().regex(/^[1-9]\d{0,9}$/),
     z.number().int().positive(),
-  ]).transform((v) => Number(v)),
+  ]).transform(Number).pipe(z.int32().positive()),
   gameType: z.enum(['solo', 'versus']),
 })
 
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const userId = parseInt(session.user.id)
 
-  const body = schema.safeParse(await req.json())
+  const body = schema.safeParse(await req.json().catch(() => null))
   if (!body.success) return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400 })
   const { gameId } = body.data
 
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'INVALID_SESSION' }, { status: 400 })
   }
 
-  // Use server-stored earnings — never trust client-supplied amounts
+  // Use server-stored earnings, never trust client-supplied amounts
   const bonusCoins = Math.floor(gameSession.coinsEarned * 0.5)
   const bonusGems = Math.floor(gameSession.gemsEarned * 0.5)
 
@@ -74,9 +74,10 @@ export async function POST(req: NextRequest) {
     })
     return tx.user.update({
       where: { id: userId },
+      // Counted apart too: currency from ads does not buy the GorkaCoin (lib/spend.ts).
       data: {
-        ...(bonusCoins > 0 ? { coins: { increment: bonusCoins } } : {}),
-        ...(bonusGems > 0 ? { gems: { increment: bonusGems } } : {}),
+        ...(bonusCoins > 0 ? { coins: { increment: bonusCoins }, adCoins: { increment: bonusCoins } } : {}),
+        ...(bonusGems > 0 ? { gems: { increment: bonusGems }, adGems: { increment: bonusGems } } : {}),
       },
       select: { coins: true, gems: true },
     })

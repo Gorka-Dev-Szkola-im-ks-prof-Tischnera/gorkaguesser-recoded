@@ -58,7 +58,7 @@ export interface RoundHotkeyOptions {
   pano: () => PanoramaViewerHandle | null
   helpOpen: boolean
   setHelpOpen: (open: boolean) => void
-  /** The result screen's "next round". Absent where there is none (versus). */
+  /** The result's "next round", while there is a result. Never in versus, where the server moves on by itself. */
   onNext?: () => void
   /**
    * Q and E: use the power-up in that slot (versus, features/versus/PowerUpTray).
@@ -102,6 +102,8 @@ export function roundHotkeys(o: RoundHotkeyOptions): GameHotkeyHandlers {
       pano.resetView()
     },
     guess: () => {
+      // On a result Space goes on, like the button that says so.
+      if (o.onNext) return o.onNext()
       if (!o.canGuess) return false
       if (o.map.pin) {
         o.onGuess(o.map.pin)
@@ -114,11 +116,7 @@ export function roundHotkeys(o: RoundHotkeyOptions): GameHotkeyHandlers {
       }
       return false
     },
-    next: o.onNext
-      ? () => {
-          o.onNext?.()
-        }
-      : undefined,
+    next: o.onNext && (() => o.onNext?.()),
     // Q and E: the versus power-up slots. Inert where there is no tray.
     powerUp1: () => (o.onPowerUp ? o.onPowerUp(0) : false),
     powerUp2: () => (o.onPowerUp ? o.onPowerUp(1) : false),

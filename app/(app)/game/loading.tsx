@@ -1,15 +1,6 @@
-import GGLoadingScreen from '@/components/gg/GGLoadingScreen'
+import { GameStart } from '@/features/game/screen/GameStart'
 
+/** The words of the first round come up here already, so the way from GRAJ to the photo is one picture. */
 export default function Loading() {
-  return (
-    <GGLoadingScreen
-      title="Solo"
-      status="Szukam miejsca"
-      blob="blobThinkingSm"
-      pano={3}
-      tipCategory="gameplay"
-      tone="var(--gg-pink)"
-      sticker={['fun', 'target']}
-    />
-  )
+  return <GameStart still={false} />
 }

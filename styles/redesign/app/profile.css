@@ -1,0 +1,187 @@
+/* Profiles, the backpack, notifications, settings: /profile, components/settings, features/notifications.
+   Rules here work only inside the screen's root: end every selector with :where(.gg, .gg *) (the admin's with :where(.adm, .adm *)),
+   as the sheets next door do, and start the name of a new keyframe with ggr-. */
+
+/* ---------------------------------------------------------------- the frame and who it is */
+.wp6-me.covd .wallh:where(.gg, .gg *){display:none}
+.wp6-idc:where(.gg, .gg *){display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0}
+.wp6-idr:where(.gg, .gg *){display:flex;align-items:center;gap:16px}
+.wp6-row:where(.gg, .gg *){justify-content:flex-start;margin-top:-2px}
+.wp6-fit:where(.gg, .gg *){display:inline-block;white-space:nowrap}
+.wp6-line:where(.gg, .gg *){display:block;line-height:1.08;padding:.04em .06em .1em}
+.wp6-caps:where(.gg, .gg *){text-transform:uppercase}
+.dt .wp6-aside:where(.gg, .gg *){width:320px;margin:-30px 16px 0 0;rotate:1.4deg}
+.wp6-asidet:where(.gg, .gg *){position:absolute;left:50%;top:-14px;z-index:2;translate:-50% 0;rotate:-3deg}
+/* what gets focus, or is scrolled to, stops between the row of tabs and the dock, not under them */
+.ph .scroller:has(.wp6-tabs,.pacts):where(.gg, .gg *){scroll-padding:146px 0 170px}
+.ph .wp6-tabs:where(.gg, .gg *){gap:8px}
+.ph .wp6-tabs .chip:where(.gg, .gg *){padding:3px 11px 0}
+.btn.wp6-ink:where(.gg, .gg *){box-shadow:inset 0 0 0 3px #141118}
+
+/* ---------------------------------------------------------------- the description */
+.wp6-bio p:where(.gg, .gg *){white-space:pre-line;overflow-wrap:anywhere}
+.wp6-bio.b-tape.none p:where(.gg, .gg *){color:#ffd02e}
+.wp6-no-text:where(.gg, .gg *){margin:0;font-size:14px;line-height:1.35;color:#b3123f}
+
+/* ---------------------------------------------------------------- the numbers */
+.wp6-huge:where(.gg, .gg *){font-size:38px}
+.wp6-none:where(.gg, .gg *){margin:6px 0 0;font-size:15px;line-height:1.4}
+.sb .wp6-none:where(.gg, .gg *),.wp6-stk .wp6-none:where(.gg, .gg *){color:var(--pm)}
+.wp6-modes:where(.gg, .gg *){display:flex;flex-wrap:wrap;gap:7px 16px;margin-top:9px}
+.wp6-modes>span:where(.gg, .gg *){display:inline-flex;align-items:baseline;gap:7px;font:700 11px/1.2 var(--font-space-mono),monospace;letter-spacing:.3px;text-transform:uppercase}
+.wp6-modes b:where(.gg, .gg *){font:400 16px/1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp6-modes .top b:where(.gg, .gg *){color:var(--pop)}
+
+/* ---------------------------------------------------------------- the backpack */
+.wp6-got:where(.gg, .gg *){display:block;max-width:100%;margin-top:-3px;font:700 9px/1.1 var(--font-space-mono),monospace;letter-spacing:.2px;text-transform:uppercase;color:var(--ql,#d9c8f5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ti.on .wp6-got:where(.gg, .gg *){color:#141118}
+.wp6-trayno:where(.gg, .gg *){display:flex;align-items:center;gap:14px;padding:8px 14px 10px;color:#fff8ec}
+.wp6-trayno p:where(.gg, .gg *){flex:1;margin:0;font-size:15px;line-height:1.35}
+
+/* ---------------------------------------------------------------- the shelf */
+.wp6-shelf:where(.gg, .gg *){list-style:none}
+.wp6-onpaper:where(.gg, .gg *){margin:0 0 6px;--pane:#fff8ec}
+.wp6-shelfno:where(.gg, .gg *){display:block;width:calc(100% - 32px);margin:8px 16px 6px;padding:20px 18px;border:3px dashed var(--dot);color:var(--pi);font-size:15px;line-height:1.4;text-align:center}
+.aside .wp6-shelfno:where(.gg, .gg *){width:100%;margin:0 0 6px;border-color:#b9aed0;color:#141118}
+.card2 .wp6-shelfn:where(.gg, .gg *){display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;font:700 11px/1.4 var(--font-space-mono),monospace;letter-spacing:.3px;text-transform:uppercase;color:var(--qd,#4a3d63)}
+.wp6-tiles:where(.gg, .gg *){display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:9px}
+.wp6-tile:where(.gg, .gg *){width:auto}
+.ti.wp6-tile.on:where(.gg, .gg *)::after{content:none}
+.wp6-no:where(.gg, .gg *){position:absolute;right:5px;top:7px;display:grid;place-items:center;width:24px;height:24px;padding-top:2px;box-sizing:border-box;background:#141118;color:#ffd02e;font:400 15px/1 var(--font-palamecia),var(--font-space-mono),monospace;font-style:normal}
+
+/* ---------------------------------------------------------------- before it is there */
+.wp6-wait:where(.gg, .gg *){display:flex;flex-direction:column;gap:12px;padding:22px 16px}
+.wp6-wait i:where(.gg, .gg *){display:block;height:64px;background:var(--in,#e3d9f3);opacity:.5;clip-path:polygon(0 6%,99.4% 0,100% 94%,.6% 100%);animation:ggr-wp6wait 1.4s ease-in-out infinite}
+.wp6-wait i:nth-child(3):where(.gg, .gg *){height:120px;animation-delay:.12s}
+.wp6-wait i:nth-child(4):where(.gg, .gg *){animation-delay:.24s}
+@keyframes ggr-wp6wait{50%{opacity:.22}}
+
+/* the class is a link: room for a thumb, and a ring that shows next to the ink */
+.wp6-kl:where(.gg, .gg *){position:relative}
+.wp6-kl:where(.gg, .gg *)::after{content:"";position:absolute;inset:-12px -6px}
+.wp6-kl:focus-visible:where(.gg, .gg *){outline:3px solid #ffd02e;outline-offset:3px}
+.camb:focus-visible:where(.gg, .gg *){outline:3px solid #141118;outline-offset:-6px}
+
+/* ---------------------------------------------------------------- badges, bots, friends, wishes: lists on the paper */
+.wp6-in:where(.gg, .gg *){margin:2px 16px 0;color:var(--pm)}
+.wp6-foot:where(.gg, .gg *){display:flex;justify-content:center;margin:12px 16px 0}
+.wp6-badges:where(.gg, .gg *),.wp6-crew:where(.gg, .gg *),.wp6-wishes:where(.gg, .gg *){list-style:none;margin:0;padding:4px 14px 6px}
+.wp6-badges:where(.gg, .gg *){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 10px;align-items:start}
+.wp6-badges>li:where(.gg, .gg *){filter:drop-shadow(3px 4px 0 rgba(20,9,48,.6))}
+.wp6-badges>li:nth-child(2n):where(.gg, .gg *){rotate:.6deg}.wp6-badges>li:nth-child(3n):where(.gg, .gg *){rotate:-.7deg}
+.wp6-badge:where(.gg, .gg *){padding:8px 9px;background:#fff8ec;color:#141118;clip-path:polygon(0 5%,97% 0,100% 95%,2% 100%)}
+.wp6-badge summary:where(.gg, .gg *),.wp6-badge.ahead:where(.gg, .gg *){display:flex;align-items:center;gap:8px;min-height:50px;list-style:none;cursor:pointer}
+.wp6-badge summary:where(.gg, .gg *)::-webkit-details-marker{display:none}
+.wp6-badge svg:where(.gg, .gg *){flex:none}
+.wp6-badge summary>span:where(.gg, .gg *),.wp6-badge.ahead>span:where(.gg, .gg *){flex:1;min-width:0}
+.wp6-badge b:where(.gg, .gg *){display:block;font-weight:400;font-size:14px;line-height:1.15}
+.wp6-badge small:where(.gg, .gg *){font:700 10px/1.2 var(--font-space-mono),monospace;letter-spacing:.2px;text-transform:uppercase;color:var(--qd,#4a3d63)}
+.wp6-badge summary small:where(.gg, .gg *){display:inline-block;margin-top:3px;padding:2px 5px 1px;background:#ff3d9a;color:#141118}
+.wp6-badge summary .t-bronze:where(.gg, .gg *){background:#e09a5e}
+.wp6-badge summary .t-silver:where(.gg, .gg *){background:#c9c2d6}
+.wp6-badge summary .t-gold:where(.gg, .gg *){background:#ffd02e}
+.wp6-badge p:where(.gg, .gg *){margin:6px 2px 2px;font-size:13.5px;line-height:1.35}
+.wp6-badge.ahead:where(.gg, .gg *){background:var(--in);color:var(--pi);cursor:default}
+.wp6-badge.ahead svg:where(.gg, .gg *){opacity:.5;filter:grayscale(1)}
+.wp6-badge.ahead small:where(.gg, .gg *){display:block;margin-top:2px;color:var(--pm)}
+.wp6-badge .pbar:where(.gg, .gg *){display:block;height:9px;margin-top:5px}
+.wp6-bot:where(.gg, .gg *){padding:0 14px}
+.wp6-elo:where(.gg, .gg *){flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.wp6-elo b:where(.gg, .gg *){font-size:26px;line-height:1}
+.wp6-stars:where(.gg, .gg *){display:flex}
+.wp6-stars .ic:where(.gg, .gg *){width:15px;height:15px}
+.wp6-crew:where(.gg, .gg *){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 6px}
+.wp6-crew a:where(.gg, .gg *){display:flex;flex-direction:column;align-items:center;gap:5px;padding:4px 2px;color:var(--pi);text-align:center;text-decoration:none;font-size:14px;line-height:1.15}
+.wp6-crew a>:nth-child(2):where(.gg, .gg *){display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wp6-crew small:where(.gg, .gg *){font:700 10px/1 var(--font-space-mono),monospace;letter-spacing:.2px;text-transform:uppercase;color:var(--pm)}
+.flist+.wp6-crew:where(.gg, .gg *){padding-top:14px}
+.wp6-stk:where(.gg, .gg *){padding:12px 14px 0}
+.wp6-stk .usk:where(.gg, .gg *){position:static}
+.wp6-stk ul:where(.gg, .gg *){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;margin:10px 0 0;padding:0;list-style:none}
+.wp6-stk li:where(.gg, .gg *){display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--pi);font-size:12.5px;line-height:1.15;text-align:center}
+.wp6-stk li>:first-child:where(.gg, .gg *){width:66px;height:66px;object-fit:contain;filter:drop-shadow(2px 3px 0 rgba(20,9,48,.6))}
+.wp6-stk li small:where(.gg, .gg *){font:700 9.5px/1.2 var(--font-space-mono),monospace;text-transform:uppercase;color:var(--pm)}
+.wp6-wishes:where(.gg, .gg *){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+.wp6-wish:where(.gg, .gg *){position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 8px 11px;background:#fff8ec;color:#141118;text-align:center;clip-path:polygon(0 3%,98% 0,100% 97%,2% 100%)}
+.setsh .wp6-wishes:where(.gg, .gg *){grid-column:1/-1;padding:0}
+.setsh .wp6-wish:where(.gg, .gg *){background:#e3d9f3}
+.wp6-wish .peek:where(.gg, .gg *){display:grid;place-items:center;width:100%;height:84px;overflow:hidden;background:var(--rc,#e3d9f3)}
+.wp6-wish .peek>*:where(.gg, .gg *){zoom:.7}
+.wp6-wish b:where(.gg, .gg *){font-weight:400;font-size:14px;line-height:1.15;overflow-wrap:anywhere}
+.wp6-wish small:where(.gg, .gg *){font:700 10.5px/1.2 var(--font-space-mono),monospace;letter-spacing:.2px;text-transform:uppercase;color:var(--qd,#4a3d63)}
+.wp6-price:where(.gg, .gg *){display:inline-flex;align-items:center;gap:4px;font:400 16px/1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp6-price .ic:where(.gg, .gg *){width:22px;height:22px}
+.wp6-x:where(.gg, .gg *){position:absolute;right:0;top:0;isolation:isolate;width:44px;height:44px;font:400 18px/1 var(--font-palamecia),var(--font-space-mono),monospace;color:#141118}
+.wp6-x:where(.gg, .gg *)::before{content:"";position:absolute;inset:8px;z-index:-1;background:#ffd02e;clip-path:polygon(8% 0,100% 8%,92% 100%,0 92%)}
+.wp6-field:where(.gg, .gg *){background:#fff;box-shadow:inset 0 0 0 3px #141118;clip-path:none}
+.wp6-field:focus-within:where(.gg, .gg *){box-shadow:inset 0 0 0 3px #141118,inset 0 0 0 6px #ffd02e}
+.dt .wp6-badges:where(.gg, .gg *){grid-template-columns:repeat(3,minmax(0,1fr));padding:4px 20px 6px}
+.dt .wp6-crew:where(.gg, .gg *){grid-template-columns:repeat(8,minmax(0,1fr));padding:4px 18px 6px}
+.dt .wp6-wishes:where(.gg, .gg *){grid-template-columns:repeat(4,minmax(0,1fr));padding:4px 20px 6px}
+.dt .wp6-stk:where(.gg, .gg *){padding:14px 20px 0}
+.dt .wp6-stk ul:where(.gg, .gg *){grid-template-columns:repeat(8,minmax(0,1fr))}
+.dt .wp6-bot:where(.gg, .gg *){padding:0 20px;max-width:560px}
+.dt .wp6-in:where(.gg, .gg *),.dt .wp6-foot:where(.gg, .gg *){margin-left:22px;margin-right:22px}
+.dt .wp6-foot:where(.gg, .gg *){justify-content:flex-start}
+
+/* ---------------------------------------------------------------- photo and cover: the sheet, the cut, the rules */
+.wp6-pv:focus-visible:where(.gg, .gg *){outline:3px solid #ffd02e;outline-offset:-6px}
+.wp6-crop:where(.gg, .gg *){align-items:center;justify-content:center;min-height:180px;padding:14px;background:#e3d9f3}
+.wp6-crop .ReactCrop:where(.gg, .gg *){--rc-drag-handle-bg-colour:#ffd02e;--rc-border-color:#141118;--rc-focus-color:#ffd02e;max-height:min(46vh,420px)}
+.wp6-crop img:where(.gg, .gg *){max-height:min(46vh,420px)}
+.wp6-rules:where(.gg, .gg *){margin:0;padding:0;gap:9px;list-style:none;font-size:15px;line-height:1.35}
+.wp6-rules li:where(.gg, .gg *){position:relative;padding:9px 12px 8px 40px;background:#e3d9f3;clip-path:polygon(0 6%,99% 0,100% 94%,1% 100%)}
+.wp6-rules li:where(.gg, .gg *)::before{content:"";position:absolute;left:10px;top:50%;width:20px;height:20px;translate:0 -50%;background:#ff3d9a;clip-path:polygon(12% 0,100% 10%,88% 100%,0 86%)}
+.dt .setsb>:is(.wp6-rules,.wp6-agree,.wp6-about,.wp6-no-text):where(.gg, .gg *),.dt .wp6-about+.setg:last-of-type:where(.gg, .gg *){grid-column:1/-1}
+.wp6-agree:where(.gg, .gg *){flex-direction:row;min-height:44px;cursor:pointer}
+.wp6-agree input:where(.gg, .gg *){flex:none;width:24px;height:24px;margin:0;accent-color:#141118}
+.wp6-tray:where(.gg, .gg *){scroll-margin:20px 0}
+
+/* ---------------------------------------------------------------- notifications */
+.sec.wp6-nsec:where(.gg, .gg *){align-items:center}
+.rw.wp6-note:where(.gg, .gg *){align-items:flex-start;padding-top:10px;padding-bottom:10px}
+.wp6-note b:where(.gg, .gg *){display:block;overflow-wrap:anywhere}
+.wp6-note .sent:where(.gg, .gg *){display:block;margin-top:6px}
+.wp6-note .dotn:where(.gg, .gg *){margin-top:5px}
+.wp6-say:where(.gg, .gg *){margin:5px 0 0;font-size:14px;line-height:1.35;white-space:pre-line;overflow-wrap:anywhere}
+.wp6-say.fold:where(.gg, .gg *){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:normal}
+.wp6-ans:where(.gg, .gg *){display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.dt .wp6-two:where(.gg, .gg *){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6px;align-items:start}
+.dt .wp6-two .flist:where(.gg, .gg *){display:flex}
+.dt .wp6-two .wp6-nsec:where(.gg, .gg *){box-sizing:content-box;min-height:44px}
+.dt .wp6-two .hint:where(.gg, .gg *){grid-column:2}
+
+/* ---------------------------------------------------------------- settings */
+.wp6-plane:where(.gg, .gg *){background-image:url(/gg/r/3d/pu-plane.webp)}
+.dt .wp6-cols:where(.gg, .gg *){columns:2;column-gap:6px}
+.wp6-off:where(.gg, .gg *){opacity:.5;cursor:default}
+.wp6-gapib:where(.gg, .gg *){margin:11px 0 9px 4px}
+.set .wp6-why:where(.gg, .gg *){margin-top:8px}
+.set .accw:where(.gg, .gg *){background:none}
+.twof.wp6-one:where(.gg, .gg *){grid-template-columns:minmax(0,1fr)}
+.twof .fl>label:where(.gg, .gg *){font:700 11px/1 var(--font-space-mono),monospace;letter-spacing:.3px;text-transform:uppercase;color:var(--qd,#4a3d63)}
+.wp6-form:where(.gg, .gg *){display:flex;flex-direction:column;gap:11px;margin-top:10px}
+.wp6-form .see:where(.gg, .gg *){min-height:44px}
+.wp6-send:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:4px}
+.set>.gg-grow>.wp6-send:where(.gg, .gg *){margin-top:9px}
+.wp6-mail:where(.gg, .gg *){overflow-wrap:anywhere}
+.set b.wp6-mail:where(.gg, .gg *){display:inline;font-size:15px}
+.hint.wp6-end:where(.gg, .gg *){padding-top:18px}
+
+/* ---------------------------------------------------------------- somebody else */
+.wp6-dots:where(.gg, .gg *){width:44px;color:var(--pi)}
+.wp6-dots i:where(.gg, .gg *){background:currentColor}
+.wp6-menu:where(.gg, .gg *){margin:0 12px 8px}
+.dt .wp6-menu:where(.gg, .gg *){margin:4px 18px 8px;max-width:520px}
+.wp6-since:where(.gg, .gg *){margin:9px 16px 0;font:700 11px/1.4 var(--font-space-mono),monospace;letter-spacing:.3px;text-transform:uppercase;color:var(--pm)}
+.card2 .wp6-since:where(.gg, .gg *){margin:0;color:var(--qd,#4a3d63)}
+.wp6-contacts:where(.gg, .gg *){display:flex;flex-wrap:wrap;gap:8px;margin:10px 16px 0;padding:0;list-style:none}
+.card2 .wp6-contacts:where(.gg, .gg *){margin:0}
+.wp6-contacts li:where(.gg, .gg *){max-width:100%}
+.wp6-contacts a:where(.gg, .gg *),.wp6-contacts button:where(.gg, .gg *){display:flex;flex-direction:column;justify-content:center;gap:2px;max-width:100%;min-height:44px;padding:6px 14px 4px;box-sizing:border-box;background:#141118;color:#fff8ec;font-size:15px;line-height:1.15;text-align:left;text-decoration:none;overflow-wrap:anywhere;clip-path:polygon(0 6%,99% 0,100% 95%,1% 100%)}
+.wp6-contacts a:focus-visible:where(.gg, .gg *),.wp6-contacts button:focus-visible:where(.gg, .gg *){outline:3px solid #ffd02e;outline-offset:-6px}
+.wp6-contacts small:where(.gg, .gg *){font:700 9.5px/1 var(--font-space-mono),monospace;letter-spacing:.4px;text-transform:uppercase;color:#ffd02e}
+.wp6-things:where(.gg, .gg *){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:4px 14px 6px;list-style:none}
+.wp6-things .ti:where(.gg, .gg *){width:auto}
+.wp6-things .ti:hover:where(.gg, .gg *){translate:none}
+.dt .wp6-things:where(.gg, .gg *){grid-template-columns:repeat(auto-fill,minmax(104px,1fr));padding:4px 20px 6px}

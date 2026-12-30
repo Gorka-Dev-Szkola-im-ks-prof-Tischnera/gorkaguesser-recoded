@@ -10,7 +10,7 @@ import { matchGameHotkey, type GameHotkeyAction, type GameHotkeyMatch } from '@/
  * Pass a handler for each action the screen supports; a handler that returns
  * `false` says "not now" and leaves the key to the browser (and to the
  * panorama, which listens on the window too). Anything without a handler is
- * ignored, so Q and E cost nothing until power-ups exist.
+ * ignored, so Q and E cost nothing where there are no power-ups.
  *
  * Guards, in order:
  *   1. A key someone else already handled (`defaultPrevented`) is left alone.
@@ -25,11 +25,16 @@ import { matchGameHotkey, type GameHotkeyAction, type GameHotkeyMatch } from '@/
  *   5. Tab toggles the map only when nothing is focused and no dialog is
  *      open, so keyboard users can still Tab through the HUD and through the
  *      open map. Shift+Tab is never taken.
+ *   6. A key that is held down repeats only where that helps: zooming and
+ *      looking around. One press of Space is one guess, never a guess and the
+ *      next round.
  */
 
 export type GameHotkeyHandler = (match: GameHotkeyMatch) => boolean | void
 
 export type GameHotkeyHandlers = Partial<Record<GameHotkeyAction, GameHotkeyHandler>>
+
+const ONCE = new Set<GameHotkeyAction>(['toggleMap', 'guess', 'next', 'powerUp1', 'powerUp2', 'close', 'help'])
 
 /** Marks our own help overlay, so the dialog guard can tell it apart. */
 export const HOTKEY_HELP_ATTR = 'data-gg-hotkey-help'
@@ -90,6 +95,7 @@ export function useGameHotkeys(
     const table = typeof handlers === 'function' ? handlers() : handlers
     const handler = table[match.action]
     if (!handler) return
+    if (e.repeat && ONCE.has(match.action)) return e.preventDefault()
     if (handler(match) === false) return
     e.preventDefault()
   })

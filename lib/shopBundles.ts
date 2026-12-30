@@ -5,8 +5,8 @@
  * The list is static. Items are referenced by what identifies them in the
  * catalogs (a frame by its frameEffect, a pin by its pinEffect, a theme or a
  * font by its ShopItem name), not by database id, so the list survives a
- * re-seed. A bundle whose items are not all in the database (seed not run yet,
- * item retired) is simply not offered.
+ * re-seed. A bundle whose items are not all for sale (seed not run yet, an item
+ * hidden by an admin, their season over) is simply not offered.
  *
  * Pricing, always computed on the server (POST /api/shop/bundle):
  *   - only the items the player does not own yet are bought and charged,
@@ -155,7 +155,9 @@ export function matchesRef(item: BundleShopItem, ref: BundleItemRef): boolean {
  * The bundle's items from a list of active shop items, in bundle order, or
  * null when any of them is missing or is not sold yet (a chat sticker before
  * CHAT_STICKERS_LIVE, lib/chatStickers.ts). Picks the lowest id on a tie, the
- * same row the seeds update.
+ * same row the seeds update. The caller leaves out what `isRetired` says is gone
+ * (lib/seasonItems.ts): this file is also bundled for the browser and knows no
+ * seasons.
  */
 export function resolveBundle<T extends BundleShopItem>(bundle: ShopBundle, items: readonly T[]): T[] | null {
   const out: T[] = []

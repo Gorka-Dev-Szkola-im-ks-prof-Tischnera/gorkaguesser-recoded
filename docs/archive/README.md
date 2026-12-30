@@ -15,8 +15,10 @@ itself.
 | `BATTLEPASS_50_100_PLAN.md` | Plan for battle-pass levels 51 to 100 (Polish). Implemented in `prisma/seedSummerRewards.ts`. |
 | `SHOP_ITEMS_PROPOSAL.md` | First list of shop items, written before the seed. `prisma/shopSeed.ts` is the source of truth now. |
 | `ROADMAP.md` | Feature clusters planned in 2026-08 (puzzle, explore, bots, chests, streaks). Most have shipped; check the code before picking an item up. |
+| `asset-prompts.md` | Image prompts and the die-cut pipeline of the look before January 2027 (`scripts/diecut.mjs` still cuts stickers the way it says). |
+| `codex-reference.md`, `codex-reference-board.png`, `codex/` | The style sheet of the same old look, made for an image generator: Gorek the mascot, blobs, chrome. The game has no mascot now. The prompts of the chat stickers are still used by `scripts/intakeArt.mjs`. |
 | `code-quality-report-2026-08.md` | Log of a 2026-08 refactor that split the five largest files (versus page, admin page, `lib/socket.ts`, profile, shop). |
 
-Living design documents are in `docs/design/` instead:
-`design-system.md` (palette, fonts, components) and `asset-prompts.md`
-(image-generation prompts and the die-cut pipeline used by `scripts/diecut.mjs`).
+Living design documents are in `docs/design/` instead: `design-system.md`
+(colours, lettering, components, the two layouts), `3d.md`, `covers.md`,
+`maps.md` and `sounds.md`.

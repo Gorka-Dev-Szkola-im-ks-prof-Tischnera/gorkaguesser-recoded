@@ -59,7 +59,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         type: 'contact_status',
         title: 'Aktualizacja zgłoszenia',
         body: `Twoje zgłoszenie "${ctx.thread.subject}" zostało ${label}.`,
-        link: `/contact`,
+        link: `/contact?rozmowa=${ctx.thread.id}`,
       },
     })
   }

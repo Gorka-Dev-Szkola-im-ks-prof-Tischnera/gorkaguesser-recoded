@@ -75,19 +75,25 @@ export async function ensureQuestWindows(userId: number, now: Date = new Date())
   const dailyExpiresAt = getDailyExpiresAt(now)
   const weeklyExpiresAt = getWeeklyExpiresAt(now)
 
-  // Achievements never rotate — one row each, forever.
+  // Achievements never rotate: one row each, forever. The unique key does not count rows without an end as
+  // equal, so the first requests of a new account take turns on the player's row.
   if (permanent.length > 0) {
     const existing = await prisma.userQuest.findMany({
       where: { userId, expiresAt: null },
       select: { questId: true },
     })
     const have = new Set(existing.map((e) => e.questId))
-    const missing = permanent.filter((q) => !have.has(q.id))
-    if (missing.length > 0) {
-      await prisma.userQuest.createMany({
-        data: missing.map((q) => ({ userId, questId: q.id, expiresAt: null })),
-        skipDuplicates: true,
-      })
+    if (permanent.some((q) => !have.has(q.id))) {
+      await prisma.$transaction([
+        prisma.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`,
+        prisma.$executeRaw`
+          INSERT INTO "UserQuest" ("userId", "questId")
+          SELECT ${userId}, q.id FROM "Quest" q
+           WHERE q."isActive" AND q.type = 'permanent' AND NOT EXISTS (
+             SELECT 1 FROM "UserQuest" mine
+              WHERE mine."userId" = ${userId} AND mine."questId" = q.id AND mine."expiresAt" IS NULL
+           )`,
+      ])
     }
   }
 

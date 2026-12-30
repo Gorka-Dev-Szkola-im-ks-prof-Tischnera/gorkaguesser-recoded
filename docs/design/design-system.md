@@ -1,161 +1,165 @@
-# Design system — Górka Guesser
+# The look of GórkaGuesser
 
-The app is built on a design system taken from a Claude Design project:
+The idea in one line: a school wall covered in stickers. Ink outlines, torn
+paper, halftone dots, loud lettering, nothing perfectly straight, nothing fully
+still. If a screen starts to look like a dashboard with rounded cards and soft
+shadows, it has left the design.
 
-> https://claude.ai/design/p/4b95fbd3-4ee6-458d-884b-e56d1084b8de
-
-Direction: **Y2K × graffiti × wlepki** — a dark grid-paper wall with die-cut
-spray art stuck on top. Sharp edges, hard black borders, cream halo rings, hard
-offset shadows, everything rotated a degree or two off square. No rounded
-"AI-card" surfaces, no blurred shadows, no gradient panels.
-
-Both colour schemes are first-class. The accent colours (pink, yellow, lime,
-cyan, purple, orange) are deliberately **identical** in light and dark — the
-design shouts the same either way; only the surface/ink ramp flips.
-
----
-
-## Status
-
-**Complete.** All 137 pieces of artwork, all 105 icons, the 10 line SVGs and the
-four brand fonts are committed under `public/gg/`. `lib/ggAssets.ts` resolves
-every key directly — the `pending` / `fallback` escape hatch from the first
-import pass has been removed, because nothing is missing any more.
-
-Art that nothing referenced was deleted in December 2026 (about 22 MB: unused
-frames, badges, floor and night panoramas, videos and the plain `splotch-*`
-files), so the counts above are the original import, not what is in the repo
-now. `git log --diff-filter=D -- public/gg/assets` lists what went.
-
-Twenty-one files could not be pulled through the design MCP (it truncates any
-binary over ~192 KiB). They were reconstructed instead, and that is worth
-knowing if you ever re-sync from the design project:
-
-| Asset | How it got here |
-|---|---|
-| `pano-02s` … `pano-06s.jpg` | Regenerated from the real game panoramas (`public/panoramas/pano_02…06.jpg`) at 2400×1200. `pano-01s.jpg` was verified to be `pano_01.jpg` downscaled, so these are the genuine article, not lookalikes. |
-| `pano-night.jpg` | Night-graded from `pano_07.jpg`, because the design's own source was a night-transform of a panorama. Removed later as unused. |
-| `splotch-*.png`, `cut-splotch-*.png` (12; only the six `cut-` ones are still in the repo) | Generated procedurally: fBm-displaced blobs plus a speckle halo, transparent background, in the six brand colours. Deterministic: same seed, same art. |
-| `knot.png` | Drawn as an SVG chrome trefoil in the Y2K chrome ramp. |
-| `bg-c.jpg`, `cut-flower-spray.png` | Derived from the design's own source uploads / `flower-spray.png`. |
-| `butterfly.png`, `cd.png`, `smiley-red.png`, `checker-heart.png`, `paper-teal.png`, `flower-spray.png` | The design ships these as opaque renders on a white backdrop, so they showed up as white boxes. Background removed here with a border flood-fill, which preserves the specular highlights and cream paper rims *inside* the subject that a luminance key would eat. |
-
-**Two traps if you ever redo that background removal.** Both silently produce a
-white box that still reports `hasAlpha: true`, so check the actual share of
-transparent pixels, not the flag:
-
-- Do **not** apply the mask with `composite({ blend: 'dest-in' })` and a
-  greyscale PNG. `dest-in` reads the mask's *alpha* channel, and a grey PNG is
-  fully opaque, so the cut does nothing at all.
-- Do **not** finish with `png({ palette: true })`. libimagequant drops the alpha
-  channel here and undoes the whole thing.
-
-Write the mask straight into the RGBA buffer and encode from raw. Feather it
-with a hand-rolled box blur — round-tripping a one-channel buffer through sharp
-loses the stride and shreds the image into stripes.
-
-Seven more assets were replaced rather than added: the repo previously held
-JPEG-derived opaque copies of `balloon`, `cursor`, `flipphone`, `lollipop`,
-`pixel-heart`, `planet-black` and `sparkle-black`. The design project's real
-die-cut transparent PNGs are now in place.
-
----
+This is the look from January 2027 ("Plan lekcji"). The one before it (grid
+paper, light and dark theme, the Gorek mascot) is gone. More detail per topic:
+[3D scenes](3d.md), [profile covers](covers.md), [floor plans](maps.md),
+[sounds](sounds.md) and [who recorded them](sounds-credits.md).
 
 ## Where things live
 
 | Path | What it is |
 |---|---|
-| `lib/ggAssets.ts` | Art manifest + indexed helpers. The only file that names an asset path. |
-| `app/globals.css` | Tokens for both schemes, keyframes, and the `gg-*` utilities. |
-| `app/layout.tsx` | Font loading (`next/font`), theme provider, consent bootstrap. |
-| `components/gg/` | Design-system primitives. |
-| `components/ThemeProvider.tsx` | `next-themes` wrapper — `class` attribute, storage key `gg-theme`. |
-| `public/gg/assets/` | The artwork and the two video loops (chrome, foil). |
-| `public/gg/icons/<group>/` | 105 icons, named `<group>_<name>.png`. |
-| `public/gg/icons/svg/` | 10 line SVGs. |
-| `public/gg/fonts/` | Zupiter, Paytone One, Saira Semi Condensed, GG Bazgrol, with their licence texts. |
+| `components/redesign/` | The shared parts: `Screen`, `GamePage`, `Island`, `Dock`, `Wall`, `WordArt`, `ui.tsx` (buttons, chips, tape, sheets), `ProfileCover`, `3d/` |
+| `components/redesign/app/` | What ties them to the game: `AppShell` (one per route group), `AppPage`, `AppIsland`, `say()`, the guest's sheet, keys, layers |
+| `styles/redesign/` | The style sheets. `index.css` imports them all; `app/*.css` has one sheet per part of the game |
+| `lib/redesign/` | Sounds, 3D engine, covers, default avatars, layout maths |
+| `public/gg/r/` | The art: `3d/` renders, `brand/`, `covers/`, `icons/`, `sfx/`, `splash/`, `y2k/` |
+| `lib/ggAssets.ts` | Names for art that code needs a path to |
 
-## Using it
+## Start a page
 
-Never hardcode a path under `/gg/`. Go through the manifest:
+`AppPage` for a page with a title: it draws the wall, the island on top, the
+dock or the side rail, the title and the sheet of dotted paper that scrolls.
+`Screen` for a full screen of your own (the play screen, a round, a chest).
+Every page has exactly one `<main id="tresc" tabIndex={-1}>`.
 
-```ts
-import { ggArt, ggIcon, ggAvatar, ggRank, ggBotAvatar, GG_FLOOR_ART,
-         ggPanoStrip, ggVideo, ggSvg } from '@/lib/ggAssets'
+- **Scope.** Rules in `styles/redesign` work only inside `.gg` (the admin panel:
+  `.adm`). End a new selector with `:where(.gg, .gg *)` and start new keyframes
+  with `ggr-`. The sheets sit in `@layer components`, so a Tailwind utility on
+  the same element wins.
+- **Tailwind's reset.** The design counts on browser defaults (content-box,
+  margins, lists). `compat.css` gives them back inside `.gg`. Put class `tw` on
+  the root of a part written with utilities to keep the reset there.
+- **Two layouts, never one stretched.** `useLayout()` says which one it is and
+  gives the zoom, the height and the notch. The phone's is 390 wide and is used
+  up to 620 px and on upright tablets; everything else gets the computer's, laid
+  out for 1300 x 760 and zoomed. A page never scrolls as a whole; lists scroll
+  inside the paper. On a phone also check 390 x 664: that is what an iPhone
+  leaves under Safari's bars.
+- **`zoom`.** `getBoundingClientRect()` gives zoomed pixels inside a screen.
+  Divide by `useLayout().zoom`, or use `onCanvas()` from `3d/useStage.ts`.
+- **`clip-path` cuts shadows and focus rings.** Shadows sit on a wrapper
+  (`.btnw`, `.chw`), focus outlines are drawn inside.
+- **`filter: url(#stk)` is expensive on big or moving things.** Keep it on small
+  still ones: a title, a tape, the dock. Never on something that scrolls.
 
-ggArt('blobCelebrate')          // /gg/assets/blob-celebrate.png
-ggIcon('nature', 'map-pin')     // /gg/icons/nature/nature_map-pin.png
-ggRank(4)                       // /gg/assets/rank-4.png
-```
+## Colours
 
-Adding an asset is one file drop plus one line in `GG_ART`.
-
-### Fonts
-
-`font-display` Zupiter (headlines, buttons) · `font-num` Paytone One (**every**
-numeral, score and currency value) · `font-ui` Saira Semi Condensed (labels, body) ·
-`font-hand` GG Bazgrol (handwritten asides) · `font-mono` Space Mono (micro-caps
-captions) · `font-sans` Space Grotesk (default).
-
-### Tailwind scale remap
-
-`globals.css` rebinds the built-in `slate-*` / `indigo-*` / `violet-*` /
-`amber-*` / `rose-*` / `emerald-*` / `cyan-*` scales onto GG tokens, so legacy
-utilities still resolve to on-brand colours. This is a safety net for code that
-has not been touched yet — not a licence to leave old markup alone. Replace the
-*shapes*, not just the colours.
-
-The remap block **must not** be `@theme inline`: `inline` bakes the literal
-value into each utility, which would freeze the palette in light mode.
-
----
-
-## Do not restyle
-
-These are cosmetics players have bought and must keep their current appearance:
-
-- the frame gradients in `components/UserAvatar.tsx`
-- `components/TitleBadge.tsx`
-- `lib/profileThemes.ts`
-- the `.theme-zloty-anim` and `.gg-bg-*` rules at the bottom of `globals.css`
-
-Restyling the chrome *around* them is fine.
-
----
-
-## Licensing
-
-| Font | Role | Licence |
+| Name | Value | Where |
 |---|---|---|
-| Zupiter | Display / headlines | **CC0**, confirmed in the font's own metadata |
-| Paytone One | Numerals, stat values | **SIL OFL 1.1** |
-| Saira Semi Condensed | UI labels, body | **SIL OFL 1.1** (Reserved Font Name "Saira", shipped unmodified) |
-| GG Bazgrol | Handwritten accents | **SIL OFL 1.1**, our own face, generated from Baloo 2 by `scripts/fonts/gg-bazgrol.py` |
+| Pink | `#ff3d9a` | GRAJ, the one main action, Solo |
+| Yellow | `#ffd02e` | "take it": claim, confirm, coins, level |
+| Purple | `#7b2ff2` | the wall, Versus |
+| Lime | `#8fd41f` | done, ready, online, XP, Eksploruj |
+| Cyan | `#22c9e0` | gems, information, Puzzle |
+| Orange | `#ff6b1a` | streak, Szybki mecz, the shop |
+| Ink / Cream | `#141118` / `#fff8ec` | outlines and text on light / paper and text on dark |
+| Dot paper | `#24094a` with `#7b2ff2` dots | the sheet a page lies on |
+| Wall | `168deg, #3a0f86, #5d18bd 46%, #93209f` | behind everything, under the halftone shader |
 
-Until December 2026 the numeral, label and handwritten faces were Palamecia
-Titling and Pakenham Rg (Typodermic desktop EULA, no redistribution) and
-Gwibble (no licence at all). They were replaced with the open-licence faces
-above and removed from the repository's history so the code could be published.
-The licence texts sit next to the font files. The redesign is free to pick a
-final set; anything new has to allow redistribution, because the fonts live in
-this public repository.
+A screen sets two variables: `--acc` (its own colour) and `--pop` (the loud
+second one). `.m-solo`, `.m-versus`, `.m-puzzle`, `.m-quick`, `.m-explore` do it
+for modes, `.p-shop`, `.p-pass`, `.p-rank`, `.p-friends`, `.p-me` for pages.
 
----
+Text on pink, yellow, lime, cyan and orange is ink. Small text on dot paper is
+cream or `#d9c8f5`, never purple.
 
-## Verifying
+## Type
 
-```bash
-npx tsc --noEmit
-npm run lint
-npm run build
-```
+| Variable | Face | Used for | Licence |
+|---|---|---|---|
+| `--font-palamecia` | GG Titling, made from Paytone One | numbers, buttons, chips and, as `WordArt`, every big word | SIL OFL 1.1 |
+| `--font-pakenham` | GG Text, made from Saira Semi Condensed | everything you read: descriptions, names, settings | SIL OFL 1.1 |
+| `--font-zupiter` | Zupiter | capitals on black tape: section names and short facts | CC0 |
+| `--font-space-mono` | Space Mono 700 | 10 to 12 px capitals: quiet notes and units | SIL OFL 1.1 |
+| `--font-space-grotesk` | Space Grotesk | long legal text | SIL OFL 1.1 |
 
-Then walk the routes in **both** schemes (the navbar toggle, or set
-`localStorage['gg-theme']`):
+The variables keep the names of the commercial faces the design was drawn with;
+the files never were and never will be in this public repository. GG Titling and
+GG Text are our own cuts of open fonts, made by `scripts/fonts/gg-faces.py`, with
+their licence texts next to them in `public/gg/fonts`. A new font has to allow
+redistribution. The shop's own fonts (`lib/shopFonts.ts`) only draw the nicks of
+people who wear them.
 
-`/` · `/home` · `/game` · `/versus` · `/queue` · `/shop` · `/level-rewards` ·
-`/profile` · `/leaderboard` · `/earn` · `/referrals` · `/contact` ·
-`/submit-location` · `/login` · `/register` · `/regulamin` · `/changelog` ·
-`/admin` · a bad URL for the 404.
+Never set a paragraph in the titling face or in Zupiter. `WordArt` is capitals
+only and hidden from screen readers: the heading around it carries the words in
+`aria-label`.
 
-Open DevTools and confirm there are no 404s on `/gg/…`.
+## Parts
+
+| Part | Class or component | Rule |
+|---|---|---|
+| Page | `AppPage` | dark dot paper with a torn top over the wall; the title stays behind it |
+| Button | `Btn`, `BtnLink` | one pink per screen; yellow claims, lime accepts, cream is quiet or takes back, black reports |
+| Chip | `Chips` | the chosen one lifts, tilts and turns `--pop` |
+| Tape | `Tape`, `Section` | names a section, tilted a degree or two |
+| Paper card | `clip-path: var(--paper)` on cream | things you hold: a note, a dialog, the try-on |
+| Row | `.pvr`, `.rw` | a person or a result on one paper strip with a status dot: lime online, yellow in a lobby, pink playing, grey away |
+| Sheet | `Sheet` | from the bottom on a phone, in the middle on a computer |
+| Message | `say()` | one line on black tape, with "Cofnij" when it can be taken back |
+| Burst | `clip-path: var(--burst)` | level, "new", the open tab. It spins slowly |
+| Sticker outline | `.stk` (big), `.stks` (small) | cream halo, ink ring, hard shadow |
+
+- Shadows are hard and offset (`5px 7px 0`), never blurred.
+- Corners are cut, not rounded. Circles are only avatars, coins and rings.
+- Everything leans a little: 1 to 5 degrees, alternating. Text you read stays level.
+- Rarity is a colour behind the thing (`.r-common` to `.r-legendary`), so nobody has to read it.
+- Anything that can be taken back happens at once and leaves "Cofnij". Ask first
+  only before what cannot: blocking somebody, unlinking the school account,
+  ordering the real coin.
+- A setting saves the moment it is touched. There is no Save button except where text is typed.
+- A thing that is locked says why and what opens it. No dead buttons.
+
+## Art
+
+- No mascot, and no new one. The only logo is the pink one with the crown
+  (`brand/logo.png`, `brand/logo-mark.png` for small places).
+- White icons with a black outline are the original pictures from
+  `public/gg/icons`. The screens use copies at the size they are shown, in
+  `public/gg/r/icons`: need another one, make its copy there. Do not redraw them
+  as SVG and do not swap them for an icon library.
+- Coloured objects (coins, gems, chests, boosts, medals, avatars) are the 3D
+  renders from `public/gg/r/3d`: transparent WebP at two to three times the size
+  they are shown at.
+- What players bought (frames, titles, nick styles, pins, themes, fonts) is drawn
+  by its own renderer. See [AGENTS.md](../../AGENTS.md), "Cosmetics".
+
+## Motion
+
+| What | How |
+|---|---|
+| Letters land | from 2.8 times the size, 55 ms apart, 550 ms each, squash and settle |
+| Boil | big icons and letters snap between three poses, about three a second. Not a smooth float |
+| Mode change | three slanted bars cross the stage in 460 ms: black, cream, the mode's colour |
+| Big moment | white flash, a burst pops in, a 500 ms shake, stars fly out. Only for a found match, a win, a new level and an opened chest |
+| Press | the thing goes down by its own thickness at once; it springs back on release |
+| Numbers | roll to the new value in 600 ms; coins fly from where they were earned to the purse first |
+
+Spring curve for arrivals: `cubic-bezier(.2, 1.5, .3, 1)`; for leaving and
+folding: `cubic-bezier(.2, .9, .2, 1)`.
+
+## Accessibility
+
+The five switches in `lib/accessibility.ts` are attributes on `<html>`:
+
+| Switch | Attribute | What a new part has to do |
+|---|---|---|
+| Mniej ruchu | `data-a11y-motion` (and `prefers-reduced-motion`) | animate with CSS classes: the global rules switch them off. Anything driven from JavaScript asks `prefersReducedMotion()` and shows the result in place |
+| Mocniejszy kontrast | `data-a11y-contrast` | use the variables; `styles/redesign/a11y.css` has the overrides |
+| Wyprostowany układ | `data-a11y-flat` | sets `rotate: none` on everything, so a turn that means something (an arrow, a hand of a clock) uses `transform: rotate()` |
+| Podkreślone linki | `data-a11y-links` | nothing |
+| Powiększenie interfejsu | `data-a11y-zoom` | `GamePage` lets the enlarged page be moved about; a full screen of your own must allow it too (`big` in `useLayout()`) |
+
+Touch targets are at least 44 px. A sound or a colour never carries information
+alone. Keyboard: space plays, arrows change the mode, Escape goes back.
+
+## Sizes
+
+Phone boards are 390 x 844, computer ones 1440 x 810. The dock is 114 high, the
+island 50 at 20 from the top. A screen is done when it holds at 390 x 664,
+360 x 640, 430 x 932, 768 x 1024, 844 x 390, 1280 x 720 and 1920 x 1080 too.

@@ -2,27 +2,16 @@
 
 import type { PlanApi } from '@/components/map/FloorPlanCanvas'
 import { floorLabel, type Building, type Floor } from '@/lib/constants'
-import {
-  isStairs,
-  type LinkPanoramaDTO,
-  type LinkSuggestionDTO,
-  type PanoramaLinkDTO,
-} from '@/lib/panoramaLinkTypes'
+import { isStairs, type LinkPanoramaDTO, type LinkSuggestionDTO, type PanoramaLinkDTO } from '@/lib/panoramaLinkTypes'
 import { suggestionKey } from './linksApi'
 
 /**
- * What the "Połączenia" tool draws on the plan, through FloorPlanCanvas's
- * `overlay` render prop: links as lines (stairs dashed, through a wall in
- * red, one-way with an arrowhead), ghost suggestions, and the panoramas as
- * tappable nodes.
+ * What the "Połączenia" tool draws on the plan, through FloorPlanCanvas's `overlay`: links as lines (stairs dashed, through a wall in red,
+ * one-way with an arrowhead), ghost suggestions, and the panoramas as buttons.
  *
- * The lines are drawn in plan coordinates inside a group that carries the
- * plan's own transform and its `fp-plan-layer` class, so they glide with the
- * plan when the canvas animates a zoom; `non-scaling-stroke` keeps their
- * width in screen pixels. Nodes and badges are HTML children of the overlay,
- * which the canvas glides by left/top. The SVG takes no pointer events: only
- * the wide invisible hit strokes and the buttons do, so a press on empty plan
- * still pans.
+ * The lines are drawn in plan coordinates inside a group that carries the plan's own transform; `non-scaling-stroke` keeps their width in
+ * screen pixels. The SVG takes no pointer events: only the wide invisible strokes and the buttons do, so a press on empty plan still pans.
+ * Lines are for the pointer; the keyboard has the same links as buttons in "Lista" and "Propozycje".
  */
 
 export type Selection =
@@ -35,10 +24,10 @@ export type Selection =
 interface Props {
   api: PlanApi
   floor: number
-  /** Nodes to draw: placed, in scope, on this floor. */
+  /** placed, in scope, on this floor */
   nodes: LinkPanoramaDTO[]
   byId: Map<number, LinkPanoramaDTO>
-  /** Links with at least one end on this floor. */
+  /** links with at least one end on this floor */
   links: PanoramaLinkDTO[]
   linkCount: Map<number, number>
   ghosts: LinkSuggestionDTO[]
@@ -67,26 +56,11 @@ function arrowHead(a: Pt, b: Pt, size: number): string {
   const x = a.x + (b.x - a.x) * t
   const y = a.y + (b.y - a.y) * t
   const ang = Math.atan2(b.y - a.y, b.x - a.x)
-  const p = (dx: number, dy: number) =>
-    `${x + dx * Math.cos(ang) - dy * Math.sin(ang)},${y + dx * Math.sin(ang) + dy * Math.cos(ang)}`
+  const p = (dx: number, dy: number) => `${x + dx * Math.cos(ang) - dy * Math.sin(ang)},${y + dx * Math.sin(ang) + dy * Math.cos(ang)}`
   return `${p(size, 0)} ${p(-size * 0.7, size * 0.75)} ${p(-size * 0.7, -size * 0.75)}`
 }
 
-export default function LinkPlanOverlay({
-  api,
-  floor,
-  nodes,
-  byId,
-  links,
-  linkCount,
-  ghosts,
-  rejected,
-  selection,
-  onNode,
-  onLink,
-  onGhost,
-  onFloor,
-}: Props) {
+export default function LinkPlanOverlay({ api, floor, nodes, byId, links, linkCount, ghosts, rejected, selection, onNode, onLink, onGhost, onFloor }: Props) {
   const { toScreen, k, size, building } = api
   const origin = toScreen(0, 0)
   const selectedNode = selection.t === 'node' ? selection.id : selection.t === 'draft' ? selection.fromId : null
@@ -97,20 +71,15 @@ export default function LinkPlanOverlay({
   const unit = 1 / Math.max(k, 0.0001)
 
   /**
-   * Where the badge of a panorama on another floor sits: on its own spot,
-   * unless that is under a node of this floor (stairwells stack), then
-   * pushed aside so both can be tapped. Per panorama, so every link and
-   * ghost to it meets at the same badge.
+   * Where the badge of a panorama on another floor sits: on its own spot, unless that is under a node of this floor (stairwells stack), then
+   * pushed aside so both can be tapped. Per panorama, so every link and ghost to it meets at the same badge.
    */
   function farPoint(there: LinkPanoramaDTO): Pt {
-    // Screen pixels from a point to the nearest node of this floor. A node's
-    // 44 px button sits on top of the badge, so a badge closer than this to
-    // one cannot be tapped.
+    // A node's button lies over the badge, so one closer than this to a node cannot be tapped.
     const clearance = (pt: Pt) => nodes.reduce((m, n) => Math.min(m, Math.hypot(n.x - pt.x, n.y - pt.y) * k), Infinity)
     const spot = { x: there.x, y: there.y }
     if (clearance(spot) >= BADGE_CLEAR) return spot
-    // Try a ring of spots around it, up and to the right first, and keep the
-    // first clear one (else the least crowded).
+    // Try a ring of spots around it, up and to the right first, and keep the first clear one (else the least crowded).
     let best = spot
     let bestClear = clearance(spot)
     for (const r of [40, 62, 84]) {
@@ -129,9 +98,8 @@ export default function LinkPlanOverlay({
   }
 
   /**
-   * Plan points for a link with an end on this floor. A stairs link runs from
-   * its end here to where the other end stands on its own floor (stairwells
-   * stack), and that point gets a floor badge.
+   * Plan points for a link with an end on this floor. A stairs link runs from its end here to where the other end stands on its own floor
+   * (stairwells stack), and that point gets a floor badge.
    */
   function geometry(fromId: number, toId: number) {
     const a = byId.get(fromId)
@@ -144,42 +112,20 @@ export default function LinkPlanOverlay({
     const far: Pt = cross ? farPoint(there) : { x: there.x, y: there.y }
     const from: Pt = here === a ? { x: a.x, y: a.y } : far
     const to: Pt = here === b ? { x: b.x, y: b.y } : far
-    return { a, b, here, there, cross, from, to, far }
+    return { b, there, cross, from, to, far, line: { x1: from.x, y1: from.y, x2: to.x, y2: to.y, vectorEffect: NS } }
   }
 
   const lines = links.map((l) => {
     const g = geometry(l.fromId, l.toId)
     if (!g) return null
     const tone = l.crossesWall ? 'wall' : isStairs(l.kind) ? 'stairs' : l.kind === 'door' ? 'door' : 'walk'
-    const selected = selectedLink === l.id
-    const seg = { x1: g.from.x, y1: g.from.y, x2: g.to.x, y2: g.to.y }
+    const on = selectedLink === l.id
     return (
       <g key={`l${l.id}`}>
-        <line className="gg-pl-casing" {...seg} strokeWidth={selected ? 9 : 6} vectorEffect={NS} />
-        <line
-          className={`gg-pl-line gg-pl-line--${tone}${selected ? ' gg-pl-line--selected' : ''}`}
-          {...seg}
-          strokeWidth={selected ? 5 : l.crossesWall ? 4 : 3}
-          vectorEffect={NS}
-        />
-        {!l.bidirectional && (
-          <polygon
-            points={arrowHead(g.from, g.to, 9 * unit)}
-            fill={selected ? 'var(--gg-pink)' : 'var(--gg-edge)'}
-            stroke="#fff"
-            strokeWidth={1.5}
-            vectorEffect={NS}
-          />
-        )}
-        <line
-          className="gg-pl-hit"
-          {...seg}
-          strokeWidth={HIT}
-          vectorEffect={NS}
-          role="button"
-          aria-label={`Połączenie: ${g.a.name} do ${g.b.name}`}
-          onClick={() => onLink(l.id)}
-        />
+        <line className="wp13-way under" {...g.line} strokeWidth={on ? 9 : 6} />
+        <line className={`wp13-way ${tone} ${on ? 'on' : ''}`} {...g.line} strokeWidth={on ? 5 : l.crossesWall ? 4 : 3} />
+        {!l.bidirectional && <polygon className={`wp13-point ${on ? 'on' : ''}`} points={arrowHead(g.from, g.to, 9 * unit)} strokeWidth={1.5} vectorEffect={NS} />}
+        <line className="wp13-hit" {...g.line} strokeWidth={HIT} onClick={() => onLink(l.id)} />
       </g>
     )
   })
@@ -188,44 +134,18 @@ export default function LinkPlanOverlay({
     const g = geometry(s.fromId, s.toId)
     if (!g) return null
     const key = suggestionKey(s)
-    const picked = selectedGhost === key
-    const seg = { x1: g.from.x, y1: g.from.y, x2: g.to.x, y2: g.to.y }
+    const on = selectedGhost === key
     return (
       <g key={`g${key}`}>
-        <line
-          className={`gg-pl-ghost${isStairs(s.kind) ? ' gg-pl-ghost--stairs' : ''}${picked ? ' gg-pl-ghost--picked' : ''}`}
-          {...seg}
-          strokeWidth={picked ? 5 : 3}
-          vectorEffect={NS}
-        />
-        <line
-          className="gg-pl-hit"
-          {...seg}
-          strokeWidth={HIT}
-          vectorEffect={NS}
-          role="button"
-          aria-label={`Propozycja: ${g.a.name} do ${g.b.name}`}
-          onClick={() => onGhost(key)}
-        />
+        <line className={`wp13-way ghost ${isStairs(s.kind) ? 'up' : ''} ${on ? 'on' : ''}`} {...g.line} strokeWidth={on ? 5 : 3} />
+        <line className="wp13-hit" {...g.line} strokeWidth={HIT} onClick={() => onGhost(key)} />
       </g>
     )
   })
 
   const rejectedLines = rejected.map((r) => {
     const g = geometry(r.fromId, r.toId)
-    if (!g || g.cross) return null
-    return (
-      <line
-        key={`r${r.fromId}:${r.toId}`}
-        className="gg-pl-rejected"
-        x1={g.from.x}
-        y1={g.from.y}
-        x2={g.to.x}
-        y2={g.to.y}
-        strokeWidth={2}
-        vectorEffect={NS}
-      />
-    )
+    return g && !g.cross && <line key={`r${r.fromId}:${r.toId}`} className="wp13-way no" {...g.line} strokeWidth={2} />
   })
 
   // Floor badges at the far end of stairs links and ghosts, one per panorama.
@@ -235,71 +155,42 @@ export default function LinkPlanOverlay({
     if (g?.cross) badges.set(g.there.id, { at: g.far, floor: g.there.floor })
   }
 
-  const lineLabel = (l: PanoramaLinkDTO) => {
-    const g = geometry(l.fromId, l.toId)
-    if (!g || g.cross) return null
-    const mid = toScreen((g.from.x + g.to.x) / 2, (g.from.y + g.to.y) / 2)
-    return (
-      <span key={`t${l.id}`} className="gg-pl-tag gg-pl-tag--line" style={{ left: mid.left, top: mid.top }}>
-        {l.label || g.b.name}
-      </span>
-    )
-  }
-
   return (
     <>
-      <svg className="gg-pl-svg" width={size.w} height={size.h}>
-        <g className="fp-plan-layer" style={{ transform: `translate(${origin.left}px, ${origin.top}px) scale(${k})` }}>
+      <svg className="wp13-links" width={size.w} height={size.h} aria-hidden="true">
+        <g style={{ transform: `translate(${origin.left}px, ${origin.top}px) scale(${k})` }}>
           {rejectedLines}
           {lines}
           {ghostLines}
         </g>
       </svg>
 
-      {links.filter((l) => showLabels || l.id === selectedLink).map(lineLabel)}
+      {links.filter((l) => showLabels || l.id === selectedLink).map((l) => {
+        const g = geometry(l.fromId, l.toId)
+        return g && !g.cross && <span key={`t${l.id}`} aria-hidden="true" className="wp13-tag line" style={toScreen((g.from.x + g.to.x) / 2, (g.from.y + g.to.y) / 2)}>{l.label || g.b.name}</span>
+      })}
 
-      {[...badges.entries()].map(([id, b]) => {
-        const s = toScreen(b.at.x, b.at.y)
+      {[...badges].map(([id, b]) => {
         const name = floorLabel(building as Building, b.floor as Floor)
-        return (
-          <button
-            key={`b${id}`}
-            type="button"
-            className="gg-pl-floorbadge"
-            style={{ left: s.left, top: s.top }}
-            aria-label={`Przejdź na piętro ${name}`}
-            onClick={() => onFloor(b.floor as Floor)}
-          >
-            {name}
-          </button>
-        )
+        return <button key={`b${id}`} type="button" className="wp13-floor" style={toScreen(b.at.x, b.at.y)} aria-label={`Przejdź na piętro ${name}`} onClick={() => onFloor(b.floor as Floor)}>{name}</button>
       })}
 
       {nodes.map((p) => {
-        const s = toScreen(p.x, p.y)
-        const count = linkCount.get(p.id) ?? 0
-        const selected = p.id === selectedNode || p.id === draftTo
+        const links = linkCount.get(p.id) ?? 0
+        const on = p.id === selectedNode || p.id === draftTo
         return (
           <button
             key={p.id}
             type="button"
-            className="gg-pl-node"
-            style={{ left: s.left, top: s.top }}
-            data-selected={selected || undefined}
-            data-unlinked={count === 0 || undefined}
-            data-hidden={!(p.isActive && p.showInExplore) || undefined}
-            data-wall={p.inWall || undefined}
-            aria-pressed={selected}
-            aria-label={`${p.name}, połączeń: ${count}${p.inWall ? ', stoi w ścianie' : ''}`}
-            title={`${p.name} · połączeń: ${count}`}
+            className={`wp13-node ${links ? '' : 'alone'} ${p.isActive && p.showInExplore ? '' : 'off'} ${p.inWall ? 'wall' : ''}`}
+            style={toScreen(p.x, p.y)}
+            aria-pressed={on}
+            aria-label={`${p.name}, połączeń: ${links}${p.inWall ? ', stoi w ścianie' : ''}`}
+            title={`${p.name}, połączeń: ${links}`}
             onClick={() => onNode(p.id)}
           >
-            <span className="gg-pl-dot" />
-            {(selected || showLabels) && (
-              <span className="gg-pl-tag" style={{ left: '50%', top: '50%' }}>
-                {p.name}
-              </span>
-            )}
+            <i />
+            {(on || showLabels) && <span className="wp13-tag">{p.name}</span>}
           </button>
         )
       })}

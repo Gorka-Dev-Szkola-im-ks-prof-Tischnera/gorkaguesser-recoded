@@ -15,7 +15,8 @@ export const dynamic = 'force-dynamic'
  * track; prisma/seedSeasonPlanLekcji.ts and prisma/seedSummerRewards.ts) and
  * unlock by the player's pass tier: passProgress(User.seasonXp), the season
  * points earned next to every XP award (lib/seasonPass.ts). The account level
- * is a separate, lifetime number and does not unlock anything here.
+ * has its own curve and does not unlock anything here. A new season starts
+ * both again and brings its own track (lib/seasonRoll.ts).
  * GET returns the season, the pass progress and the track with a
  * claimed/claimable flag per row; POST claims one.
  *
@@ -23,7 +24,7 @@ export const dynamic = 'force-dynamic'
  *   season: { key, number, name, label, startsAt, endsAt, preview, daysLeft },
  *   pass: { level, xpInLevel, xpForNext, pct, seasonXp, maxed, trackLength },
  *   userLevel,     (pass tier, the number the track compares against)
- *   accountLevel, userXP,   (lifetime account level and XP inside it)
+ *   accountLevel, userXP,   (account level and XP inside it)
  *   rewards: [{ id, name, description, icon, requiredLevel, rewardType,
  *     rewardValue, rewardItemId, itemCategory, frameEffect, titleEffect,
  *     pinEffect, nameEffect, stickerId, itemName, itemIcon, itemImageUrl,
@@ -56,7 +57,7 @@ export async function GET() {
     const claimedIds = new Set(claimed.map((c) => c.rewardId))
 
     // Pull cosmetic metadata for item rewards so the battle pass can render the
-    // real thing instead of an emoji — the same <ItemArt> the shop shelf uses,
+    // real thing instead of an emoji: the same <ItemArt> the shop shelf uses,
     // which needs the item's own name, art, frame effect and title effect.
     const itemIds = rewards.map((r) => r.rewardItemId).filter((id): id is number => id != null)
     const items = itemIds.length
@@ -95,7 +96,7 @@ export async function GET() {
           stickerId: item?.stickerId ?? null,
           /* The item's OWN name and art, not the reward row's. A reward is
              called "Font Cinzel" while the item is "Cinzel", and <ItemArt>
-             renders a font by setting its name in that typeface — so handing it
+             renders a font by setting its name in that typeface, so handing it
              the reward's name would print the wrong word in the right font. */
           itemName: item?.name ?? null,
           itemIcon: item?.icon ?? null,
@@ -108,34 +109,35 @@ export async function GET() {
         }
       }),
     })
-  } catch {
+  } catch (err) {
+    console.error('[level rewards]', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }
 
-const claimSchema = z.object({ rewardId: z.number().int().positive() })
+const claimSchema = z.object({ rewardId: z.int32().positive() })
 
 export async function POST(request: Request) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
-    const body = await request.json()
-    const parsed = claimSchema.safeParse(body)
+    const parsed = claimSchema.safeParse(await request.json().catch(() => null))
     if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
     const userId = parseInt(session.user.id)
     const season = await currentSeason()
     const [user, reward, alreadyClaimed] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId }, select: { id: true } }),
+      prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } }),
       prisma.levelReward.findUnique({ where: { id: parsed.data.rewardId } }),
       prisma.claimedReward.findUnique({ where: { userId_rewardId: { userId, rewardId: parsed.data.rewardId } } }),
     ])
 
     if (!user || !reward) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (user.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
     // Retired rows stay in the table as isActive:false (retireReward in
-    // prisma/seedSummerRewards.ts keeps claim history), and GET never lists
-    // them, but a claim by id used to pay them out anyway.
+    // prisma/seasonTrack.ts keeps claim history), and GET never lists them,
+    // but a claim by id used to pay them out anyway.
     if (!reward.isActive) return NextResponse.json({ error: 'Ta nagroda nie jest już dostępna' }, { status: 410 })
     // Only the live season's track pays out: a past season's unclaimed rows
     // close with it, and a future season's cannot be claimed early.
@@ -151,7 +153,7 @@ export async function POST(request: Request) {
         prisma.claimedReward.create({ data: { userId, rewardId: reward.id } }),
         /* A consumable has to stack. The empty `update: {}` this replaces meant a
            player who already owned "XP Boost x2 (24h)" claimed the level-16
-           reward and received nothing at all — the upsert found the row and did
+           reward and received nothing at all: the upsert found the row and did
            nothing to it. Cosmetics are owned once, so they keep the no-op.
            Same rule the shop uses (app/api/shop/buy/route.ts) and the same
            increment chest drops use (app/api/chests/collect/route.ts). */
@@ -187,6 +189,7 @@ export async function POST(request: Request) {
     if ((err as { code?: string } | null)?.code === 'P2002') {
       return NextResponse.json({ error: 'Nagroda już odebrana' }, { status: 409 })
     }
+    console.error('[level reward claim]', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }

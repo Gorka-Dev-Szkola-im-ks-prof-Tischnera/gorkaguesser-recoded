@@ -17,13 +17,22 @@
  * Daily-free items and live limited editions sit outside both shelves and are
  * always available (lib/shopPricing.ts isItemAvailable).
  *
+ * Things of a season that is over (lib/seasonItems.ts) are in no pool at all.
+ * A season starts at midnight in Warsaw, which is not midnight in UTC, and the
+ * site can be updated after it started: then the day's row already exists and
+ * still holds some of them. They are taken out of it and only their slots are
+ * filled, from the same queue as every day (replaceRetired); everything else
+ * stays where it is and keeps its price. The row follows the season that really
+ * runs: what SEASON_PREVIEW shows is worked out on top of it and never stored.
+ *
  * The first request of the day (any route that needs the shelf) reads the
  * latest earlier DailyShopState row (the shelf the dwell continues from),
  * writes that day's row and stamps lastRotatedAt on the items that came onto
- * the shelf that day (not on the ones staying), in one transaction. `date` is unique, so concurrent first requests race on the
- * insert: one wins, the rest roll back (their stamps included) and read the
- * winner's row. The picks themselves are deterministic for a given database
- * state, so a loser would have picked the same shelf anyway.
+ * the shelf that day (not on the ones staying), in one transaction. `date` is
+ * unique, so concurrent first requests race on the insert: one wins, the rest
+ * roll back (their stamps included) and read the winner's row. The picks
+ * themselves are deterministic for a given database state, so a loser would have
+ * picked the same shelf anyway.
  *
  * Sales are deterministic too: a PRNG seeded from the day key picks 10 to 25
  * percent of the shelf (Stała oferta included); dailySalePercent in
@@ -32,15 +41,17 @@
  * "Wraca za ~N dni": the same daily step, simulated forward from today's
  * shelf and stamps, says when an off-shelf item is next picked (`returnsAt`)
  * and when a shelf item leaves (`leavesAt`). It assumes the catalogue does not
- * change, so the UI shows it as an estimate. The result is cached per process
- * for the day (and refreshed when the day's row changes, for example after the
- * admin shop reset).
+ * change, so the UI shows it as an estimate, but it knows when the next season
+ * starts: nothing is promised to come back after it is gone for good. The
+ * result is cached per process for the day (and refreshed when the day's row
+ * changes, for example after the admin shop reset, or when the season does).
  */
 
 import { prisma } from '@/lib/prisma'
 import { utcDayKey, utcDayStart, nextUtcMidnight } from '@/lib/dayUtils'
 import { mulberry32, dayHash } from '@/lib/rng'
 import { isSellableCategory } from '@/lib/chatStickers'
+import { SEASON_ITEM_SELECT, isRetired, loadSeasonIndex, retiresAt, type SeasonIndex, type SeasonedItem } from '@/lib/seasonItems'
 
 /** Shelf slots per category on the rotating shelf. */
 export const ROTATION_SLOTS: Readonly<Record<string, number>> = {
@@ -83,10 +94,13 @@ export interface RotationCandidate {
   isDailyFree: boolean
   isLimitedEdition: boolean
   lastRotatedAt: Date | null
+  /** When it leaves the shop with its season; null when it stays. */
+  retiresAt: Date | null
 }
 
 const CANDIDATE_SELECT = {
   id: true, category: true, isPermanent: true, isDailyFree: true, isLimitedEdition: true, lastRotatedAt: true,
+  ...SEASON_ITEM_SELECT,
 } as const
 
 type ShelfFlags = Pick<RotationCandidate, 'category' | 'isPermanent' | 'isDailyFree' | 'isLimitedEdition'>
@@ -116,7 +130,7 @@ function idHash(id: number): number {
   return h >>> 0
 }
 
-type Queued = { id: number; stamp: number; hash: number }
+type Queued = { id: number; stamp: number; hash: number; until: number }
 
 function byQueue(a: Queued, b: Queued): number {
   return a.stamp - b.stamp || a.hash - b.hash || a.id - b.id
@@ -150,14 +164,20 @@ function stepCategory(on: Queued[], off: Queued[], slots: number, swaps: number)
 }
 
 function queued(item: RotationCandidate): Queued {
-  return { id: item.id, stamp: item.lastRotatedAt?.getTime() ?? Number.NEGATIVE_INFINITY, hash: idHash(item.id) }
+  return {
+    id: item.id,
+    stamp: item.lastRotatedAt?.getTime() ?? Number.NEGATIVE_INFINITY,
+    hash: idHash(item.id),
+    until: item.retiresAt?.getTime() ?? Number.POSITIVE_INFINITY,
+  }
 }
 
 /**
  * Today's rotating shelf, continuing from `previous` (the shelf of the latest
  * earlier rotation, `elapsedDays` ago; null on a fresh database): per category
  * `dailySwaps(slots)` items a day leave and the freed slots are refilled
- * oldest-first. Returns the whole shelf and the items that came onto it today
+ * oldest-first. With `elapsedDays` 0 nobody has to leave and only empty slots
+ * are filled. Returns the whole shelf and the items that came onto it today
  * (the only ones whose lastRotatedAt is stamped).
  */
 export function pickShelf(
@@ -169,7 +189,7 @@ export function pickShelf(
   const entered: number[] = []
   for (const [category, items] of groupByCategory(pool.filter(isRotating))) {
     const slots = rotationSlots(category)
-    const swaps = Math.min(slots, dailySwaps(slots) * Math.max(1, elapsedDays))
+    const swaps = Math.min(slots, dailySwaps(slots) * elapsedDays)
     const on = items.filter((i) => previous?.has(i.id)).map(queued)
     const off = items.filter((i) => !previous?.has(i.id)).map(queued)
     const { stay, enter } = stepCategory(on, off, slots, swaps)
@@ -211,13 +231,28 @@ export interface DailyRotation {
   slots: Record<string, number>
   /** Rotating items on today's shelf: when they leave (null: they stay past the horizon). */
   leavesAt: Map<number, Date | null>
-  /** Rotating items off the shelf: the UTC day start they are next picked (null: past the horizon). */
+  /** Rotating items off the shelf: the UTC day start they are next picked (null: past the horizon, or not before their season ends). */
   returnsAt: Map<number, Date | null>
+  /** The seasons this shelf was made for, for `isRetired`. */
+  seasons: SeasonIndex
 }
 
-let cache: { date: string; stateId: number; at: number; value: DailyRotation } | null = null
+type DayState = { id: number; rotatedInIds: string; saleItemIds: string }
 
-/** Drop the cached rotation (after the admin shop reset in this process). */
+let cache: { date: string; state: DayState; at: number; value: DailyRotation } | null = null
+
+/** Is what this process worked out still what the database says today, in the same season? */
+function cachedRotation(date: string, state: DayState, seasons: SeasonIndex): DailyRotation | null {
+  if (!cache || cache.date !== date || Date.now() - cache.at >= CACHE_MS) return null
+  const same =
+    cache.state.id === state.id &&
+    cache.state.rotatedInIds === state.rotatedInIds &&
+    cache.state.saleItemIds === state.saleItemIds &&
+    cache.value.seasons.live?.key === seasons.live?.key
+  return same ? { ...cache.value, seasons } : null
+}
+
+/** Drop the cached rotation: after a change to an item that this day's row does not show. */
 export function invalidateRotationCache(): void {
   cache = null
 }
@@ -272,6 +307,53 @@ async function ensureDayState(date: string, dayStart: Date, pool: RotationCandid
   }
 }
 
+/** Everything that takes turns while `seasons.live` runs, and what has left the shop before it. */
+function splitPool(items: (Omit<RotationCandidate, 'retiresAt'> & SeasonedItem)[], seasons: SeasonIndex, now: Date) {
+  const retired = new Set(items.filter((i) => isRetired(i, seasons)).map((i) => i.id))
+  const pool: RotationCandidate[] = items
+    .filter((i) => !retired.has(i.id))
+    .map((i) => ({ ...i, retiresAt: retiresAt(i, seasons, now) }))
+  return { pool, retired }
+}
+
+function readDay(state: DayState) {
+  return { rotationIds: parseIds(state.rotatedInIds), saleItemIds: parseIds(state.saleItemIds) }
+}
+
+/** A day that has already begun without what has retired since: those slots are filled, everything else stays. */
+function withoutRetired(state: DayState, pool: RotationCandidate[], retired: ReadonlySet<number>) {
+  const { rotationIds, saleItemIds } = readDay(state)
+  const { entered } = pickShelf(pool, new Set(rotationIds), 0)
+  return {
+    rotationIds: [...rotationIds.filter((id) => !retired.has(id)), ...entered],
+    saleItemIds: saleItemIds.filter((id) => !retired.has(id)),
+    entered,
+  }
+}
+
+/**
+ * The same, stored. Requests race here too: the write goes through only while
+ * the row is the one that was read, and whoever comes second reads what the
+ * first wrote.
+ */
+async function replaceRetired(state: DayState, dayStart: Date, pool: RotationCandidate[], retired: ReadonlySet<number>) {
+  const { entered, ...day } = withoutRetired(state, pool, retired)
+  const rotatedInIds = JSON.stringify(day.rotationIds)
+  const saleItemIds = JSON.stringify(day.saleItemIds)
+  const won = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.dailyShopState.updateMany({
+      where: { id: state.id, rotatedInIds: state.rotatedInIds },
+      data: { rotatedInIds, saleItemIds },
+    })
+    if (count > 0 && entered.length > 0) {
+      await tx.shopItem.updateMany({ where: { id: { in: entered } }, data: { lastRotatedAt: dayStart } })
+    }
+    return count > 0
+  })
+  const now = won ? { ...state, rotatedInIds, saleItemIds } : await prisma.dailyShopState.findUnique({ where: { id: state.id } })
+  return { state: now ?? state, entered }
+}
+
 /**
  * Run the same daily step forward from today's shelf. Returns, per rotating
  * item, the first future day (1 = tomorrow) it is on the shelf and the first
@@ -303,6 +385,14 @@ function simulate(pool: RotationCandidate[], shelfToday: Set<number>, enteredTod
     }
     let pending = items.length
     for (let day = 1; day <= HORIZON_DAYS && pending > 0; day++) {
+      const dayMs = dayStartMs + day * DAY_MS
+      // What the next season retires until then is gone before the step.
+      const retiring = [...on, ...off].filter((q) => q.until <= dayMs)
+      if (retiring.length > 0) {
+        pending -= retiring.filter((q) => firstOn.get(q.id) === null && firstOff.get(q.id) === null).length
+        on = on.filter((q) => q.until > dayMs)
+        off = off.filter((q) => q.until > dayMs)
+      }
       const { stay, enter } = stepCategory(on, off, slots, swaps)
       const stayIds = new Set(stay.map((q) => q.id))
       const enterIds = new Set(enter.map((q) => q.id))
@@ -311,7 +401,7 @@ function simulate(pool: RotationCandidate[], shelfToday: Set<number>, enteredTod
       }
       for (const q of enter) {
         if (firstOn.get(q.id) === null && !shelfToday.has(q.id)) { firstOn.set(q.id, day); pending-- }
-        q.stamp = dayStartMs + day * DAY_MS
+        q.stamp = dayMs
       }
       const leaving = on.filter((q) => !stayIds.has(q.id))
       on = [...stay, ...enter]
@@ -327,30 +417,41 @@ function simulate(pool: RotationCandidate[], shelfToday: Set<number>, enteredTod
  */
 export async function getDailyRotation(now: Date = new Date()): Promise<DailyRotation> {
   const date = utcDayKey(now)
-  const existing = await prisma.dailyShopState.findUnique({ where: { date } })
-  if (existing && cache && cache.date === date && cache.stateId === existing.id && Date.now() - cache.at < CACHE_MS) {
-    return cache.value
-  }
+  const [existing, seasons] = await Promise.all([
+    prisma.dailyShopState.findUnique({ where: { date } }),
+    loadSeasonIndex(),
+  ])
+  const known = existing && cachedRotation(date, existing, seasons)
+  if (known) return known
 
   const dayStart = utcDayStart(now)
-  const pool = await prisma.shopItem.findMany({ where: { isActive: true }, select: CANDIDATE_SELECT })
-  // An existing row was committed before this pool read, so its stamps are in it.
-  const { state, entered } = existing
-    ? { state: existing, entered: [] as number[] }
-    : await ensureDayState(date, dayStart, pool)
+  const items = await prisma.shopItem.findMany({ where: { isActive: true }, select: CANDIDATE_SELECT, orderBy: { id: 'asc' } })
+  const holds = (day: DayState, retired: ReadonlySet<number>) => parseIds(day.rotatedInIds).some((id) => retired.has(id))
 
-  const rotationIds = parseIds(state.rotatedInIds)
-  const saleItemIds = parseIds(state.saleItemIds)
+  // The row is everybody's shelf, so it goes by the season that really runs.
+  const running = splitPool(items, { ...seasons, live: seasons.running }, now)
+  // An existing row was committed before this pool read, so its stamps are in it.
+  let today: { state: DayState; entered: number[] } = existing
+    ? { state: existing, entered: [] }
+    : await ensureDayState(date, dayStart, running.pool)
+  if (holds(today.state, running.retired)) today = await replaceRetired(today.state, dayStart, running.pool, running.retired)
+  const { state } = today
+
+  // What this server shows goes by the season that decides, and that part is never stored.
+  const { pool, retired } = splitPool(items, seasons, now)
+  const shown = holds(state, retired) ? withoutRetired(state, pool, retired) : { ...readDay(state), entered: [] }
+  const { rotationIds, saleItemIds } = shown
   const shelfToday = new Set(rotationIds)
   const rotating = pool.filter(isRotating)
 
-  const { firstOn, firstOff } = simulate(pool, shelfToday, new Set(entered), dayStart.getTime())
+  const { firstOn, firstOff } = simulate(pool, shelfToday, new Set([...today.entered, ...shown.entered]), dayStart.getTime())
   const leavesAt = new Map<number, Date | null>()
   const returnsAt = new Map<number, Date | null>()
   for (const item of rotating) {
     if (shelfToday.has(item.id)) {
       const off = firstOff.get(item.id) ?? null
-      leavesAt.set(item.id, off === null ? null : new Date(dayStart.getTime() + off * DAY_MS))
+      const turn = off === null ? null : new Date(dayStart.getTime() + off * DAY_MS)
+      leavesAt.set(item.id, turn && item.retiresAt && item.retiresAt < turn ? item.retiresAt : turn ?? item.retiresAt)
     } else {
       const on = firstOn.get(item.id) ?? null
       returnsAt.set(item.id, on === null ? null : new Date(dayStart.getTime() + on * DAY_MS))
@@ -368,8 +469,9 @@ export async function getDailyRotation(now: Date = new Date()): Promise<DailyRot
     slots,
     leavesAt,
     returnsAt,
+    seasons,
   }
-  cache = { date, stateId: state.id, at: Date.now(), value }
+  cache = { date, state, at: Date.now(), value }
   return value
 }
 

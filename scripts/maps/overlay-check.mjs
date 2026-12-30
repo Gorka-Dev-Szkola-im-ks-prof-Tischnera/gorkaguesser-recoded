@@ -52,7 +52,7 @@ for (const floor of kindsOnly ? [] : floorList) {
     <path d="${roomD}" fill="none" stroke="#00b8d9" stroke-width="3"/>
     <path d="${wallD}" fill="#ff00aa" fill-opacity="0.55" fill-rule="evenodd"/>
   </svg>`
-  const png = join(ROOT, `public/maps/gg_floor_${floor}.png`)
+  const png = join(ROOT, `scripts/maps/drawings/gg_floor_${floor}.png`)
   let base = sharp(png).flatten({ background: '#ffffff' }).composite([{ input: Buffer.from(overlaySvg), top: 0, left: 0 }])
   let solo = sharp(Buffer.from(svgText)).flatten({ background: '#ffffff' })
   const region = crop ? { left: crop[0], top: crop[1], width: crop[2], height: crop[3] } : { left: 0, top: 380, width: 2000, height: 1180 }

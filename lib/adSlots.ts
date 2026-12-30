@@ -22,7 +22,7 @@
 export const AD_CLIENT = 'ca-pub-1822577494437935'
 
 export type AdSlotName =
-  /** The public landing page at `/`, between the season strip and the FAQ. */
+  /** The reading pages (/o-nas, /jak-grac, /tryby, /faq, /changelog), between two parts of the text. */
   | 'landing'
   /** /leaderboard, between the podium and the paginated rows. */
   | 'leaderboard'

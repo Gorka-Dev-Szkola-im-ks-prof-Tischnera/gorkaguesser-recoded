@@ -28,6 +28,7 @@ export type GameHotkeyAction =
   | 'next'
   | 'powerUp1'
   | 'powerUp2'
+  | 'chat'
   | 'close'
   | 'help'
 
@@ -64,8 +65,9 @@ export const GAME_HOTKEYS: readonly GameHotkeyDef[] = [
   { action: 'resetView', caps: ['R'], label: 'Wróć do widoku startowego', group: 'Panorama' },
   { action: 'guess', caps: ['Spacja', 'Enter'], label: 'Zgadnij, gdy pinezka stoi na mapie', group: 'Runda' },
   { action: 'next', caps: ['N'], label: 'Następna runda', group: 'Runda', note: 'solo i gra bez konta' },
-  { action: 'powerUp1', caps: ['Q'], label: 'Użyj pierwszego power-upa', group: 'Runda', note: 'wersus, gdy pokój ma power-upy' },
-  { action: 'powerUp2', caps: ['E'], label: 'Użyj drugiego power-upa', group: 'Runda', note: 'wersus, gdy pokój ma power-upy' },
+  { action: 'powerUp1', caps: ['Q'], label: 'Użyj pierwszego power-upa', group: 'Runda', note: 'Versus, gdy pokój ma power-upy' },
+  { action: 'powerUp2', caps: ['E'], label: 'Użyj drugiego power-upa', group: 'Runda', note: 'Versus, gdy pokój ma power-upy' },
+  { action: 'chat', caps: ['C'], label: 'Pisz na czacie', group: 'Runda', note: 'Versus' },
   { action: 'close', caps: ['Esc'], label: 'Zamknij mapę albo okno', group: 'Pomoc' },
   { action: 'help', caps: ['?'], label: 'Pokaż listę klawiszy', group: 'Pomoc' },
 ]

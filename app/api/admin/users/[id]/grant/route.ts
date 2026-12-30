@@ -23,13 +23,25 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     const { coins = 0, gems = 0 } = body.data
 
-    const updated = await prisma.user.update({
-      where: { id: userId },
-      data: {
-        ...(coins !== 0 && { coins: { increment: coins } }),
-        ...(gems !== 0 && { gems: { increment: gems } }),
-      },
-      select: { id: true, username: true, coins: true, gems: true },
+    const updated = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id: userId },
+        data: {
+          ...(coins !== 0 && { coins: { increment: coins } }),
+          ...(gems !== 0 && { gems: { increment: gems } }),
+        },
+        select: { id: true, username: true, coins: true, gems: true },
+      })
+      // Taking currency away can leave less than what came from ads. That part must never be more than the whole,
+      // or coins earned later would count as ad coins (lib/spend.ts).
+      if (coins < 0 || gems < 0) {
+        await tx.$executeRaw`
+          UPDATE "User" SET
+            "adCoins" = LEAST("adCoins", GREATEST(0, "coins")),
+            "adGems" = LEAST("adGems", GREATEST(0, "gems"))
+          WHERE "id" = ${userId}`
+      }
+      return user
     })
     return NextResponse.json(updated)
   } catch {

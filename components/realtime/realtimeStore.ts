@@ -2,26 +2,29 @@
 
 import { create } from 'zustand'
 import type { PlayerCard } from '@/lib/playerCosmetics'
-import type {
-  ChallengeIncoming,
-  ChallengeOutgoing,
-  InviteIncoming,
-  PresenceEntry,
+import {
+  INVITE_TTL_MS,
+  type ChallengeIncoming,
+  type ChallengeOutgoing,
+  type InviteIncoming,
+  type PresenceEntry,
 } from '@/lib/socket/realtimeContract'
 
 /**
  * What the realtime layer knows on this tab: the public online count,
  * friends' presence as pushed by the server, and the pop-ups that wait for an
- * answer. Filled by RealtimeProvider's socket listeners, read by the toast
- * stack, the online list and `usePresence`.
+ * answer. Filled by RealtimeProvider's socket listeners, read by the stack of
+ * pop-ups, the online list and `usePresence`.
  *
  * Deadlines are kept in this tab's clock: the server sends `expiresAt` with
  * its own `serverNow`, and the difference is added to Date.now() on arrival,
  * so a phone whose clock is off by a minute still counts down 30 s.
  */
 
+/** `at` counts up with every pop-up of this tab: the stack keeps them in the order they came. */
 export interface PendingChallengeIn {
   id: string
+  at: number
   from: PlayerCard
   /** Local epoch ms. */
   deadline: number
@@ -30,6 +33,7 @@ export interface PendingChallengeIn {
 
 export interface PendingChallengeOut {
   id: string
+  at: number
   to: PlayerCard
   deadline: number
   ttlMs: number
@@ -37,6 +41,7 @@ export interface PendingChallengeOut {
 
 export interface PendingInvite {
   id: string
+  at: number
   from: PlayerCard
   roomCode: string
   modeLabel: string
@@ -50,18 +55,25 @@ export interface PendingInvite {
  */
 export interface PendingStart {
   id: string
+  at: number
   roomCode: string
   opponent?: PlayerCard
 }
 
+/** An invitation this tab sent. `live`: it popped up for them, otherwise it waits in their notifications. */
+export interface SentInvite {
+  room: string
+  live: boolean
+}
+
 export type NoticeTone = 'info' | 'good' | 'warn'
 
+/** A short line about an answer or a refusal; the stack hands it to say(). */
 export interface Notice {
   id: number
   text: string
   tone: NoticeTone
-  player?: PlayerCard
-  /** Local epoch ms when it goes by itself. */
+  /** Local epoch ms after which nobody needs it any more: it came during a round. */
   until: number
 }
 
@@ -79,6 +91,8 @@ interface RealtimeState {
   outgoing: PendingChallengeOut[]
   invites: PendingInvite[]
   starts: PendingStart[]
+  /** Who was asked into which room, until they answer or it runs out. */
+  sentInvites: ReadonlyMap<number, SentInvite>
   notices: Notice[]
 }
 
@@ -92,11 +106,13 @@ export const useRealtimeStore = create<RealtimeState>(() => ({
   outgoing: [],
   invites: [],
   starts: [],
+  sentInvites: new Map(),
   notices: [],
 }))
 
 const set = useRealtimeStore.setState
 const get = useRealtimeStore.getState
+let came = 0
 
 function localDeadline(expiresAt: number, serverNow: number): number {
   return Date.now() + Math.max(0, expiresAt - serverNow)
@@ -132,18 +148,18 @@ export const realtimeActions = {
   addIncoming(c: ChallengeIncoming) {
     if (get().incoming.some((x) => x.id === c.id)) return
     const ttlMs = Math.max(0, c.expiresAt - c.serverNow)
-    set({ incoming: [...get().incoming, { id: c.id, from: c.from, deadline: localDeadline(c.expiresAt, c.serverNow), ttlMs }] })
+    set({ incoming: [...get().incoming, { id: c.id, at: ++came, from: c.from, deadline: localDeadline(c.expiresAt, c.serverNow), ttlMs }] })
   },
   addOutgoing(c: ChallengeOutgoing) {
     if (get().outgoing.some((x) => x.id === c.id)) return
     const ttlMs = Math.max(0, c.expiresAt - c.serverNow)
-    set({ outgoing: [...get().outgoing, { id: c.id, to: c.to, deadline: localDeadline(c.expiresAt, c.serverNow), ttlMs }] })
+    set({ outgoing: [...get().outgoing, { id: c.id, at: ++came, to: c.to, deadline: localDeadline(c.expiresAt, c.serverNow), ttlMs }] })
   },
   addInvite(i: InviteIncoming) {
     if (get().invites.some((x) => x.id === i.id)) return
     set({
       invites: [...get().invites, {
-        id: i.id, from: i.from, roomCode: i.roomCode, modeLabel: i.modeLabel,
+        id: i.id, at: ++came, from: i.from, roomCode: i.roomCode, modeLabel: i.modeLabel,
         deadline: localDeadline(i.expiresAt, i.serverNow),
       }],
     })
@@ -162,9 +178,20 @@ export const realtimeActions = {
     const s = get()
     if (s.invites.some((x) => x.id === id)) set({ invites: s.invites.filter((x) => x.id !== id) })
   },
-  holdStart(st: PendingStart) {
+  addSentInvite(userId: number, invite: SentInvite) {
+    set({ sentInvites: new Map(get().sentInvites).set(userId, invite) })
+    setTimeout(() => { if (get().sentInvites.get(userId) === invite) realtimeActions.dropSentInvite(userId) }, INVITE_TTL_MS)
+  },
+  dropSentInvite(userId: number) {
+    const sentInvites = new Map(get().sentInvites)
+    if (sentInvites.delete(userId)) set({ sentInvites })
+  },
+  clearSentInvites() {
+    if (get().sentInvites.size) set({ sentInvites: new Map() })
+  },
+  holdStart(st: Omit<PendingStart, 'at'>) {
     if (get().starts.some((x) => x.id === st.id)) return
-    set({ starts: [...get().starts, st] })
+    set({ starts: [...get().starts, { ...st, at: ++came }] })
   },
   dropStart(id: string) {
     const s = get()
@@ -183,10 +210,10 @@ export const realtimeActions = {
     }
   },
 
-  notify(text: string, tone: NoticeTone = 'info', player?: PlayerCard, ms = 5000) {
+  notify(text: string, tone: NoticeTone = 'info') {
     const id = (get().notices.at(-1)?.id ?? 0) + 1
     // Three at most: an older one makes room rather than stacking up.
-    set({ notices: [...get().notices.slice(-2), { id, text, tone, player, until: Date.now() + ms }] })
+    set({ notices: [...get().notices.slice(-2), { id, text, tone, until: Date.now() + 5000 }] })
   },
   dismissNotice(id: number) {
     set({ notices: get().notices.filter((n) => n.id !== id) })
@@ -194,6 +221,6 @@ export const realtimeActions = {
 
   /** Signed out, or the provider unmounted: forget everything. */
   reset() {
-    set({ enabled: false, connected: false, count: null, presence: new Map(), incoming: [], outgoing: [], invites: [], starts: [], notices: [] })
+    set({ enabled: false, connected: false, count: null, presence: new Map(), incoming: [], outgoing: [], invites: [], starts: [], sentInvites: new Map(), notices: [] })
   },
 }

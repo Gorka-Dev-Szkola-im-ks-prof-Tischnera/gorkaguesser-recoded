@@ -1,0 +1,31 @@
+/* The accessibility switches (lib/accessibility.ts) inside the new look. Less motion, straight layout and underlined links are global rules in
+   app/globals.css; this file is "Mocniejszy kontrast". It is not in a layer, so it wins over every sheet of the look. */
+
+/* a thicker ring; the colours stay the ones of shared.css, because those are chosen for the thing they sit on */
+:root[data-a11y-contrast] :where(.gg) :focus-visible {
+  outline-width: 5px;
+}
+:root[data-a11y-contrast] .adm :focus-visible {
+  outline: 4px solid #141118;
+  outline-offset: 2px;
+}
+
+/* quiet text gets the full colour of its surface, the dots behind the text go away */
+:root[data-a11y-contrast] .gg {
+  --pm: var(--pi, #fff8ec);
+  --dot: var(--pane, transparent);
+}
+/* the quiet colours of the sheets: --qd is dark text on paper, --ql is light text on the wall */
+:root[data-a11y-contrast] .gg,
+:root[data-a11y-contrast] .adm {
+  --qd: #141118;
+  --ql: #fff8ec;
+}
+
+/* a field shows that it is the one you type in */
+:root[data-a11y-contrast] .gg .field {
+  box-shadow: inset 0 0 0 2px #141118;
+}
+:root[data-a11y-contrast] .gg .field:focus-within {
+  box-shadow: inset 0 0 0 4px #7b2ff2;
+}

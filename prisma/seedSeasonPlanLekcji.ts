@@ -17,8 +17,9 @@
  * 10 Koszykarska (the first epic), 25 Nick: Złoto, 50 Samolocik, 75 Pinezka
  * Na Szóstkę, 100 Ramka Świadectwa next to the Świadectwo theme at 99.
  *
- * No exclusives: every cosmetic is also an ordinary shop item, priced by its
- * rarity (PRICES below), and rotates through the shop (lib/shopRotation.ts).
+ * Every cosmetic is a shop item of this season too, priced by its rarity
+ * (PRICES below): it rotates through the shop (lib/shopRotation.ts) and leaves
+ * it when the next season starts (lib/seasonItems.ts).
  *
  * Imports only plain-data catalogs (no React, no 'use client'), so tsx runs it.
  */
@@ -357,7 +358,7 @@ async function main() {
     const rows: TrackRow[] = []
     const perCategory = new Map<string, number>()
     for (const p of cosmetics) {
-      const item = await upsertCosmetic(prisma, p.spec)
+      const item = await upsertCosmetic(prisma, PLAN_LEKCJI.key, p.spec)
       rows.push(rewardRow(p, item.id))
       perCategory.set(p.spec.category, (perCategory.get(p.spec.category) ?? 0) + 1)
     }

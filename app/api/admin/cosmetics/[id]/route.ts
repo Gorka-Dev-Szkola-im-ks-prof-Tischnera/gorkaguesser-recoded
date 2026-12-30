@@ -4,10 +4,16 @@ import { writeFile } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { requireAdmin } from '@/lib/adminAuth'
+import { loadSeasonIndex } from '@/lib/seasonItems'
+import { invalidateRotationCache } from '@/lib/shopRotation'
+import { adminItem } from '../adminItem'
 
 /*
  * Edit (PUT) or retire (DELETE) one ShopItem. Admin only. DELETE is a soft
  * delete (isActive = false) so owned copies, rewards and history keep working.
+ * `keepAfterSeason` decides whether a season's item stays in the shop when its
+ * season is over (lib/seasonItems.ts); it counts at once, also for a season that
+ * is over already.
  * See ../route.ts for how cosmetics are stored and drawn.
  */
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -32,7 +38,11 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     if (form.has('requiresItemId')) data.requiresItemId = form.get('requiresItemId') ? parseInt(form.get('requiresItemId') as string) : null
     if (form.has('isDailyFree')) data.isDailyFree = form.get('isDailyFree') === 'true'
     if (form.has('isActive')) data.isActive = form.get('isActive') === 'true'
+    if (form.has('rarity')) data.rarity = form.get('rarity') || 'common'
+    if (form.has('isPermanent')) data.isPermanent = form.get('isPermanent') === 'true'
+    if (form.has('particleColor')) data.particleColor = form.get('particleColor') || null
     if (form.has('titleEffect')) data.titleEffect = form.get('titleEffect') || null
+    if (form.has('keepAfterSeason')) data.keepAfterSeason = form.get('keepAfterSeason') === 'true'
     if (form.has('isLimitedEdition')) data.isLimitedEdition = form.get('isLimitedEdition') === 'true'
     if (form.has('limitedUntil')) {
       const raw = form.get('limitedUntil') as string
@@ -73,7 +83,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
 
     const item = await prisma.shopItem.update({ where: { id: itemId }, data })
-    return NextResponse.json(item)
+    // An item that leaves with its season leaves a slot, which the next request then fills.
+    invalidateRotationCache()
+    return NextResponse.json(adminItem(item, await loadSeasonIndex()))
   } catch (err) {
     console.error('[admin cosmetics PUT]', err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })

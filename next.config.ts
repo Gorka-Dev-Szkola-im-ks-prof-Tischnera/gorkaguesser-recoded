@@ -117,6 +117,12 @@ const nextConfig: NextConfig = {
         destination: '/earn',
         permanent: false,
       },
+      // Inviting lives on the friends page since 3.1.
+      {
+        source: '/referrals',
+        destination: '/znajomi?tab=zapros',
+        permanent: false,
+      },
     ]
   },
   async headers() {

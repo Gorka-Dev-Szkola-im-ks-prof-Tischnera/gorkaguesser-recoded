@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/adminAuth'
+import { currentSeason } from '@/lib/season'
 import { z } from 'zod'
 
 const PlayerSchema = z.object({
@@ -19,6 +20,7 @@ const PlayerSchema = z.object({
   trophyTier: z.string().optional(),
   coins: z.number().int().min(0).optional(),
   gems: z.number().int().min(0).optional(),
+  seasonKey: z.string().nullish(),
 })
 
 const ImportBodySchema = z.object({
@@ -39,6 +41,7 @@ export async function POST(request: Request) {
   }
 
   const { players, restoreCoins, restoreGems } = body
+  const season = await currentSeason()
 
   let updated = 0
   let skipped = 0
@@ -53,11 +56,11 @@ export async function POST(request: Request) {
       if (!existing) { skipped++; continue }
 
       const data: Record<string, number | string> = {
-        level: p.level,
-        experience: p.experience,
         totalScore: p.totalScore,
         gamesPlayed: p.gamesPlayed,
         wins: p.wins,
+        // A season starts the levels from zero, so a copy from the one before must not bring the old ones back.
+        ...(p.seasonKey && p.seasonKey !== season.key ? {} : { level: p.level, experience: p.experience }),
       }
 
       if (p.versusWins !== undefined) data.versusWins = p.versusWins

@@ -1,8 +1,9 @@
-/** The /znajomi tabs, in order; `?tab=` takes one of these (shared by the page and the hub). */
-export const FRIEND_TABS = ['znajomi', 'zaproszenia', 'szukaj', 'sugestie', 'zapros'] as const
+/** The tabs of /znajomi in order; `?tab=` takes one of these. A computer shows the last one next to the list instead. */
+export const FRIEND_TABS = ['znajomi', 'zaproszenia', 'szukaj', 'zapros'] as const
 export type FriendTab = (typeof FRIEND_TABS)[number]
 
-export function parseFriendTab(raw: string | string[] | undefined): FriendTab {
-  const v = Array.isArray(raw) ? raw[0] : raw
-  return (FRIEND_TABS as readonly string[]).includes(v ?? '') ? (v as FriendTab) : 'znajomi'
+export function parseFriendTab(raw: string | null | undefined): FriendTab {
+  // suggestions had a tab of their own; now they are what the search shows before anything is typed
+  if (raw === 'sugestie') return 'szukaj'
+  return FRIEND_TABS.find((t) => t === raw) ?? 'znajomi'
 }

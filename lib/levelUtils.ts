@@ -8,12 +8,13 @@ import { XP_BASE, XP_MULTIPLIER } from './constants'
  * before modifier and boost multipliers, so a 2,500-point solo game is worth
  * about 250 XP.
  *
- * `User.experience` is the XP inside the current level, not a lifetime total.
- * Going from level L to L+1 costs xpForLevel(L) = XP_BASE * 1.07^(L-1), so
- * level 1 needs 100 XP and each level after needs 7% more.
+ * `User.experience` is the XP inside the current level, not a total. Going from
+ * level L to L+1 costs xpForLevel(L) = XP_BASE * 1.07^(L-1), so level 1 needs
+ * 100 XP and each level after needs 7% more.
  *
- * The battle pass (level-rewards) is unlocked by this same level, which is
- * why the curve and prisma/seedSummerRewards.ts have to be tuned together.
+ * The level belongs to the season: a new one starts everybody from level 1 and
+ * 0 XP (lib/seasonRoll.ts). The battle pass does not read it, it has its own
+ * points and its own curve (lib/seasonPass.ts).
  */
 
 /** XP needed to go from `level` to `level + 1`. */

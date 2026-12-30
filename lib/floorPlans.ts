@@ -1,7 +1,7 @@
 /**
  * Typed access to the vector floor plans of WF-1.
  *
- * The data is generated at build time from public/maps/svg/gg_floor_N.svg by
+ * The data is generated at build time from public/maps/clean/gg_floor_N.svg by
  * scripts/maps/build-floor-data.mjs, so nothing here parses SVG. Every
  * coordinate is in the same 2000 x 2000 plan space as the PNG floor plans,
  * guesses and panoramas: a guess at (x, y) is at (x, y) here too.

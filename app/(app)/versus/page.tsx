@@ -3,9 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useSearchParams, useRouter } from 'next/navigation'
-import type { Floor, Building } from '@/lib/constants'
-import { Loader2 } from 'lucide-react'
-import { toast } from 'sonner'
+import type { Floor } from '@/lib/constants'
+import { hush, say } from '@/components/redesign/app/say'
 import { type ModifierKey } from '@/lib/gameSettings'
 import {
   getVersusSocket,
@@ -16,7 +15,6 @@ import {
   type VersusSocket,
 } from '@/features/versus/versusSocket'
 import type {
-  ClientToServerEvents,
   Gamemode,
   MatchSummary,
   QuickMatchMode,
@@ -26,18 +24,23 @@ import type {
   SettingsSuggestion,
   SyncStatePayload,
 } from '@/lib/versusTypes'
-import { ROUND_GAP_MS, FINISH_GAP_MS, LOBBY_COUNTDOWN_MS } from '@/lib/versusTypes'
+import { ROUND_GAP_MS, FINISH_GAP_MS } from '@/lib/versusTypes'
 import { modeRules, sanitizeQuickMatchMode } from '@/lib/versusModes'
+import { sfx } from '@/lib/redesign/sfx'
 import { cancelVersusPreload, claimVersusRound, hasVersusPreload, preloadVersusRound } from '@/features/game/panoramaPreload'
 import { preferredPanoramaWidth, viewerPanoramaUrl } from '@/features/game/panoramaVariant'
 import { noteServerNow, serverNow, serverSecondsUntil } from '@/features/versus/serverClock'
 import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
+import { ELO_START } from '@/lib/bots/elo'
+import { closestBot } from '@/lib/bots/roster'
+import { WaitScreen } from '@/features/versus/WaitScreen'
 import { GamePodium } from '@/features/versus/GamePodium'
 import { VersusBrowserScreen } from '@/features/versus/VersusBrowserScreen'
 import { VersusLobbyScreen } from '@/features/versus/VersusLobbyScreen'
 import { VersusRoundResultsScreen } from '@/features/versus/VersusRoundResultsScreen'
 import { VersusPlayingScreen } from '@/features/versus/VersusPlayingScreen'
-import type { RoomFormValues } from '@/features/versus/CreateRoomModal'
+import { nameOf } from '@/features/versus/lobby/people'
+import { changeOf, draftOf, inMode, type RoomFormValues } from '@/features/versus/lobby/roomForm'
 import type {
   BotSettlement,
   ChatMsg,
@@ -53,7 +56,7 @@ import type {
  *
  * The page is a small state machine on `phase`:
  *   browser       room list, create / join by code, quick match, bot picker
- *   quick-match   waiting in the queue (server may offer a bot after a timeout)
+ *   quick-match   waiting in the queue (the server offers a bot after a while)
  *   lobby         in a room before the game: ready toggles, host settings, chat
  *   playing       panorama + floor-plan guess, round timer
  *   round-results everyone's guesses on the map, countdown to the next round
@@ -82,6 +85,10 @@ import type {
 const ACK_TIMEOUT_MS = 8000
 const NO_ANSWER = 'Serwer nie odpowiada. Spróbuj jeszcze raz.'
 
+/** What went wrong, over whatever screen is up. One line at a time: the next attempt takes it away. */
+const fail = (text: string) => say(text, { bad: true, ms: 7000, id: 'versus' })
+const clearError = () => hush('versus')
+
 /** `at` is on the server's clock (features/versus/serverClock.ts). */
 function secondsUntil(at: number | null): number | null {
   return at === null ? null : serverSecondsUntil(at)
@@ -92,6 +99,12 @@ const HUD_RESYNC_LATE_MS = 4000
 
 function systemLine(text: string): ChatMsg {
   return { username: 'System', text, timestamp: Date.now(), isSystem: true }
+}
+
+/** How somebody in the room wants to be called. The server's events name the account. */
+function seatName(username: string): string {
+  const seat = useVersusSession.getState().room?.players.find((p) => p.username === username)
+  return seat ? nameOf(seat) : username
 }
 
 // -- Main Component ------------------------------------------------------------
@@ -123,7 +136,6 @@ export default function VersusPage() {
   const [phase, setPhase] = useState<Phase>(() => (searchParams.get('quick') === '1' ? 'quick-match' : 'browser'))
   const [room, setRoom] = useState<RoomState | null>(null)
   const [roomCode, setRoomCode] = useState('')
-  const [error, setError] = useState('')
   const [currentPanorama, setCurrentPanorama] = useState<{ imageUrl: string; initialYaw: number } | null>(null)
   const [roundNumber, setRoundNumber] = useState(1)
   /** The round cap, or null in an elimination match that runs to the last player. */
@@ -153,12 +165,10 @@ export default function VersusPage() {
   const [hasOpenedMap, setHasOpenedMap] = useState(false)
   const [showChat, setShowChat] = useState(false)
   const [hasGuessed, setHasGuessed] = useState(false)
-  const [showCreateModal, setShowCreateModal] = useState(false)
   const [creatingRoom, setCreatingRoom] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const [availableRooms, setAvailableRooms] = useState<RoomInfo[]>([])
+  /** The public rooms; null until the first answer. */
+  const [availableRooms, setAvailableRooms] = useState<RoomInfo[] | null>(null)
   const [loadingRooms, setLoadingRooms] = useState(false)
-  const [banModalTarget, setBanModalTarget] = useState<string | null>(null)
   const [localMutes, setLocalMutes] = useState<Set<string>>(new Set())
   const [quickMatchQueueCount, setQuickMatchQueueCount] = useState(1)
   /** Which quick-match queue this tab is in: Klasyk or Blitz. */
@@ -166,25 +176,19 @@ export default function VersusPage() {
 
   /* ── Bots ────────────────────────────────────────────────────────────────
      A bot match is an ordinary room with one synthetic seat, so the lobby, the
-     round loop and the podium all work unchanged; only these four pieces of
-     presentation are new. */
-  const [showBotPicker, setShowBotPicker] = useState(false)
-  const [botPickerReason, setBotPickerReason] = useState<string | null>(null)
-  const [suggestedBotKey, setSuggestedBotKey] = useState<string | null>(null)
+     round loop and the podium all work unchanged. `botOffer` is the bot on the
+     quick-match card: the server's, or one asked for. */
+  const [botOffer, setBotOffer] = useState<string | null>(null)
   const [botBusy, setBotBusy] = useState(false)
   const [activeBotKey, setActiveBotKey] = useState<string | null>(null)
   const [botTaunt, setBotTaunt] = useState<{ botKey: string; text: string } | null>(null)
   const [botSettlement, setBotSettlement] = useState<BotSettlement | null>(null)
-  const [playerElo, setPlayerElo] = useState(1000)
-  const [openMenuFor, setOpenMenuFor] = useState<string | null>(null)
+  const [playerElo, setPlayerElo] = useState<number | null>(null)
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false)
   const [lobbyCountdownEndsAt, setLobbyCountdownEndsAt] = useState<number | null>(null)
-  const [lobbyCountdownMs, setLobbyCountdownMs] = useState<number>(LOBBY_COUNTDOWN_MS)
-  const [showSettingsModal, setShowSettingsModal] = useState(false)
   const [activeModifiers, setActiveModifiers] = useState<ModifierKey[]>([])
   const [isMutedByHost, setIsMutedByHost] = useState(false)
   const [settingsSuggestion, setSettingsSuggestion] = useState<SettingsSuggestion | null>(null)
-  const roomCodeInputRef = useRef<HTMLInputElement>(null)
   const [socketDisconnected, setSocketDisconnected] = useState(false)
   const phaseRef = useRef<Phase>(phase)
 
@@ -195,7 +199,6 @@ export default function VersusPage() {
   const username = session?.user?.name ?? guestParam ?? 'Gracz'
   const isAdmin = session?.user?.isAdmin
   const isModerator = session?.user?.isModerator
-  const isHost = room?.hostUsername === username
   // The room's own setting, nothing else: a leftover `gamemode` from the last
   // match used to keep HP bars on screen in the next room.
   const roomMode: Gamemode = modeRules(room?.settings?.gamemode).key
@@ -219,18 +222,19 @@ export default function VersusPage() {
     return () => { mountedRef.current = false }
   }, [])
 
-  /* The bot picker states the odds against each opponent, which needs the
-     player's own rating. One fetch on mount; a guest simply keeps the 1000
-     default and sees the ladder as a newcomer would. */
+  /* The rating on the quick-match card, which is also what the odds against
+     each bot are counted from. Read again on the way out of a room: a bot
+     match may have moved it. */
+  const choosing = phase === 'browser' || phase === 'quick-match'
   useEffect(() => {
-    if (sessionStatus !== 'authenticated') return
+    if (sessionStatus !== 'authenticated' || !choosing) return
     let cancelled = false
     fetch('/api/profile')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (!cancelled && typeof d?.botElo === 'number') setPlayerElo(d.botElo) })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [sessionStatus])
+  }, [sessionStatus, choosing])
 
   // Prevent browser navigation during active game
   useEffect(() => {
@@ -260,7 +264,8 @@ export default function VersusPage() {
   }, [phase])
 
   /* Auto-join from `?join=CODE` (the /versus/CODE invite link, an accepted
-     invite or duel, a notification) and auto-queue from `?quick=1`. The param
+     invite or duel, a notification) and auto-queue from `?quick=1` (the
+     quick match on the other screens, /queue). The param
      is stripped first, so a reload does not replay the join on top of the
      seat the automatic rejoin just restored. And the emit waits until that
      rejoin has been answered, or the two would race.
@@ -287,22 +292,18 @@ export default function VersusPage() {
         // Mid-match, a link to another room would give this seat up.
         const busy = phaseRef.current === 'playing' || phaseRef.current === 'round-results'
         if (busy && useVersusSession.getState().roomCode !== code) {
-          // The match screens show no error line: a toast says it.
-          toast.warning('Najpierw dokończ mecz, potem dołącz do innego pokoju.', { id: 'gg-join-mid-match' })
+          fail('Najpierw dokończ mecz, potem dołącz do innego pokoju.')
           return
         }
         joinRoom(code)
       } else if (sessionStatus === 'authenticated') {
-        /* `?quick=1` is where /queue now lands. That page used to run a
-           second, socket-free matchmaker that could never match anyone and
-           then dropped the player into a solo game; this is the real queue. */
         if (useVersusSession.getState().inRoom) setPhase('browser')
         else handleQuickMatch(sanitizeQuickMatchMode(searchParams.get('mode')))
       } else {
         setPhase('browser')
       }
     })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- joinRoom and handleQuickMatch are new on every render, and only the URL asks for a join
   }, [searchParams, sessionStatus])
 
   // Socket setup
@@ -336,7 +337,6 @@ export default function VersusPage() {
         // A countdown already on screen keeps its local end time; the
         // server's own clock can be a second or two off this one.
         setLobbyCountdownEndsAt((prev) => (r.countdownEndsAt === undefined ? null : prev ?? r.countdownEndsAt ?? null))
-        if (r.countdownMs) setLobbyCountdownMs(r.countdownMs)
       }
     }
 
@@ -396,7 +396,7 @@ export default function VersusPage() {
           setPhase('browser')
           setRoom(null)
           setRoomCode('')
-          setError('Nie jesteś już w tym pokoju.')
+          fail('Nie jesteś już w tym pokoju.')
         }
         return
       }
@@ -523,30 +523,40 @@ export default function VersusPage() {
       setChat((c) => [...c.slice(-99), systemLine(text)])
     })
 
-    on('error', (msg) => setError(msg))
+    on('error', (msg) => {
+      fail(msg)
+      // Refused on the way into the queue, or put back into it with nothing to
+      // play: the card must not go on looking for somebody.
+      if (phaseRef.current === 'quick-match') {
+        socket.emit('quickMatch:cancel')
+        setPhase('browser')
+      }
+    })
 
     on('kicked', () => {
       setPhase('browser')
       setRoom(null)
       setRoomCode('')
-      setError('Zostałeś wyrzucony z pokoju')
+      fail('Host wyrzucił Cię z pokoju')
     })
 
     on('player_muted', (u) => {
-      setChat((c) => [...c, systemLine(`${u} został wyciszony`)])
+      setChat((c) => [...c, systemLine(`Host wyciszył: ${seatName(u)}`)])
     })
 
     on('player_eliminated', (u) => {
-      setChat((c) => [...c, systemLine(`${u} został wyeliminowany!`)])
+      setChat((c) => [...c, systemLine(`${seatName(u)} odpada z gry!`)])
     })
 
-    on('you_were_muted', () => setIsMutedByHost(true))
+    on('you_were_muted', () => {
+      setIsMutedByHost(true)
+      say('Host Cię wyciszył. Twoich wiadomości nikt w tym pokoju już nie zobaczy.', { bad: true })
+    })
     on('settings_suggestion', (data) => setSettingsSuggestion(data))
     on('lobby_countdown', ({ endsAt, durationMs }) => {
       // Counted on this clock when the length is known, so a phone a few
       // seconds off the server still shows the whole countdown.
       setLobbyCountdownEndsAt(durationMs ? Date.now() + durationMs : endsAt)
-      setLobbyCountdownMs(durationMs ?? LOBBY_COUNTDOWN_MS)
     })
     on('lobby_countdown_cancelled', () => setLobbyCountdownEndsAt(null))
 
@@ -559,27 +569,22 @@ export default function VersusPage() {
 
     on('quickMatch:queueCount', (count) => setQuickMatchQueueCount(count))
     on('quickMatch:found', ({ roomCode: code }) => {
-      /* The sheet can be open here: the server's no-opponent offer leaves you
-         in the queue, so a real player may still turn up while you are reading
-         the roster. A live opponent wins, and the sheet has to go with it or it
-         floats over the lobby. */
-      setShowBotPicker(false)
+      // The server's bot offer leaves you in the queue, so a person may still
+      // turn up while it is on the card. A live opponent wins.
+      setBotOffer(null)
       setRoomCode(code)
       setChat([])
       setPhase('lobby')
+      sfx.play('match')
     })
 
-    /* Nobody turned up. The old behaviour here was to wait forever (socket
-       queue) or to drop the player into a SOLO game (the /queue poller):
-       neither is what someone who pressed "1v1" asked for. Offer a bot. */
+    // Nobody turned up: a bot steps in, and the place in the queue is kept.
     on('quickMatch:noOpponent', ({ suggestedBotKey }) => {
-      setSuggestedBotKey(suggestedBotKey)
-      setBotPickerReason('Nikt się nie zgłosił. Zagraj z botem, ranking i tak leci.')
-      setShowBotPicker(true)
+      if (phaseRef.current === 'quick-match') setBotOffer(suggestedBotKey)
     })
 
     on('bot_match:started', ({ roomCode: code, botKey }) => {
-      setShowBotPicker(false)
+      setBotOffer(null)
       setBotBusy(false)
       setActiveBotKey(botKey)
       setBotTaunt(null)
@@ -591,7 +596,10 @@ export default function VersusPage() {
 
     on('bot_taunt', ({ botKey, text }) => setBotTaunt({ botKey, text }))
 
-    on('bot_match:settled', (data) => setBotSettlement(data))
+    on('bot_match:settled', (data) => {
+      setBotSettlement(data)
+      setPlayerElo(data.eloAfter)
+    })
 
     /* A drop no longer costs the seat. The server holds it for 45 s (3 min
        for a player alone in a lobby) and the socket reclaims it on its own
@@ -618,7 +626,7 @@ export default function VersusPage() {
         setRoomCode('')
         setChat([])
       }
-      setError(reason)
+      fail(reason)
     })
 
     // Back on the page with a seat that is already live (the dock's "Wróć",
@@ -628,7 +636,7 @@ export default function VersusPage() {
     if (st.seatLostReason) {
       const reason = st.seatLostReason
       st.consumeSeatLost()
-      void Promise.resolve().then(() => { if (mountedRef.current) setError(reason) })
+      void Promise.resolve().then(() => { if (mountedRef.current) fail(reason) })
     }
 
     return () => {
@@ -670,7 +678,7 @@ export default function VersusPage() {
 
   function createRoom(values: RoomFormValues) {
     if (!requireAccount() || creatingRoom) return
-    setError('')
+    clearError()
     setCreatingRoom(true)
     void whenVersusSettled().then(() => {
       const socket = socketRef.current ?? getVersusSocket()
@@ -691,9 +699,8 @@ export default function VersusPage() {
       }, (err, code, message) => {
         if (!mountedRef.current) return
         setCreatingRoom(false)
-        setShowCreateModal(false)
-        if (err) { setError(NO_ANSWER); return }
-        if (!code) { setError(message ?? 'Nie udało się stworzyć pokoju'); return }
+        if (err) { fail(NO_ANSWER); return }
+        if (!code) { fail(message ?? 'Nie udało się stworzyć pokoju'); return }
         resetRoomView()
         setRoomCode(code)
         setPhase('lobby')
@@ -703,12 +710,12 @@ export default function VersusPage() {
 
   function joinRoom(code: string) {
     if (!requireAccount()) return
-    setError('')
+    clearError()
     const socket = socketRef.current ?? getVersusSocket()
     socket.timeout(ACK_TIMEOUT_MS).emit('join_room', { roomCode: code }, (err, ok, message) => {
       if (!mountedRef.current) return
-      if (err) { setError(NO_ANSWER); return }
-      if (!ok) { setError(message ?? 'Błąd dołączania'); return }
+      if (err) { fail(NO_ANSWER); return }
+      if (!ok) { fail(message ?? 'Nie udało się dołączyć'); return }
       if (useVersusSession.getState().roomCode !== code || phaseRef.current === 'browser') resetRoomView()
       setRoomCode(code)
       setPhase('lobby')
@@ -722,8 +729,7 @@ export default function VersusPage() {
     socketRef.current?.emit('set_ready', ready)
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  function handleGuess(x: number, y: number, floor: Floor, _building: Building) {
+  function handleGuess(x: number, y: number, floor: Floor) {
     socketRef.current?.emit('submit_guess', { guessedX: x, guessedY: y, guessedFloor: floor })
     setHasGuessed(true)
   }
@@ -735,12 +741,6 @@ export default function VersusPage() {
 
   function sendChat(text: string) {
     socketRef.current?.emit('send_chat', text)
-  }
-
-  function copyCode() {
-    navigator.clipboard.writeText(`${window.location.origin}/versus/${roomCode}`)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
   }
 
   function leaveRoom() {
@@ -755,13 +755,20 @@ export default function VersusPage() {
     resetRoomView()
   }
 
+  /** Out of the lobby by hand. Where people stay behind, the room is still there to go back to, but the host's role is not: it goes to somebody else for good. */
+  function handleLeaveLobby() {
+    const wasHost = room?.hostUsername === username
+    const back = room?.kind === 'custom' && room.players.some((p) => !p.isBot && !p.disconnected && p.username !== username) ? room.code : null
+    leaveRoom()
+    if (back) say(wasHost ? 'Wyszedłeś z pokoju, hostem jest teraz ktoś inny' : 'Wyszedłeś z pokoju', { undo: () => joinRoom(back) })
+  }
+
   function handleKickPlayer(targetUsername: string) {
     socketRef.current?.emit('kick_player', targetUsername)
   }
 
   function handleMutePlayer(targetUsername: string) {
     socketRef.current?.emit('mute_player', targetUsername)
-    setChat((c) => [...c, systemLine(`${targetUsername} został wyciszony`)])
   }
 
   function handleLocalMutePlayer(targetUsername: string) {
@@ -773,73 +780,64 @@ export default function VersusPage() {
     })
   }
 
-  async function handleBanPlayer(days: number | null, reason: string) {
-    if (!banModalTarget) return
+  /** Staff only. The room knows accounts by name and the API by number, so the number is asked for first. */
+  async function handleBanPlayer(targetUsername: string, reason: string): Promise<boolean> {
     try {
-      await fetch(`/api/moderate/users/${banModalTarget}/ban`, {
+      const profile = await fetch(`/api/users/${encodeURIComponent(targetUsername)}`)
+      const { id } = (await profile.json()) as { id?: number }
+      const res = profile.ok && id ? await fetch(`/api/moderate/users/${id}/ban`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason }),
-      })
-      setChat((c) => [...c, systemLine(`${banModalTarget} został zablokowany`)])
-    } catch {}
-    setBanModalTarget(null)
+      }) : null
+      if (res?.ok) {
+        say(`Konto zablokowane: ${seatName(targetUsername)}`)
+        return true
+      }
+      const answer = (await res?.json().catch(() => null)) as { error?: string } | null
+      fail(answer?.error ?? 'Nie udało się zablokować konta')
+    } catch {
+      fail('Nie udało się zablokować konta')
+    }
+    return false
+  }
+
+  /** The host's: only the fields that change go out, a missing one means "keep". */
+  function changeSettings(change: SettingsChange) {
+    socketRef.current?.emit('change_settings', change)
+  }
+
+  function handleSuggest(wish: SettingsChange) {
+    socketRef.current?.emit('suggest_settings', wish)
+    say('Propozycja wysłana do hosta', { sound: 'sent' })
   }
 
   function handleAcceptSuggestion() {
-    if (!settingsSuggestion?.settings) return
-    // Only what was actually suggested: an absent field means "keep".
-    const change: SettingsChange = {}
-    const s = settingsSuggestion.settings
-    if (s.gamemode !== undefined) change.gamemode = s.gamemode
-    if (s.rounds !== undefined) change.rounds = s.rounds
-    if (s.timePerRound !== undefined) change.timePerRound = s.timePerRound
-    if (s.modifiers !== undefined) change.modifiers = s.modifiers
-    if (s.startHp !== undefined) change.startHp = s.startHp
-    if (s.coopLevel !== undefined) change.coopLevel = s.coopLevel
-    if (Object.keys(change).length > 0) socketRef.current?.emit('change_settings', change)
+    if (!settingsSuggestion || !room) return
+    const { fromUsername, settings: wish } = settingsSuggestion
+    const was = draftOf(room.settings)
+    // Another mode brings its seats and its clock along, as it does when the host picks it.
+    const change = changeOf(was, { ...(wish.gamemode && wish.gamemode !== was.gamemode ? inMode(was, wish.gamemode) : was), ...wish })
     setSettingsSuggestion(null)
+    if (Object.keys(change).length === 0) return
+    changeSettings(change)
+    const before = Object.fromEntries(Object.keys(change).map((key) => [key, was[key as keyof typeof was]])) as SettingsChange
+    say(`Przyjęto propozycję od ${seatName(fromUsername)}`, { undo: () => changeSettings(before), sound: 'on' })
   }
 
-  /** The lobby settings modal doubles as "change settings" (host) and "suggest
-      settings" (everyone else): same form, different verb on submit. Only the
-      fields the player actually changed go out, so a host who only moved the
-      timer does not also reset the mode someone else just suggested. */
-  function handleRoomSettingsSubmit(values: RoomFormValues, changed: Partial<RoomFormValues>) {
-    if (isHost) {
-      // Name and privacy are fixed at creation, so they never go out here.
-      const change: SettingsChange = {}
-      if (changed.gamemode !== undefined) change.gamemode = changed.gamemode
-      if (changed.restriction !== undefined) change.restriction = changed.restriction
-      if (changed.maxPlayers !== undefined) change.maxPlayers = changed.maxPlayers
-      if (changed.rounds !== undefined) change.rounds = changed.rounds
-      if (changed.timePerRound !== undefined) change.timePerRound = changed.timePerRound
-      if (changed.modifiers !== undefined) change.modifiers = changed.modifiers
-      if (changed.guessStress !== undefined) change.guessStress = changed.guessStress
-      if (changed.guessStressPercent !== undefined) change.guessStressPercent = changed.guessStressPercent
-      if (changed.startHp !== undefined) change.startHp = changed.startHp
-      if (changed.coopLevel !== undefined) change.coopLevel = changed.coopLevel
-      if (changed.powerUps !== undefined) change.powerUps = changed.powerUps
-      if (Object.keys(change).length > 0) socketRef.current?.emit('change_settings', change)
-      return
-    }
-    const suggestion: Parameters<ClientToServerEvents['suggest_settings']>[0] = {}
-    if (changed.gamemode !== undefined) suggestion.gamemode = changed.gamemode
-    // A suggested mode carries its rounds, as the form does for the host.
-    if (changed.rounds !== undefined || changed.gamemode !== undefined) suggestion.rounds = values.rounds
-    if (changed.timePerRound !== undefined) suggestion.timePerRound = changed.timePerRound
-    if (changed.modifiers !== undefined) suggestion.modifiers = changed.modifiers
-    if (changed.startHp !== undefined) suggestion.startHp = changed.startHp
-    if (changed.coopLevel !== undefined) suggestion.coopLevel = changed.coopLevel
-    if (Object.keys(suggestion).length > 0) socketRef.current?.emit('suggest_settings', suggestion)
+  function handleRejectSuggestion() {
+    const rejected = settingsSuggestion
+    setSettingsSuggestion(null)
+    say('Propozycja odrzucona', { undo: () => setSettingsSuggestion(rejected), sound: 'close' })
   }
 
   /** Join a quick-match queue. Klasyk and Blitz queue apart; joining the
       other one while waiting moves this tab across. */
   function handleQuickMatch(mode: QuickMatchMode = 'standard') {
     if (!requireAccount()) return
-    setError('')
+    clearError()
     setQuickMode(mode)
+    setBotOffer(null)
     setPhase('quick-match')
     setQuickMatchQueueCount(1)
     void whenVersusSettled().then(() => {
@@ -852,32 +850,31 @@ export default function VersusPage() {
       reason when the class is fixed by the account or not a class at all. */
   function handleSetTeam(team: string) {
     const socket = socketRef.current ?? getVersusSocket()
-    setError('')
+    clearError()
     socket.timeout(ACK_TIMEOUT_MS).emit('set_team', team, (err, ok, message) => {
       if (!mountedRef.current) return
-      if (err) { setError(NO_ANSWER); return }
-      if (!ok) setError(message ?? 'Nie udało się zmienić klasy')
+      if (err) { fail(NO_ANSWER); return }
+      if (!ok) fail(message ?? 'Nie udało się zmienić klasy')
     })
   }
 
   function handleCancelQuickMatch() {
     socketRef.current?.emit('quickMatch:cancel')
+    setBotOffer(null)
     setPhase('browser')
   }
 
-  /* The bot offer used to be reachable only by sitting through the 25s server
-     timeout. This is the same offer, on demand, from the waiting panel: leave
-     the queue first so nobody gets yanked into a live lobby mid-pick. */
-  function handleQuickMatchBot() {
+  /** "Nie czekam, dawaj bota": out of the queue first, so nobody is pulled
+      into a live lobby while they look at the offer. */
+  function handleAskForBot() {
     handleCancelQuickMatch()
-    openBotPicker('Nie czekasz na nikogo. Wybierz bota i grasz od razu.')
+    setBotOffer(closestBot(playerElo ?? ELO_START).key)
   }
 
-  function openBotPicker(reason?: string) {
-    if (!requireAccount()) return
-    setBotPickerReason(reason ?? null)
-    setSuggestedBotKey(null)
-    setShowBotPicker(true)
+  /** The server offers once per wait, so after "Nie czekam" this is a new place in the queue. */
+  function handleKeepWaiting() {
+    if (phaseRef.current === 'quick-match') setBotOffer(null)
+    else handleQuickMatch(quickMode)
   }
 
   /** `gamemode`: Klasyk or Pojedynek, the two modes a bot plays. */
@@ -889,8 +886,7 @@ export default function VersusPage() {
       if (!mountedRef.current) return
       setBotBusy(false)
       if (err || !ok) {
-        setShowBotPicker(false)
-        setError(err ? NO_ANSWER : codeOrError ?? 'Nie udało się rozpocząć gry z botem')
+        fail(err ? NO_ANSWER : codeOrError ?? 'Nie udało się zacząć gry z botem')
         return
       }
       // `bot_match:started` does the phase change; this callback only reports
@@ -898,120 +894,74 @@ export default function VersusPage() {
     })
   }
 
-  // People only: a bot seat (a bot match, Węglarz in `coop`) adds no crowd bonus.
-  const xpBonus = room ? Math.max(0, Math.round((room.players.filter((p) => !p.isBot).length - 1) * 10)) : 0
-
   // ── Auth guard ───────────────────────────────────────────────────────────────
 
-  if (sessionStatus === 'loading') {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[var(--gg-paper)]">
-        <Loader2 className="h-8 w-8 animate-spin text-[var(--gg-pink)]" />
-        <span className="gg-meta">Ładowanie areny…</span>
-      </div>
-    )
-  }
+  if (sessionStatus === 'loading') return <WaitScreen text="Wczytuję arenę…" />
 
   // ── Reclaiming a seat after a reload ─────────────────────────────────────────
 
-  if (restoring && phase === 'browser') {
-    return (
-      <div className="flex flex-col items-center justify-center gap-3 bg-[var(--gg-paper)]" style={{ height: 'var(--gg-stage-h)' }}>
-        <Loader2 className="h-8 w-8 animate-spin text-[var(--gg-pink)]" />
-        <span className="gg-meta">Wracam do pokoju…</span>
-        <button
-          type="button"
-          onClick={leaveRoom}
-          className="mt-2 cursor-pointer border-0 border-b-[3px] border-dashed border-[var(--gg-rule)] bg-transparent px-1 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-muted)] transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
-        >
-          Nie wracaj, pokaż listę pokoi
-        </button>
-      </div>
-    )
-  }
+  if (restoring && phase === 'browser') return <WaitScreen text="Wracam do pokoju…" out={{ text: 'Nie wracaj, pokaż pokoje', go: leaveRoom }} />
 
   // ── Browser ──────────────────────────────────────────────────────────────────
-  if (phase === 'browser' || phase === 'quick-match') return (
+  if (choosing) return (
     <VersusBrowserScreen
-      phase={phase}
-      session={session}
-      showCreateModal={showCreateModal}
-      setShowCreateModal={setShowCreateModal}
-      createRoom={createRoom}
-      creatingRoom={creatingRoom}
-      quickMatchQueueCount={quickMatchQueueCount}
-      handleCancelQuickMatch={handleCancelQuickMatch}
-      handleQuickMatchBot={handleQuickMatchBot}
-      showBotPicker={showBotPicker}
-      setShowBotPicker={setShowBotPicker}
-      playerElo={playerElo}
-      suggestedBotKey={suggestedBotKey}
-      botPickerReason={botPickerReason}
-      botBusy={botBusy}
-      handlePickBot={handlePickBot}
-      error={error}
-      setError={setError}
-      roomCodeInputRef={roomCodeInputRef}
-      joinRoom={joinRoom}
-      fetchRooms={fetchRooms}
+      quick={{
+        mode: quickMode,
+        waiting: phase === 'quick-match',
+        inQueue: quickMatchQueueCount,
+        offer: botOffer,
+        botBusy,
+        pick: setQuickMode,
+        search: handleQuickMatch,
+        cancel: handleCancelQuickMatch,
+        askForBot: handleAskForBot,
+        playBot: handlePickBot,
+        keepWaiting: handleKeepWaiting,
+      }}
+      elo={playerElo}
+      rooms={availableRooms}
       loadingRooms={loadingRooms}
-      availableRooms={availableRooms}
-      copied={copied}
-      setCopied={setCopied}
-      handleQuickMatch={handleQuickMatch}
-      quickMode={quickMode}
-      openBotPicker={openBotPicker}
+      onRefresh={fetchRooms}
+      onJoin={joinRoom}
+      creating={creatingRoom}
+      onCreate={createRoom}
+      onBot={handlePickBot}
     />
   )
 
   // ── Lobby ──────────────────────────────────────────────────────────────────
 
-  if (phase === 'lobby') {
-    return (
-      <VersusLobbyScreen
-        room={room}
-        roomCode={roomCode}
-        username={username}
-        isHost={isHost}
-        isAdmin={isAdmin}
-        isModerator={isModerator}
-        localMutes={localMutes}
-        openMenuFor={openMenuFor}
-        setOpenMenuFor={setOpenMenuFor}
-        handleKickPlayer={handleKickPlayer}
-        handleMutePlayer={handleMutePlayer}
-        handleLocalMutePlayer={handleLocalMutePlayer}
-        banModalTarget={banModalTarget}
-        setBanModalTarget={setBanModalTarget}
-        handleBanPlayer={handleBanPlayer}
-        showSettingsModal={showSettingsModal}
-        setShowSettingsModal={setShowSettingsModal}
-        onSettingsSubmit={handleRoomSettingsSubmit}
-        copied={copied}
-        copyCode={copyCode}
-        showChat={showChat}
-        setShowChat={setShowChat}
-        chat={chat}
-        sendChat={sendChat}
-        socketDisconnected={socketDisconnected}
-        onGiveUp={leaveRoom}
-        showLeaveConfirm={showLeaveConfirm}
-        setShowLeaveConfirm={setShowLeaveConfirm}
-        leaveRoom={leaveRoom}
-        error={error}
-        isMutedByHost={isMutedByHost}
-        settingsSuggestion={settingsSuggestion}
-        setSettingsSuggestion={setSettingsSuggestion}
-        handleAcceptSuggestion={handleAcceptSuggestion}
-        lobbyCountdownEndsAt={lobbyCountdownEndsAt}
-        lobbyCountdownMs={lobbyCountdownMs}
-        xpBonus={xpBonus}
-        handleReady={handleReady}
-        showHp={showHp}
-        onSetTeam={handleSetTeam}
-      />
-    )
-  }
+  if (phase === 'lobby') return (
+    <VersusLobbyScreen
+      room={room}
+      username={username}
+      isStaff={Boolean(isAdmin || isModerator)}
+      offline={socketDisconnected}
+      chat={chat}
+      chatOpen={showChat}
+      setChatOpen={setShowChat}
+      localMutes={localMutes}
+      mutedByHost={isMutedByHost}
+      suggestion={settingsSuggestion}
+      countdownEndsAt={lobbyCountdownEndsAt}
+      elo={playerElo}
+      botBusy={botBusy}
+      onReady={handleReady}
+      onLeave={handleLeaveLobby}
+      onKick={handleKickPlayer}
+      onMute={handleMutePlayer}
+      onLocalMute={handleLocalMutePlayer}
+      onBan={handleBanPlayer}
+      onChange={changeSettings}
+      onSuggest={handleSuggest}
+      onAccept={handleAcceptSuggestion}
+      onReject={handleRejectSuggestion}
+      onChat={sendChat}
+      onTeam={handleSetTeam}
+      onBot={handlePickBot}
+      onSearchAgain={() => { leaveRoom(); handleQuickMatch(sanitizeQuickMatchMode(roomMode)) }}
+    />
+  )
 
   // ── Finished ───────────────────────────────────────────────────────────────
 

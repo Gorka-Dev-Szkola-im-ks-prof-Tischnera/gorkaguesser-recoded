@@ -4,12 +4,16 @@ import { mulberry32, pickWeighted } from '@/lib/rng'
  * Chest loot rolling.
  *
  * Pure and server-only. The client is handed the *result* plus a seed for the
- * debris scatter, and never the drop table — a chest ceremony the client could
+ * debris scatter, and never the drop table: a chest ceremony the client could
  * roll is a chest ceremony the client can farm.
  *
  * Two-phase by design: `open` rolls and persists the loot, `collect` credits
  * it. That way a player who closes the tab mid-animation still gets what they
  * won, and replaying `collect` cannot pay twice.
+ *
+ * What is in a chest is the caller's business: `open` leaves out the items of a
+ * season that is over (lib/seasonItems.ts) before it rolls, so their weight goes
+ * to what is left.
  */
 
 export type DropKind = 'coins' | 'gems' | 'xp' | 'item'
@@ -46,7 +50,7 @@ function amountFor(entry: DropEntry, rnd: () => number): number {
  *
  * Guaranteed entries always drop. The remaining slots are drawn by weight
  * *without replacement*, so a three-roll chest cannot hand you the same trinket
- * three times — except for currency, which is allowed to repeat because
+ * three times, except for currency, which is allowed to repeat because
  * "40 coins and another 30 coins" reads fine while two identical frames do not.
  *
  * @param seedHex  Hex string; also sent to the client so its debris scatter

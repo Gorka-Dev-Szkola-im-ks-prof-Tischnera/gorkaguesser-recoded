@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { requireAdminOrMod, canModerateTarget } from '@/lib/adminAuth'
 import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/notifications'
+import { deleteFile } from '@/lib/s3'
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const staff = await requireAdminOrMod()
@@ -16,7 +17,14 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: 'Brak dostępu' }, { status: 403 })
   }
 
+  const before = await prisma.user.findUnique({ where: { id: userId }, select: { bannerUrl: true } })
   await prisma.user.update({ where: { id: userId }, data: { bannerUrl: null } })
+
+  // The picture itself goes too, or its owner could put it back by its address. Only what this app stored under banners/.
+  const publicBase = (process.env.R2_PUBLIC_URL ?? '').replace(/\/$/, '')
+  if (publicBase && before?.bannerUrl?.startsWith(`${publicBase}/banners/`)) {
+    await deleteFile(before.bannerUrl.slice(publicBase.length + 1)).catch((e) => console.error('Banner file could not be deleted', e))
+  }
 
   await createNotification(
     userId,

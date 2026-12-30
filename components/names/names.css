@@ -33,17 +33,6 @@
 .gg-name-cyjan { color: #22c9e0; }
 .gg-name-pomaranczowy { color: #ff6b1a; }
 .gg-name-fioletowy { color: #b07cff; }
-/* Fioletowy is the one fill that sits close to the dark purple cards and
-   paper (#241b33, #150f21), where its ink ring also vanishes. On a dark
-   surface it switches to a lighter tint of the same gel-pen violet (8.4:1
-   on the dark card instead of 5.6:1). Light surfaces keep #b07cff, where
-   the ink ring carries the edge. `.dark` is the app's dark
-   scheme; a container that is dark in both schemes can opt in with
-   data-gg-surface="dark". */
-:root.dark .gg-name-fioletowy,
-[data-gg-surface='dark'] .gg-name-fioletowy {
-  color: #cfa8ff;
-}
 
 /* ── Gradients and animated ──
    `color` stays a solid stop so an underline (the "podkreślone linki"

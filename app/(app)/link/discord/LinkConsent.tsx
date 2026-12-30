@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import { Loader2 } from 'lucide-react'
-import { toast } from 'sonner'
-import { GGButton, GGHeading, GGMeta, GGSurface } from '@/components/gg'
+import { say } from '@/components/redesign/app/say'
+import { Btn, BtnLink } from '@/components/redesign/ui'
+import { sfx } from '@/lib/redesign/sfx'
+import { DeadEnd, Ways } from '@/features/states/DeadEnd'
+import { errorOf } from '@/features/states/errorOf'
 
 interface Props {
   token: string
@@ -19,14 +19,14 @@ interface Props {
 
 /**
  * The consent step itself. Everything that could be decided on the server
- * already was — this component only asks the question and posts the answer.
+ * already was: this component only asks the question and posts the answer.
  */
 export default function LinkConsent({ token, discordTag, username, replacing }: Props) {
-  const router = useRouter()
   const [pending, setPending] = useState(false)
   const [done, setDone] = useState(false)
 
   async function confirm() {
+    if (pending) return
     setPending(true)
     try {
       const res = await fetch('/api/link/discord/confirm', {
@@ -34,18 +34,14 @@ export default function LinkConsent({ token, discordTag, username, replacing }: 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token }),
       })
-      const data = await res.json().catch(() => ({}))
-
       if (!res.ok) {
-        toast.error(data.error ?? 'Nie udało się połączyć kont.')
+        say(await errorOf(res, 'Nie udało się połączyć kont. Spróbuj za chwilę.'), { bad: true })
         return
       }
-
       setDone(true)
-      toast.success('Konto Discord połączone!')
-      router.refresh()
+      sfx.play('friend')
     } catch {
-      toast.error('Błąd połączenia. Spróbuj ponownie.')
+      say('Nie ma połączenia z serwerem. Spróbuj jeszcze raz.', { bad: true })
     } finally {
       setPending(false)
     }
@@ -53,65 +49,30 @@ export default function LinkConsent({ token, discordTag, username, replacing }: 
 
   if (done) {
     return (
-      <div className="mx-auto w-full max-w-[560px] px-4 py-10">
-        <GGSurface tilt="r" className="p-6 sm:p-8">
-          <GGMeta className="mb-2">Discord</GGMeta>
-          <GGHeading level={2} className="mb-4">
-            Połączono!
-          </GGHeading>
-          <p className="m-0 text-[15px] text-[var(--gg-ink)]">
-            <strong className="font-display uppercase">{discordTag}</strong> jest teraz połączone z
-            kontem <strong className="font-display uppercase">{username}</strong>. Możesz wrócić na
-            Discorda i użyć <code className="font-mono font-bold">/stats</code>.
-          </p>
-          <GGButton as={Link} href="/home" className="mt-5">
-            Wróć do gry
-          </GGButton>
-        </GGSurface>
-      </div>
+      <DeadEnd
+        arrive icon="ic-check" words={['POŁĄCZONO!']} tones={['c3', 'c0', 'c2', 'c0']} tint="friends" label="Połączono!" tape="Discord"
+        text={<><b>{discordTag}</b> to teraz <b>{username}</b> w grze. Wróć na Discorda i wpisz <code className="wp11-cmd">/stats</code>.</>}
+      >
+        <Ways><BtnLink tone="y" href="/home">Wróć do gry</BtnLink></Ways>
+      </DeadEnd>
     )
   }
 
   return (
-    <div className="mx-auto w-full max-w-[560px] px-4 py-10">
-      <GGSurface tilt="l" className="p-6 sm:p-8">
-        <GGMeta className="mb-2">Discord</GGMeta>
-        <GGHeading level={2} className="mb-4">
-          Połączyć konta?
-        </GGHeading>
-
-        <p className="m-0 text-[15px] leading-relaxed text-[var(--gg-ink)]">
-          Konto Discord <strong className="font-display uppercase">{discordTag}</strong> prosi o
-          połączenie z Twoim kontem GorkaGuesser{' '}
-          <strong className="font-display uppercase">{username}</strong>.
-        </p>
-
-        {replacing && (
-          <GGSurface variant="sketch" className="mt-4 p-4">
-            <p className="m-0 text-[14px] text-[var(--gg-ink)]">
-              Uwaga: to konto jest teraz połączone z{' '}
-              <strong className="font-display uppercase">{replacing}</strong>. Potwierdzenie zastąpi
-              tamto połączenie.
-            </p>
-          </GGSurface>
-        )}
-
-        <GGMeta className="mt-4 leading-relaxed">
-          Bot będzie mógł pokazywać Twoje publiczne statystyki, gdy użyjesz komend. Nie dostaje
-          dostępu do Twojego konta ani adresu e-mail. Możesz to cofnąć w każdej chwili komendą
-          /unlink.
-        </GGMeta>
-
-        <div className="mt-6 flex flex-wrap gap-3">
-          <GGButton onClick={confirm} disabled={pending}>
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {replacing ? 'Zastąp połączenie' : 'Połącz konta'}
-          </GGButton>
-          <GGButton as={Link} href="/home" variant="ghost" disabled={pending}>
-            Anuluj
-          </GGButton>
-        </div>
-      </GGSurface>
-    </div>
+    <DeadEnd icon="j-plug" words={['POŁĄCZYĆ', 'KONTA?']} plain tint="friends" label="Połączyć konta?" tape="Discord" text="Ktoś wpisał /link na Discordzie i otworzył tę stronę. Jeśli to Ty, połącz oba konta.">
+      <div className="rww wp11-card">
+        <dl className="sydl">
+          <div><dt>Discord</dt><dd>{discordTag}</dd></div>
+          <div><dt>W grze</dt><dd>{username}</dd></div>
+          {replacing && <div><dt>Uwaga</dt><dd>Teraz jest tu połączone konto <b>{replacing}</b>. Nowe zajmie jego miejsce.</dd></div>}
+          <div><dt>Bot pokaże</dt><dd>Twoje publiczne statystyki, kiedy wpiszesz komendę. Do konta i maila nie ma dostępu.</dd></div>
+          <div><dt>Cofniesz to</dt><dd>w każdej chwili komendą <code className="wp11-cmd">/unlink</code></dd></div>
+        </dl>
+      </div>
+      <Ways>
+        <Btn tone="y" off={pending} onClick={confirm}>{pending ? 'Łączę…' : replacing ? 'Zastąp połączenie' : 'Połącz konta'}</Btn>
+        <BtnLink tone="c" href="/home">Anuluj</BtnLink>
+      </Ways>
+    </DeadEnd>
   )
 }

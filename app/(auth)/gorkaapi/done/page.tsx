@@ -4,8 +4,7 @@ import { z } from 'zod'
 import { gorkaApiErrorMessage } from '@/features/auth/gorkaapi/messages'
 import type { GorkaApiPopupMessage } from '@/lib/gorkaapi/types'
 import { safeReturnTo } from '@/lib/gorkaapi/returnTo'
-import { GGSticker } from '@/components/gg'
-import { AuthCard, AuthHeading, AuthText } from '../../_components/AuthKit'
+import { DeadEnd } from '@/features/states/DeadEnd'
 import { DoneNotifier } from './DoneNotifier'
 
 export const dynamic = 'force-dynamic'
@@ -79,32 +78,23 @@ export default async function GorkaApiDonePage({ searchParams }: Props) {
     run: query.run ?? '',
   }
 
-  // The popup's last screen: a big sticker saying how it went, while the
-  // notifier hands the verdict back and tries to close the window. The
-  // detailed help (email_taken and friends) is shown by the tab that opened
-  // the popup, which is where the player goes next.
+  // The popup's last screen: how it went in big letters, while the notifier
+  // hands the verdict back and tries to close the window. The detailed help
+  // (email_taken and friends) is shown by the tab that opened the popup, which
+  // is where the player goes next.
+  const title = ok ? (query.intent === 'link' ? 'Połączone!' : 'Gotowe!') : 'Nie udało się'
   return (
-    <AuthCard
-      label="GorkaAPI"
-      tone={ok ? 'lime' : 'pink'}
-      tilt="rotate-[0.5deg]"
-      bodyClassName="items-center text-center"
+    <DeadEnd
+      icon={ok ? 'ic-check' : 'i-alert'}
+      words={ok ? [title.toUpperCase()] : ['NIE UDAŁO', 'SIĘ']}
+      tones={ok ? ['c3', 'c0', 'c2', 'c0'] : undefined}
+      plain={!ok}
+      tint="me"
+      label={title}
+      tape="GorkaAPI"
+      text={ok ? 'Wracamy do gry w drugiej karcie. To okno zaraz się zamknie.' : gorkaApiErrorMessage(query.code)}
     >
-      <GGSticker
-        art={ok ? 'blobCelebrate' : 'blobShocked'}
-        rotate={ok ? -6 : 5}
-        float={ok ? 3.4 : undefined}
-        className="w-28"
-      />
-      <AuthHeading tone={ok ? 'lime' : 'pink'}>
-        {ok ? (query.intent === 'link' ? 'Połączone!' : 'Gotowe!') : 'Nie udało się'}
-      </AuthHeading>
-      <AuthText>
-        {ok
-          ? 'Wracamy do gry w drugiej karcie. To okno zaraz się zamknie.'
-          : gorkaApiErrorMessage(query.code)}
-      </AuthText>
       <DoneNotifier message={message} returnTo={returnTo} />
-    </AuthCard>
+    </DeadEnd>
   )
 }

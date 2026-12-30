@@ -43,7 +43,6 @@ export default function robots(): MetadataRoute.Robots {
           '/queue',
           '/earn',
           '/level-rewards',
-          '/referrals',
           '/submit-location',
           '/link/',
           '/klasy',

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { loadCosmetics, NO_COSMETICS } from '@/lib/cosmetics'
@@ -9,11 +10,13 @@ import { presenceFor } from '@/lib/socket/presenceStore'
 
 export const dynamic = 'force-dynamic'
 
+const itemParam = z.coerce.number().pipe(z.int32().positive())
+
 /**
  * Who this player can send `itemId` to.
  *
  * Feeds the recipient picker, so it answers the whole question in one request:
- * the friend list, today's price, and — per friend — whether the gift would go
+ * the friend list, today's price, and for each friend whether the gift would go
  * through and, if not, why. The reasons come from `lib/gifting.ts`, the same
  * module `POST /api/gifts` enforces, so the picker can never offer a friend the
  * API would then refuse.
@@ -23,10 +26,9 @@ export async function GET(req: Request) {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const userId = parseInt(session.user.id)
 
-  const itemId = Number(new URL(req.url).searchParams.get('itemId'))
-  if (!Number.isInteger(itemId) || itemId <= 0) {
-    return NextResponse.json({ error: 'Bad request' }, { status: 400 })
-  }
+  const parsed = itemParam.safeParse(new URL(req.url).searchParams.get('itemId'))
+  if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
+  const itemId = parsed.data
 
   const now = new Date()
   const [item, friendIds, snapshot] = await Promise.all([
@@ -43,7 +45,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ recipients: [], price: effectiveItemPrice(item, snapshot, now), currency: item.currency, salePercent: effectiveSalePercent(item, snapshot, now) })
   }
 
-  // Bounded by MAX_FRIENDS_IN_QUERY upstream — see lib/friends.ts on why an
+  // Bounded by MAX_FRIENDS_IN_QUERY upstream: see lib/friends.ts on why an
   // unbounded IN (...) is a hazard on this box.
   const ids = friendIds.slice(0, MAX_FRIENDS_IN_QUERY)
 
@@ -102,7 +104,7 @@ export async function GET(req: Request) {
       }
     })
     // Friends who want it first, then everyone else it would work for, then the
-    // blocked ones — the picker reads top to bottom.
+    // blocked ones: the picker reads top to bottom.
     .sort((a, b) =>
       Number(b.wishlisted) - Number(a.wishlisted) ||
       Number(b.giftable) - Number(a.giftable) ||

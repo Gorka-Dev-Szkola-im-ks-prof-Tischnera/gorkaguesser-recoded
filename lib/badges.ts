@@ -66,7 +66,7 @@ export const BADGE_TIER_LABELS: Record<BadgeTier, string> = {
 
 /** Streak tiers in days, read off User.streakBest (the longest daily streak). */
 export const STREAK_BADGE_DAYS = { streak_7: 7, streak_30: 30, streak_100: 100 } as const
-/** Account level milestones (User.level, lifetime). */
+/** Account level milestones, read off User.level. When a season starts, the ones that were reached get a row (lib/seasonRoll.ts). */
 export const LEVEL_BADGE_LEVELS = { level_10: 10, level_25: 25, level_50: 50, level_100: 100 } as const
 /** Human versus wins (User.versusWins; bot matches never count). */
 export const VERSUS_BADGE_WINS = { versus_10: 10, versus_50: 50, versus_100: 100 } as const

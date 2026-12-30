@@ -1,0 +1,16 @@
+/* Graj on a phone. Works under .s-play-ph on the root, next to .gg. */
+.peek:where(.s-play-ph, .s-play-ph *){position:absolute;top:44px;display:grid;place-items:center;width:84px;height:84px;opacity:.55;transition:opacity .2s,scale .25s cubic-bezier(.2,1.7,.4,1)}
+.peek .ic:where(.s-play-ph, .s-play-ph *){width:84px;height:84px;filter:drop-shadow(4px 5px 0 rgba(26,6,56,.7))}
+.peek.l:where(.s-play-ph, .s-play-ph *){left:-34px;rotate:-10deg;animation:ggr-peekl 3.2s ease-in-out infinite}
+.peek.r:where(.s-play-ph, .s-play-ph *){right:-34px;rotate:10deg;animation:ggr-peekr 3.2s ease-in-out infinite}
+.peek:active:where(.s-play-ph, .s-play-ph *){opacity:1;scale:1.1}
+@keyframes ggr-peekl{0%,70%,100%{translate:0 0}80%{translate:12px 0}90%{translate:4px 0}}
+@keyframes ggr-peekr{0%,70%,100%{translate:0 0}80%{translate:-12px 0}90%{translate:-4px 0}}
+.swh:where(.s-play-ph, .s-play-ph *){position:absolute;left:0;right:0;bottom:20px;display:flex;justify-content:center;align-items:center;gap:8px;pointer-events:none;animation:ggr-rise .4s .9s both}
+.swh b:where(.s-play-ph, .s-play-ph *){font:700 11px/1 var(--font-space-mono),monospace;letter-spacing:.08em;text-transform:uppercase;color:#fff8ec;background:#141118;padding:6px 9px 5px}
+.swh i:where(.s-play-ph, .s-play-ph *){width:0;height:0;border:7px solid transparent}
+.swh i:first-child:where(.s-play-ph, .s-play-ph *){border-right-color:#ffd02e;animation:ggr-peekr 1.6s ease-in-out infinite}
+.swh i:last-child:where(.s-play-ph, .s-play-ph *){border-left-color:#ffd02e;animation:ggr-peekl 1.6s ease-in-out infinite}
+.pk small:where(.s-play-ph, .s-play-ph *){position:absolute;left:50%;top:100%;translate:-50% 2px;font:700 9px/1 var(--font-space-mono),monospace;letter-spacing:.04em;color:#fff8ec;white-space:nowrap;opacity:.75}
+.pk.on small:where(.s-play-ph, .s-play-ph *){opacity:1;color:#ffd02e}
+@media (prefers-reduced-motion:reduce){.gg *:where(.s-play-ph, .s-play-ph *),.gg *:where(.s-play-ph, .s-play-ph *)::before,.gg *:where(.s-play-ph, .s-play-ph *)::after{animation:none!important;transition:none!important}}

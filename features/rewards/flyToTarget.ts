@@ -1,115 +1,70 @@
-/**
- * Reward flight — the pips that arc from the middle of the screen into the
- * navbar counters when something is credited.
- *
- * This lived as a private `useCallback` inside `ChestCeremony`, which meant the
- * puzzle settle, the bot-match payout and every future reward surface would
- * each have had to copy it. It has no React dependencies at all, so it is a
- * plain module function rather than a hook.
- *
- * It is decoration and must behave like decoration: it never blocks, never
- * throws, and silently does nothing when the target is off screen or the player
- * asked for reduced motion. The reward itself is banked by the API, not here.
- */
-import { ggArt, type GGArtKey } from '@/lib/ggAssets'
-import { GG_FLIGHT_LAYER_ID } from '@/components/appDocksLayers'
 import { prefersReducedMotion } from '@/lib/reducedMotion'
+import { FLIGHT_LAYER_ID } from './flightLayer'
 
+/**
+ * Coins, gems and XP that fly to the island on top: from where they were earned to the purse or the level they belong to.
+ * Decoration: it never waits, never throws and draws nothing with reduced motion or without an island. The numbers come from `bump()`.
+ */
 export type FlyKind = 'coins' | 'gems' | 'xp'
 
-/** Which sticker flies for which currency. */
-const PIP_ART: Record<FlyKind, GGArtKey> = {
-  coins: 'coinG',
-  gems: 'gemV2',
-  xp: 'xpOrb',
-}
+const ART: Record<FlyKind, string> = { coins: '/gg/r/3d/coin.webp', gems: '/gg/r/3d/gem.webp', xp: '/gg/r/3d/xp.webp' }
 
-/** More than this and the screen is confetti rather than feedback. */
-const MAX_PIPS = 12
+/** More than this is confetti, not an answer. */
+const MOST = 12
 
-/**
- * Where a pip should land.
- *
- * The navbar pills are `hidden sm:flex`, so below the `sm` breakpoint the
- * element still exists in the DOM but measures 0×0 at the top-left corner — and
- * a 0×0 element is perfectly truthy, so a bare `querySelector` check passes and
- * every pip flies into the corner. Hence the explicit size test and the
- * top-right fallback, which is roughly where the chrome is anyway.
- */
-function landingPoint(kind: FlyKind): { x: number; y: number } | null {
-  const target = document.querySelector(`[data-gg-fly-target="${kind}"]`)
-  if (target) {
-    const r = target.getBoundingClientRect()
-    if (r.width > 0 && r.height > 0) {
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
-    }
-  }
-  // No visible counter: aim at the top-right corner so the motion still reads
-  // as "this went into your balance" instead of vanishing at 0,0.
-  return { x: window.innerWidth - 28, y: 34 }
+/** The icon in the purse. A screen over the page has an island of its own, so the last one that can be seen counts. */
+function landing(kind: FlyKind): DOMRect | null {
+  const seen = [...document.querySelectorAll(`[data-gg-fly-target="${kind}"]`)].filter((x) => x.getClientRects().length > 0).at(-1)
+  return (seen?.querySelector('.ic') ?? seen)?.getBoundingClientRect() ?? null
 }
 
 export interface FlyOptions {
-  /** Where the pips start. Defaults to the centre of the viewport. */
+  /** where they start, in pixels of the window. The middle of it when left out */
   origin?: { x: number; y: number }
-  /** Diameter of a pip in px. */
+  /** how big they are at the start, in pixels */
   size?: number
 }
 
-/**
- * Send one pip per entry in `kinds` toward its counter.
- *
- * Safe to call from anywhere, including outside React and during SSR (it is a
- * no-op without a document).
- */
-export function flyToTarget(kinds: FlyKind[], opts: FlyOptions = {}): void {
-  if (typeof document === 'undefined') return
-  if (prefersReducedMotion()) return
-
-  const layer = document.getElementById(GG_FLIGHT_LAYER_ID)
+/** One picture for each entry of `kinds`, one after another. */
+export function flyToTarget(kinds: FlyKind[], { origin, size }: FlyOptions = {}): void {
+  if (typeof document === 'undefined' || prefersReducedMotion()) return
+  const layer = document.getElementById(FLIGHT_LAYER_ID)
   if (!layer) return
+  const x = origin?.x ?? window.innerWidth / 2
+  const y = origin?.y ?? window.innerHeight / 2
 
-  const originX = opts.origin?.x ?? window.innerWidth / 2
-  const originY = opts.origin?.y ?? window.innerHeight / 2
-  const size = opts.size ?? 34
-
-  kinds.slice(0, MAX_PIPS).forEach((kind, i) => {
-    const to = landingPoint(kind)
+  kinds.slice(0, MOST).forEach((kind, i) => {
+    const to = landing(kind)
     if (!to) return
+    const side = size ?? Math.max(34, to.width * 1.15)
+    const dx = to.left + to.width / 2 - x
+    const dy = to.top + to.height / 2 - y
+    const out = [Math.cos(i * 2.4) * side * 1.3, Math.sin(i * 2.4) * side * 0.9]
 
     const pip = document.createElement('img')
-    pip.src = ggArt(PIP_ART[kind])
+    pip.src = ART[kind]
     pip.alt = ''
-    pip.setAttribute('aria-hidden', 'true')
-    pip.style.cssText = [
-      'position:fixed',
-      `left:${originX}px`,
-      `top:${originY}px`,
-      `width:${size}px;height:auto`,
-      'translate:-50% -50%',
-      'pointer-events:none',
-      'will-change:transform,opacity',
-    ].join(';')
-    layer.appendChild(pip)
-
-    const dx = to.x - originX
-    const dy = to.y - originY
-    const anim = pip.animate(
+    pip.style.cssText = `position:absolute;left:${x - side / 2}px;top:${y - side / 2}px;width:${side}px;height:${side}px;opacity:0`
+    layer.append(pip)
+    const flight = pip.animate(
       [
-        { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
-        {
-          transform: `translate(calc(-50% + ${dx * 0.4}px), calc(-50% + ${dy * 0.25 - 60}px)) scale(1.15)`,
-          opacity: 1,
-          offset: 0.45,
-        },
-        {
-          transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.35)`,
-          opacity: 0,
-        },
+        { transform: 'scale(.3)', opacity: 0 },
+        { transform: `translate(${out[0]}px, ${out[1]}px) scale(1.1) rotate(-14deg)`, opacity: 1, offset: 0.28, easing: 'cubic-bezier(.5,0,.8,.5)' },
+        { transform: `translate(${dx}px, ${dy}px) scale(${to.width / side})`, opacity: 1, offset: 0.94 },
+        { transform: `translate(${dx}px, ${dy}px) scale(.2)`, opacity: 0 },
       ],
-      { duration: 780 + i * 90, delay: i * 70, easing: 'cubic-bezier(.4,0,.5,1)', fill: 'forwards' },
+      { duration: 720 + i * 30, delay: i * 55, easing: 'cubic-bezier(.2,.8,.4,1)' },
     )
-    anim.onfinish = () => pip.remove()
-    anim.oncancel = () => pip.remove()
+    flight.onfinish = flight.oncancel = () => pip.remove()
+  })
+}
+
+/** Everything in a list that belongs on the island leaves its row: rows carry `data-fly="coins|gems|xp"`. */
+export function payIn(list: Element | null | undefined): void {
+  list?.querySelectorAll<HTMLElement>('[data-fly]').forEach((row) => {
+    const kind = row.dataset.fly
+    if (kind !== 'coins' && kind !== 'gems' && kind !== 'xp') return
+    const at = (row.querySelector('.ic') ?? row).getBoundingClientRect()
+    flyToTarget(Array<FlyKind>(kind === 'coins' ? 5 : 3).fill(kind), { origin: { x: at.left + at.width / 2, y: at.top + at.height / 2 } })
   })
 }

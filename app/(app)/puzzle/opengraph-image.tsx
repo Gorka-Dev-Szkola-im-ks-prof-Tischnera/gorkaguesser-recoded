@@ -1,11 +1,12 @@
 import { ImageResponse } from 'next/og'
 import { auth } from '@/lib/auth'
+import { plural } from '@/lib/mapCoverage'
 import { prisma } from '@/lib/prisma'
 import { displayStreak, STREAK_SELECT } from '@/lib/streak'
 import { OgCard, OG_SIZE, OG_CONTENT_TYPE, ogFonts } from '@/lib/og/card'
 
 /**
- * "Zobacz moje puzzle!" — the share card for the daily jigsaw.
+ * "Zobacz moje puzzle!": the share card for the daily jigsaw.
  *
  * Personalised to whoever is signed in when the card is generated, and generic
  * for anyone else. That is the honest behaviour for a route that has no user in
@@ -60,6 +61,7 @@ export default async function Image() {
 
   const best = solvedToday?.totalMs
   const seconds = best != null ? `${(best / 1000).toFixed(1)} s` : '-'
+  const streak = displayStreak(user)
 
   return new ImageResponse(
     (
@@ -70,7 +72,7 @@ export default async function Image() {
         accent="#8FD41F"
         stats={[
           { label: 'Ułożone', value: nf.format(user.puzzlesSolved), tone: 'lime' },
-          { label: 'Seria', value: `${displayStreak(user)} dni`, tone: 'yellow' },
+          { label: 'Seria', value: `${streak} ${plural(streak, 'dzień', 'dni', 'dni')}`, tone: 'yellow' },
           { label: 'Ostatni czas', value: seconds, tone: 'purple' },
         ]}
       />

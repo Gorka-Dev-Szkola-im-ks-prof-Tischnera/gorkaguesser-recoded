@@ -7,7 +7,8 @@ import {
   type GorkaApiPopupMessage,
   type GorkaApiStoredResult,
 } from '@/lib/gorkaapi/types'
-import { AuthLinkButton, AuthText } from '../../_components/AuthKit'
+import { BtnLink } from '@/components/redesign/ui'
+import { Ways } from '@/features/states/DeadEnd'
 
 /**
  * Hands the verdict to the tab that opened this popup, then gets out of the way.
@@ -63,9 +64,9 @@ export function DoneNotifier({
   if (!stuck) return null
 
   return (
-    <div className="flex w-full flex-col items-center gap-3">
-      <AuthText>Okno się nie zamknęło? Możesz zamknąć je sam albo grać dalej tutaj.</AuthText>
-      <AuthLinkButton href={returnTo}>Wróć do gry</AuthLinkButton>
-    </div>
+    <>
+      <p className="synote" role="status">Okno się nie zamknęło? Możesz zamknąć je sam albo grać dalej tutaj.</p>
+      <Ways><BtnLink tone="y" href={returnTo}>Wróć do gry</BtnLink></Ways>
+    </>
   )
 }

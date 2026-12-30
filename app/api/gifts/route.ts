@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/notifications'
 import { checkRateLimit, createRateLimitStore } from '@/lib/rateLimit'
 import { effectiveItemPrice, effectiveSalePercent, readDailyShopSnapshot } from '@/lib/shopPricing'
+import { spend, type Balance } from '@/lib/spend'
 import { grantsBannerUnlock } from '@/lib/unlocks'
 import {
   GIFT_BLOCK_MESSAGE,
@@ -14,13 +15,14 @@ import {
 } from '@/lib/gifting'
 
 const schema = z.object({
-  receiverId: z.number().int().positive(),
-  itemId: z.number().int().positive(),
+  receiverId: z.int32().positive(),
+  itemId: z.int32().positive(),
 })
 
 /** Every refusal reason maps to the status the client branches on. */
 const BLOCK_STATUS: Record<GiftBlockReason, number> = {
   inactive: 404,
+  retired: 409,
   daily_free: 409,
   self: 400,
   not_friend: 403,
@@ -48,7 +50,7 @@ function refuse(reason: GiftBlockReason, detail?: string) {
  *
  * The sender pays today's price out of their own balance; the item lands in the
  * recipient's inventory and comes off their wishlist. `lib/gifting.ts` holds the
- * eligibility rules — including the one this route used to get backwards, where
+ * eligibility rules, including the one this route used to get backwards, where
  * the *sender's* inventory decided whether a gift was allowed.
  */
 export async function POST(req: Request) {
@@ -71,7 +73,7 @@ export async function POST(req: Request) {
   const [sender, receiver, item, friendship, snapshot] = await Promise.all([
     prisma.user.findUnique({
       where: { id: senderId },
-      select: { id: true, username: true, displayName: true, isBanned: true, coins: true, gems: true },
+      select: { id: true, username: true, displayName: true, isBanned: true },
     }),
     prisma.user.findUnique({
       where: { id: receiverId },
@@ -128,26 +130,27 @@ export async function POST(req: Request) {
   const price = effectiveItemPrice(item, snapshot, now)
   const salePercent = effectiveSalePercent(item, snapshot, now)
   const currency = item.currency === 'coins' ? 'coins' : 'gems'
-  const consumable = isConsumableItem(item)
   // Same courtesy the shop does for the buyer: "Odblokowanie banera" switches
   // the banner on for whoever ends up owning it, here the recipient. Only that
   // item: the other unlocks must not (lib/unlocks.ts).
   const unlockData = grantsBannerUnlock(item) ? { bannerUnlocked: true } : {}
 
+  // The sender's balance after the charge, so the caller can settle its
+  // counters without a second round trip.
+  let balance: Balance
   try {
-    await prisma.$transaction(async (tx) => {
-      // Atomic balance guard — updateMany only touches the row when the
-      // balance still covers the price, so two gifts racing cannot overdraw.
-      const guard = await tx.user.updateMany({
-        where: { id: senderId, [currency]: { gte: price } },
-        data: { [currency]: { decrement: price } },
-      })
-      if (guard.count === 0) throw new Error('insufficient_balance')
+    balance = await prisma.$transaction(async (tx) => {
+      // Takes the price only while the balance still covers it, so two gifts
+      // racing cannot overdraw.
+      const left = await spend(tx, senderId, { [currency]: price })
+      if (!left) throw new Error('insufficient_balance')
 
-      if (consumable && receiverInv) {
-        await tx.userInventory.update({
+      if (isConsumableItem(item)) {
+        // They stack, also when two friends give the same potion at once.
+        await tx.userInventory.upsert({
           where: { userId_itemId: { userId: receiverId, itemId } },
-          data: { quantity: { increment: 1 } },
+          create: { userId: receiverId, itemId },
+          update: { quantity: { increment: 1 } },
         })
       } else {
         await tx.userInventory.create({ data: { userId: receiverId, itemId } })
@@ -158,6 +161,7 @@ export async function POST(req: Request) {
       }
 
       await tx.wishlistItem.deleteMany({ where: { userId: receiverId, itemId } })
+      return left
     })
   } catch (err) {
     if (err instanceof Error && err.message === 'insufficient_balance') {
@@ -166,12 +170,15 @@ export async function POST(req: Request) {
         { status: 402 },
       )
     }
+    // Somebody else gave them the same thing at this very moment: the (userId,
+    // itemId) key let one gift through and rolled the other back, charge included.
+    if ((err as { code?: string } | null)?.code === 'P2002') return refuse('owns')
     console.error('[gifts POST]', err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 
   const senderLabel = sender.displayName || sender.username
-  // Notifications are decoration on a completed transaction — a failure here
+  // Notifications are decoration on a completed transaction: a failure here
   // must not turn a delivered gift into a 500.
   await createNotification(
     receiverId,
@@ -203,12 +210,7 @@ export async function POST(req: Request) {
         avatarUrl: receiver.avatarUrl,
       },
       spent: { currency, amount: price, salePercent },
-      // The sender's balance after the charge, so the caller can settle its
-      // counters without a second round trip.
-      balance: {
-        coins: currency === 'coins' ? sender.coins - price : sender.coins,
-        gems: currency === 'gems' ? sender.gems - price : sender.gems,
-      },
+      balance,
     },
   })
 }

@@ -29,9 +29,10 @@
  *
  * There is also no placeholder chrome: when the slot does not fill, nothing is
  * rendered: no frame, no "Reklama" label, no reserved box. An empty labelled
- * ad frame is itself a screen region without publisher content, so do not wrap
- * this component in GGAdFrame. Height is reserved only once AdSense reports the
- * unit as `filled`, which is also the only moment the layout may shift.
+ * ad frame is itself a screen region without publisher content, so do not put
+ * a frame of your own around this component. Height is reserved only once
+ * AdSense reports the unit as `filled`, which is also the only moment the
+ * layout may shift.
  *
  * Do not add defaults for `surface` / `hasContent`, and do not add ad units to
  * new screens without checking them against the policy above. The places ads
@@ -180,18 +181,14 @@ export default function AdBanner({
 
   return (
     <div
-      className={className}
+      className={`${status === 'filled' ? 'gad' : ''} ${className}`}
       data-ad-surface={surface}
       style={{
-        display: status === 'unfilled' ? 'none' : 'block',
+        display: status === 'unfilled' ? 'none' : undefined,
         minHeight: status === 'filled' ? FILLED_MIN_HEIGHT[format] : 0,
       }}
     >
-      {label && status === 'filled' && (
-        <span className="mb-1.5 inline-block -rotate-1 border-2 border-[var(--gg-edge)] bg-[var(--gg-yellow)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[2px] text-[#141118]">
-          Reklama
-        </span>
-      )}
+      {label && status === 'filled' && <span className="gadt">Reklama</span>}
       <ins
         ref={insRef}
         className="adsbygoogle"

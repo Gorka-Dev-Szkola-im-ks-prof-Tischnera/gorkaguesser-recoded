@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { utcDayKey, nextUtcMidnight } from '@/lib/dayUtils'
 import { displayStreak } from '@/lib/streak'
 import { eloTitle, eloChevron } from '@/lib/bots/elo'
+import { periodBoard, seasonPeriod } from '@/lib/periodStats'
 import { formatPuzzleTime } from '@/lib/puzzle'
 import { currentSeasonSafe } from '@/lib/season'
 
@@ -70,17 +71,8 @@ const CARD = {
 /** Banned players are excluded from every public ranking in this app. */
 const VISIBLE = { isBanned: false } as const
 
-/**
- * The global board's own population: played at least once this season.
- *
- * A season reset zeroes level, score and games for everybody, so an account
- * nobody has touched since season one looks exactly like one that registered
- * today, and there were enough of them to fill the ranking. The ELO board below
- * has always drawn this line on `botMatchesPlayed`; this is the same line on
- * the same reasoning. The website's own leaderboard applies it too, so the two
- * still cannot disagree.
- */
-const RANKED = { ...VISIBLE, gamesPlayed: { gt: 0 } } as const
+/** What the website's ranking calls the same columns (lib/periodStats.ts). */
+const PERIOD_SORT = { level: 'level', totalScore: 'points', coins: 'coins', gamesPlayed: 'games' } as const
 
 function pages(total: number, limit: number): number {
   return Math.max(1, Math.ceil(total / limit))
@@ -110,19 +102,11 @@ export async function loadBoard(query: BoardQuery): Promise<BoardPayload> {
 
 type Season = Awaited<ReturnType<typeof liveSeason>>
 
+/** The running season, from the query the website's ranking uses, so the two can never disagree. */
 async function globalBoard({ sort, page, limit }: BoardQuery, season: Season): Promise<BoardPayload> {
-  const skip = (page - 1) * limit
-
-  const [total, rows] = await Promise.all([
-    prisma.user.count({ where: RANKED }),
-    prisma.user.findMany({
-      where: RANKED,
-      orderBy: { [sort]: 'desc' },
-      skip,
-      take: limit,
-      select: { ...CARD, level: true, totalScore: true, coins: true, gamesPlayed: true, wins: true },
-    }),
-  ])
+  const { total, rows } = season
+    ? await periodBoard(seasonPeriod(season.key), { sort: PERIOD_SORT[sort], page, pageSize: limit, callerId: null })
+    : { total: 0, rows: [] }
 
   return {
     board: 'global',
@@ -132,17 +116,17 @@ async function globalBoard({ sort, page, limit }: BoardQuery, season: Season): P
     total,
     pages: pages(total, limit),
     season,
-    entries: rows.map((u, i) => ({
-      rank: skip + i + 1,
-      username: u.username,
-      displayName: u.displayName || u.username,
-      avatarUrl: u.avatarUrl,
-      level: u.level,
-      totalScore: u.totalScore,
-      coins: u.coins,
-      gamesPlayed: u.gamesPlayed,
-      wins: u.wins,
-      value: u[sort],
+    entries: rows.map((r) => ({
+      rank: r.rank,
+      username: r.username,
+      displayName: r.displayName || r.username,
+      avatarUrl: r.avatarUrl,
+      level: r.level,
+      totalScore: r.points,
+      coins: r.coins,
+      gamesPlayed: r.games,
+      wins: r.wins,
+      value: r.value,
     })),
   }
 }

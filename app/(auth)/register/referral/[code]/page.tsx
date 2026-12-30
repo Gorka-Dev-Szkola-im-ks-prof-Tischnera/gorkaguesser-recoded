@@ -1,16 +1,19 @@
 import type { Metadata } from 'next'
 import { sitePageMetadata } from '@/components/site/metadata'
-import { RegisterIntro } from '../../RegisterIntro'
-import { loadRegisterProps } from '../../registerProps'
+import { Entry } from '../../../_components/Entry'
+import { loadEntry, type Query } from '../../../_lib/entryProps'
 
-/* One page per player, so noindex: the plain /register is the one worth
-   indexing. The card still points at this link, so a pasted invite unfurls
-   as itself. */
-export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
+interface Props {
+  params: Promise<{ code: string }>
+  searchParams: Promise<Query>
+}
+
+/** One page for every player, so noindex: /register is the one worth finding. The card still points here, so a pasted invite looks like one. */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { code } = await params
   return sitePageMetadata({
     title: 'Zaproszenie do gry',
-    description: 'Ktoś zaprasza Cię do Górka Guesser. Załóż konto szkolnym mailem i odbierzcie nagrody.',
+    description: 'Ktoś zaprasza Cię do GórkaGuessera. Załóż konto szkolnym mailem i odbierzcie nagrody.',
     path: `/register/referral/${encodeURIComponent(code)}`,
     noindex: true,
   })
@@ -18,13 +21,8 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
 
 export const dynamic = 'force-dynamic'
 
-/**
- * The invite link players share (/referrals): the same /register intro, with
- * the inviter named and their code carried through the GorkaAPI sign-up.
- * `/register?ref=<code>` lands in the same place.
- */
-export default async function ReferralRegisterPage({ params }: { params: Promise<{ code: string }> }) {
+/** The link players share: "Pierwszy raz" with the name of whoever sent it. `/register?ref=<code>` is the same page. */
+export default async function InvitePage({ params, searchParams }: Props) {
   const { code } = await params
-  const props = await loadRegisterProps(code)
-  return <RegisterIntro {...props} />
+  return <Entry {...await loadEntry(await searchParams, code)} />
 }

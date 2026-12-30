@@ -1,10 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
-import { ggArt, ggIcon } from '@/lib/ggAssets'
-import { useReducedMotion } from '@/lib/reducedMotion'
-import { GGMeta, GGNum } from '@/components/gg'
+import { createPortal } from 'react-dom'
+import { Over } from '@/components/redesign/app/Over'
+import { Btn, Sheet } from '@/components/redesign/ui'
 
 /*
  * The opt-in "watch an ad, get a reward" dialog behind the earn page tiers and
@@ -65,8 +64,17 @@ type AdsQueue = { push: (entry: AdBreakConfig) => void }
 
 type Phase = 'requesting' | 'ready' | 'playing' | 'rewarded' | 'dismissed' | 'unavailable' | 'dev'
 
+const SAYS: Record<Phase, string> = {
+  requesting: 'Szukamy reklamy…',
+  ready: 'Reklama gotowa.',
+  playing: 'Reklama trwa. Obejrzyj ją do końca.',
+  rewarded: 'Dzięki! Nagroda leci do Ciebie.',
+  dismissed: 'Reklama przerwana, więc tym razem bez nagrody.',
+  unavailable: 'Teraz nie mamy dla Ciebie reklamy. Spróbuj za chwilę (albo wyłącz bloker reklam).',
+  dev: 'Tryb deweloperski: brak reklamy z nagrodą, możesz ją zasymulować.',
+}
+
 export default function RewardedAdModal({ adSlotId, rewardLabel, onReward, onClose }: RewardedAdModalProps) {
-  const reduced = useReducedMotion()
   const [phase, setPhase] = useState<Phase>(adSlotId ? 'requesting' : IS_DEV ? 'dev' : 'unavailable')
   const [attempt, setAttempt] = useState(0)
   const showAdRef = useRef<(() => void) | null>(null)
@@ -159,108 +167,23 @@ export default function RewardedAdModal({ adSlotId, rewardLabel, onReward, onClo
   }
 
   const busy = phase === 'requesting' || phase === 'playing'
+  const action = () => {
+    if (phase === 'rewarded') return <span className="codemsg ok">Nagroda odebrana!</span>
+    if (phase === 'dev') return <Btn tone="y" onClick={pay}>Symuluj reklamę (dev)</Btn>
+    if (phase === 'dismissed' || phase === 'unavailable') return adSlotId && <Btn tone="y" onClick={retry}>Spróbuj ponownie</Btn>
+    return <Btn tone="y" off={busy} onClick={handleWatch}>{phase === 'playing' ? 'Reklama trwa…' : busy ? 'Ładowanie…' : 'Obejrzyj reklamę'}</Btn>
+  }
 
-  return (
-    <div className="fixed inset-0 z-[250] flex items-center justify-center bg-[rgb(11_7_19_/_0.78)] p-5">
-      <motion.div
-        initial={reduced ? false : { opacity: 0, scale: 0.92 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={reduced ? undefined : { opacity: 0, scale: 0.92 }}
-        transition={{ duration: reduced ? 0 : 0.18 }}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Reklama: ${rewardLabel}`}
-        className="w-full max-w-sm -rotate-[0.5deg] overflow-hidden rounded-[4px] border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] shadow-[0_0_0_3px_var(--gg-halo),10px_12px_0_rgb(0_0_0_/_0.55)]"
-      >
-        {/* Header */}
-        <div className="gg-panel-head">
-          <span className="flex items-center gap-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ggArt('cd')} alt="" aria-hidden draggable={false} className="w-10 flex-none -rotate-6 select-none" />
-            <span>
-              <span className="block font-mono text-[11px] font-bold uppercase tracking-[2px] text-[#9587AE]">Reklama</span>
-              <GGNum className="block text-lg text-[var(--gg-yellow)]">{rewardLabel}</GGNum>
-            </span>
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Zamknij"
-            className="cursor-pointer border-0 bg-transparent font-mono text-lg font-bold text-white transition-colors hover:text-[var(--gg-pink)]"
-          >
-            ×
-          </button>
+  // Out of the page: whatever opens this may stand in something zoomed or cut out.
+  return createPortal(
+    <Over layer="ceremony" solid>
+      <Sheet name="Reklama" note={rewardLabel} width={460} onClose={onClose} footer={<><small>Nagrodę dostajesz tylko za reklamę obejrzaną do końca.</small>{action()}</>}>
+        <div className={`adplay wp5-adbox ${phase === 'dismissed' || phase === 'unavailable' ? 'wp5-noad' : ''}`} role="status">
+          <b>{SAYS[phase]}</b>
+          {busy && <span aria-hidden className="adbar"><i /></span>}
         </div>
-
-        {/* Status area: reserved height, so the dialog never jumps */}
-        <div
-          className="gg-graph flex min-h-[180px] flex-col items-center justify-center gap-2 border-b-[3px] border-dashed border-[var(--gg-rule)] p-4 text-center"
-          aria-live="polite"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={
-              phase === 'rewarded' ? ggArt('blobCelebrate')
-                : phase === 'unavailable' || phase === 'dismissed' ? ggArt('blobSad')
-                  : ggArt('blobThinking')
-            }
-            alt=""
-            aria-hidden
-            draggable={false}
-            className="w-[84px] select-none"
-          />
-          <p className="m-0 font-ui text-[13px] font-bold text-[var(--gg-ink)]">
-            {phase === 'requesting' && 'Szukamy reklamy...'}
-            {phase === 'ready' && 'Reklama gotowa.'}
-            {phase === 'playing' && 'Reklama trwa. Obejrzyj ją do końca.'}
-            {phase === 'rewarded' && 'Dzięki! Nagroda leci do Ciebie.'}
-            {phase === 'dismissed' && 'Reklama przerwana, więc tym razem bez nagrody.'}
-            {phase === 'unavailable' && 'Teraz nie mamy dla Ciebie reklamy. Spróbuj za chwilę (albo wyłącz bloker reklam).'}
-            {phase === 'dev' && 'Tryb deweloperski: brak reklamy z nagrodą, możesz ją zasymulować.'}
-          </p>
-        </div>
-
-        {/* Action */}
-        <div className="flex flex-col items-center gap-2.5 p-4">
-          {phase === 'rewarded' ? (
-            <div className="flex w-full items-center justify-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-lime)] py-3 font-display text-sm uppercase tracking-[1px] text-[#141118] shadow-[0_0_0_2px_var(--gg-halo),3px_4px_0_var(--gg-shadow)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={ggIcon('fun', 'checkmark')} alt="" aria-hidden draggable={false} className="w-7" />
-              Nagroda odebrana!
-            </div>
-          ) : phase === 'dev' ? (
-            <button type="button" onClick={pay} className="gg-submit py-3 text-base">
-              Symuluj obejrzaną reklamę (dev)
-            </button>
-          ) : phase === 'dismissed' || phase === 'unavailable' ? (
-            adSlotId ? (
-              <button type="button" onClick={retry} className="gg-submit py-3 text-base">
-                Spróbuj ponownie
-              </button>
-            ) : null
-          ) : (
-            <button type="button" onClick={handleWatch} disabled={phase !== 'ready'} className="gg-submit py-3 text-base">
-              {busy ? (
-                <>
-                  <span
-                    aria-hidden
-                    className="h-4 w-4 flex-none border-[3px] border-white/30 border-t-white"
-                    style={{ animation: 'ggspin 0.9s linear infinite' }}
-                  />
-                  {phase === 'playing' ? 'Reklama trwa...' : 'Ładowanie reklamy...'}
-                </>
-              ) : (
-                <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={ggIcon('ui', 'play')} alt="" aria-hidden draggable={false} className="w-7" />
-                  Oglądaj reklamę
-                </>
-              )}
-            </button>
-          )}
-          <GGMeta className="text-center">Nagrodę dostajesz tylko za reklamę obejrzaną do końca</GGMeta>
-        </div>
-      </motion.div>
-    </div>
+      </Sheet>
+    </Over>,
+    document.body,
   )
 }

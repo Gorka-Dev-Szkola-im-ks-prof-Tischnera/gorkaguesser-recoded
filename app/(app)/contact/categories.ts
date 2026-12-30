@@ -27,7 +27,7 @@ export const CONTACT_CATEGORIES = [
   {
     slug: 'pomysl',
     label: 'Pomysł',
-    hint: 'Nowy tryb, lokacja, nagroda',
+    hint: 'Nowy tryb, miejsce, nagroda',
     subject: 'Pomysł',
   },
   {

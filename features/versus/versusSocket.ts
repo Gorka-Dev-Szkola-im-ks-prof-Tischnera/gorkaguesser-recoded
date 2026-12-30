@@ -2,7 +2,7 @@
 
 import { io, type Socket } from 'socket.io-client'
 import { create } from 'zustand'
-import { toast } from 'sonner'
+import { toast } from '@/components/redesign/app/say'
 import type {
   ClientToServerEvents,
   RoomState,

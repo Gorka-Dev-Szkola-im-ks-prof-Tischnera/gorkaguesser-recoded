@@ -2,10 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
-
-const COIN_REWARDS = [50, 100, 200]
-const GEM_REWARDS = [10, 10, 20]
-const COOLDOWN_MS = 10 * 60 * 1000 // 10 minutes
+import { AD_BREAK_MS, AD_PAYOUTS } from '@/lib/adPayouts'
 
 const schema = z.object({
   type: z.enum(['coins', 'gems']),
@@ -23,15 +20,15 @@ export async function POST(req: NextRequest) {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const userId = parseInt(session.user.id)
 
-  const body = schema.safeParse(await req.json())
+  const body = schema.safeParse(await req.json().catch(() => null))
   if (!body.success) return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400 })
   const { type, tier } = body.data
 
   const caller = await prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } })
   if (caller?.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
 
-  const coinsAwarded = type === 'coins' ? COIN_REWARDS[tier - 1] : 0
-  const gemsAwarded = type === 'gems' ? GEM_REWARDS[tier - 1] : 0
+  const coinsAwarded = type === 'coins' ? AD_PAYOUTS.coins[tier - 1] : 0
+  const gemsAwarded = type === 'gems' ? AD_PAYOUTS.gems[tier - 1] : 0
 
   type TxError = { code: string; cooldownEndsAt?: string }
 
@@ -53,7 +50,7 @@ export async function POST(req: NextRequest) {
 
     if (tier > 1) {
       const lastRow = todayRows[todayRows.length - 1]
-      const cooldownEndsAt = new Date(lastRow.awardedAt.getTime() + COOLDOWN_MS)
+      const cooldownEndsAt = new Date(lastRow.awardedAt.getTime() + AD_BREAK_MS)
       if (cooldownEndsAt > new Date()) {
         throw Object.assign(new Error('COOLDOWN_ACTIVE'), { code: 'COOLDOWN_ACTIVE', cooldownEndsAt: cooldownEndsAt.toISOString() })
       }
@@ -66,9 +63,10 @@ export async function POST(req: NextRequest) {
     await tx.adReward.create({ data: { userId, type, tier, gameRef } })
     return tx.user.update({
       where: { id: userId },
+      // Counted apart too: currency from ads does not buy the GorkaCoin (lib/spend.ts).
       data: {
-        ...(coinsAwarded > 0 ? { coins: { increment: coinsAwarded } } : {}),
-        ...(gemsAwarded > 0 ? { gems: { increment: gemsAwarded } } : {}),
+        ...(coinsAwarded > 0 ? { coins: { increment: coinsAwarded }, adCoins: { increment: coinsAwarded } } : {}),
+        ...(gemsAwarded > 0 ? { gems: { increment: gemsAwarded }, adGems: { increment: gemsAwarded } } : {}),
       },
       select: { coins: true, gems: true },
     })

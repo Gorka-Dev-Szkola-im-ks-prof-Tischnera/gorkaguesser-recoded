@@ -1,4 +1,4 @@
-/** Shared shapes for the gifting flow — the picker, the modal and the ceremony. */
+/** The shapes of giving a present: GiftFlowModal and the pages that open it. */
 
 import type { ItemArtItem } from '@/components/ItemArt'
 import type { PlayerCosmetics } from '@/lib/playerCosmetics'
@@ -25,7 +25,7 @@ export interface GiftRecipient {
   cosmetics?: PlayerCosmetics
   level?: number
   isOnline?: boolean
-  /** They have it on their wishlist — the picker puts these first. */
+  /** They have it on their wishlist: the list puts these first. */
   wishlisted?: boolean
   owns?: boolean
   giftable?: boolean

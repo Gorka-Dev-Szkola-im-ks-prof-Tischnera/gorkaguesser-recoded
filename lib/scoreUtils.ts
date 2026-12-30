@@ -56,9 +56,3 @@ export function coinsFromScore(totalScore: number): number {
 export function xpFromCoins(coins: number): number {
   return Math.round(coins * XP_PER_COIN)
 }
-
-export function scoreColor(score: number): string {
-  if (score >= 400) return 'text-emerald-400'
-  if (score >= 200) return 'text-yellow-400'
-  return 'text-rose-400'
-}

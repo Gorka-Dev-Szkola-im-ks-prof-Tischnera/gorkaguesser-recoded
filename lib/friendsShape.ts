@@ -1,7 +1,7 @@
 /**
  * The wire shapes of /api/friends/** (client-safe: types and one pure
- * helper). Every player in them is a PlayerCard, so the page draws them with
- * <PlayerChip>, plus their badge ids and class label.
+ * helper). Every player in them is a PlayerCard (what PlayerName and PlayerTag
+ * take), plus their badge ids and class label.
  */
 
 import type { PlayerCard } from '@/lib/playerCosmetics'

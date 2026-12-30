@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { utcDayKey } from '@/lib/dayUtils'
 import { calculateRoundScore } from '@/lib/scoreUtils'
 import { planGrant } from '@/lib/grants'
-import { currentSeason, passPointsKey } from '@/lib/season'
+import { currentSeason } from '@/lib/season'
 import { planStreakTouch, STREAK_SELECT } from '@/lib/streak'
 import { ensureQuestWindows } from '@/lib/questWindows'
 import { clanPoints, planClanPoints } from '@/lib/clans'
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
   /* The jigsaw used to gate the guess. It no longer does: a player who
      recognises the corridor from two pieces has earned the right to say so, and
      forcing them to finish a puzzle they have already solved in their head is
-     busywork. What keeps this from being a map quiz is the reward — assembling
+     busywork. What keeps this from being a map quiz is the reward: assembling
      pays PUZZLE_ASSEMBLED_BONUS on top, so the jigsaw is the profitable line
      rather than the compulsory one. */
   if (attempt.settledAt) return NextResponse.json({ error: 'ALREADY_SETTLED' }, { status: 409 })
@@ -142,26 +142,21 @@ export async function POST(req: Request) {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, level: true, experience: true, ...STREAK_SELECT },
+    select: { isBanned: true, ...STREAK_SELECT },
   })
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (user.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
 
-  // Quest windows have to exist before progress can be written to them — the
+  // Quest windows have to exist before progress can be written to them: the
   // same materialisation the solo finish route needs.
   await ensureQuestWindows(userId, now)
 
   // Unboosted by contract: an XP potion multiplies gameplay, not daily claims.
-  // See lib/grants.ts.
-  // The XP also earns battle-pass points (lib/season.ts).
-  const season = await currentSeason()
-  const grant = planGrant(userId, { level: user.level, experience: user.experience }, {
-    coins: reward.coins,
-    gems: reward.gems,
-    xp: reward.xp,
-  }, { seasonKey: passPointsKey(season) })
+  // The XP also earns battle-pass points. Both: lib/grants.ts.
+  const grant = planGrant(userId, { coins: reward.coins, gems: reward.gems, xp: reward.xp }, await currentSeason())
 
   // A solved puzzle counts as activity for the one unified streak. There is
-  // deliberately no separate puzzle streak — see the migration's header.
+  // deliberately no separate puzzle streak: see the migration's header.
   const streakPlan = solved ? planStreakTouch(user, now) : null
 
   // A solved puzzle feeds the player's class; a failed one does not.
@@ -186,7 +181,7 @@ export async function POST(req: Request) {
           xpEarned: reward.xp,
         },
       }),
-      ...grant.ops,
+      grant.op,
       ...(solved
         ? [
             prisma.user.update({
@@ -210,8 +205,11 @@ export async function POST(req: Request) {
         : []),
       ...(clan?.ops ?? []),
     ])
-  } catch {
-    return NextResponse.json({ error: 'ALREADY_SETTLED' }, { status: 409 })
+  } catch (err) {
+    if ((err as { code?: string } | null)?.code === 'P2025') {
+      return NextResponse.json({ error: 'ALREADY_SETTLED' }, { status: 409 })
+    }
+    throw err
   }
 
   return NextResponse.json({

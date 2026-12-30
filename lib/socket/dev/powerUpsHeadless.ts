@@ -149,7 +149,9 @@ async function answer(code: string) {
 }
 
 function shoot(c: Client, pano: { x: number; y: number; floor: number }, dx: number): void {
-  c.socket.emit('submit_guess', { guessedX: Math.min(2000, pano.x + dx), guessedY: pano.y, guessedFloor: pano.floor })
+  // To the side where the plan has room: cut off at its edge, a far miss would score after all.
+  const guessedX = pano.x + dx > 2000 ? pano.x - dx : pano.x + dx
+  c.socket.emit('submit_guess', { guessedX, guessedY: pano.y, guessedFloor: pano.floor })
 }
 
 const SECRETS = ['"held"', 'shieldArmed', 'deadlineAt', 'powerUpsEnabled', '"hint"', 'usedKey', 'extraMs', 'clearViewRound', '"streak"', '"comeback"']

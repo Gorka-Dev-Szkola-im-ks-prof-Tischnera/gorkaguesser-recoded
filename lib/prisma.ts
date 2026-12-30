@@ -10,7 +10,9 @@ function getOrCreatePrisma(): PrismaClient {
     // Keep pool small — 3 connections saves ~35 MB idle RAM vs the default of 10.
     // idleTimeoutMillis lets idle sockets close so memory returns to the OS at zero traffic.
     const adapter = new PrismaPg({ connectionString, max: 3, idleTimeoutMillis: 30_000 })
-    globalForPrisma.prisma = new PrismaClient({ adapter })
+    // With three connections a busy moment makes a transaction wait for one. Prisma gives up after 2 s by default,
+    // and a versus payout that fails like that is lost: nothing asks for it again.
+    globalForPrisma.prisma = new PrismaClient({ adapter, transactionOptions: { maxWait: 10_000 } })
   }
   return globalForPrisma.prisma
 }

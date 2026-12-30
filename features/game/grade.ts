@@ -1,11 +1,9 @@
 import { MAX_ROUND_SCORE } from '@/lib/constants'
 
 /**
- * The solo summary's grade: how close the game came to a perfect one,
- * judged on the average round, so a 3-round game and a 10-round game grade
- * the same way.
+ * The grade of a finished game: how close it came to a perfect one, judged on the average round, so three rounds and ten grade the same way.
  *
- *   S  90% or more of the maximum   (450+ per round on average)
+ *   S  90% or more of the maximum   (450+ a round on average)
  *   A  75% or more                  (375+)
  *   B  50% or more                  (250+)
  *   C  below that
@@ -17,12 +15,14 @@ export interface GradeInfo {
   grade: GameGrade
   /** Share of the maximum, 0 to 1. */
   share: number
-  /** One short Polish line under the letter. */
+  /** One short line under the letter. */
   label: string
-  /** Ink for the letter. */
+  /** The letter's colour. On a page the class `g-S` does it; this is for the picture that is painted. */
   ink: string
-  /** The splotch art behind the letter. */
-  splat: 'splotchGold' | 'splotchMint' | 'splotchBlue' | 'splotchPink'
+  /** The paint behind the letter, for the same picture. */
+  splat: string
+  /** What the player says about it in the bubble. */
+  says: readonly string[]
 }
 
 export const GRADE_THRESHOLDS: readonly { grade: GameGrade; min: number }[] = [
@@ -32,11 +32,13 @@ export const GRADE_THRESHOLDS: readonly { grade: GameGrade; min: number }[] = [
   { grade: 'C', min: 0 },
 ]
 
+const splash = (colour: string) => `/gg/r/splash/splotch-${colour}.png`
+
 const LOOK: Record<GameGrade, Omit<GradeInfo, 'grade' | 'share'>> = {
-  S: { label: 'Znasz tę szkołę na pamięć', ink: 'var(--gg-yellow)', splat: 'splotchGold' },
-  A: { label: 'Świetna gra', ink: 'var(--gg-lime)', splat: 'splotchMint' },
-  B: { label: 'Solidnie, coś jeszcze umyka', ink: 'var(--gg-cyan)', splat: 'splotchBlue' },
-  C: { label: 'Rozejrzyj się po korytarzach', ink: 'var(--gg-pink)', splat: 'splotchPink' },
+  S: { label: 'Znasz tę szkołę na pamięć', ink: '#ffd02e', splat: splash('gold'), says: ['Znam tę szkołę lepiej niż woźny.', 'Mapa? Ja jestem mapą.', 'Pytajcie mnie o drogę.'] },
+  A: { label: 'Świetna gra', ink: '#8fd41f', splat: splash('mint'), says: ['Prawie idealnie. Kto mnie przebije?', 'Jedna runda uciekła, reszta w punkt.', 'Podium już na mnie czeka.'] },
+  B: { label: 'Solidnie, coś jeszcze umyka', ink: '#22c9e0', splat: splash('blue'), says: ['Parę korytarzy mi się zlało.', 'Połowa szkoły ogarnięta.', 'Jeszcze dwa okienka i znam każdy kąt.'] },
+  C: { label: 'Rozejrzyj się po korytarzach', ink: '#ff3d9a', splat: splash('pink'), says: ['Kto przestawił ściany?', 'To na pewno było u nas?', 'Idę na spacer po korytarzach.'] },
 }
 
 export function gameGrade(totalScore: number, totalRounds: number): GradeInfo {

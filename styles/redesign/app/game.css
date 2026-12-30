@@ -1,0 +1,151 @@
+/* WP2: a solo game and a guest's game (features/game) and the map every screen shares (components/map).
+   The board's own classes are in ../pages.css; everything here starts with .wp2- or stands inside it.
+   Rules here work only inside the screen's root: end every selector with :where(.gg, .gg *), as the sheets next door do, and start the
+   name of a new keyframe with ggr-. */
+
+/* ---- the round: the photo lies under a layer that lets the pointer through wherever nothing stands */
+.wp2-pano:where(.gg, .gg *){position:absolute;inset:0;background:radial-gradient(circle,#7b2ff2 2px,transparent 2.6px) 0 0/22px 22px,#24094a}
+.wp2-round>.wp2-pano~div:where(.gg, .gg *){pointer-events:none}
+.wp2-round :is(button,a,input,.mapbox,.shade,.wp2-cover,[role=dialog],[role=alertdialog]):where(.gg, .gg *){pointer-events:auto}
+.wp2-round .wp2-hud:where(.gg, .gg *){position:absolute;left:0;top:0;outline:none;pointer-events:none}
+
+/* the corners of the photo */
+.wp2-hud .hx:where(.gg, .gg *){left:12px;top:16px}
+.dt .wp2-hud .hx:where(.gg, .gg *){left:34px;top:24px}
+.wp2-hud .hudr:where(.gg, .gg *){left:68px;top:16px}
+.dt .wp2-hud .hudr:where(.gg, .gg *){left:96px;top:24px}
+.wp2-hud .hudr :is(h1,h2):where(.gg, .gg *){font:inherit;line-height:0}
+.pips.wp2-many:where(.gg, .gg *){gap:3px}
+.pips.wp2-many i:where(.gg, .gg *){width:13px}
+.pips .wp2-here:where(.gg, .gg *){box-shadow:inset 0 0 0 2px #fff8ec}
+.wp2-score:where(.gg, .gg *){position:absolute;z-index:11;right:12px;top:18px}
+.dt .wp2-score:where(.gg, .gg *){right:34px;top:26px}
+.wp2-score .huds:where(.gg, .gg *){position:static}
+.wp2-hud .hudt:where(.gg, .gg *){top:76px}
+.dt .wp2-hud .hudt:where(.gg, .gg *){top:22px}
+.wp2-hud .pzoom:where(.gg, .gg *){top:132px}
+.dt .wp2-hud .pzoom:where(.gg, .gg *){top:88px}
+.wp2-hud .mapbtn:where(.gg, .gg *){right:16px;bottom:30px}
+.dt .wp2-hud .mapbtn:where(.gg, .gg *){right:40px;bottom:36px}
+.wp2-mapl:where(.gg, .gg *){position:absolute;left:0;right:0;bottom:0}
+.wp2-keys:where(.gg, .gg *){position:absolute;z-index:12;right:156px;bottom:44px;width:44px;height:44px;background:#141118;color:#fff8ec;font:400 20px/1 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(8% 0,100% 8%,92% 100%,0 92%)}
+
+/* tape in the lower left corner */
+.wp2-tape:where(.gg, .gg *){position:absolute;z-index:11;left:14px;bottom:42px;rotate:-2deg;max-width:230px}
+.dt .wp2-tape:where(.gg, .gg *){left:34px;bottom:40px;max-width:420px}
+.wp2-tape .tp:where(.gg, .gg *){font-size:14px}
+.dt .wp2-tape .tp:where(.gg, .gg *){font-size:17px}
+
+/* what makes the photo harder */
+.wp2-chip:where(.gg, .gg *){display:inline-block;padding:4px 7px 2px;background:#141118;color:#fff8ec;font:700 10px/1.2 var(--font-space-mono),monospace;letter-spacing:.2px;text-transform:uppercase}
+.wp2-mods:where(.gg, .gg *){position:absolute;z-index:11;left:12px;top:74px;display:flex;flex-wrap:wrap;gap:4px;width:132px}
+.dt .wp2-mods:where(.gg, .gg *){left:34px;top:88px;width:440px}
+
+/* with the answer: where it was, and the photo once more. Above the sheet on a phone, next to it on a computer */
+.wp2-after:where(.gg, .gg *){position:absolute;z-index:11;left:12px;top:74px;display:flex;flex-wrap:wrap;align-items:center;gap:9px;max-width:366px}
+.dt .wp2-after:where(.gg, .gg *){left:34px;top:auto;bottom:40px;flex-direction:column;align-items:flex-start;gap:14px;max-width:440px}
+.wp2-after .wp2-tape:where(.gg, .gg *){position:static}
+.wp2-afterb:where(.gg, .gg *){flex:none;display:flex;flex-wrap:wrap;gap:9px}
+.ph .wp2-place:where(.gg, .gg *){max-width:100%}
+.ph .wp2-place .tp>span:where(.gg, .gg *){display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+/* one button stands next to the name; two take a line of their own, and on a low phone the sheet makes room for it */
+.ph .wp2-after:where(.gg, .gg *){flex-wrap:nowrap}
+.ph .wp2-after:has(.wp2-afterb>:nth-child(2)):where(.gg, .gg *){flex-wrap:wrap}
+.ph .wp2-hud:has(.wp2-afterb>:nth-child(2)):where(.gg, .gg *){--fp-top:156px}
+
+/* "RUNDA 3" until the photo is there */
+.wp2-cover:where(.gg, .gg *){position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:0 20px;background:radial-gradient(circle,#7b2ff2 2px,transparent 2.6px) 0 0/22px 22px,#24094a}
+.wp2-cover .stks:where(.gg, .gg *){rotate:-2deg}
+.wp2-cover .tp:where(.gg, .gg *){font-size:16px}
+.wp2-cover.wp2-gone:where(.gg, .gg *){opacity:0;transition:opacity .26s;pointer-events:none}
+.wp2-chips:where(.gg, .gg *){display:flex;flex-wrap:wrap;justify-content:center;gap:5px;max-width:330px}
+
+/* ---- the photo itself: on its way, or not coming (features/game/PanoramaViewer.tsx). The library's own background is white and its sheet stands outside our layers, so only !important wins */
+.psv-container:where(.gg, .gg *, .adm, .adm *){background:none!important}
+.wp2-photo:where(.gg, .gg *){position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;pointer-events:none}
+.wp2-photo .card2:where(.gg, .gg *){pointer-events:auto}
+.wp2-wait:where(.gg, .gg *){position:relative;display:grid;place-items:center;width:104px;height:104px}
+.wp2-wait:where(.gg, .gg *)::before{content:"";position:absolute;inset:0;background:#ffd02e;clip-path:var(--burst);animation:ggr-spin 9s linear infinite}
+.wp2-wait .ic:where(.gg, .gg *){position:relative;width:52px;height:52px;filter:drop-shadow(3px 4px 0 rgba(20,17,24,.5));animation:ggr-floaty 1.6s ease-in-out infinite}
+.wp2-photo .tp:where(.gg, .gg *){font-size:15px}
+.wp2-lost:where(.gg, .gg *){align-items:center;max-width:320px;text-align:center}
+
+/* ---- the map */
+.wp2-pin:where(.gg, .gg *){position:relative;display:block;width:40px;height:38px}
+.wp2-kc:where(.gg, .gg *){background:#141118;color:#fff8ec;box-shadow:none}
+.wp2-pts:where(.gg, .gg *){flex:none;rotate:-4deg}
+
+/* ---- "Opuścić grę?" and the keys */
+.wp2-ask:where(.gg, .gg *){position:absolute;left:50%;top:50%;z-index:61;translate:-50% -50%;width:min(330px,86%);rotate:-1.5deg;filter:drop-shadow(6px 8px 0 rgba(20,9,48,.8));animation:ggr-cardA .3s cubic-bezier(.2,1.5,.3,1) both}
+.wp2-ask .card2:where(.gg, .gg *){align-items:center;text-align:center}
+.wp2-ask h2:where(.gg, .gg *){font-size:26px}
+.wp2-askb:where(.gg, .gg *),.wp2-askl:where(.gg, .gg *){display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.wp2-askl:where(.gg, .gg *){gap:0 18px}
+.wp2-line:where(.gg, .gg *){box-shadow:inset 0 0 0 3px #141118}
+.wp2-keysh:where(.gg, .gg *){--sheet-w:860px;z-index:63}
+.wp2-keysh .sec:where(.gg, .gg *){padding:4px 0 8px}
+.wp2-keyl:where(.gg, .gg *){display:flex;flex-direction:column;gap:7px;margin:0}
+.wp2-keyl div:where(.gg, .gg *){display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:30px}
+.wp2-keyl dt:where(.gg, .gg *){font-size:14.5px;line-height:1.25}
+.wp2-keyl dt small:where(.gg, .gg *){display:block;font:700 10px/1.3 var(--font-space-mono),monospace;color:var(--qd,#6d5f85)}
+.wp2-keyl dd:where(.gg, .gg *){flex:none;display:flex;gap:4px;margin:0}
+.wp2-keyl .kc:where(.gg, .gg *){background:#141118;color:#fff8ec}
+.wp2-keyn:where(.gg, .gg *){grid-column:1/-1;font-size:13px;line-height:1.35;color:var(--qd,#4a3d63)}
+.dt .setsb .setg.wp2-wide:where(.gg, .gg *){grid-column:1/-1}
+
+/* ---- the end of the game */
+.wp2-end:where(.gg, .gg *){outline:none;color:#fff8ec}
+/* more than the board has: a new level of the pass, or two rows of rounds */
+.dt .wp2-end .endin:has(.wp2-lvl,.wp2-two):where(.gg, .gg *){gap:9px;padding-block:12px}
+.wp2-stk:where(.gg, .gg *){position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.wp2-s1:where(.gg, .gg *){right:-18px;top:54px;width:84px;height:84px}
+.wp2-s2:where(.gg, .gg *){left:18px;top:104px;width:38px;height:38px}
+.ph .wp2-s3:where(.gg, .gg *),.ph .wp2-s4:where(.gg, .gg *){display:none}
+.dt .wp2-s1:where(.gg, .gg *){right:7%;top:9%;width:122px;height:122px}
+.dt .wp2-s2:where(.gg, .gg *){left:9%;top:20%;width:73px;height:73px}
+.wp2-s3:where(.gg, .gg *){left:11%;top:70%;width:89px;height:89px}
+.wp2-s4:where(.gg, .gg *){left:88%;top:68%;width:57px;height:57px;animation-delay:-1.4s}
+.wp2-loot:where(.gg, .gg *){margin:0;padding:0;list-style:none}
+/* one word more than on the board: the ranking */
+.dt .wp2-end .gend:where(.gg, .gg *){max-width:520px}
+.lt .wp2-note:where(.gg, .gg *){max-width:84px;margin-top:3px;font-size:10px;line-height:1.15;letter-spacing:0;text-align:center;text-transform:none;color:#fff8ec}
+.dt .lt .wp2-note:where(.gg, .gg *){max-width:none;font-size:11px}
+.lt .wp2-up:where(.gg, .gg *){position:absolute;left:50%;top:-10px;translate:-50% 0;rotate:-4deg;padding:4px 7px 2px;background:#8fd41f;color:#141118;font:400 12px/1 var(--font-palamecia),var(--font-space-mono),monospace;white-space:nowrap;box-shadow:0 0 0 2px #141118}
+.wp2-said:where(.gg, .gg *){max-width:340px;padding:9px 14px 7px;background:#141118;font-size:14px;line-height:1.35;text-align:center}
+.wp2-lvl:where(.gg, .gg *){width:100%;max-width:352px;filter:drop-shadow(3px 5px 0 rgba(20,9,48,.75));animation:ggr-rise .5s .9s cubic-bezier(.2,1.4,.35,1) both}
+.dt .wp2-lvl:where(.gg, .gg *){max-width:470px}
+.wp2-lvl :is(a,button):where(.gg, .gg *){display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-height:54px;padding:5px 14px 5px 10px;background:#8fd41f;color:#141118;text-align:left;clip-path:polygon(0 6%,99% 0,100% 94%,1% 100%)}
+.wp2-lvl .ic:where(.gg, .gg *){width:42px;height:42px}
+.wp2-lvl b:where(.gg, .gg *){display:block;font:400 18px/1.1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp2-lvl small:where(.gg, .gg *){flex:none;font:700 11px/1.2 var(--font-space-mono),monospace;text-transform:uppercase;text-decoration:underline;text-underline-offset:3px}
+.wp2-film:where(.gg, .gg *){margin:0;list-style:none}
+.wp2-film.wp2-two:where(.gg, .gg *){display:grid;grid-template-columns:repeat(var(--per-row),auto);row-gap:5px}
+.wp2-film.wp2-two .shot:where(.gg, .gg *){height:32px}
+.dt .wp2-film.wp2-two .shot:where(.gg, .gg *){height:50px}
+.wp2-frame:where(.gg, .gg *){display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;color:inherit}
+.wp2-frame .shot:where(.gg, .gg *){transition:scale .15s cubic-bezier(.2,1.6,.4,1)}
+.wp2-frame:hover .shot:where(.gg, .gg *){scale:1.06}
+.wp2-frame:active .shot:where(.gg, .gg *){scale:.97}
+.ph .endbtns :is(.wide,.half)>.btnw:where(.gg, .gg *){display:flex}
+.wp2-ways:where(.gg, .gg *){display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px}
+.wp2-ways button.back:where(.gg, .gg *){background:none}
+.wp2-more:where(.gg, .gg *){display:flex;flex-direction:column;gap:11px;width:100%;max-width:352px}
+.wp2-more .rw:where(.gg, .gg *){width:100%;text-align:left}
+.wp2-more .rw .ic:where(.gg, .gg *){width:38px;height:38px}
+/* 300 is what one ad needs; a narrow window gives less, so it never lies on the film */
+.dt .wp2-more:where(.gg, .gg *){position:absolute;right:24px;top:50%;translate:0 -50%;width:min(300px,calc(50% - 350px))}
+
+/* a round of the finished game once more */
+.wp2-steps:where(.gg, .gg *){display:flex;gap:7px}
+.wp2-step:where(.gg, .gg *){display:grid;place-items:center}
+.wp2-step .ic:where(.gg, .gg *){--shape:url(/gg/icons/ui/ui_arrow-right.png) center/contain no-repeat;width:20px;height:20px;background:#fff8ec;-webkit-mask:var(--shape);mask:var(--shape)}
+.wp2-step.wp2-prev .ic:where(.gg, .gg *){--shape:url(/gg/icons/ui/ui_arrow-left.png) center/contain no-repeat}
+.wp2-step.wp2-no:where(.gg, .gg *){opacity:.35;cursor:default}
+
+/* the picture for a chat */
+.wp2-shareh:where(.gg, .gg *){display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wp2-sharel:where(.gg, .gg *){display:flex;flex-wrap:wrap;gap:0 18px;margin-top:-6px}
+
+/* ---- focus: rings for what is cut out with clip-path */
+:is(.wp2-keys,.wp2-lvl a,.wp2-lvl button,.wp2-frame):focus-visible:where(.gg, .gg *){outline:3px solid #ffd02e;outline-offset:-5px}
+:is(.wp2-lvl a,.wp2-lvl button):focus-visible:where(.gg, .gg *){outline-color:#141118}

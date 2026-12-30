@@ -34,6 +34,7 @@ const PAGES: Array<{
   { path: '/lern-map', updated: '2026-10-19', priority: 0.8, changeFrequency: 'monthly' },
   { path: '/leaderboard', updated: '2026-12-11', priority: 0.8, changeFrequency: 'daily' },
   { path: '/shop', updated: '2026-12-11', priority: 0.7, changeFrequency: 'daily' },
+  { path: '/sezony', updated: '2027-01-01', priority: 0.5, changeFrequency: 'monthly' },
   // The player guides: the pages that explain the game to someone who has
   // not played it yet, so they rank right under the game itself.
   { path: '/jak-grac', updated: '2026-12-12', priority: 0.7, changeFrequency: 'monthly' },

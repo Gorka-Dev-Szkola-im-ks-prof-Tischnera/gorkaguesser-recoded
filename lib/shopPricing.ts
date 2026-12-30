@@ -11,9 +11,14 @@
 
 import { getDailyRotation } from '@/lib/shopRotation'
 import { isSellableCategory } from '@/lib/chatStickers'
+import { isRetired, type SeasonIndex, type SeasonedItem } from '@/lib/seasonItems'
 
-/** The slice of a ShopItem row these helpers actually read. */
-export interface PricedItem {
+/**
+ * The slice of a ShopItem row these helpers actually read. `seasonKey` and
+ * `keepAfterSeason` are not optional: a caller that forgets them would sell
+ * things of a season that is over.
+ */
+export interface PricedItem extends SeasonedItem {
   id: number
   price: number
   onSale: boolean
@@ -37,9 +42,9 @@ export interface DailyShopSnapshot {
   rotationIds: number[]
   /** Item ids discounted today. Always a subset of `rotationIds`. */
   saleItemIds: number[]
+  /** Which seasons there are and which one runs: the things of an older one are not for sale (lib/seasonItems.ts). */
+  seasons: SeasonIndex
 }
-
-export const EMPTY_SNAPSHOT: DailyShopSnapshot = { rotationIds: [], saleItemIds: [] }
 
 export function todayString(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10)
@@ -51,16 +56,17 @@ export function todayString(now: Date = new Date()): string {
  * the shop, the till and the gift flow can all call this.
  */
 export async function readDailyShopSnapshot(now: Date = new Date()): Promise<DailyShopSnapshot> {
-  const rotation = await getDailyRotation(now)
-  return { rotationIds: rotation.rotationIds, saleItemIds: rotation.saleItemIds }
+  const { rotationIds, saleItemIds, seasons } = await getDailyRotation(now)
+  return { rotationIds, saleItemIds, seasons }
 }
 
 /**
- * The daily discount for an item picked for today's sale: 5–30%, stable for the
- * whole day because it is derived from the id and the date rather than rolled.
+ * The daily discount for an item picked for today's sale: 5 to 30 percent, stable
+ * for the whole UTC day because it is derived from the id and the date rather
+ * than rolled.
  */
 export function dailySalePercent(itemId: number, now: Date = new Date()): number {
-  return 5 + ((itemId * 17 + now.getDate()) % 26)
+  return 5 + ((itemId * 17 + now.getUTCDate()) % 26)
 }
 
 /** An admin sale counts only while `saleEndsAt` is in the future (or unset). */
@@ -68,8 +74,9 @@ export function adminSaleActive(item: PricedItem, now: Date = new Date()): boole
   return item.onSale && (!item.saleEndsAt || new Date(item.saleEndsAt) > now)
 }
 
-/** The larger of the admin sale and today's rotation sale. */
+/** The larger of the admin sale and today's rotation sale; none on a thing that is not sold any more. */
 export function effectiveSalePercent(item: PricedItem, snapshot: DailyShopSnapshot, now: Date = new Date()): number {
+  if (isRetired(item, snapshot.seasons)) return 0
   const daily = snapshot.saleItemIds.includes(item.id) ? dailySalePercent(item.id, now) : 0
   return Math.max(adminSaleActive(item, now) ? item.salePercent : 0, daily)
 }
@@ -81,12 +88,14 @@ export function effectiveItemPrice(item: PricedItem, snapshot: DailyShopSnapshot
 }
 
 /**
- * Is the item purchasable today? Daily-free items, live limited editions and
- * the Stała oferta always are; everything else has to be on today's shelf.
+ * Is the item purchasable today? Never once its season is over. Otherwise
+ * daily-free items, live limited editions and the Stała oferta always are, and
+ * everything else has to be on today's shelf.
  * The limited check comes first: class titles are permanent AND a limited
  * edition that ended at the epoch, and must stay unsellable.
  */
 export function isItemAvailable(item: PricedItem, snapshot: DailyShopSnapshot, now: Date = new Date()): boolean {
+  if (isRetired(item, snapshot.seasons)) return false
   if (item.category !== undefined && !isSellableCategory(item.category)) return false
   if (item.isDailyFree) return true
   if (item.isLimitedEdition) return !item.limitedUntil || new Date(item.limitedUntil) > now

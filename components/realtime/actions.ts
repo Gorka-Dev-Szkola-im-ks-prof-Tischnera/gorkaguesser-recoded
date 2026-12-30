@@ -5,8 +5,8 @@ import { emitWithAck } from './realtimeSocket'
 import { realtimeActions, useRealtimeStore } from './realtimeStore'
 
 /**
- * The calls a button makes. Each one reports its own outcome as a notice in
- * the toast stack (refusals in the server's Polish, "dostanie powiadomienie"
+ * The calls a button makes. Each one reports its own outcome as a line on the
+ * tape (refusals in the server's Polish, "dostanie powiadomienie"
  * for an offline player), so a caller only needs the result to update its
  * own button. Pass `quiet` to show the outcome yourself instead.
  */
@@ -26,9 +26,9 @@ export async function sendChallenge(toUserId: number, opts: { quiet?: boolean } 
   if (!opts.quiet) {
     if (!res.ok) realtimeActions.notify(res.error, 'warn')
     else if (res.delivery === 'notified') {
-      realtimeActions.notify(`${res.to.displayName} jest offline. Dostanie powiadomienie o wyzwaniu.`, 'info', res.to)
+      realtimeActions.notify(`${res.to.displayName} jest offline. Dostanie powiadomienie o wyzwaniu.`)
     }
-    // Live: the "Czekam na odpowiedź" toast comes from the server's challenge:outgoing.
+    // Live: the "Czekam na odpowiedź" card comes from the server's challenge:outgoing.
   }
   return res
 }
@@ -38,12 +38,14 @@ export async function sendInvite(toUserId: number, roomCode: string, opts: { qui
   if (!useRealtimeStore.getState().connected) return offline(opts.quiet)
   const res = await emitWithAck('invite:send', { toUserId, roomCode })
   if (!res) return offline(opts.quiet)
+  // "pending": asked before this tab was reloaded
+  if (res.ok || res.code === 'pending') realtimeActions.addSentInvite(toUserId, { room: roomCode, live: !res.ok || res.delivery === 'live' })
   if (!opts.quiet) {
     if (!res.ok) realtimeActions.notify(res.error, 'warn')
     else if (res.delivery === 'notified') {
-      realtimeActions.notify(`${res.to.displayName} jest offline. Zaproszenie czeka w powiadomieniach.`, 'info', res.to)
+      realtimeActions.notify(`${res.to.displayName} jest offline. Zaproszenie czeka w powiadomieniach.`)
     } else {
-      realtimeActions.notify(`Zaproszenie wysłane: ${res.to.displayName}.`, 'good', res.to, 3500)
+      realtimeActions.notify(`${res.to.displayName} dostaje zaproszenie do pokoju`, 'good')
     }
   }
   return res

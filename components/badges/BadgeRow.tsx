@@ -4,7 +4,7 @@ import { BadgeArt } from './BadgeArt'
 /**
  * A compact row of a player's badges: one per family (the top step of each
  * ladder), most prestigious first, at most `max`, then "+N" for the rest.
- * For list rows and PlayerChip; the profile uses BadgeShelf.
+ * For list rows; the profile uses BadgeShelf.
  *
  * Hover or long-press shows each badge's name (the `title`); the row reads
  * to a screen reader as "Odznaki: A, B, C".
@@ -32,18 +32,11 @@ export function BadgeRow({
     <span
       role="img"
       aria-label={`Odznaki: ${names.join(', ')}${more > 0 ? ` i ${more} więcej` : ''}`}
-      className={`inline-flex flex-none items-center gap-0.5 ${className ?? ''}`}
+      className={className}
+      style={{ display: 'inline-flex', flex: 'none', alignItems: 'center', gap: 2 }}
     >
-      {shown.map((id) => (
-        <span key={id} title={BADGES[id].name} className="inline-flex flex-none">
-          <BadgeArt id={id} size={size} />
-        </span>
-      ))}
-      {more > 0 && (
-        <span aria-hidden className="ml-0.5 font-mono text-[11px] font-bold leading-none tracking-[0.5px] text-[var(--gg-meta)]">
-          +{more}
-        </span>
-      )}
+      {shown.map((id) => <span key={id} title={BADGES[id].name} style={{ display: 'inline-flex' }}><BadgeArt id={id} size={size} /></span>)}
+      {more > 0 && <span aria-hidden style={{ marginLeft: 2, font: '700 11px/1 var(--font-space-mono), monospace' }}>+{more}</span>}
     </span>
   )
 }

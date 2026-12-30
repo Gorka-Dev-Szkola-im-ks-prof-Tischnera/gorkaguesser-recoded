@@ -1,545 +1,312 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  PUZZLE_BOARD_H,
-  PUZZLE_BOARD_W,
-  PUZZLE_SNAP_TOLERANCE,
-  solveState,
-  type PuzzlePieceMeta,
-  type XY,
-} from '@/lib/puzzle'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { Btn } from '@/components/redesign/ui'
+import { PUZZLE_ASSEMBLED_BONUS } from '@/lib/puzzle'
+import { sfx } from '@/lib/redesign/sfx'
+import { fitsHome, keepOn, layPieces, onPaper, type PieceLay, type Spot } from './pieceLayout'
+import { clockText } from './puzzleText'
+import type { PuzzleRun } from './puzzleTypes'
 
-/**
- * The whiteboard: ragged pieces you drag around, pinch and pan.
- *
- * ── Three coordinate spaces, and never mix them up ─────────────────────────
- * This is the bug to avoid here, the way SOURCE vs SHEET was the bug to avoid in
- * the swap board this replaced.
- *
- *   unit    the solved picture is [0,1] x [0,1]. `hx/hy/hw/hh` live here.
- *   board   the whiteboard, same scale as unit, [0,BOARD_W] x [0,BOARD_H].
- *           Piece positions live here.
- *   screen  CSS pixels: `screen = board * UNIT_PX * scale + pan`.
- *
- * ── One transformed layer ──────────────────────────────────────────────────
- * Zoom and pan are a single composited transform on one wrapper, so a pinch
- * touches one node instead of nine. Anything `position: fixed` must therefore
- * stay OUTSIDE that wrapper — a transformed ancestor becomes its containing
- * block, which is the trap `components/AppDocks.tsx` already documents.
- *
- * ── Why the pieces still carry a clip-path ─────────────────────────────────
- * The atlas already has the alpha baked in, so the clip is not what makes a
- * piece ragged. It earns its place twice over anyway:
- *
- *   hit testing  a div with a background image takes pointer events across its
- *                whole box, transparent corners included. `clip-path` clips hit
- *                testing too, so overlapping pieces hand the pointer to whichever
- *                one actually has ink under the finger — the entire drag-target
- *                problem solved with no point-in-polygon code.
- *   edge bleed   lossy WebP smears colour a pixel or two past the alpha edge.
- *                The path is inset slightly, so that smear is never drawn.
- *
- * ── Solving is translation-invariant ───────────────────────────────────────
- * See `solveState`. A correctly assembled picture counts wherever it sits on the
- * board; making the player land it on an absolute frame would be a fight with
- * the pan.
- */
-
-export interface ScatterBoardProps {
-  atlasUrl: string
-  atlasWidth: number
-  atlasHeight: number
-  sheetSize: number
-  pieces: PuzzlePieceMeta[]
-  /** Fires on every drop, with the live positions and the move count. */
-  onChange?: (positions: XY[], moves: number) => void
-  /** Fires once, the first time every piece is home. */
-  onSolved?: (positions: XY[], moves: number) => void
-  disabled?: boolean
-  className?: string
+/** The board under a magnifying glass: x and y are how far it has moved, in percent of its own size. */
+interface Glass {
+  zoom: number
+  x: number
+  y: number
 }
 
-/** Screen pixels per unit at scale 1. Board maths stays in unit space. */
-const UNIT_PX = 520
+const WHOLE: Glass = { zoom: 1, x: 0, y: 0 }
+const CLOSEST = 3.5
+const within = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
-
-/** How much whiteboard there is, in unit-squares. Fixed; only its shape moves. */
-const BOARD_AREA = PUZZLE_BOARD_W * PUZZLE_BOARD_H
-
-/** Board shapes past these stop reading as a desk and start reading as a corridor. */
-const MIN_BOARD_EDGE = 1.3
-const MAX_BOARD_EDGE = 2.6
-
-/**
- * A board shaped like the screen it is on.
- *
- * The generator lays the scatter out on a fixed 2.1 x 1.6 landscape board,
- * because it has no idea what it is being opened on. Fitting that into a
- * portrait phone is decided by the width, and the leftover height — a third of
- * the viewport — is spent on nothing, while the photo shrinks to about 170px
- * across. THAT is why the picture reads as tiny on a phone, and no amount of
- * zooming fixes it, because zooming in is exactly what the player is trying to
- * avoid doing.
- *
- * So the board takes the viewport's aspect and keeps its area: the same amount
- * of room to scatter into, in the shape of the screen. On a 390px phone that
- * takes the solved picture from about 169px across to about 226px — a third
- * bigger for no lost scatter — and on a wide desktop the board stops being
- * letterboxed top and bottom.
- */
-function boardFor(viewW: number, viewH: number): { w: number; h: number } {
-  if (viewW <= 0 || viewH <= 0) return { w: PUZZLE_BOARD_W, h: PUZZLE_BOARD_H }
-  const w = clamp(Math.sqrt(BOARD_AREA * (viewW / viewH)), MIN_BOARD_EDGE, MAX_BOARD_EDGE)
-  return { w, h: clamp(BOARD_AREA / w, MIN_BOARD_EDGE, MAX_BOARD_EDGE) }
+/** `factor` closer around a point of the window, given in percent of it. The board never leaves its window. */
+function closer(g: Glass, factor: number, at: Spot, to: Spot = at): Glass {
+  const zoom = within(g.zoom * factor, 1, CLOSEST)
+  const edge = (v: number) => within(v, 100 - 100 * zoom, 0)
+  return { zoom, x: edge(to[0] - ((at[0] - g.x) / g.zoom) * zoom), y: edge(to[1] - ((at[1] - g.y) / g.zoom) * zoom) }
 }
 
-/**
- * Move one piece's start position onto a board of a different shape.
- *
- * Proportional in the space the piece actually has, so a piece the generator put
- * hard against the right edge stays against the right edge instead of falling
- * off it, and the shuffle keeps the spread-out look it was laid out for.
- */
-function remap(v: number, size: number, from: number, to: number): number {
-  const free = from - size
-  if (free <= 0) return 0
-  return clamp((v / free) * Math.max(0, to - size), 0, Math.max(0, to - size))
+const STEPS: Record<string, Spot> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+const middle = (at: Spot, p: PieceLay): Spot => [at[0] + p.w / 2, at[1] + p.h / 2]
+
+/** The nearest one in the direction of the arrow; the same one when there is nothing there. */
+function towards(from: Spot, step: Spot, others: { i: number; at: Spot }[]): number | null {
+  let best: { i: number; far: number } | null = null
+  for (const o of others) {
+    const [dx, dy] = [o.at[0] - from[0], o.at[1] - from[1]]
+    const along = dx * step[0] + dy * step[1]
+    const aside = Math.abs(dx * step[1]) + Math.abs(dy * step[0])
+    const far = along + aside * 2
+    if (along > 0.5 && (!best || far < best.far)) best = { i: o.i, far }
+  }
+  return best?.i ?? null
 }
 
-export default function ScatterBoard({
-  atlasUrl,
-  atlasWidth,
-  atlasHeight,
-  sheetSize,
-  pieces,
-  onChange,
-  onSolved,
-  disabled = false,
-  className = '',
-}: ScatterBoardProps) {
-  const viewportRef = useRef<HTMLDivElement | null>(null)
-  const layerRef = useRef<HTMLDivElement | null>(null)
+type SheetState = 'coming' | 'slow' | 'lost' | 'here'
 
-  const [positions, setPositions] = useState<XY[]>(() => pieces.map((p) => ({ x: p.sx, y: p.sy })))
-  const [view, setView] = useState({ scale: 1, panX: 0, panY: 0 })
-  const [fitted, setFitted] = useState(false)
-  /** The whiteboard's own size. Reshaped to the viewport once, on first measure. */
-  const [board, setBoard] = useState({ w: PUZZLE_BOARD_W, h: PUZZLE_BOARD_H })
-
-  /** Live positions during a drag — committed to React state on pointer-up. */
-  const live = useRef<XY[]>(positions)
-  const moves = useRef(0)
-  const solvedOnce = useRef(false)
-  const zTop = useRef(pieces.length)
-
-  const pointers = useRef(new Map<number, { x: number; y: number }>())
-  const drag = useRef<{ id: number; pointerId: number; gx: number; gy: number; el: HTMLElement } | null>(null)
-  const panFrom = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null)
-  const pinch = useRef<{ dist: number; midX: number; midY: number } | null>(null)
-  /** A two-finger gesture happened; no new drag until every pointer lifts. */
-  const locked = useRef(false)
-
-  const home = useMemo(() => pieces.map((p) => ({ x: p.hx, y: p.hy })), [pieces])
-
-  /**
-   * Atlas pixels → board units. One scalar for every piece, which holds because
-   * the generator asserts `aw === hw * sheetSize`.
-   */
-  const k = UNIT_PX / sheetSize
-
-  /** Memoised once per piece; the outline never changes. */
-  const clips = useMemo(
-    () =>
-      pieces.map((p) => {
-        const pts: string[] = []
-        for (let i = 0; i < p.poly.length; i += 2) pts.push(`${p.poly[i]}% ${p.poly[i + 1]}%`)
-        return `polygon(${pts.join(',')})`
-      }),
-    [pieces],
-  )
-
-  /* No reset effect: a reroll hands this component a different `atlasUrl`, and
-     the page mounts it with `key={board.atlasUrl}`, so React tears the whole
-     thing down and the state initialisers above run again. Syncing the props
-     back into state by hand would be a second, divergent path to the same
-     result — and a setState in an effect, which this repo lints as an error. */
-
-  /**
-   * Open with the whole scatter in view, on a board shaped like the screen.
-   *
-   * The first draft framed the solved square instead, on the theory that panning
-   * to find the pieces was part of the game. On a 390px phone that showed about
-   * four of the nine at a time and the board read as broken rather than as a
-   * board. Seeing every piece at once is the thing being asked for — it is what
-   * a pile of cut-up photo on a desk looks like — and zooming in to work on one
-   * corner is a deliberate act the controls already support.
-   *
-   * Reshaping the board (see `boardFor`) happens here too, once, because it
-   * needs a measured viewport. It has to be before the first drag: moving the
-   * board under a player who has already started arranging would take pieces out
-   * from under their finger.
-   */
+/** The picture the pieces are cut out of. Until it is here they are blank paper, and the clock runs, so a slow or a lost one is worth a word. */
+function useSheet(url: string) {
+  const [known, setKnown] = useState<{ url: string; state: SheetState } | null>(null)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    if (fitted) return
-    const el = viewportRef.current
-    if (!el) return
-    const measure = () => {
-      const r = el.getBoundingClientRect()
-      if (r.width === 0 || r.height === 0) return
-
-      const next = boardFor(r.width, r.height)
-      const moved = pieces.map((p, i) => ({
-        x: remap(positions[i].x, p.hw, PUZZLE_BOARD_W, next.w),
-        y: remap(positions[i].y, p.hh, PUZZLE_BOARD_H, next.h),
-      }))
-      live.current = moved.map((p) => ({ ...p }))
-
-      const scale = clamp(
-        Math.min(r.width / (next.w * UNIT_PX), r.height / (next.h * UNIT_PX)) * 0.97,
-        0.15,
-        3,
-      )
-      setBoard(next)
-      setPositions(moved)
-      setView({
-        scale,
-        panX: (r.width - next.w * UNIT_PX * scale) / 2,
-        panY: (r.height - next.h * UNIT_PX * scale) / 2,
-      })
-      setFitted(true)
+    const picture = new Image()
+    const slow = window.setTimeout(() => setKnown({ url, state: 'slow' }), 700)
+    const told = (state: SheetState) => () => {
+      window.clearTimeout(slow)
+      setKnown({ url, state })
     }
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-    // `positions` is read, not tracked: this runs exactly once, off the
-    // generator's layout, and re-running it on every drop would re-scatter the
-    // board under the player.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitted, pieces])
-
-  const minScale = 0.25
-  const maxScale = 4
-
-  /** Screen point → board units. Inverts the layer transform. */
-  const toBoard = useCallback((clientX: number, clientY: number): XY => {
-    const r = viewportRef.current?.getBoundingClientRect()
-    if (!r) return { x: 0, y: 0 }
-    return {
-      x: (clientX - r.left - view.panX) / view.scale / UNIT_PX,
-      y: (clientY - r.top - view.panY) / view.scale / UNIT_PX,
+    picture.onload = told('here')
+    picture.onerror = told('lost')
+    picture.src = url
+    return () => {
+      window.clearTimeout(slow)
+      picture.onload = null
+      picture.onerror = null
     }
-  }, [view])
+  }, [url, attempt])
+  function again() {
+    setKnown({ url, state: 'slow' })
+    setAttempt((n) => n + 1)
+  }
+  return { state: known?.url === url ? known.state : 'coming', again }
+}
 
-  const commit = useCallback(() => {
-    const next = live.current.map((p) => ({ ...p }))
-    setPositions(next)
-    onChange?.(next, moves.current)
-    if (!solvedOnce.current && solveState(next, home).solved) {
-      solvedOnce.current = true
-      onSolved?.(next, moves.current)
-    }
-  }, [home, onChange, onSolved])
+/**
+ * The table with the torn pieces. One finger or the mouse carries a piece, and near its place it snaps in and stays. Two fingers or the
+ * wheel bring the board closer. From the keyboard: arrows choose a piece, Enter picks it up, arrows carry it over the frame, Enter lets go.
+ *
+ * What lies in the frame belongs to the parent (`placed`), because it outlives a reload. Where the loose ones lie is only this board's
+ * business. A dragged piece is moved past React, straight on its element, so an old phone keeps up with the finger.
+ */
+export function ScatterBoard({ run, placed, phone, done, onDrop }: { run: PuzzleRun; placed: number[]; phone: boolean; /** the last shot has been fired */ done: boolean; onDrop: (i: number, home: boolean) => void }) {
+  const lay = useMemo(() => layPieces(run, phone), [run, phone])
+  const [spots, setSpots] = useState<Record<number, Spot>>({})
+  /** loose pieces in the order they were touched, the last one on top */
+  const [order, setOrder] = useState<number[]>([])
+  const [held, setHeld] = useState<{ i: number; /** the place of the frame it is held over, when the keyboard holds it */ slot: number | null } | null>(null)
+  /** the piece the arrows have reached, while the keyboard is in use */
+  const [chosen, setChosen] = useState<number | null>(null)
+  const [glass, setGlass] = useState(WHOLE)
+  const sheet = useSheet(run.atlasUrl)
 
-  /** Snap a dropped piece onto the frame the already-placed pieces define. */
-  const commitDrop = useCallback(() => {
+  const board = useRef<HTMLDivElement>(null)
+  const fingers = useRef(new Map<number, Spot>())
+  const drag = useRef<{ piece: PieceLay; finger: number; from: Spot; grip: Spot; at: Spot; el: HTMLElement } | null>(null)
+  const slide = useRef<{ from: Spot; glass: Glass } | null>(null)
+  const pinch = useRef<{ far: number; mid: Spot } | null>(null)
+
+  const whole = placed.length === lay.pieces.length
+  const still = whole || done
+  /** Where a piece lies when it is held over another place of the frame. */
+  const overSlot = (p: PieceLay, slot: number): Spot => keepOn([p.home[0] + ((slot % 3) - (p.i % 3)) * lay.tile.w, p.home[1] + (Math.floor(slot / 3) - Math.floor(p.i / 3)) * lay.tile.h], p)
+  const spotOf = (p: PieceLay): Spot => {
+    if (placed.includes(p.i)) return p.home
+    if (held?.i === p.i && held.slot !== null) return overSlot(p, held.slot)
+    return keepOn(spots[p.i] ?? p.start, p)
+  }
+
+  /** A point of the screen in percent of the window. */
+  function onWindow(e: { clientX: number; clientY: number }): Spot {
+    const box = board.current?.getBoundingClientRect()
+    return box ? [((e.clientX - box.left) / box.width) * 100, ((e.clientY - box.top) / box.height) * 100] : [0, 0]
+  }
+  const onBoard = ([x, y]: Spot): Spot => [(x - glass.x) / glass.zoom, (y - glass.y) / glass.zoom]
+
+  /** The piece on top under a point: by its torn outline, or by its box where no paper is hit. */
+  function pieceAt([x, y]: Spot): PieceLay | undefined {
+    const rank = (p: PieceLay) => order.indexOf(p.i)
+    const under = lay.pieces
+      .filter((p) => !placed.includes(p.i))
+      .map((p) => ({ p, at: spotOf(p) }))
+      .filter(({ p, at }) => x >= at[0] && x <= at[0] + p.w && y >= at[1] && y <= at[1] + p.h)
+      .sort((a, b) => rank(b.p) - rank(a.p) || b.p.i - a.p.i)
+    return (under.find(({ p, at }) => onPaper(p.poly, ((x - at[0]) / p.w) * 100, ((y - at[1]) / p.h) * 100)) ?? under[0])?.p
+  }
+
+  function lift(i: number, slot: number | null) {
+    setHeld({ i, slot })
+    setOrder((o) => [...o.filter((x) => x !== i), i])
+    sfx.play('piece')
+  }
+
+  function letGo(p: PieceLay, at: Spot) {
+    const home = fitsHome(at, p, lay)
+    setSpots((s) => ({ ...s, [p.i]: at }))
+    setHeld(null)
+    onDrop(p.i, home)
+    return home
+  }
+
+  /** A second finger or a lost pointer: the piece stays where it has got to. */
+  function leaveIt() {
     const d = drag.current
     drag.current = null
     if (!d) return
+    d.el.style.translate = ''
+    setSpots((s) => ({ ...s, [d.piece.i]: d.at }))
+    setHeld(null)
+  }
 
-    const { dx, dy, placed } = solveState(live.current, home)
-    // The first piece dropped anchors the frame; there is nothing to snap to yet.
-    if (placed >= 1) {
-      const target = { x: home[d.id].x + dx, y: home[d.id].y + dy }
-      const cur = live.current[d.id]
-      if (Math.hypot(cur.x - target.x, cur.y - target.y) <= PUZZLE_SNAP_TOLERANCE) {
-        live.current[d.id] = target
-        d.el.style.transition = 'transform 120ms ease-out'
-        d.el.style.transform = `translate3d(${target.x * UNIT_PX}px, ${target.y * UNIT_PX}px, 0)`
-        // Clear it, or the next drag would animate instead of tracking the finger.
-        window.setTimeout(() => { d.el.style.transition = '' }, 140)
-      }
-    }
-    commit()
-  }, [home, commit])
-
-  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    // Capture on the CONTAINER, so a finger that leaves a small piece keeps
-    // reporting to us rather than to whatever is underneath.
+  function down(e: PointerEvent<HTMLDivElement>) {
+    if ((e.target as HTMLElement).closest('button') || (e.pointerType === 'mouse' && e.button !== 0)) return
+    if (e.isPrimary) fingers.current.clear()
+    const at = onWindow(e)
+    fingers.current.set(e.pointerId, at)
     e.currentTarget.setPointerCapture(e.pointerId)
-    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-
-    if (pointers.current.size >= 2) {
-      // A second finger abandons whatever single-pointer gesture was running.
-      // The dragged piece stays where it is rather than snapping back: punishing
-      // a two-finger zoom that began with a thumb resting on a piece would be
-      // maddening.
-      drag.current = null
-      panFrom.current = null
-      pinch.current = null // recomputed on the first move
-      locked.current = true
+    setChosen(null)
+    if (fingers.current.size > 1) {
+      leaveIt()
+      slide.current = null
+      pinch.current = null
       return
     }
-    if (locked.current || disabled) return
-
-    const hit = (e.target as HTMLElement).closest('[data-piece]') as HTMLElement | null
-    if (hit) {
-      const id = Number(hit.dataset.piece)
-      const b = toBoard(e.clientX, e.clientY)
-      zTop.current += 1
-      hit.style.zIndex = String(zTop.current)
-      drag.current = {
-        id,
-        pointerId: e.pointerId,
-        gx: b.x - live.current[id].x,
-        gy: b.y - live.current[id].y,
-        el: hit,
-      }
-    } else {
-      panFrom.current = { x: e.clientX, y: e.clientY, panX: view.panX, panY: view.panY }
-    }
+    const on = onBoard(at)
+    const piece = still ? undefined : pieceAt(on)
+    const el = piece && e.currentTarget.querySelector<HTMLElement>(`[data-piece="${piece.i}"]`)
+    if (piece && el) {
+      const from = spotOf(piece)
+      drag.current = { piece, finger: e.pointerId, from, grip: [on[0] - from[0], on[1] - from[1]], at: from, el }
+      lift(piece.i, null)
+    } else if (glass.zoom > 1) slide.current = { from: at, glass }
   }
 
-  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (!pointers.current.has(e.pointerId)) return
-    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-
-    if (pointers.current.size >= 2) {
-      const [a, b] = [...pointers.current.values()]
-      const dist = Math.hypot(b.x - a.x, b.y - a.y)
-      const midX = (a.x + b.x) / 2
-      const midY = (a.y + b.y) / 2
-      const prev = pinch.current
-      if (prev && dist > 0 && prev.dist > 0) {
-        const rect = viewportRef.current?.getBoundingClientRect()
-        if (rect) {
-          const lx = prev.midX - rect.left
-          const ly = prev.midY - rect.top
-          setView((v) => {
-            const next = clamp(v.scale * (dist / prev.dist), minScale, maxScale)
-            const ratio = next / v.scale
-            return {
-              scale: next,
-              // Zoom about the previous midpoint, then add the midpoint delta —
-              // which is what makes a two-finger pan fall out of the pinch for
-              // free, with no separate gesture.
-              panX: lx - (lx - v.panX) * ratio + (midX - prev.midX),
-              panY: ly - (ly - v.panY) * ratio + (midY - prev.midY),
-            }
-          })
-        }
-      }
-      pinch.current = { dist, midX, midY }
+  function move(e: PointerEvent<HTMLDivElement>) {
+    if (!fingers.current.has(e.pointerId)) return
+    const at = onWindow(e)
+    fingers.current.set(e.pointerId, at)
+    if (fingers.current.size > 1) {
+      const [a, b] = [...fingers.current.values()]
+      const now = { far: Math.hypot(b[0] - a[0], b[1] - a[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as Spot }
+      const was = pinch.current
+      pinch.current = now
+      if (was && was.far > 0) setGlass((g) => closer(g, now.far / was.far, was.mid, now.mid))
       return
     }
-
     const d = drag.current
-    if (d && e.pointerId === d.pointerId) {
-      const b = toBoard(e.clientX, e.clientY)
-      // A little slack past the edges, so a piece near the boundary is still
-      // grabbable; the board pans, so nothing is ever truly lost.
-      const x = clamp(b.x - d.gx, -0.4, board.w)
-      const y = clamp(b.y - d.gy, -0.4, board.h)
-      live.current[d.id] = { x, y }
-      // Written straight to the DOM: nine React re-renders per frame is
-      // survivable, this is free, and it keeps a 360px phone at 60Hz.
-      d.el.style.transform = `translate3d(${x * UNIT_PX}px, ${y * UNIT_PX}px, 0)`
-      return
-    }
-
-    const p = panFrom.current
-    if (p) {
-      setView((v) => ({ ...v, panX: p.panX + (e.clientX - p.x), panY: p.panY + (e.clientY - p.y) }))
+    if (d?.finger === e.pointerId) {
+      const on = onBoard(at)
+      d.at = keepOn([on[0] - d.grip[0], on[1] - d.grip[1]], d.piece)
+      d.el.style.translate = `${((d.at[0] - d.from[0]) / d.piece.w) * 100}% ${((d.at[1] - d.from[1]) / d.piece.h) * 100}%`
+    } else if (slide.current) {
+      const s = slide.current
+      setGlass(closer({ ...s.glass, x: s.glass.x + at[0] - s.from[0], y: s.glass.y + at[1] - s.from[1] }, 1, [0, 0]))
     }
   }
 
-  function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
-    pointers.current.delete(e.pointerId)
-    if (pointers.current.size < 2) pinch.current = null
-    if (pointers.current.size === 0) locked.current = false
-
-    if (drag.current?.pointerId === e.pointerId) {
-      moves.current += 1
-      commitDrop()
-    }
-    if (pointers.current.size === 0) panFrom.current = null
+  function up(e: PointerEvent<HTMLDivElement>) {
+    fingers.current.delete(e.pointerId)
+    pinch.current = null
+    slide.current = null
+    const d = drag.current
+    if (d?.finger !== e.pointerId) return
+    if (e.type === 'pointercancel') return leaveIt()
+    drag.current = null
+    d.el.style.translate = ''
+    letGo(d.piece, d.at)
   }
 
-  /* React's synthetic wheel handler is passive and cannot preventDefault, so
-     the page would scroll under the board. Bound manually. */
+  function key(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return
+    const step = STEPS[e.key]
+    const act = e.key === 'Enter' || e.key === ' '
+    const loose = lay.pieces.filter((p) => !placed.includes(p.i))
+    const piece = lay.pieces.find((p) => p.i === (held?.i ?? chosen))
+    if (held && held.slot !== null && piece) {
+      if (step) {
+        const [col, row] = [(held.slot % 3) + step[0], Math.floor(held.slot / 3) + step[1]]
+        if (col >= 0 && col < 3 && row >= 0 && row < 3) setHeld({ i: held.i, slot: row * 3 + col })
+      } else if (act) {
+        if (letGo(piece, overSlot(piece, held.slot))) setChosen(loose.find((p) => p.i !== piece.i)?.i ?? null)
+      } else if (e.key === 'Escape') setHeld(null)
+      else return
+    } else if (still || (!step && !act)) {
+      if (e.key === '+' || e.key === '=') setGlass((g) => closer(g, 1.5, [50, 50]))
+      else if (e.key === '-') setGlass((g) => closer(g, 1 / 1.5, [50, 50]))
+      else if (e.key === '0') setGlass(WHOLE)
+      else return
+    } else if (!piece) setChosen(loose[0]?.i ?? null)
+    else if (act) lift(piece.i, 4)
+    else setChosen((was) => towards(middle(spotOf(piece), piece), step, loose.map((p) => ({ i: p.i, at: middle(spotOf(p), p) }))) ?? was)
+    e.preventDefault()
+  }
+
+  const wheel = useEffectEvent((e: WheelEvent) => {
+    e.preventDefault()
+    setGlass((g) => closer(g, Math.exp(-within(e.deltaY, -140, 140) * (e.ctrlKey ? 0.011 : 0.0024)), onWindow(e)))
+  })
   useEffect(() => {
-    const el = viewportRef.current
+    const el = board.current
     if (!el) return
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault()
-      const rect = el.getBoundingClientRect()
-      const lx = e.clientX - rect.left
-      const ly = e.clientY - rect.top
-      setView((v) => {
-        const next = clamp(v.scale * (e.deltaY < 0 ? 1.12 : 0.89), minScale, maxScale)
-        const ratio = next / v.scale
-        return { scale: next, panX: lx - (lx - v.panX) * ratio, panY: ly - (ly - v.panY) * ratio }
-      })
-    }
-    // iOS Safari fires its own pinch gestures at the page; without these a
-    // two-finger zoom scales the whole site instead of the board.
+    // React listens to the wheel passively, and Safari's own pinch would enlarge the whole page
+    const roll = (e: WheelEvent) => wheel(e)
     const block = (e: Event) => e.preventDefault()
-    el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('wheel', roll, { passive: false })
     el.addEventListener('gesturestart', block)
-    el.addEventListener('gesturechange', block)
     return () => {
-      el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('wheel', roll)
       el.removeEventListener('gesturestart', block)
-      el.removeEventListener('gesturechange', block)
     }
   }, [])
 
-  /** Fit the whole board, for finding a piece flung into a corner. */
-  const fitAll = useCallback(() => {
-    const r = viewportRef.current?.getBoundingClientRect()
-    if (!r) return
-    const scale = clamp(
-      Math.min(r.width / (board.w * UNIT_PX), r.height / (board.h * UNIT_PX)) * 0.95,
-      minScale,
-      maxScale,
-    )
-    setView({
-      scale,
-      panX: (r.width - board.w * UNIT_PX * scale) / 2,
-      panY: (r.height - board.h * UNIT_PX * scale) / 2,
-    })
-  }, [board])
-
-  /** Pull anything dragged off the board back into view. */
-  const gatherStrays = useCallback(() => {
-    let moved = false
-    live.current = live.current.map((p, i) => {
-      const x = clamp(p.x, 0, board.w - pieces[i].hw)
-      const y = clamp(p.y, 0, board.h - pieces[i].hh)
-      if (x !== p.x || y !== p.y) moved = true
-      return { x, y }
-    })
-    if (moved) commit()
-    else setPositions(live.current.map((p) => ({ ...p })))
-  }, [pieces, commit, board])
-
-  const zoomBy = (factor: number) =>
-    setView((v) => {
-      const r = viewportRef.current?.getBoundingClientRect()
-      const lx = (r?.width ?? 0) / 2
-      const ly = (r?.height ?? 0) / 2
-      const next = clamp(v.scale * factor, minScale, maxScale)
-      const ratio = next / v.scale
-      return { scale: next, panX: lx - (lx - v.panX) * ratio, panY: ly - (ly - v.panY) * ratio }
-    })
-
-  const state = solveState(positions, home)
+  const left = lay.pieces.length - placed.length
+  const bonus = `Ułożone +${Math.round(PUZZLE_ASSEMBLED_BONUS * 100)}%`
+  let hint = 'Przeciągnij kawałki do ramki. Albo strzelaj od razu.'
+  if (sheet.state === 'lost') hint = 'Zdjęcie się nie wczytało. Sprawdź internet.'
+  else if (sheet.state === 'slow') hint = 'Wczytuję zdjęcie na kawałki'
+  else if (whole) hint = `Całe zdjęcie${run.assembledAt ? ` w ${clockText(Date.parse(run.assembledAt) - Date.parse(run.startedAt))}` : ''}. Teraz wskaż to miejsce na mapie.`
+  else if (held) hint = held.slot === null ? 'Puść kawałek w ramce' : 'Strzałki niosą kawałek, Enter go kładzie, Escape odkłada'
+  else if (chosen !== null) hint = 'Strzałki wybierają kawałek, Enter go podnosi'
+  else if (placed.length) hint = `Zostało kawałków: ${left}`
 
   return (
-    <div
-      ref={viewportRef}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      // `active:` rather than reading the drag ref: a ref read during render
-      // makes the cursor depend on when React happens to re-run, and CSS already
-      // knows whether a pointer is down.
-      className={`relative cursor-grab touch-none overflow-hidden overscroll-contain border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] active:cursor-grabbing ${className}`}
-    >
-      {/* Dot wall, so the board reads as a surface rather than a void. */}
-      <span aria-hidden className="gg-dots pointer-events-none absolute inset-0 opacity-60" />
-
-      <div
-        ref={layerRef}
-        className="absolute left-0 top-0"
-        style={{
-          transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.scale})`,
-          transformOrigin: '0 0',
-          width: board.w * UNIT_PX,
-          height: board.h * UNIT_PX,
-          // Hidden for the one frame between mounting on the generator's layout
-          // and reshaping it to this screen, so the board does not visibly jump.
-          opacity: fitted ? 1 : 0,
-        }}
-      >
-        {/* Where the picture goes. A faint frame at the current offset, so the
-            player can see the shape forming rather than guessing at it. */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute border-2 border-dashed border-[var(--gg-sketch)] opacity-50"
-          style={{
-            left: state.dx * UNIT_PX,
-            top: state.dy * UNIT_PX,
-            width: UNIT_PX,
-            height: UNIT_PX,
-          }}
-        />
-
-        {pieces.map((piece, i) => (
+    <>
+      <div className="pzbox">
+        <div className="rww">
           <div
-            key={piece.i}
-            data-piece={i}
-            className="absolute left-0 top-0"
-            style={{
-              width: piece.aw * k,
-              height: piece.ah * k,
-              transform: `translate3d(${positions[i].x * UNIT_PX}px, ${positions[i].y * UNIT_PX}px, 0)`,
-              backgroundImage: `url(${atlasUrl})`,
-              backgroundSize: `${atlasWidth * k}px ${atlasHeight * k}px`,
-              backgroundPosition: `${-piece.ax * k}px ${-piece.ay * k}px`,
-              clipPath: clips[i],
-              // Follows the alpha silhouette, so the piece reads as cut paper
-              // lifted off the board rather than a rectangle.
-              filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.45))',
-              willChange: 'transform',
-              cursor: disabled ? 'default' : 'grab',
+            ref={board}
+            className={`pzb ${held?.slot === null ? 'drag' : ''} ${whole ? 'whole' : ''}`}
+            role="application"
+            aria-label="Tablica z kawałkami zdjęcia. Przeciągnij kawałek do ramki."
+            aria-describedby="wp10-hint"
+            tabIndex={0}
+            onPointerDown={down}
+            onPointerMove={move}
+            onPointerUp={up}
+            onPointerCancel={up}
+            onKeyDown={key}
+            onFocus={(e) => {
+              if (e.target === e.currentTarget && !still && e.currentTarget.matches(':focus-visible')) setChosen(lay.pieces.find((p) => !placed.includes(p.i))?.i ?? null)
             }}
-          />
-        ))}
-      </div>
-
-      {/* Controls. OUTSIDE the transformed layer — see the header note.
-          44px square on touch, 32 tall on a pointer: these sit on top of a surface
-          you drag with the same finger, so a near-miss is a dragged board. */}
-      <div className="absolute bottom-2 right-2 flex flex-col gap-1.5">
-        {([['+', 1.25], ['−', 0.8]] as const).map(([label, factor]) => (
-          <button
-            key={label}
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => zoomBy(factor)}
-            aria-label={label === '+' ? 'Przybliż' : 'Oddal'}
-            className="h-11 w-11 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-num text-[17px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-8 sm:w-10 sm:text-[15px]"
+            onBlur={() => {
+              setChosen(null)
+              if (held && held.slot !== null) setHeld(null)
+            }}
           >
-            {label}
-          </button>
-        ))}
-        <button
-          type="button"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={fitAll}
-          className="h-11 w-11 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] font-mono text-[11px] font-bold leading-tight text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:h-8 sm:w-10"
-        >
-          CAŁA
-        </button>
+            <div className="wp10-table" style={{ transform: `translate(${glass.x}%, ${glass.y}%) scale(${glass.zoom})` }}>
+              <div aria-hidden className="pzf" style={{ left: `${lay.frame.x}%`, top: `${lay.frame.y}%`, width: `${lay.frame.w}%` }}>{lay.pieces.map((p) => <i key={p.i} />)}</div>
+              {lay.pieces.map((p) => {
+                const on = placed.includes(p.i)
+                const lifted = held?.i === p.i
+                const [x, y] = spotOf(p)
+                return (
+                  <span
+                    key={p.i}
+                    data-piece={p.i}
+                    className={`pzp wp10-p ${on ? 'on' : ''} ${lifted ? 'lift' : ''} ${chosen === p.i || (lifted && held.slot !== null) ? 'wp10-at' : ''}`}
+                    style={{ left: `${x}%`, top: `${y}%`, width: `${p.w}%`, height: `${p.h}%`, zIndex: on ? 1 : lifted ? 99 : 3 + order.indexOf(p.i), rotate: `${on || lifted ? 0 : p.askew}deg` }}
+                  >
+                    <span className="pzi" style={{ clipPath: p.clip }}><i style={{ clipPath: p.clip, ...(sheet.state === 'here' ? p.picture : {}) } as CSSProperties} /></span>
+                  </span>
+                )
+              })}
+            </div>
+            {whole && glass.zoom === 1 && <span className="stks pzwhole"><span className="tp">{bonus}</span></span>}
+            {glass.zoom > 1 && <button type="button" className="wp10-out" aria-label="Pokaż całą tablicę" onClick={() => setGlass(WHOLE)}>×{glass.zoom.toFixed(1).replace('.', ',')}</button>}
+          </div>
+        </div>
       </div>
-
-      <div className="absolute bottom-2 left-2 flex items-stretch gap-1.5">
-        <button
-          type="button"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={gatherStrays}
-          className="min-h-11 cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-ink)] shadow-[2px_2px_0_var(--gg-shadow)] sm:min-h-8"
-        >
-          Zbierz kawałki
-        </button>
-        <span className="flex items-center border-2 border-[var(--gg-edge)] bg-[var(--gg-card)] px-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">
-          {state.placed}/{pieces.length}
-        </span>
-      </div>
-    </div>
+      <p id="wp10-hint" className="pzhint" role="status">{hint}</p>
+      {sheet.state === 'lost' && <Btn tone="y" small wrap={{ alignSelf: 'center' }} onClick={() => { sheet.again(); board.current?.focus() }}>Jeszcze raz</Btn>}
+    </>
   )
 }

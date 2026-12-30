@@ -1,3 +1,4 @@
+import type { PassStep } from '@/lib/apiTypes'
 import type {
   ChatMessage,
   PlayerFinalResult,
@@ -38,6 +39,8 @@ export interface BotSettlement {
   xpEarned: number
   /** False once the daily paid-match cap is hit; the rating still moved. */
   paid: boolean
+  /** What the match did to the battle pass; null while the season cannot be read. */
+  pass: PassStep | null
 }
 
 export interface ChatMsg extends ChatMessage {

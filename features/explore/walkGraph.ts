@@ -1,7 +1,6 @@
 /**
- * The walk through the school as a graph: the arrows each 360 draws, the
- * shortest way between two of them, and the search that turns "sala 12" or
- * "wc" into a place to walk to.
+ * The walk through the school as a graph: the arrows each 360 draws and the
+ * shortest way between two of them. The places to walk to are in places.ts.
  *
  * Pure and client safe. The page builds the graph once from `/api/lern-map`
  * (stored links plus the server's wall-aware fallback arrows), and everything
@@ -23,21 +22,11 @@
  * of stairs per floor, which is slower than the same distance on the flat and
  * is what a person asking the way would rather avoid.
  */
-import { LEGEND_LABELS, floorPlanMeta } from '@/lib/floorPlanMeta'
-import type { RoomKind } from '@/lib/floorPlanTypes'
-import {
-  NEIGHBOUR_NEAR_PX,
-  ROOM_TYPE_META,
-  areaContains,
-  bearingBetween,
-  yawForBearing,
-  type ExplorePanoramaDTO,
-  type MapAreaDTO,
-  type RoomType,
-} from '@/lib/mapAreas'
+import { NEIGHBOUR_NEAR_PX, areaContains, bearingBetween, yawForBearing, type ExplorePanoramaDTO } from '@/lib/mapAreas'
 import { LINK_DEFAULT_PITCH, isStairs, linkArrowsFrom, type LinkEnd, type LinkKind } from '@/lib/panoramaLinkTypes'
-import { MAP_PIXELS_PER_METER, floorLabel, type Building, type Floor } from '@/lib/constants'
+import { MAP_PIXELS_PER_METER } from '@/lib/constants'
 import type { AutoArrowRow, WalkLinkRow } from './exploreTypes'
+import { normText, type PlaceTarget } from './places'
 
 /* ── Arrows ──────────────────────────────────────────────────────────────── */
 
@@ -223,204 +212,6 @@ export function pathTo(paths: ShortestPaths, to: number): number[] | null {
   return out.reverse()
 }
 
-/* ── Places to walk to ───────────────────────────────────────────────────── */
-
-/** Lowercased, without Polish diacritics, single-spaced: "Stołówka" finds "STOLOWKA". */
-export function normText(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/ł/g, 'l')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-}
-
-/** A spot a route can end at. */
-export interface PlaceTarget {
-  name: string
-  building: string
-  floor: number
-  x: number
-  y: number
-  /** The 360 that shows it, when that is known for sure (an area's linked 360, or a 360 picked by name). */
-  panoramaId: number | null
-  /** The room's footprint, so a 360 standing inside it counts as arriving. */
-  area: MapAreaDTO | null
-}
-
-export type PlaceHitKind = 'area' | 'panorama' | 'room' | 'nearest'
-
-/** One row of the "Jak dojść do sali…" results. */
-export interface PlaceHit {
-  key: string
-  kind: PlaceHitKind
-  label: string
-  /** The second line: what it is and where. */
-  detail: string
-  /** One spot, or for "nearest" every spot of that kind; the route takes the cheapest. */
-  targets: PlaceTarget[]
-  areaId: number | null
-  panoramaId: number | null
-}
-
-/**
- * "Where is the nearest…" kinds. Each gathers the described areas of some
- * room types and the traced plan rooms of some kinds, and a route to it goes
- * to whichever is cheapest to reach from where you stand.
- */
-const NEAREST: ReadonlyArray<{ id: string; label: string; words: string[]; areaTypes: RoomType[]; planKinds: RoomKind[] }> = [
-  { id: 'wc', label: 'Najbliższa toaleta', words: ['toaleta', 'toalety', 'wc', 'łazienka', 'ubikacja', 'kibel'], areaTypes: ['toilet'], planKinds: ['wc'] },
-  { id: 'stairs', label: 'Najbliższe schody', words: ['schody', 'klatka schodowa', 'piętro'], areaTypes: ['stairs'], planKinds: ['klatka'] },
-  { id: 'lift', label: 'Najbliższa winda', words: ['winda'], areaTypes: ['lift'], planKinds: [] },
-  { id: 'library', label: 'Biblioteka', words: ['biblioteka', 'książki'], areaTypes: ['library'], planKinds: [] },
-  { id: 'canteen', label: 'Stołówka', words: ['stołówka', 'obiad', 'jedzenie'], areaTypes: ['canteen'], planKinds: [] },
-  { id: 'gym', label: 'Sala gimnastyczna', words: ['sala gimnastyczna', 'wf', 'wuef', 'sport'], areaTypes: ['gym'], planKinds: [] },
-  { id: 'office', label: 'Sekretariat', words: ['sekretariat', 'gabinet', 'dyrektor', 'pedagog'], areaTypes: ['office'], planKinds: [] },
-  { id: 'outside', label: 'Wyjście', words: ['wyjście', 'wejście', 'na zewnątrz', 'dziedziniec'], areaTypes: ['outside'], planKinds: [] },
-]
-
-export interface SearchContext {
-  areas: readonly MapAreaDTO[]
-  panoramas: readonly ExplorePanoramaDTO[]
-  /** What the plan calls the room a 360 stands in, if anything. */
-  placeName?: (p: ExplorePanoramaDTO) => string | null
-}
-
-const fl = (building: string, floor: number) => floorLabel(building as Building, floor as Floor)
-
-/** "2 miejsca", "5 miejsc", "22 miejsca". */
-function placesCount(n: number): string {
-  const tens = n % 100
-  const ones = n % 10
-  const few = ones >= 2 && ones <= 4 && !(tens >= 12 && tens <= 14)
-  return `${n} ${n === 1 ? 'miejsce' : few ? 'miejsca' : 'miejsc'}`
-}
-
-/**
- * Places matching a query, best first, at most `limit`. Every word of the
- * query must appear (in any order) in the name, the description or the kind.
- * Client side: everything is already in memory, so typing costs no request.
- */
-export function searchPlaces(query: string, ctx: SearchContext, limit = 8): PlaceHit[] {
-  const q = normText(query)
-  if (q.length < 2) return []
-  const words = q.split(' ')
-  const rank = (name: string, rest: string): number | null => {
-    const n = normText(name)
-    if (n.startsWith(q)) return 0
-    if (n.includes(q)) return 1
-    if (words.every((w) => n.includes(w))) return 2
-    const hay = `${n} ${normText(rest)}`
-    return words.every((w) => hay.includes(w)) ? 3 : null
-  }
-
-  const scored: Array<{ hit: PlaceHit; score: number }> = []
-
-  for (const a of ctx.areas) {
-    const meta = ROOM_TYPE_META[a.roomType] ?? ROOM_TYPE_META.other
-    const score = rank(a.name, `${a.description} ${meta.label}`)
-    if (score === null) continue
-    scored.push({
-      score,
-      hit: {
-        key: `area-${a.id}`,
-        kind: 'area',
-        label: a.name,
-        detail: `${meta.label} · ${fl(a.building, a.floor)}`,
-        targets: [{ name: a.name, building: a.building, floor: a.floor, x: a.x, y: a.y, panoramaId: a.panoramaId, area: a }],
-        areaId: a.id,
-        panoramaId: null,
-      },
-    })
-  }
-
-  for (const p of ctx.panoramas) {
-    const place = ctx.placeName?.(p) ?? null
-    const score = rank(place ?? p.name, `${p.name} ${p.description}`)
-    if (score === null) continue
-    const label = place ? `${place} (${p.name})` : p.name
-    scored.push({
-      score: score + 0.5,
-      hit: {
-        key: `pano-${p.id}`,
-        kind: 'panorama',
-        label,
-        detail: `Widok 360 · ${fl(p.building, p.floor)}`,
-        targets: [{ name: place ?? p.name, building: p.building, floor: p.floor, x: p.x, y: p.y, panoramaId: p.id, area: null }],
-        areaId: null,
-        panoramaId: p.id,
-      },
-    })
-  }
-
-  // Rooms the traced plan names ("Sala 12"), on floors somebody can stand on.
-  const standable = new Map<string, Set<number>>()
-  for (const p of ctx.panoramas) {
-    const set = standable.get(p.building) ?? new Set<number>()
-    set.add(p.floor)
-    standable.set(p.building, set)
-  }
-  const planRooms: Array<{ building: string; floor: number; kind: RoomKind; name: string; named: boolean; x: number; y: number }> = []
-  for (const [building, floors] of standable) {
-    for (const floor of floors) {
-      const meta = floorPlanMeta(building as Building, floor)
-      for (const r of meta?.rooms ?? []) {
-        planRooms.push({ building, floor, kind: r.kind, name: r.name, named: r.named, x: r.anchor[0], y: r.anchor[1] })
-      }
-    }
-  }
-  for (const r of planRooms) {
-    if (!r.named) continue
-    const score = rank(r.name, LEGEND_LABELS[r.kind])
-    if (score === null) continue
-    scored.push({
-      score: score + 0.25,
-      hit: {
-        key: `room-${r.building}-${r.floor}-${r.x}-${r.y}`,
-        kind: 'room',
-        label: r.name,
-        detail: `${LEGEND_LABELS[r.kind]} · ${fl(r.building, r.floor)}`,
-        targets: [{ name: r.name, building: r.building, floor: r.floor, x: r.x, y: r.y, panoramaId: null, area: null }],
-        areaId: null,
-        panoramaId: null,
-      },
-    })
-  }
-
-  for (const g of NEAREST) {
-    const score = rank(g.label, g.words.join(' '))
-    if (score === null) continue
-    const targets: PlaceTarget[] = [
-      ...ctx.areas
-        .filter((a) => g.areaTypes.includes(a.roomType))
-        .map((a) => ({ name: a.name, building: a.building, floor: a.floor, x: a.x, y: a.y, panoramaId: a.panoramaId, area: a })),
-      ...planRooms
-        .filter((r) => g.planKinds.includes(r.kind))
-        .map((r) => ({ name: r.name, building: r.building, floor: r.floor, x: r.x, y: r.y, panoramaId: null, area: null })),
-    ]
-    if (targets.length === 0) continue
-    scored.push({
-      // A kind beats a single room only when it is what was typed.
-      score: score - 0.5,
-      hit: {
-        key: `near-${g.id}`,
-        kind: 'nearest',
-        label: g.label,
-        detail: targets.length === 1 ? fl(targets[0].building, targets[0].floor) : `${placesCount(targets.length)} · wybiorę najbliższe`,
-        targets,
-        areaId: null,
-        panoramaId: null,
-      },
-    })
-  }
-
-  return scored
-    .sort((a, b) => a.score - b.score || a.hit.label.localeCompare(b.hit.label, 'pl'))
-    .slice(0, limit)
-    .map((s) => s.hit)
-}
-
 /* ── Routes ──────────────────────────────────────────────────────────────── */
 
 /** How far from a 360 the place itself may be and still count as "there" (18 m). */
@@ -457,34 +248,33 @@ export interface PlannedRoute {
   distance: number
 }
 
+/** The cheapest route to any of a few places, or null when none can be reached. */
+export type FindWay = (targets: readonly PlaceTarget[]) => PlannedRoute | null
+
 /**
- * The cheapest route from `fromId` to any of the hit's places, or null when
- * none can be reached over the arrows (no link yet between two parts of the
- * building). A path of one id means you are already there.
+ * The ways from one 360, worked out once: a list of rooms asks for each of
+ * them. Null means that no arrows lead there (no link yet between two parts of
+ * the building). A path of one id means you are already there.
  */
-export function planRoute(
-  graph: WalkGraph,
-  panoramas: readonly ExplorePanoramaDTO[],
-  fromId: number,
-  targets: readonly PlaceTarget[],
-): PlannedRoute | null {
+export function waysFrom(graph: WalkGraph, panoramas: readonly ExplorePanoramaDTO[], fromId: number): FindWay {
   const floors = new Map(panoramas.map((p) => [p.id, p.floor]))
   const paths = shortestFrom(graph, floors, fromId)
-  let best: { id: number; cost: number; target: PlaceTarget } | null = null
-  for (const t of targets) {
-    for (const c of arrivalsFor(t, panoramas)) {
-      const d = paths.dist.get(c.id)
-      if (d === undefined) continue
-      const cost = d + c.extra
-      if (!best || cost < best.cost) best = { id: c.id, cost, target: t }
+  return (targets) => {
+    let best: { id: number; cost: number; target: PlaceTarget } | null = null
+    for (const t of targets) {
+      for (const c of arrivalsFor(t, panoramas)) {
+        const d = paths.dist.get(c.id)
+        if (d === undefined) continue
+        const cost = d + c.extra
+        if (!best || cost < best.cost) best = { id: c.id, cost, target: t }
+      }
     }
+    const path = best && pathTo(paths, best.id)
+    if (!best || !path) return null
+    let distance = 0
+    for (let i = 1; i < path.length; i++) distance += arrowTo(graph, path[i - 1], path[i])?.distance ?? 0
+    return { path, target: best.target, distance }
   }
-  if (!best) return null
-  const path = pathTo(paths, best.id)
-  if (!path) return null
-  let distance = 0
-  for (let i = 1; i < path.length; i++) distance += arrowTo(graph, path[i - 1], path[i])?.distance ?? 0
-  return { path, target: best.target, distance }
 }
 
 /** Plan bearing from a 360 to the place, or null when it stands on top of it. */
@@ -493,18 +283,13 @@ export function bearingToTarget(from: { x: number; y: number }, target: { x: num
 }
 
 /**
- * Where a route starts when nobody is standing anywhere yet: a 360 that says
- * it is the entrance or the hall, lowest floor first, else the lowest one.
+ * Where a visit starts when nobody is standing anywhere yet: a 360 that says it is the entrance or the hall, lowest floor first, else the
+ * lowest one. One without a way on is no start, because no route could begin there.
  */
-export function defaultStart(
-  panoramas: readonly ExplorePanoramaDTO[],
-  placeName?: (p: ExplorePanoramaDTO) => string | null,
-): ExplorePanoramaDTO | null {
+export function defaultStart(panoramas: readonly ExplorePanoramaDTO[], graph: WalkGraph, placeName: (p: ExplorePanoramaDTO) => string | null): ExplorePanoramaDTO | null {
   const entrance = /\b(wejscie|wejsciu|hol|holl|portiernia|szatnia|szatnie)\b/
   const sorted = [...panoramas].sort((a, b) => a.floor - b.floor || a.id - b.id)
-  return (
-    sorted.find((p) => entrance.test(normText(`${p.name} ${p.description} ${placeName?.(p) ?? ''}`))) ??
-    sorted[0] ??
-    null
-  )
+  const open = sorted.filter((p) => graph.get(p.id)?.length)
+  const from = open.length ? open : sorted
+  return from.find((p) => entrance.test(normText(`${p.name} ${p.description} ${placeName(p) ?? ''}`))) ?? from[0] ?? null
 }

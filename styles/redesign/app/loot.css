@@ -1,0 +1,100 @@
+/* Chests, gifts, a new level, boosts, putting on a frame: features/loot, features/gifting, components/BoostBadge.
+   Rules here work only inside the screen's root: end every selector with :where(.gg, .gg *) (the admin's with :where(.adm, .adm *)),
+   as the sheets next door do, and start the name of a new keyframe with ggr-. */
+
+/* ------------------------------------------------------------ the cover of every loot screen: its wall, its stage, its lettering */
+.wp3-wall:where(.gg, .gg *){position:absolute;inset:0;background:linear-gradient(168deg,#3a0f86 0%,#5d18bd 46%,#93209f 100%)}
+.wp3-loot:where(.gg, .gg *),.wp3-floor:where(.gg, .gg *){position:absolute;inset:0;outline:none}
+.wp3-floor.idle .g3:where(.gg, .gg *){pointer-events:none}
+.wp3-late:where(.gg, .gg *){animation:ggr-fade .3s .35s both}
+.cerw .wd:where(.gg, .gg *){margin-top:-4px}
+.wp3-sub:where(.gg, .gg *){margin-top:14px;rotate:2deg}
+.ph .wp3-sub .tp:where(.gg, .gg *){max-width:340px;overflow:hidden;text-overflow:ellipsis}
+.ph .cerl:where(.gg, .gg *){margin:-3px 0 -6px}
+.ph .cerl .lnk:where(.gg, .gg *){min-height:44px}
+/* the bursts go under them, white edge and all */
+.cerl .lnk:where(.gg, .gg *){text-shadow:1px 1px 0 #1a0638,-1px 1px 0 #1a0638,1px -1px 0 #1a0638,-1px -1px 0 #1a0638}
+.wp3-low.ph .g3still:where(.gg, .gg *){top:48%;width:200px;height:200px;margin:-100px 0 0 -100px}
+.wp3-low.dt .cerh:where(.gg, .gg *){top:112px}
+.wp3-low.dt .cerctl:where(.gg, .gg *){bottom:56px}
+.wp3-low .bclock:where(.gg, .gg *){padding:12px 18px 10px;gap:7px}
+.wp3-low.ph .bcn:where(.gg, .gg *){font-size:40px}
+.wp3-low.dt .bcn:where(.gg, .gg *){font-size:54px}
+
+/* ------------------------------------------------------------ prizes: a picture where there is no model, a slot, a row of the list */
+.wp3-prize:where(.gg, .gg *){position:absolute;left:50%;z-index:1;display:grid;place-items:center;translate:-50% -50%;pointer-events:none;filter:drop-shadow(5px 7px 0 rgba(20,9,48,.55));animation:ggr-slotin .4s cubic-bezier(.2,1.7,.4,1)}
+.wp3-prize>*:where(.gg, .gg *){grid-area:1/1}
+.wp3-prize>i:where(.gg, .gg *){width:190%;height:190%;clip-path:var(--burst)}
+.wp3-prize>.ic:where(.gg, .gg *){position:relative;z-index:1;width:100%;height:100%}
+.wp3-prize.away:where(.gg, .gg *){animation:ggr-wp3-away .46s cubic-bezier(.5,0,.7,.6) both}
+.wp3-prize.away>i:where(.gg, .gg *){display:none}
+.wp3-thing:where(.gg, .gg *){position:relative;z-index:1;display:grid;place-items:center}
+@keyframes ggr-wp3-away{40%{transform:translateY(-26px) scale(.9)}to{transform:translate(var(--tx),var(--ty)) scale(.32)}}
+.l3s:not(.on)>:not(i):where(.gg, .gg *){visibility:hidden}
+.wp3-shade:where(.gg, .gg *){z-index:60}
+.poptag .tp:where(.gg, .gg *){display:block;max-width:290px;overflow:hidden;text-overflow:ellipsis;font-size:14px;padding:6px 14px 3px;white-space:nowrap}
+.wp3-pop .lootl:where(.gg, .gg *){overflow:hidden auto;scrollbar-width:thin}
+.wp3-pop .lr:where(.gg, .gg *){flex:none}
+.wp3-pop .popc>.btnw:where(.gg, .gg *),.wp3-pop .popc>.lnk:where(.gg, .gg *){align-self:center}
+.wp3-pop .gnote:where(.gg, .gg *){text-align:center}
+.wp3-take:where(.gg, .gg *){min-width:210px;min-height:54px;font-size:20px}
+.wp3-bad:where(.gg, .gg *){margin:0;padding:9px 12px 7px;background:#141118;color:#fff8ec;font:700 12px/1.35 var(--font-space-mono),monospace}
+
+/* ------------------------------------------------------------ giving a present */
+.wp3-give:where(.gg, .gg *){grid-column:1/-1;min-width:0}
+.wp3-give h2:where(.gg, .gg *){margin:0;outline:none}
+.wp3-give .gtxt:where(.gg, .gg *){margin:0}
+.wp3-give>.btnw:where(.gg, .gg *){align-self:flex-start}
+.wp3-what:where(.gg, .gg *){display:flex;align-items:center;gap:12px}
+.wp3-price:where(.gg, .gg *){display:flex;align-items:center;gap:6px;font:400 20px/1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp3-price s:where(.gg, .gg *){font-size:14px;color:var(--qd,#4a3d63)}
+.wp3-price i:where(.gg, .gg *){padding:4px 7px 2px;background:#ff3d9a;color:#141118;font:700 12px/1 var(--font-space-mono),monospace;rotate:-3deg}
+.wp3-coin:where(.gg, .gg *){flex:none;width:24px;height:24px}
+.wp3-give .field:where(.gg, .gg *){background:#fff;box-shadow:inset 0 0 0 3px #141118;clip-path:none}
+.wp3-give .field:focus-within:where(.gg, .gg *){box-shadow:inset 0 0 0 3px #141118,inset 0 0 0 6px #ffd02e}
+.wp3-give .field input:where(.gg, .gg *)::-webkit-search-cancel-button{-webkit-appearance:none}
+/* the sheet keeps its height while the player types, so the field does not run away under the keyboard */
+.wp3-found:where(.gg, .gg *){min-height:420px}
+.wp3-give .glist:where(.gg, .gg *){margin:0;padding:0;list-style:none}
+.wp3-give .gp:where(.gg, .gg *){box-sizing:border-box;width:100%}
+.wp3-give .gp>.gg-grow:where(.gg, .gg *){min-width:0}
+.wp3-tag:where(.gg, .gg *){flex:none;max-width:40%;overflow:hidden}
+.wp3-not:where(.gg, .gg *),.wp3-not:hover:where(.gg, .gg *){background:#efe9f6;translate:none}
+.wp3-not>:not(.gg-grow):where(.gg, .gg *){filter:grayscale(1);opacity:.6}
+.wp3-give .gsum b:where(.gg, .gg *){min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wp3-sent:where(.gg, .gg *){height:120px}
+
+/* ------------------------------------------------------------ putting something on */
+.wp3-mid:where(.gg, .gg *){position:absolute;z-index:1;translate:-50% -50%;transition:top .7s cubic-bezier(.45,.05,.55,.95)}
+.wp3-mid.hit:where(.gg, .gg *){animation:ggr-slotin .4s cubic-bezier(.2,1.8,.4,1)}
+.wp3-offer:where(.gg, .gg *){position:absolute;z-index:2;display:grid;place-items:center;padding:0;border:0;background:none;cursor:pointer;translate:calc(-50% + var(--fx)) calc(-50% + var(--fy));scale:var(--size);transition:translate .62s cubic-bezier(.5,0,.6,1),scale .62s cubic-bezier(.5,0,.6,1),top .62s cubic-bezier(.5,0,.6,1)}
+.wp3-offer.flight:where(.gg, .gg *){translate:-50% -50%;scale:1}
+.wp3-offer>span:where(.gg, .gg *){display:block;animation:ggr-chidle 3s ease-in-out infinite}
+.wp3-hollow img:where(.gg, .gg *){visibility:hidden}
+.wp3-art:where(.gg, .gg *){rotate:-3deg;filter:drop-shadow(5px 6px 0 rgba(20,9,48,.7))}
+.wp3-boom:where(.gg, .gg *){position:absolute;aspect-ratio:1;translate:-50% -50%;filter:drop-shadow(6px 8px 0 rgba(20,9,48,.6));animation:ggr-slotin .45s cubic-bezier(.2,1.6,.4,1)}
+.wp3-boom:where(.gg, .gg *)::before,.wp3-boom:where(.gg, .gg *)::after{content:"";position:absolute;inset:0;background:#fff8ec;clip-path:var(--burst)}
+.wp3-boom:where(.gg, .gg *)::after{inset:5%;background:#ff3d9a}
+.wp3-card:where(.gg, .gg *){position:relative;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:324px;height:132px;padding:0 16px;overflow:hidden;background:#24094a;clip-path:polygon(0 3%,100% 0,99% 97%,1% 100%)}
+.wp3-card .th:where(.gg, .gg *){position:absolute;inset:0;width:auto;height:auto;rotate:none;border:0;box-shadow:none}
+.wp3-card .fav:where(.gg, .gg *),.wp3-card .col:where(.gg, .gg *){position:relative}
+.wp3-card .fav:where(.gg, .gg *){flex:none}
+.wp3-card .col:where(.gg, .gg *){min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.wp3-card .plate:where(.gg, .gg *){box-sizing:border-box;max-width:100%}
+.wp3-map:where(.gg, .gg *){justify-content:center;background:#24094a url(/gg/r/plans/plan-2.svg) 42% 46%/340% auto no-repeat}
+
+/* ------------------------------------------------------------ the carton with the time left */
+.wp3-boosts:where(.gg, .gg *){position:absolute;display:flex;gap:7px;pointer-events:none}
+.wp3-boosts .bchip:where(.gg, .gg *){position:relative;left:auto;top:auto;z-index:auto;translate:none}
+.wp3-boosts .bt:where(.gg, .gg *){display:block;height:auto;clip-path:none}
+.p-use.ph:not(.wp3-low) .wp3-boosts:where(.gg, .gg *){left:50%;top:60px;translate:-50% 0}
+.dt .wp3-boosts:where(.gg, .gg *){left:170px;top:10px}
+/* everywhere else on a phone there is room only at the edge of the island */
+.ph:is(:not(.p-use),.wp3-low) .wp3-boosts:where(.gg, .gg *){left:80px;top:46px}
+.ph:is(:not(.p-use),.wp3-low) .wp3-boosts .bchip:where(.gg, .gg *){gap:4px;height:26px;padding:1px 8px 0 5px;font-size:12px}
+.ph:is(:not(.p-use),.wp3-low) .wp3-boosts .ic:where(.gg, .gg *){width:25px;height:25px;margin:-6px 0 -2px -3px}
+.ph:is(:not(.p-use),.wp3-low) .wp3-boosts .bt:where(.gg, .gg *){min-width:34px;padding:4px 5px 1px;font-size:11px}
+.ph:is(:not(.p-use),.wp3-low) .wp3-boosts b span:where(.gg, .gg *){display:none}
+.wp3-boosts.game:where(.gg, .gg *){z-index:1}
+.ph .wp3-boosts.game:where(.gg, .gg *){left:auto;right:10px;top:calc(70px + var(--safe-t,0px));flex-direction:column;align-items:flex-end;gap:3px}
+.dt .wp3-boosts.game:where(.gg, .gg *){left:auto;right:170px;top:calc(28px + var(--safe-t,0px))}

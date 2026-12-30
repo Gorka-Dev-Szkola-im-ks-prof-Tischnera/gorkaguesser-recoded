@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { AD_BREAK_MS } from '@/lib/adPayouts'
 
 function todayStartUTC() {
   const d = new Date()
@@ -27,7 +28,7 @@ export async function GET() {
 
     let cooldownEndsAt: string | null = null
     if (lastRow) {
-      const end = new Date(lastRow.awardedAt.getTime() + 10 * 60 * 1000)
+      const end = new Date(lastRow.awardedAt.getTime() + AD_BREAK_MS)
       if (end > new Date()) cooldownEndsAt = end.toISOString()
     }
 

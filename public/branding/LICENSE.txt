@@ -1,35 +1,36 @@
 Licencja materiałów marki GórkaGuesser
 
-Wszystkie logotypy, znaki, ikony, maskotka i grafiki w tej paczce są własnością
-twórców GórkaGuessera (gorkaguesser.pl). Udostępniamy je na poniższych
-warunkach. Pobierając lub używając plików, akceptujesz te warunki.
+Logo, znak, ikona i grafiki w tej paczce są własnością twórców GórkaGuessera
+(gorkaguesser.pl). Udostępniamy je na poniższych warunkach. Pobierając pliki
+albo ich używając, zgadzasz się na te warunki.
 
 MOŻESZ
-  + Pisanie, mówienie i robienie materiałów o GórkaGuesserze: artykuły, posty, filmy, streamy, prezentacje, gazetki szkolne.
-  + Linkowanie do gorkaguesser.pl z użyciem logo lub ikony.
-  + Skalowanie plików i umieszczanie ich na tle z palety marki.
-  + Twórczość fanowska niekomercyjna, jeśli jasno wynika z niej, że to nie jest oficjalny materiał.
+  + Pisać, mówić i robić materiały o GórkaGuesserze: artykuły, posty, filmy, streamy, prezentacje, gazetki szkolne.
+  + Linkować do gorkaguesser.pl logo albo ikoną.
+  + Skalować pliki i kłaść je na tle z naszej palety.
+  + Robić niekomercyjne rzeczy fanowskie, jeśli od razu widać, że to nie jest oficjalny materiał.
 
 NIE MOŻESZ
-  - Zmienianie kształtu, proporcji, kolorów lub napisu w logo, dokładanie efektów i obracanie znaku.
-  - Sugerowanie, że GórkaGuesser sponsoruje, popiera lub współtworzy Twój projekt, bez naszej zgody.
-  - Używanie logo, nazwy lub maskotki jako części własnej marki, aplikacji, domeny albo konta.
-  - Sprzedaż merchu, naklejek, druku i innych produktów z materiałami marki bez pisemnej zgody.
-  - Używanie materiałów w treściach obraźliwych, wprowadzających w błąd lub łamiących regulamin serwisu.
+  - Zmieniać kształtu, proporcji, kolorów ani napisu w logo, dokładać efektów i obracać znaku.
+  - Sugerować bez naszej zgody, że GórkaGuesser sponsoruje, popiera albo współtworzy Twój projekt.
+  - Używać logo albo nazwy jako części własnej marki, aplikacji, domeny lub konta.
+  - Sprzedawać merchu, naklejek, druku i innych rzeczy z naszymi grafikami bez pisemnej zgody.
+  - Używać ich w treściach obraźliwych, wprowadzających w błąd albo łamiących regulamin.
 
-CZCIONKI
-  Zupiter jest w domenie publicznej (CC0) i jest dołączony do paczki.
-  Paytone One (liczby) i Saira Semi Condensed (etykiety) są na licencji
-  SIL OFL 1.1, pobierzesz je z Google Fonts. Tekst ciągły: Space Grotesk
-  i Space Mono (też SIL OFL 1.1).
+FONTY
+  GG Titling: SIL OFL 1.1, w paczce.
+  GG Text: SIL OFL 1.1, w paczce.
+  Zupiter: CC0, w paczce.
+  Space Mono: SIL OFL 1.1, do pobrania u autorów: https://fonts.google.com/specimen/Space+Mono.
+  Teksty licencji leżą obok fontów. Tych plików powyższe zakazy nie dotyczą.
 
 PALETA
   Kody kolorów możesz stosować swobodnie w materiałach o GórkaGuesserze.
 
 BRAK GWARANCJI
-  Materiały są udostępniane "tak jak są". Możemy zmienić te warunki lub
+  Materiały są udostępniane "tak jak są". Możemy zmienić te warunki albo
   cofnąć zgodę na konkretne użycie. Aktualna wersja zawsze jest na
   gorkaguesser.pl/branding.
 
 KONTAKT
-  Pytania o inne użycie, współpracę lub zgodę na merch: gorkaguesser.pl/contact
+  Inne użycie, współpraca albo zgoda na merch: gorkaguesser.pl/contact

@@ -1,19 +1,22 @@
 import { NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
-import { seasonLabel } from '@/lib/seasonPass'
+import { auth } from '@/lib/auth'
+import { seasonCards } from '@/lib/seasonHistory'
 
 export const dynamic = 'force-dynamic'
 
 /**
- * Seasons that have started, newest first: { id, number, key, name, label,
- * startedAt, endedAt, endsAt }. A pre-seeded future season is left out, so it
- * cannot show up early in the leaderboard archive.
+ * GET /api/seasons answers { seasons: SeasonCard[] } (lib/apiTypes.ts): the
+ * running season and the finished ones, newest first. A season that is only
+ * planned is left out. Public; a signed-in player also gets what they had in
+ * each (`mine`) and which of its things they own.
  */
 export async function GET() {
-  const seasons = await prisma.season.findMany({
-    where: { startsAt: { lte: new Date() } },
-    orderBy: { number: 'desc' },
-    select: { id: true, number: true, key: true, name: true, startedAt: true, endedAt: true, endsAt: true },
-  })
-  return NextResponse.json(seasons.map((s) => ({ ...s, label: seasonLabel(s.name || String(s.number)) })))
+  try {
+    const session = await auth()
+    const userId = Number(session?.user?.id)
+    return NextResponse.json({ seasons: await seasonCards(Number.isInteger(userId) && userId > 0 ? userId : null) })
+  } catch (err) {
+    console.error('[seasons]', err instanceof Error ? err.message : err)
+    return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
+  }
 }

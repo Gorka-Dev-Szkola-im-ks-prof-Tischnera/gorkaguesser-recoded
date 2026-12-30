@@ -14,8 +14,6 @@ export interface CameraState {
   /** photo-sphere-viewer yaw, radians in [0, 2π). */
   yaw: number
   pitch: number
-  /** Horizontal field of view, radians. */
-  hFov: number
 }
 
 export interface CameraStore {

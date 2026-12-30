@@ -1,55 +1,28 @@
 'use client'
 
+import { call } from './api'
+
 /**
- * The calls every friend button makes (profile header, /znajomi rows, the
- * notifications panel), against app/api/friends/[userId]. Each returns
- * `{ ok, error }` with the server's Polish message, so a caller only picks
- * the toast.
+ * The calls every friend button makes (a profile, /znajomi, the notifications), against app/api/friends/[userId]. Each answers with the
+ * server's own sentence when it refuses, so a caller only has to show it.
  */
 
 export type FriendAction = 'accept' | 'reject' | 'cancel' | 'remove' | 'block' | 'unblock'
 
 export interface FriendResult {
   ok: boolean
-  /** POST only: their request to the caller was waiting, so this made you friends. */
+  /** sendFriendRequest only: their request to you was waiting, so this made you friends */
   accepted?: boolean
   error?: string
 }
 
-async function call(url: string, init: RequestInit): Promise<FriendResult> {
-  try {
-    const res = await fetch(url, init)
-    const j = (await res.json().catch(() => ({}))) as { accepted?: boolean; error?: string }
-    return res.ok ? { ok: true, accepted: j.accepted } : { ok: false, error: j.error ?? 'Coś poszło nie tak' }
-  } catch {
-    return { ok: false, error: 'Brak połączenia. Spróbuj za chwilę.' }
-  }
-}
+const ask = (method: 'POST' | 'PUT', userId: number, body?: object): Promise<FriendResult> =>
+  call<{ accepted?: boolean }>(method, `/api/friends/${userId}`, body).then((answer) => (answer.ok ? { ok: true, accepted: answer.data?.accepted } : { ok: false, error: answer.error }))
 
-/** "Dodaj znajomego". */
-export function sendFriendRequest(userId: number): Promise<FriendResult> {
-  return call(`/api/friends/${userId}`, { method: 'POST' })
-}
+export const sendFriendRequest = (userId: number) => ask('POST', userId)
+export const friendAction = (userId: number, action: FriendAction) => ask('PUT', userId, { action })
 
-export function friendAction(userId: number, action: FriendAction): Promise<FriendResult> {
-  return call(`/api/friends/${userId}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action }),
-  })
-}
-
-/** The toast after a successful action. */
-export const FRIEND_ACTION_DONE: Record<FriendAction, string> = {
-  accept: 'Jesteście znajomymi!',
-  reject: 'Odrzucono zaproszenie',
-  cancel: 'Wycofano zaproszenie',
-  remove: 'Usunięto ze znajomych',
-  block: 'Zablokowano. Nie zobaczycie się nawzajem.',
-  unblock: 'Odblokowano',
-}
-
-/** "aktywny 5 min temu", for a friend who shows their status. */
+/** "5 min temu", "wczoraj": for a player who shows their status. */
 export function lastSeenLabel(iso: string | null, now = Date.now()): string | null {
   if (!iso) return null
   const t = new Date(iso).getTime()
@@ -58,7 +31,7 @@ export function lastSeenLabel(iso: string | null, now = Date.now()): string | nu
   if (min < 2) return 'przed chwilą'
   if (min < 60) return `${min} min temu`
   const h = Math.round(min / 60)
-  if (h < 24) return `${h} h temu`
+  if (h < 24) return `${h} godz. temu`
   const d = Math.round(h / 24)
   if (d === 1) return 'wczoraj'
   if (d < 30) return `${d} dni temu`

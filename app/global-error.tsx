@@ -1,115 +1,71 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import './globals.css'
-import { ggArt } from '@/lib/ggAssets'
-
-/* eslint-disable @next/next/no-img-element -- design art, fixed size, /public. */
+import { digestOf } from '@/features/states/digest'
 
 /**
- * Last-resort boundary: it only shows when the root layout itself throws, and
- * it REPLACES that layout, so it brings its own <html> and <body>, the global
- * stylesheet and the brand faces (the root layout's next/font setup is not
- * mounted here). No theme provider either: it paints the dark "deep" look on
- * purpose, which reads fine whatever the player's theme was.
- *
- * Plain <a> links rather than next/link: the router lives under the root
- * layout that just failed, so a full page load is the honest way out.
+ * The last net: the root layout itself fell over, and this stands in its place. So it brings its own <html>, its own fonts and its own few
+ * styles, and uses nothing of the game's: no stylesheet, no wall, no sound, no router (the links are plain ones that load the page anew).
  * See node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/error.md.
  */
-
-const FONT_FACES = `
-@font-face { font-family: "Zupiter"; src: url("/gg/fonts/Zupiter.otf") format("opentype"); font-display: swap; }
-@font-face { font-family: "Saira Semi Condensed"; src: url("/gg/fonts/SairaSemiCondensed-Regular.ttf") format("truetype"); font-display: swap; }
-@font-face { font-family: "GG Bazgrol"; src: url("/gg/fonts/GGBazgrol-Regular.woff2") format("woff2"); font-display: swap; }
+const STYLE = `
+@font-face{font-family:"GG Titling";src:url("/gg/fonts/GGTitling-Regular.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"GG Text";src:url("/gg/fonts/GGText-Regular.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Zupiter";src:url("/gg/fonts/Zupiter.otf") format("opentype");font-display:swap}
+*{box-sizing:border-box;margin:0}
+html{background:#3a0f86}
+body{color:#fff8ec;font:17px/1.45 "GG Text",system-ui,sans-serif;background:radial-gradient(circle,rgba(255,122,192,.34) 24%,transparent 26%) 0 0/16px 16px,linear-gradient(168deg,#3a0f86 0%,#5d18bd 46%,#93209f 100%)}
+main{display:flex;min-height:100vh;min-height:100dvh;padding:28px 20px}
+section{display:flex;flex-direction:column;align-items:center;gap:20px;width:min(520px,100%);margin:auto;text-align:center}
+h1{font:400 clamp(76px,min(30vw,26vh),180px)/.9 "GG Titling",system-ui,sans-serif;color:#ffd02e;transform:rotate(-5deg);paint-order:stroke fill;-webkit-text-stroke:14px #141118;text-shadow:9px 11px 0 rgba(20,9,48,.8)}
+strong{display:inline-block;padding:10px 18px 7px;background:#141118;font:400 18px/1.1 "Zupiter","GG Text",sans-serif;text-transform:uppercase;transform:rotate(2deg)}
+p{padding:13px 18px 11px;background:rgba(20,9,48,.84)}
+small{padding:7px 11px 6px;background:rgba(20,9,48,.84);font:700 12px/1.5 ui-monospace,monospace;color:#e7dcf7}
+small a{color:#ffd02e}
+.ways{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+.ways>*{display:inline-grid;place-items:center;min-height:50px;padding:7px 24px 9px;border:0;color:#141118;font:400 18px/1 "GG Titling",system-ui,sans-serif;text-decoration:none;cursor:pointer;clip-path:polygon(0 7%,99% 0,100% 92%,1.5% 100%)}
+.again{background:#ffd02e}
+.menu{background:#fff8ec}
+.ways>:hover{filter:brightness(1.07)}
+.ways>:active{transform:translateY(2px)}
+.ways>:focus-visible{outline:3px solid #141118;outline-offset:-7px}
+small a:focus-visible{outline:3px solid #ffd02e;outline-offset:2px}
 `
 
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
-  const [attempt, setAttempt] = useState(0)
+  const [tries, setTries] = useState(0)
+  const digest = digestOf(error)
 
   useEffect(() => {
     console.error(error)
   }, [error])
 
-  const digest =
-    error instanceof Error && typeof (error as Error & { digest?: unknown }).digest === 'string'
-      ? (error as Error & { digest: string }).digest.slice(0, 8)
-      : null
-
   return (
-    <html lang="pl" className="dark h-full antialiased">
+    <html lang="pl">
       <head>
+        <meta charSet="utf-8" />
         <title>Coś się wysypało · GórkaGuesser</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="robots" content="noindex" />
-        <style dangerouslySetInnerHTML={{ __html: FONT_FACES }} />
+        <style dangerouslySetInnerHTML={{ __html: STYLE }} />
       </head>
-      <body className="min-h-full">
-        <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[var(--gg-deep)] px-4 py-12">
-          <span aria-hidden className="gg-dots pointer-events-none absolute inset-0 opacity-60" />
-
-          <div className="relative flex max-w-[520px] flex-col items-center gap-4 text-center">
-            <div className="relative">
-              <img
-                src={ggArt('blobBroken')}
-                alt=""
-                aria-hidden
-                draggable={false}
-                width={150}
-                height={150}
-                className="w-[140px] select-none"
-                style={{
-                  animation: 'ggwobble 2.6s ease-in-out infinite',
-                  filter: 'drop-shadow(5px 7px 0 rgb(0 0 0 / 0.45))',
-                }}
-              />
-              <span className="absolute -top-2 right-[-18px] rotate-[8deg] border-[3px] border-[#141118] bg-[var(--gg-pink)] px-2.5 py-[3px] font-mono text-[11px] font-bold uppercase tracking-[1px] text-white shadow-[2px_3px_0_rgb(0_0_0_/_0.45)]">
-                Błąd
-              </span>
+      <body>
+        <main id="tresc">
+          <section>
+            <h1 aria-label="Błąd po naszej stronie">UPS!</h1>
+            <strong>To nasza wina, nie Twoja</strong>
+            <p>Górka nie wczytała się do końca. Twoje punkty i przedmioty są bezpieczne.</p>
+            <div className="ways">
+              <button type="button" className="again" onClick={() => { setTries(tries + 1); retry() }}>Spróbuj jeszcze raz</button>
+              <a className="menu" href="/home">Wróć do menu</a>
             </div>
-
-            <h1
-              className="m-0 font-display text-[clamp(1.6rem,3.4vw,2.2rem)] uppercase tracking-[1px] text-white"
-              style={{ textShadow: '3px 3px 0 var(--gg-pink)' }}
-            >
-              Coś się wysypało
-            </h1>
-
-            <p className="m-0 -rotate-2 font-hand text-[26px] text-[var(--gg-yellow)]">zaraz to ogarniemy</p>
-
-            <p className="m-0 font-ui text-[15px] leading-[1.55] text-[#E7DBFA]">
-              GórkaGuesser nie wczytał się poprawnie. Twoje postępy są bezpieczne. Spróbuj jeszcze raz albo
-              wróć na stronę główną.
-            </p>
-
-            {(attempt > 0 || digest) && (
-              <p className="m-0 border-[3px] border-dashed border-[#9587AE] bg-[rgb(11_7_19_/_0.55)] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#CDB9F2]">
-                {attempt > 0 ? `Próba ${attempt}` : 'Kod błędu'}
-                {digest ? ` · ${digest}` : ''}
-              </p>
+            {(tries > 0 || digest) && (
+              <small role="status">
+                {tries > 0 && 'Dalej nie działa. Spróbuj za chwilę. '}
+                {digest && <>Kod błędu {digest} · podaj go, jeśli piszesz do nas przez <a href="/contact">Kontakt</a>.</>}
+              </small>
             )}
-
-            <div className="mt-1 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setAttempt((n) => n + 1)
-                  retry()
-                }}
-                className="-rotate-1 cursor-pointer rounded-[4px] border-[3px] border-[#141118] bg-[var(--gg-pink)] px-6 py-3 font-display text-[15px] uppercase tracking-[1px] text-white shadow-[0_0_0_3px_#F3ECDE,4px_6px_0_#141118] transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
-              >
-                Spróbuj ponownie
-              </button>
-              {/* A full page load on purpose: the root layout itself failed, so a
-                  client-side transition would land in the same broken tree. */}
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-              <a
-                href="/"
-                className="border-[3px] border-dashed border-[#9587AE] px-4 py-3 font-mono text-[11px] font-bold uppercase tracking-[1px] text-[#CDB9F2] no-underline transition-colors hover:border-[var(--gg-pink)] hover:text-[var(--gg-pink)]"
-              >
-                Strona główna
-              </a>
-            </div>
-          </div>
+          </section>
         </main>
       </body>
     </html>

@@ -4,17 +4,8 @@ import { displayStreak, STREAK_SELECT } from '@/lib/streak'
 import { OgCard, OG_SIZE, OG_CONTENT_TYPE, ogFonts } from '@/lib/og/card'
 
 /**
- * The link preview for a public player profile.
- *
- * A sibling `opengraph-image` file rather than `generateMetadata`, because
- * `page.tsx` in this folder is `'use client'` — you cannot export
- * `generateMetadata` from a client component, and converting the 552-line page
- * to a server wrapper just to attach a card would be a much larger change for
- * the same result. The file convention injects `og:image` for the segment on
- * its own.
- *
- * The route is already public via `PUBLIC_PREFIX = ['/profile/', …]` in
- * proxy.ts, so a crawler can reach this without a session.
+ * The link preview of a player's profile: a sibling `opengraph-image`, which Next puts into the page's own metadata (page.tsx sets
+ * `ownImage` for that). The route is public through PUBLIC_PREFIX in proxy.ts, so a crawler gets it without a session.
  */
 export const size = OG_SIZE
 export const contentType = OG_CONTENT_TYPE
@@ -67,7 +58,7 @@ export default async function Image({ params }: { params: Promise<{ username: st
           { label: 'Punkty', value: nf.format(user.totalScore), tone: 'yellow' },
           { label: 'Gry', value: nf.format(user.gamesPlayed), tone: 'plain' },
           ...(streak > 0
-            ? [{ label: 'Seria', value: `${streak} dni`, tone: 'lime' as const }]
+            ? [{ label: 'Seria', value: streak === 1 ? '1 dzień' : `${streak} dni`, tone: 'lime' as const }]
             : []),
         ]}
       />

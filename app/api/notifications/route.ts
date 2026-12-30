@@ -3,11 +3,16 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { loadPlayerCards } from '@/lib/cosmetics'
 
-export async function GET() {
+/** The list with its unread count, or only the count with `?count=1`: the number on the avatar asks for that once a minute. */
+export async function GET(req: Request) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const userId = parseInt(session.user.id)
+
+  if (new URL(req.url).searchParams.get('count') === '1') {
+    return NextResponse.json({ unreadCount: await prisma.notification.count({ where: { userId, read: false } }) })
+  }
 
   const [notifications, unreadCount] = await Promise.all([
     prisma.notification.findMany({

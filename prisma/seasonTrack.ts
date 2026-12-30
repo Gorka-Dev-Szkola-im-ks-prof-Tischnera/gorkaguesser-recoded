@@ -127,13 +127,16 @@ export interface CosmeticSpec {
 }
 
 /**
- * Create or refresh a season cosmetic as an ordinary shop item. No exclusives:
- * it is never a limited edition and never in the "Stała oferta", so it comes
- * and goes with the rotation (lib/shopRotation.ts) and can always be earned on
- * the track. Matched by name, which is the lookup key everywhere else too.
+ * Create or refresh a cosmetic of the season `season` (its key) as a shop item.
+ * It is never a limited edition and never in the "Stała oferta": while the
+ * season runs it comes and goes with the rotation (lib/shopRotation.ts), and
+ * when the season is over it leaves the shop (lib/seasonItems.ts). An admin can
+ * decide that it stays (`keepAfterSeason`), so a re-seed never writes that.
+ * Matched by name, which is the lookup key everywhere else too.
  */
-export async function upsertCosmetic(prisma: PrismaClient, spec: CosmeticSpec) {
+export async function upsertCosmetic(prisma: PrismaClient, season: string, spec: CosmeticSpec) {
   const shared = {
+    seasonKey: season,
     description: spec.description,
     icon: spec.icon,
     category: spec.category,

@@ -210,10 +210,12 @@
 }
 
 /* ── Pieczątka: rubber stamp. Double frame, caps, crooked, and the ink
-   pitted by the noise mask above. A lighter ink on the dark scheme. ── */
+   pitted by the noise mask above. It brings its own scrap of paper: red ink
+   alone would sink into the dark wall. ── */
 .gg-tag--pieczatka {
   padding: 4px 8px;
   color: #c8102e;
+  background: #fff8ec;
   border: 2px solid currentColor;
   border-radius: 3px;
   rotate: -3deg;
@@ -228,9 +230,6 @@
   border: 1px solid currentColor;
   border-radius: 1px;
   pointer-events: none;
-}
-.dark .gg-tag--pieczatka {
-  color: #ff6b78;
 }
 
 /* ── Chrom: Y2K chrome pill with a horizon band, and a four-point star

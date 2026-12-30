@@ -88,7 +88,7 @@ function purpleEdgeShare(ring, cls, W, H) {
  * matches the PNG).
  */
 export async function checkFloorKinds(root, floor, roi) {
-  const { data, W, H } = await loadRGBA(join(root, `public/maps/gg_floor_${floor}.png`))
+  const { data, W, H } = await loadRGBA(join(root, `scripts/maps/drawings/gg_floor_${floor}.png`))
   const svg = readFileSync(join(root, `public/maps/svg/gg_floor_${floor}.svg`), 'utf8')
   const cls = classify(data, W, H, roi)
   const areas = colourAreas(cls, W, H)

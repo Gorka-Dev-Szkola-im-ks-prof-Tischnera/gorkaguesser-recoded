@@ -5,14 +5,14 @@ import { prisma } from '@/lib/prisma'
 import { CATEGORY_TO_FIELD, EQUIPPED_SELECT, getEquippedId } from '@/lib/equipCategory'
 import { invalidateCosmetics } from '@/lib/cosmetics'
 
-const schema = z.object({ itemId: z.number().int().positive() })
+const schema = z.object({ itemId: z.int32().positive() })
 
 export async function POST(request: Request) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
-    const body = await request.json()
+    const body: unknown = await request.json().catch(() => null)
     const parsed = schema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 

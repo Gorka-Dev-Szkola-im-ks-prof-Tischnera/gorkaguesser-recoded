@@ -99,6 +99,8 @@ export async function applyGuess(
     // A +15 s seat keeps its 15 s on top of the squeezed clock.
     shiftExtendedDeadlines(room, newEndsAt)
   }
+  // The others see who has put a pin down. A guess that closed the round needs no word: its results are out already.
+  if (room.status === 'playing') io?.to(code).emit('room_updated', getRoomState(room))
   return true
 }
 

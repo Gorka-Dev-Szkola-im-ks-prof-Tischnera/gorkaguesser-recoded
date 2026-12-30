@@ -1,72 +1,25 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
+import AdSlot from '@/components/ads/AdSlot'
+import { BtnLink } from '@/components/redesign/ui'
+import { bonus, plNumber } from '@/components/site/format'
 import { sitePageMetadata } from '@/components/site/metadata'
+import { Fold, Paper, TapeTitle } from '@/components/site/parts'
+import { ReadPage } from '@/components/site/ReadPage'
+import { HP_STOPS, STRESS_STOPS, TIME_STOPS, roundStops, seatStops } from '@/features/versus/lobby/roomForm'
 import { MAP_PIXELS_PER_METER, MAX_ROUND_SCORE, ROUNDS_PER_GAME } from '@/lib/constants'
-import { DEFAULT_SETTINGS } from '@/lib/gameSettings'
+import { DEFAULT_SETTINGS, MODIFIERS, calcGemsBoostFromTime } from '@/lib/gameSettings'
 import { plural } from '@/lib/mapCoverage'
-import {
-  PUZZLE_ASSEMBLED_BONUS,
-  PUZZLE_GEMS_ON_PERFECT,
-  PUZZLE_MAX_GUESSES,
-  PUZZLE_PERFECT_THRESHOLD,
-  PUZZLE_SOLVE_THRESHOLD,
-  PUZZLE_TILES,
-  PUZZLE_COLS,
-  PUZZLE_ROWS,
-} from '@/lib/puzzle'
+import { PUZZLE_ASSEMBLED_BONUS, PUZZLE_GEMS_ON_PERFECT, PUZZLE_MAX_GUESSES, PUZZLE_PERFECT_THRESHOLD, PUZZLE_SOLVE_THRESHOLD, PUZZLE_TILES } from '@/lib/puzzle'
 import { CHALLENGE_TTL_MS, INVITE_TTL_MS, SEND_LIMITS } from '@/lib/socket/realtimeContract'
 import { CHAT_REACTION_KEYS } from '@/lib/versusChat'
-import {
-  COOP_LEVELS,
-  COOP_LEVEL_ORDER,
-  MODE_ORDER,
-  MODE_RULES,
-  QUICK_MATCH_MODES,
-  blitzFactor,
-  duelMultiplier,
-  formatMultiplier,
-} from '@/lib/versusModes'
-import {
-  COMEBACK_ROUNDS,
-  GREAT_ROUND_SCORE,
-  NARROW_RADIUS_PX,
-  POWER_UPS,
-  POWER_UP_ORDER,
-  STREAK_ROUNDS,
-  STREAK_SCORE,
-} from '@/lib/versusPowerUps'
-import {
-  DEFAULT_START_HP,
-  EXTRA_TIME_MS,
-  LOBBY_COUNTDOWN_MS,
-  POWER_UP_MAX_HELD,
-  QUICK_MATCH_START_MS,
-  hpThreshold,
-  type Gamemode,
-  type PowerUpKey,
-} from '@/lib/versusTypes'
-import { cn } from '@/lib/utils'
-import { Key } from '../../_shared/GameHotkeys'
-import { GUIDE_LINK, GuideH3, GuideTable, WARNING_LINK, guideFooterLinks, pct, plNumber } from '../../_shared/GuideParts'
-import {
-  LegalItem,
-  LegalList,
-  LegalP,
-  LegalShell,
-  LegalTerm,
-  LegalWarning,
-  type LegalSection,
-} from '../../_shared/LegalShell'
-import { LegalChip } from '../../_shared/LegalRegistryViews'
+import { COOP_LEVELS, COOP_LEVEL_ORDER, MODE_ORDER, MODE_RULES, QUICK_MATCH_MODES, blitzFactor, duelMultiplier, formatMultiplier } from '@/lib/versusModes'
+import { COMEBACK_ROUNDS, GREAT_ROUND_SCORE, NARROW_RADIUS_PX, POWER_UPS, POWER_UP_ORDER, STREAK_ROUNDS, STREAK_SCORE } from '@/lib/versusPowerUps'
+import { DEFAULT_START_HP, EXTRA_TIME_MS, LOBBY_COUNTDOWN_MS, POWER_UP_MAX_HELD, QUICK_MATCH_START_MS, hpThreshold, type Gamemode, type PowerUpKey } from '@/lib/versusTypes'
 
 /*
- * /tryby: every way to play, from solo and the daily puzzle to the eight
- * online modes, power-ups, quick match and challenges.
- *
- * The mode cards are rendered from lib/versusModes.ts (MODE_RULES), the same
- * table the server sanitises rooms with and the create-room form draws its
- * cards from, so a new mode or a changed gem bonus shows up here by itself.
- * The worked examples (HP thresholds, the duel multiplier, the Blitz factor)
- * call the scoring functions the server uses.
+ * The cards are drawn from the table the server runs the rooms with (lib/versusModes.ts), and the examples call the functions it scores
+ * with, so a new mode or a changed bonus turns up here by itself.
  */
 
 export const metadata = sitePageMetadata({
@@ -76,544 +29,209 @@ export const metadata = sitePageMetadata({
   path: '/tryby',
 })
 
-// From the create-room form (features/versus/CreateRoomModal.tsx, a client
-// component): the most players the slider offers, and the start HP range.
-// MODE_RULES allows more seats than the form hands out.
-const PLAYERS_FORM_MAX = 10
-const HP_FORM_MIN = 500
-const HP_FORM_MAX = 3000
-const HP_FORM_STEP = 250
-// The round, time and Guess Stress ranges in the "Ustawienia" item below come
-// from the same form: 1 to 20 rounds, 15 to 180 s in steps of 15 or no limit,
-// a 3 to 20 cap in the survival modes, and 5 to 75% for Guess Stress.
-// From lib/socket/roomState.ts: three random bytes as hex, so six characters.
-const ROOM_CODE_CHARS = 6
-// From lib/socket/playerCleanup.ts (it imports the database client): how long
-// a dropped seat waits, in a match and in an otherwise empty lobby.
-const SEAT_GRACE_S = 45
-const LOBBY_GRACE_MIN = 3
-// From prisma/schema.prisma: the rating a player starts bot matches with.
-const BOT_ELO_START = 1000
+/** lib/socket/roomState.ts: three random bytes, written as six characters */
+const CODE_LENGTH = 6
+/** lib/socket/playerCleanup.ts (it brings the database client along): how long a lost seat waits in a match, and in an empty lobby */
+const SEAT_WAITS_S = 45
+const LOBBY_WAITS_MIN = 3
+/** prisma/schema.prisma: the rating everybody starts with */
+const ELO_START = 1000
 
-const s = (ms: number) => Math.round(ms / 1000)
+const seconds = (ms: number) => Math.round(ms / 1000)
+const last = <T,>(list: readonly T[]) => list[list.length - 1]
+const people = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`
+/** The first round for which something is true. */
+const firstRound = (is: (round: number) => boolean) => Array.from({ length: 50 }, (_, k) => k + 1).find(is) ?? 0
 
-/** Where each mode's card sits on the page; the ids are linked from /faq. */
-const MODE_ANCHOR: Record<Gamemode, string> = {
-  standard: 'tryb-klasyk',
-  health_loss: 'tryb-hp',
-  best_score: 'tryb-najlepszy',
-  duel: 'tryb-pojedynek',
-  blitz: 'tryb-blitz',
-  class_teams: 'tryb-klasa',
-  coop: 'tryb-weglarz',
-  sudden_death: 'tryb-nagla',
+/* ---------------------------------------------------------------- worked examples */
+
+const HP_CHART = Array.from({ length: 9 }, (_, k) => hpThreshold(k + 1))
+const HP_GROWS = Math.round((hpThreshold(2) / hpThreshold(1) - 1) * 100)
+const HP_BLEEDS = firstRound((r) => hpThreshold(r) > MAX_ROUND_SCORE)
+const HP_ZERO_OUT = firstRound((r) => Array.from({ length: r }, (_, k) => hpThreshold(k + 1)).reduce((a, b) => a + b) >= DEFAULT_START_HP)
+const DUEL_GROWS = firstRound((r) => duelMultiplier(r) > 1)
+const DUEL = { round: 5, mine: 300, theirs: 420 }
+const BLITZ_SCORE = 400
+const STRESS = [STRESS_STOPS.all[0], last(STRESS_STOPS.all)]
+const TIME = TIME_STOPS.all.filter((s) => s > 0)
+const CAP = roundStops('best_score', false).all.filter((n) => n > 0)
+
+/* ---------------------------------------------------------------- the cards */
+
+const LOOK: Record<Gamemode, { id: string; icon: string; colour: string; short: string }> = {
+  standard: { id: 'tryb-klasyk', icon: 'ic-trophy', colour: '#ffd02e', short: 'Suma punktów' },
+  health_loss: { id: 'tryb-hp', icon: 'ic-fire', colour: '#ff6b1a', short: 'Próg rośnie co rundę' },
+  best_score: { id: 'tryb-najlepszy', icon: 'ic-star', colour: '#ffb21a', short: 'Po rundzie ktoś odpada' },
+  duel: { id: 'tryb-pojedynek', icon: 'ic-fist', colour: '#ff3d9a', short: 'Jeden na jednego' },
+  blitz: { id: 'tryb-blitz', icon: 'ic-bolt', colour: '#22c9e0', short: `${MODE_RULES.blitz.fixedTime} sekund, liczy się tempo` },
+  class_teams: { id: 'tryb-klasa', icon: 'ic-peace', colour: '#8fd41f', short: 'Grasz za swoich' },
+  coop: { id: 'tryb-weglarz', icon: 'i-robot', colour: '#c9b2f5', short: 'Drużyna kontra bot' },
+  sudden_death: { id: 'tryb-nagla', icon: 'i-cross', colour: '#e7dcf7', short: 'Złe piętro i po Tobie' },
 }
 
-/* ── Worked numbers, from the server's own functions ───────────────────── */
-
-const HP_ROUNDS = Array.from({ length: 8 }, (_, i) => hpThreshold(i + 1))
-/** The first round whose threshold a perfect round cannot reach. */
-const BLEED_ROUND = (() => {
-  for (let r = 1; r < 50; r++) if (hpThreshold(r) > MAX_ROUND_SCORE) return r
-  return 0
-})()
-/** The round a player who scores nothing runs out of HP at the default start. */
-const ZERO_OUT_ROUND = (() => {
-  let hp = DEFAULT_START_HP
-  for (let r = 1; r < 50; r++) {
-    hp -= hpThreshold(r)
-    if (hp <= 0) return r
-  }
-  return 0
-})()
-const THRESHOLD_GROWTH = Math.round((hpThreshold(2) / hpThreshold(1) - 1) * 100)
-
-const DUEL_FIRST_MULT_ROUND = (() => {
-  for (let r = 1; r < 20; r++) if (duelMultiplier(r) > 1) return r
-  return 0
-})()
-const DUEL_EXAMPLE = { round: 5, mine: 300, theirs: 420 }
-const DUEL_EXAMPLE_MULT = duelMultiplier(DUEL_EXAMPLE.round)
-const DUEL_EXAMPLE_LOSS = Math.round((DUEL_EXAMPLE.theirs - DUEL_EXAMPLE.mine) * DUEL_EXAMPLE_MULT)
-
-const BLITZ_S = MODE_RULES.blitz.fixedTime ?? 20
-const BLITZ_MIN = blitzFactor(0, 1)
-const BLITZ_HALF = blitzFactor(500, 1000)
-const BLITZ_EXAMPLE = 400
-
-const NARROW_M = NARROW_RADIUS_PX / MAP_PIXELS_PER_METER
-
-/* ── Mode cards ─────────────────────────────────────────────────────────── */
-
-/** "2 osoby", "10 osób": the noun follows the number. */
-function people(n: number): string {
-  return `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`
+/** Who fits in, how a match looks when nobody changes anything, and what it pays extra. */
+function facts(mode: Gamemode): { text: string; tone?: 'g' | 'k' }[] {
+  const { minPlayers, maxPlayers, coop, teams, hp, fixedTime, roundsAreCap, defaults, quickMatch, botMatch, gemBonus, gemBonusWinnersOnly } = MODE_RULES[mode]
+  const most = last(seatStops(mode).all)
+  const rounds = roundsAreCap
+    ? defaults.rounds ? `limit ${defaults.rounds} rund` : hp ? null : 'bez limitu rund'
+    : `${defaults.rounds} rund po ${fixedTime ?? defaults.timePerRound} s`
+  return [
+    { text: minPlayers === maxPlayers ? `dokładnie ${people(maxPlayers)}` : `${coop ? minPlayers - 1 : minPlayers} do ${people(most)}` },
+    ...(teams ? [{ text: 'co najmniej 2 klasy' }] : []),
+    ...(hp ? [{ text: `start ${plNumber(defaults.startHp)} HP` }] : []),
+    ...(rounds ? [{ text: rounds }] : []),
+    ...(coop ? [{ text: `${COOP_LEVEL_ORDER.length} poziomy` }, { text: 'bez rankingu' }] : []),
+    ...(quickMatch ? [{ text: 'szybki mecz', tone: 'k' as const }] : []),
+    ...(botMatch ? [{ text: 'mecz z botem', tone: 'k' as const }] : []),
+    ...(gemBonus ? [{ text: `+${gemBonus}% gemów${gemBonusWinnersOnly ? ' za wygraną' : ''}`, tone: 'g' as const }] : []),
+  ]
 }
 
-function playersChip(mode: Gamemode): string {
-  const r = MODE_RULES[mode]
-  const most = Math.min(PLAYERS_FORM_MAX, r.maxPlayers)
-  if (r.coop) return `${r.minPlayers - 1} do ${people(most)} i Węglarz`
-  if (r.minPlayers === r.maxPlayers) return `dokładnie ${people(r.maxPlayers)}`
-  return `${r.minPlayers} do ${people(most)}`
-}
-
-function defaultsChips(mode: Gamemode): string[] {
-  const r = MODE_RULES[mode]
-  const out: string[] = []
-  if (r.hp) out.push(`start: ${r.defaults.startHp} HP`)
-  if (r.fixedTime) out.push(`rundy po ${r.fixedTime} s`)
-  else if (r.roundsAreCap) {
-    if (r.defaults.rounds > 0) out.push(`domyślnie limit ${r.defaults.rounds} rund`)
-    else if (!r.hp) out.push('domyślnie bez limitu rund')
-  } else out.push(`domyślnie ${r.defaults.rounds} rund po ${r.defaults.timePerRound} s`)
-  if (r.teams) out.push('co najmniej 2 klasy')
-  if (r.coop) out.push(`${COOP_LEVEL_ORDER.length} poziomy trudności`)
-  if (r.quickMatch) out.push('szybki mecz')
-  if (r.botMatch) out.push('mecz z botem')
-  return out
-}
-
-/** The longer explanation under each card, with the server's numbers in it. */
-const MODE_BODY: Record<Gamemode, React.ReactNode> = {
-  standard: (
-    <LegalP>
-      Wszyscy grają każdą rundę, wygrywa najwyższa suma punktów. Prosto i uczciwie. Klasyk jest jedną z dwóch
-      kolejek szybkiego meczu i jednym z trybów, w których zagrasz rankingowy mecz z botem.
-    </LegalP>
-  ),
+const BODY: Record<Gamemode, ReactNode> = {
+  standard: <p>Wszyscy grają każdą rundę, wygrywa najwyższa suma. Prosto i uczciwie. W tym trybie zagrasz też mecz rankingowy z botem.</p>,
   health_loss: (
     <>
-      <LegalP>
-        Każda runda ma próg punktów. Wynik poniżej progu zabiera Ci brakujące punkty z HP, a przy zerze odpadasz.
-        Próg rośnie o {THRESHOLD_GROWTH}% co rundę, a od {BLEED_ROUND}. rundy ({hpThreshold(BLEED_ROUND)}) HP traci
-        nawet idealny strzał. Wygrywa ostatnia osoba z HP, a przy limicie rund ta, której zostało najwięcej.
-      </LegalP>
-      <GuideTable
-        caption="Próg w kolejnych rundach"
-        head={['Runda', 'Próg punktów']}
-        rows={HP_ROUNDS.map((t, i) => [`${i + 1}.`, String(t)])}
-      />
-      <LegalP>
-        Ktoś, kto w ogóle nie trafia, przy {DEFAULT_START_HP} HP odpada w {ZERO_OUT_ROUND}. rundzie. Host może
-        ustawić start od {HP_FORM_MIN} do {HP_FORM_MAX} HP, co {HP_FORM_STEP}.
-      </LegalP>
+      <p>Wynik poniżej progu zabiera Ci brakujące punkty z HP. Od {HP_BLEEDS}. rundy próg jest wyższy niż idealny strzał, więc krwawią wszyscy. Zostaje ostatnia osoba z HP.</p>
+      <div className="ghpc" role="img" aria-label={`Próg punktów w rundach od 1 do ${HP_CHART.length}: ${HP_CHART.join(', ')}`}>
+        {HP_CHART.map((p, k) => <span key={k} aria-hidden><b>{p}</b><i style={{ height: Math.round((p / last(HP_CHART)) * 68), background: p > MAX_ROUND_SCORE ? '#d10f6b' : undefined }} />{k + 1}</span>)}
+      </div>
+      <Fold name="Dokładniej" h="h4"><p>Próg rośnie o {HP_GROWS}% co rundę. Kto w ogóle nie trafia, przy {plNumber(DEFAULT_START_HP)} HP odpada w {HP_ZERO_OUT}. rundzie. Gdy skończy się limit rund, wygrywa ten, komu zostało najwięcej HP. Start można ustawić od {HP_STOPS.all[0]} do {plNumber(last(HP_STOPS.all))} HP.</p></Fold>
     </>
   ),
   best_score: (
-    <LegalP>
-      Po każdej rundzie odpada najsłabszy wynik. Gdy na dnie jest remis, odpadają wszyscy z tym wynikiem, chyba że
-      remisują wszyscy w grze: wtedy nikt. Wygrywa ostatnia osoba w grze. Nie trzeba wygrywać rund, wystarczy nie
-      być na samym dole.
-    </LegalP>
+    <>
+      <p>Po każdej rundzie odpada najsłabszy wynik. Nie trzeba wygrywać rund, wystarczy nie być na samym dole.</p>
+      <Fold name="A przy remisie?" h="h4"><p>Odpadają wszyscy z najniższym wynikiem. Jeśli taki sam mają wszyscy w grze, nie odpada nikt.</p></Fold>
+    </>
   ),
   duel: (
     <>
-      <LegalP>
-        Jeden na jednego, każdy zaczyna z {DEFAULT_START_HP} HP. Osoba ze słabszym wynikiem w rundzie traci tyle
-        HP, ile wynosi różnica punktów. Od {DUEL_FIRST_MULT_ROUND}. rundy różnica jest mnożona: razy{' '}
-        {formatMultiplier(duelMultiplier(4))} w rundach 4 i 5, razy {formatMultiplier(duelMultiplier(6))} w rundach 6
-        i 7, i tak dalej co dwie rundy o pół. Przykład: w {DUEL_EXAMPLE.round}. rundzie masz {DUEL_EXAMPLE.mine}, rywal{' '}
-        {DUEL_EXAMPLE.theirs}, więc tracisz {DUEL_EXAMPLE.theirs - DUEL_EXAMPLE.mine} razy{' '}
-        {formatMultiplier(DUEL_EXAMPLE_MULT)}, czyli {DUEL_EXAMPLE_LOSS} HP.
-      </LegalP>
-      <LegalP>Pojedynek to też tryb wyzwań między znajomymi i drugi tryb rankingowych meczów z botem.</LegalP>
+      <p>Kto ma słabszą rundę, traci tyle HP, ile wynosi różnica. Od {DUEL_GROWS}. rundy różnica liczy się razy {formatMultiplier(duelMultiplier(DUEL_GROWS))}, a co dwie następne mnożnik rośnie o pół. Masz {DUEL.mine}, rywal {DUEL.theirs}, trwa {DUEL.round}. runda? Tracisz {Math.round((DUEL.theirs - DUEL.mine) * duelMultiplier(DUEL.round))}.</p>
+      <p>To także tryb wyzwań między znajomymi i drugi tryb rankingowy z botem.</p>
     </>
   ),
-  blitz: (
-    <LegalP>
-      Każda runda trwa {BLITZ_S} sekund i tego nie da się zmienić. Im szybciej strzelisz, tym więcej punktów
-      zostaje: wynik jest mnożony przez liczbę od 1 (strzał od razu) do {plNumber(BLITZ_MIN)} (strzał w ostatniej
-      chwili). Na przykład {BLITZ_EXAMPLE} punktów przy połowie czasu na zegarze daje{' '}
-      {Math.round(BLITZ_EXAMPLE * BLITZ_HALF)}. W Blitzu nie ma power-upa {POWER_UPS.extra_time.label}.
-    </LegalP>
-  ),
+  blitz: <p>Im szybciej strzelisz, tym więcej punktów zostaje: od razu wszystkie, w ostatniej chwili {blitzFactor(0, 1) === 0.5 ? 'połowa' : `razy ${plNumber(blitzFactor(0, 1))}`}. Za {BLITZ_SCORE} punktów w połowie czasu dostajesz {Math.round(BLITZ_SCORE * blitzFactor(1, 2))}. Czasu rundy nie da się tu zmienić.</p>,
   class_teams: (
-    <LegalP>
-      Grasz za swoją klasę. Klasę gra bierze z Twojego konta (ze szkolnego konta albo z klasy, do której dołączysz w
-      grze), a kto jej nie ma, wybiera ją w lobby. W każdej rundzie klasa dostaje średnią swoich graczy (brak
-      strzału liczy się jako 0), a wygrywa klasa z większą sumą średnich. Średnia, a nie suma, więc
-      pięcioosobowa klasa nie wygrywa z dwuosobową samą liczebnością. Remis na szczycie nie daje zwycięzcy.
-    </LegalP>
+    <>
+      <p>W każdej rundzie klasa dostaje średnią swoich graczy, a nie sumę. Pięć osób nie wygrywa więc z dwiema samą liczebnością.</p>
+      <Fold name="Skąd gra zna moją klasę?" h="h4"><p>Ze szkolnego konta albo z klasy, do której dołączysz w grze. Kto jej nie ma, wybiera ją w lobby. Brak strzału liczy się jako 0, a remis na szczycie nie daje zwycięzcy.</p></Fold>
+    </>
   ),
   coop: (
     <>
-      <LegalP>
-        Wszyscy razem przeciw botowi Węglarzowi. W każdej rundzie średnia drużyny staje do jego wyniku, a wygrywa
-        większa suma. Ten tryb nie zmienia rankingu. Host wybiera poziom:
-      </LegalP>
-      <LegalList>
-        {COOP_LEVEL_ORDER.map((lvl) => (
-          <LegalItem key={lvl}>
-            <LegalTerm>„{COOP_LEVELS[lvl].label}”:</LegalTerm> {COOP_LEVELS[lvl].hint}
-          </LegalItem>
-        ))}
-      </LegalList>
+      <p>Średnia całej ekipy staje do wyniku Węglarza, wygrywa większa suma. Poziom wybiera gospodarz:</p>
+      <ul>{COOP_LEVEL_ORDER.map((level) => <li key={level}><b>„{COOP_LEVELS[level].label}”.</b> {COOP_LEVELS[level].hint}</li>)}</ul>
     </>
   ),
-  sudden_death: (
-    <LegalP>
-      Złe piętro albo brak strzału i odpadasz, a dalej oglądasz mecz jako widz. Poza tym punkty liczą się jak w
-      Klasyku. Jeśli w jednej rundzie pomylą się wszyscy, którzy jeszcze grają, nikt nie odpada. Wygrywa ostatnia
-      osoba w grze, a przy limicie rund ta z największą liczbą punktów.
-    </LegalP>
-  ),
+  sudden_death: <p>Złe piętro albo brak strzału i odpadasz, a dalej oglądasz jako widz. Jeśli pomylą się wszyscy naraz, nikt nie odpada. Przy limicie rund wygrywa ten, kto ma najwięcej punktów.</p>,
 }
 
-function ModeCard({ mode, index }: { mode: Gamemode; index: number }) {
-  const r = MODE_RULES[mode]
-  const gem = r.gemBonus > 0 ? `+${r.gemBonus}% diamentów${r.gemBonusWinnersOnly ? ' dla zwycięzców' : ''}` : null
+function Card({ id, colour, icon, name, short, facts: list, children }: { id?: string; colour: string; icon: string; name: string; short: string; facts: { text: string; tone?: string }[]; children: ReactNode }) {
   return (
-    <section
-      id={MODE_ANCHOR[mode]}
-      aria-labelledby={`${MODE_ANCHOR[mode]}-h`}
-      className={cn(
-        'flex scroll-mt-24 flex-col gap-2.5 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] p-3.5 shadow-[3px_3px_0_var(--gg-shadow)]',
-        index % 2 ? 'md:rotate-[0.4deg]' : 'md:-rotate-[0.4deg]',
-      )}
-    >
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 id={`${MODE_ANCHOR[mode]}-h`} className="m-0 font-display text-[19px] uppercase tracking-[1px] text-[var(--gg-ink)]">
-          {r.label}
-        </h3>
-        <span className="font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-meta)]">{r.short}</span>
-      </div>
-      <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0" aria-label="W skrócie">
-        <li>
-          <LegalChip>{playersChip(mode)}</LegalChip>
-        </li>
-        {defaultsChips(mode).map((c) => (
-          <li key={c}>
-            <LegalChip>{c}</LegalChip>
-          </li>
-        ))}
-        {gem && (
-          <li>
-            <LegalChip tone="consent">{gem}</LegalChip>
-          </li>
-        )}
-      </ul>
-      {MODE_BODY[mode]}
-    </section>
+    <div className="gwr" id={id}>
+      <article>
+        <div className="gmoh" style={{ background: colour }}><span aria-hidden className={`ic ${icon}`} /><div><h3>{name}</h3><small>{short}</small></div></div>
+        <div className="gmob"><ul className="gch">{list.map((f) => <li key={f.text} className={f.tone}>{f.text}</li>)}</ul>{children}</div>
+      </article>
+    </div>
   )
 }
 
-/* ── Power-ups ──────────────────────────────────────────────────────────── */
+/* ---------------------------------------------------------------- power-ups */
 
-const POWER_UP_BODY: Record<PowerUpKey, string> = {
-  extra_time: `dostajesz ${s(EXTRA_TIME_MS)} sekund więcej na tę rundę, a pozostali grają na zwykłym zegarze. Nie działa w Blitzu ani w pokojach bez limitu czasu.`,
-  floor_hint: 'pokazuje, na którym piętrze jest cel tej rundy.',
-  narrow: `rysuje na mapie koło o promieniu ${plNumber(NARROW_M)} metrów, w którym na pewno jest cel. Piętra nie zdradza.`,
-  shield: `następna utrata HP (próg albo cios w pojedynku) nic Ci nie zabierze. Tylko w trybach ${MODE_RULES.health_loss.label} i ${MODE_RULES.duel.label}.`,
-  clear_view:
-    'zdejmuje z Twojej panoramy efekty obrazu (na przykład Pikselowane albo Mgłę Wojny) do końca rundy. Tylko w pokojach, które grają z takim efektem.',
+const POWER_UP: Record<PowerUpKey, { icon: string; name: string; text: string }> = {
+  extra_time: { icon: 'k-stop', name: POWER_UPS.extra_time.label, text: `${seconds(EXTRA_TIME_MS)} sekund więcej w tej rundzie, tylko dla Ciebie. Nie w Blitzu i nie bez limitu czasu.` },
+  floor_hint: { icon: 'k-lift', name: 'Piętro', text: 'Pokazuje, na którym piętrze jest cel.' },
+  narrow: { icon: 'k-comp', name: POWER_UPS.narrow.label, text: `Koło na mapie, w którym na pewno jest cel. Ma ${plNumber(NARROW_RADIUS_PX / MAP_PIXELS_PER_METER)} metrów promienia, piętra nie zdradza.` },
+  shield: { icon: 'k-crest', name: POWER_UPS.shield.label, text: `Następna utrata HP nic Ci nie zabierze. W trybach ${MODE_RULES.health_loss.label} i ${MODE_RULES.duel.label}.` },
+  clear_view: { icon: 'k-spon', name: POWER_UPS.clear_view.label, text: 'Zdejmuje utrudnienia ze zdjęcia do końca rundy, jeśli pokój jakieś włączył.' },
 }
 
-const SECTIONS: LegalSection[] = [
-  {
-    id: 'solo',
-    title: 'Solo',
-    content: (
-      <>
-        <LegalP>
-          Klasyczna gra w pojedynkę: kilka panoram, plan szkoły i zegar. Domyślnie {DEFAULT_SETTINGS.rounds} rund po
-          minucie, ale przed grą zmienisz liczbę rund (od 1 do 10), czas (od 15 sekund do bez limitu), utrudnienia i
-          modyfikatory. Za trudniejsze ustawienia dostajesz więcej XP, monet albo diamentów. Szczegóły są w{' '}
-          <Link href="/jak-grac#ustawienia" className={GUIDE_LINK}>
-            poradniku
-          </Link>
-          .
-        </LegalP>
-        <LegalP>
-          Z kontem gra solo daje XP, monety, punkty karnetu sezonu i punkty Twojej klasy. Bez konta grasz w{' '}
-          <Link href="/guest-game" className={GUIDE_LINK}>
-            grę dla gości
-          </Link>
-          : {ROUNDS_PER_GAME} rund na tych samych zasadach, tylko bez nagród.
-        </LegalP>
-      </>
-    ),
-  },
-  {
-    id: 'puzzle',
-    title: 'Puzzle dnia',
-    content: (
-      <>
-        <LegalP>
-          Codziennie nowa układanka z jednej panoramy. Kadr ze zdjęcia jest pocięty na {PUZZLE_TILES} kawałków o
-          postrzępionych brzegach ({PUZZLE_COLS} na {PUZZLE_ROWS}) i rozrzucony po tablicy. Kawałki przeciągasz, a
-          tablicę przesuwasz i przybliżasz, także palcami na telefonie. U góry biegnie zegar.
-        </LegalP>
-        <LegalList>
-          <LegalItem>
-            <LegalTerm>Zgadujesz od pierwszej sekundy.</LegalTerm> Masz {PUZZLE_MAX_GUESSES} próby, żeby wskazać
-            miejsce na planie. Układanie nie jest obowiązkowe, ale ułożony obrazek dokłada{' '}
-            {pct(PUZZLE_ASSEMBLED_BONUS)}% do nagrody.
-          </LegalItem>
-          <LegalItem>
-            <LegalTerm>„Obróć kamerę”.</LegalTerm> Raz na podejście możesz wziąć drugi kadr z tej samej panoramy,
-            skierowany w inną stronę. Przydaje się, gdy pierwszy pokazuje gołą ścianę. Zegar biegnie dalej.
-          </LegalItem>
-          <LegalItem>
-            <LegalTerm>Kiedy dzień jest rozwiązany.</LegalTerm> Od {PUZZLE_SOLVE_THRESHOLD} punktów. Nagroda rośnie z
-            celnością i maleje z każdą kolejną próbą, a trafienie za pierwszym razem prawie w punkt (
-            {PUZZLE_PERFECT_THRESHOLD} i więcej) dokłada {PUZZLE_GEMS_ON_PERFECT} diamenty. Nieudane podejście też coś
-            daje, ale niewiele.
-          </LegalItem>
-          <LegalItem>
-            <LegalTerm>Po wszystkim</LegalTerm> otwiera się cała panorama, z której wycięto kawałki, obok planu z Twoją
-            pinezką i prawdziwym miejscem. Są dwie tablice wyników: znajomi i wszyscy, którzy grali tego dnia. Gdy
-            podejście się kończy, dostajesz też skrzynkę, nawet jeśli dzień nie jest rozwiązany.
-          </LegalItem>
-        </LegalList>
-        <LegalP>
-          Puzzle dnia wymaga konta.{' '}
-          <Link href="/puzzle" className={GUIDE_LINK}>
-            Otwórz dzisiejszą układankę
-          </Link>
-          .
-        </LegalP>
-      </>
-    ),
-  },
-  {
-    id: 'eksploruj',
-    title: 'Eksploruj',
-    content: (
-      <>
-        <LegalP>
-          Spacer po szkole bez zegara i bez punktów. Działa także bez konta, bo jest pomyślany dla osób nowych w szkole,
-          które szukają swojej sali.{' '}
-          <Link href="/lern-map" className={GUIDE_LINK}>
-            Otwórz Eksploruj
-          </Link>
-          .
-        </LegalP>
-        <LegalList>
-          <LegalItem>
-            <LegalTerm>Strzałki na podłodze.</LegalTerm> W widoku 360° chodzisz po strzałkach, jak w Street View. Każda
-            ma podpis, dokąd prowadzi. Kliknij strzałkę albo podłogę w jej kierunku, a kamera przejdzie dalej.
-          </LegalItem>
-          <LegalItem>
-            <LegalTerm>„Jak dojść do…”.</LegalTerm> Wpisz salę, a gra wyznaczy najkrótszą trasę, ze schodami
-            włącznie, i poprowadzi Cię krok po kroku.
-          </LegalItem>
-          <LegalItem>
-            <LegalTerm>Plan, który idzie z Tobą.</LegalTerm> Na planie widać, gdzie stoisz i w którą stronę patrzysz.
-            Stuknięcie w salę otwiera najlepszą panoramę, od razu zwróconą w jej stronę. Punkty kontrolne na planie
-            przenoszą Cię od razu w dane miejsce.
-          </LegalItem>
-          <LegalItem>
-            <LegalTerm>Na telefonie</LegalTerm> w rogu widoku 360° jest mały okrągły plan, który po stuknięciu
-            otwiera duży. Telefony dostają też lżejsze wersje zdjęć, żeby szybciej się ładowały.
-          </LegalItem>
-        </LegalList>
-      </>
-    ),
-  },
-  {
-    id: 'online',
-    title: 'Gra online: jak działa pokój',
-    content: (
-      <>
-        <LegalP>
-          Online gracie w pokojach. Każdy pokój ma kod z {ROOM_CODE_CHARS} znaków i mieści do {PLAYERS_FORM_MAX}{' '}
-          osób. Gospodarz pokoju (host) najpierw wybiera tryb, a potem widzi tylko ustawienia tego trybu, z zasadą w
-          jednym zdaniu. Gra online wymaga konta.
-        </LegalP>
-        <LegalList>
-          <LegalItem>
-            <LegalTerm>Start.</LegalTerm> Gdy dwie osoby są gotowe, rusza {s(LOBBY_COUNTDOWN_MS)} sekund odliczania.
-            Gdy gotowe są wszystkie osoby, gra startuje od razu, po krótkim 3, 2, 1.
-          </LegalItem>
-          <LegalItem>
-            <LegalTerm>Rozłączenie.</LegalTerm> Twoje miejsce czeka {SEAT_GRACE_S} sekund, więc odświeżenie strony
-            albo chwilowy brak zasięgu nie wyrzuca Cię z meczu. Kiedy w lobby nie ma nikogo poza Tobą, miejsce czeka
-            nawet {LOBBY_GRACE_MIN} minuty, żeby zdążyć wysłać komuś link.
-          </LegalItem>
-          <LegalItem>
-            <LegalTerm>Ustawienia.</LegalTerm> Od 1 do 20 rund, czas od 15 do 180 sekund (co 15 sekund) albo bez
-            limitu, utrudnienia i modyfikatory. W trybach na przetrwanie liczba rund to tylko limit, od 3 do 20
-            albo bez limitu, bo mecz trwa do ostatniej osoby w grze.
-          </LegalItem>
-          <LegalItem>
-            <LegalTerm>Guess Stress.</LegalTerm> Opcja pokoju, w której każdy strzał skraca pozostałym czas o
-            ustawiony procent, od 5 do 75%.
-          </LegalItem>
-          <LegalItem>
-            <LegalTerm>Czat.</LegalTerm> W lobby i w meczu działa czat z naklejkami i {CHAT_REACTION_KEYS.length}{' '}
-            szybkimi reakcjami. Wiadomość, która przesadza, zgłosisz moderacji jednym kliknięciem.
-          </LegalItem>
-        </LegalList>
-      </>
-    ),
-  },
-  {
-    id: 'tryby-online',
-    title: `${MODE_ORDER.length} trybów online`,
-    content: (
-      <>
-        <LegalP>
-          Każdy tryb ma własne zasady i własną premię w diamentach. Wszystkie liczby poniżej to ustawienia domyślne,
-          które host może zmienić, chyba że tryb mówi inaczej.
-        </LegalP>
-        <div className="flex flex-col gap-3.5">
-          {MODE_ORDER.map((m, i) => (
-            <ModeCard key={m} mode={m} index={i} />
-          ))}
-        </div>
-      </>
-    ),
-  },
-  {
-    id: 'power-upy',
-    title: 'Power-upy',
-    content: (
-      <>
-        <LegalP>
-          Power-upy to jednorazowe pomoce w meczach online. Nie kupuje się ich: zdobywasz je w trakcie meczu i znikają,
-          gdy mecz się kończy.
-        </LegalP>
-        <LegalList>
-          {POWER_UP_ORDER.map((k) => (
-            <LegalItem key={k}>
-              <LegalTerm>{POWER_UPS[k].label}:</LegalTerm> {POWER_UP_BODY[k]}
-            </LegalItem>
-          ))}
-        </LegalList>
-        <GuideH3>Jak je zdobyć</GuideH3>
-        <LegalP>Po każdej rundzie gra sprawdza, czy należy Ci się power-up. Dostajesz go za jedno z trzech:</LegalP>
-        <LegalList>
-          <LegalItem>{GREAT_ROUND_SCORE} albo więcej punktów w jednej rundzie,</LegalItem>
-          <LegalItem>
-            {STREAK_ROUNDS} rundy z rzędu po {STREAK_SCORE} albo więcej,
-          </LegalItem>
-          <LegalItem>
-            {COMEBACK_ROUNDS} razy ostatnie miejsce w tabeli meczu (nie muszą być z rzędu), czyli na odrobienie strat.
-          </LegalItem>
-        </LegalList>
-        <LegalP>
-          Najwyżej jeden na rundę, a za ostatnią rundę meczu już nic. Pokój rozdaje tylko te power-upy, które mają w
-          nim sens, więc nikt nie trzyma bezużytecznego.
-        </LegalP>
-        <GuideH3>Jak ich używać</GuideH3>
-        <LegalList>
-          <LegalItem>
-            Na komputerze <Key>Q</Key> używa pierwszego, a <Key>E</Key> drugiego. Na telefonie stukasz w tackę nad
-            przyciskiem mapy.
-          </LegalItem>
-          <LegalItem>
-            Trzymasz najwyżej {POWER_UP_MAX_HELD} naraz i używasz jednego na rundę. Z pełną kieszenią nie zdobywasz
-            kolejnych, dopóki czegoś nie użyjesz.
-          </LegalItem>
-          <LegalItem>
-            Rywale widzą tylko, że ktoś użył power-upa. Nie wiedzą, którego, i nie widzą Twojej podpowiedzi ani
-            tarczy.
-          </LegalItem>
-        </LegalList>
-        <GuideH3>Jak je wyłączyć</GuideH3>
-        <LegalList>
-          <LegalItem>
-            Host własnego pokoju może wyłączyć power-upy dla całego pokoju. W pokoju zrobionym przez „Stwórz pokój” są
-            domyślnie włączone.
-          </LegalItem>
-          <LegalItem>Szybki mecz gra bez power-upów, a rankingowe mecze z botem nigdy ich nie mają.</LegalItem>
-          <LegalItem>
-            Przełącznik „Power-upy w grach online” w Ustawieniach wyłącza je dla Twojego konta we wszystkich pokojach.
-            Pełne zasady są w{' '}
-            <Link href="/regulamin#power-upy" className={GUIDE_LINK}>
-              regulaminie
-            </Link>
-            .
-          </LegalItem>
-        </LegalList>
-      </>
-    ),
-  },
-  {
-    id: 'szybki-mecz',
-    title: 'Szybki mecz, własny pokój i boty',
-    content: (
-      <>
-        <GuideH3>Szybki mecz</GuideH3>
-        <LegalP>
-          Najszybsza droga do gry z kimś. Są {QUICK_MATCH_MODES.length} kolejki:{' '}
-          {QUICK_MATCH_MODES.map((m) => MODE_RULES[m].label).join(' i ')}. Klasyk to {MODE_RULES.standard.defaults.rounds}{' '}
-          rund po {MODE_RULES.standard.defaults.timePerRound} sekund. Gra łączy Cię z jedną osobą, obie od razu są
-          gotowe i mecz startuje po {s(QUICK_MATCH_START_MS)} sekundach. Ustawienia są stałe, bez modyfikatorów i bez
-          power-upów, i nikt ich nie zmienia.
-        </LegalP>
-        <GuideH3>Własny pokój</GuideH3>
-        <LegalP>
-          Przyciskiem „Stwórz pokój” zakładasz pokój z wybranym trybem i ustawieniami. Pokój może być publiczny,
-          widoczny na liście pokoi, albo prywatny: do prywatnego wejdzie tylko ktoś, kto zna kod. Kod albo link
-          wysyłasz ekipie. Jeśli nie jesteś hostem, możesz kliknąć „Zaproponuj” i podesłać hostowi swoje ustawienia.
-        </LegalP>
-        <GuideH3>Mecze z botami</GuideH3>
-        <LegalP>
-          W trybach{' '}
-          {MODE_ORDER.filter((m) => MODE_RULES[m].botMatch)
-            .map((m) => MODE_RULES[m].label)
-            .join(' i ')}{' '}
-          zagrasz jeden na jednego z botem z drabinki. Za te mecze masz ranking ELO, który zaczyna się od{' '}
-          {BOT_ELO_START}. Boty mają stały ranking, więc zmienia się tylko Twój.
-        </LegalP>
-      </>
-    ),
-  },
-  {
-    id: 'pojedynki',
-    title: 'Pojedynki i zaproszenia od znajomych',
-    content: (
-      <>
-        <LegalP>
-          Po zalogowaniu widzisz, kto jest online, kto siedzi w lobby, a kto jest w grze. Z listy osób online możesz
-          zrobić dwie rzeczy:
-        </LegalP>
-        <LegalList>
-          <LegalItem>
-            <LegalTerm>„Wyzwij”</LegalTerm> wysyła wyzwanie na pojedynek. Druga osoba ma {s(CHALLENGE_TTL_MS)} sekund,
-            żeby je przyjąć, a po przyjęciu otwiera się prywatny Pojedynek. Jeśli akurat grasz rundę solo, wyzwanie
-            czeka jako „Pojedynek czeka” i nie wyrywa Cię z gry.
-          </LegalItem>
-          <LegalItem>
-            <LegalTerm>„Zaproś znajomych”</LegalTerm> w Twoim pokoju ściąga do niego znajomych, którzy są online.
-            Zaproszenie żyje do {Math.round(INVITE_TTL_MS / 60_000)} minut i wygasa wcześniej, gdy pokój wystartuje
-            albo się zamknie. Kto jest offline, znajdzie zaproszenie w powiadomieniach.
-          </LegalItem>
-        </LegalList>
-        <LegalP>
-          Wyzwań wyślesz najwyżej {SEND_LIMITS.challenge.perMinute} na minutę i {SEND_LIMITS.challenge.perHour} na
-          godzinę, a zaproszeń {SEND_LIMITS.invite.perMinute} na minutę i {SEND_LIMITS.invite.perHour} na godzinę. W
-          Ustawieniach zdecydujesz, czy pokazywać, że jesteś online, i kto może Cię zapraszać: wszyscy, tylko znajomi
-          albo nikt. Zablokowana osoba nie zobaczy Cię nigdzie, a Ty jej. Jedno konto może być naraz tylko w jednym
-          meczu.
-        </LegalP>
-      </>
-    ),
-  },
+const MARKS = [
+  { id: 'w-pojedynke', name: 'W pojedynkę' },
+  { id: 'tryby-online', name: 'Online, osiem trybów' },
+  { id: 'power-upy', name: 'Power-upy' },
+  { id: 'z-kim-grac', name: 'Z kim grać' },
+  { id: 'online', name: 'Jak działa pokój' },
 ]
 
-export default function TrybyPage() {
+export default function ModesPage() {
   return (
-    <LegalShell
-      title="Tryby gry"
-      intro={`W GórkaGuessera grasz w pojedynkę, raz dziennie w układankę, na spokojnie w Eksploruj albo online z innymi. Online jest ${MODE_ORDER.length} trybów, każdy z własnymi zasadami, a do tego power-upy, pojedynki i zaproszenia od znajomych.`}
-      sections={SECTIONS}
-      warning={
-        <LegalWarning>
-          Masz pytanie o tryb, którego tu nie ma? Zajrzyj do{' '}
-          <Link href="/faq" className={WARNING_LINK}>
-            najczęstszych pytań
-          </Link>{' '}
-          albo{' '}
-          <Link href="/versus" className={WARNING_LINK}>
-            otwórz grę online
-          </Link>
-          .
-        </LegalWarning>
-      }
-      footerLinks={guideFooterLinks('/tryby')}
-    />
+    <ReadPage
+      page="modes"
+      contents={{ name: 'Na tej stronie', marks: MARKS }}
+      more={<><p className="wp12-far">Dostałeś kod pokoju? Wpisz go na ekranie Graj, w trybie Versus. Po zalogowaniu trafisz prosto do pokoju.</p><div className="gcta"><BtnLink href="/home">Mam kod</BtnLink></div></>}
+    >
+      <Paper>
+        <h2>Sam, z ekipą albo przeciwko Węglarzowi</h2>
+        <p>Zasada jest zawsze ta sama: zdjęcie, piętro, pinezka. Tryb decyduje, co się dzieje z Twoim wynikiem. Online jest ich {MODE_ORDER.length}, a do tego solo, codzienna układanka i spacer bez punktów.</p>
+      </Paper>
+
+      <TapeTitle id="w-pojedynke">W pojedynkę</TapeTitle>
+      <div className="gmo g3">
+        <Card id="solo" colour="#ff3d9a" icon="ic-pin" name="Solo" short="Kilka panoram, plan i zegar" facts={[{ text: 'bez konta też', tone: 'g' }, { text: 'od 1 do 10 rund' }, { text: 'od 15 s do bez limitu' }]}>
+          <p>Domyślnie {DEFAULT_SETTINGS.rounds} rund po minucie. Przed grą zmienisz liczbę rund, czas i dołożysz utrudnienia: 15 sekund na rundę daje {bonus(calcGemsBoostFromTime(15))} gemów, a {MODIFIERS.inverted.label} podbija monety i doświadczenie o {Math.round(MODIFIERS.inverted.xpBoost * 100)}%. Resztę opisuje <Link href="/jak-grac#ustawienia">poradnik</Link>.</p>
+          <p>Bez konta zagrasz {ROUNDS_PER_GAME} rund bez zegara i bez nagród. Punkty liczymy tak samo.</p>
+        </Card>
+        <Card id="puzzle" colour="#22c9e0" icon="ic-puzzle" name="Puzzle dnia" short="Jedna układanka na dobę" facts={[{ text: 'z kontem' }, { text: `${PUZZLE_TILES} kawałków` }, { text: `${PUZZLE_MAX_GUESSES} próby` }]}>
+          <p>Kadr z jednej panoramy pocięty na kawałki. Zgadywać możesz od pierwszej sekundy, ale ułożony obrazek dokłada {Math.round(PUZZLE_ASSEMBLED_BONUS * 100)}% do nagrody. Dzień jest zaliczony od {PUZZLE_SOLVE_THRESHOLD} punktów.</p>
+          <Fold name="Dokładniej" h="h4"><p>Raz na podejście obrócisz kamerę i dostaniesz drugi kadr z tego samego miejsca. Nagroda maleje z każdą próbą, a {PUZZLE_PERFECT_THRESHOLD} i więcej za pierwszym razem dokłada {PUZZLE_GEMS_ON_PERFECT} gemy. Po wszystkim oglądasz całą panoramę i tabelę dnia, a skrzynkę dostajesz nawet za nieudane podejście. <Link href="/puzzle">Otwórz dzisiejszą</Link>.</p></Fold>
+        </Card>
+        <Card id="eksploruj" colour="#8fd41f" icon="ic-compass" name="Eksploruj" short="Spacer po szkole w 360" facts={[{ text: 'bez zegara' }, { text: 'bez punktów' }]}>
+          <p>Chodzisz po strzałkach na podłodze, a każda mówi, dokąd prowadzi. Wpisz salę w „Jak dojść do…”, a plan poprowadzi Cię najkrótszą drogą, ze schodami włącznie.</p>
+          <Fold name="Dokładniej" h="h4"><p>Na planie widać, gdzie stoisz i w którą stronę patrzysz. Stuknięcie w salę otwiera najlepsze zdjęcie, od razu zwrócone w jej stronę. Na telefonie mały plan siedzi w rogu i po stuknięciu rośnie. <Link href="/lern-map">Otwórz Eksploruj</Link>.</p></Fold>
+        </Card>
+      </div>
+
+      <TapeTitle id="tryby-online">Online, osiem trybów</TapeTitle>
+      <div className="gmo">
+        {MODE_ORDER.map((mode) => <Card key={mode} {...LOOK[mode]} name={MODE_RULES[mode].label} facts={facts(mode)}>{BODY[mode]}</Card>)}
+      </div>
+
+      <AdSlot placement="landing" hasContent />
+
+      <TapeTitle id="power-upy">Power-upy</TapeTitle>
+      <div className="gpu">
+        {POWER_UP_ORDER.map((key) => <div key={key}><span aria-hidden className={`ic ${POWER_UP[key].icon}`} /><b>{POWER_UP[key].name}</b><p>{POWER_UP[key].text}</p></div>)}
+      </div>
+      <Paper>
+        <h2>Jak je zdobyć</h2>
+        <p>Nie kupisz ich. Wpadają w trakcie meczu, najwyżej jeden na rundę, i znikają, gdy mecz się kończy:</p>
+        <ul>
+          <li>za {GREAT_ROUND_SCORE} albo więcej punktów w jednej rundzie,</li>
+          <li>za {STREAK_ROUNDS} rundy z rzędu po co najmniej {STREAK_SCORE},</li>
+          <li>na odrobienie strat, gdy {COMEBACK_ROUNDS} razy jesteś na ostatnim miejscu.</li>
+        </ul>
+        <p>Trzymasz najwyżej {POWER_UP_MAX_HELD} i używasz jednego na rundę. Na komputerze odpalasz je klawiszami <kbd>Q</kbd> i <kbd>E</kbd>, na telefonie stuknięciem. Rywale widzą tylko, że ktoś czegoś użył. Szybki mecz i mecze z botem są bez power-upów, we własnym pokoju wyłącza je gospodarz, a dla siebie wyłączysz je wszędzie w Ustawieniach. Pełne zasady są w <Link href="/regulamin#power-upy">regulaminie</Link>.</p>
+      </Paper>
+
+      <Paper id="z-kim-grac">
+        <h2>Z kim grać</h2>
+        <h3 id="szybki-mecz">Szybki mecz</h3>
+        <p>{QUICK_MATCH_MODES.map((m) => MODE_RULES[m].label).join(' albo ')}, jeden na jednego. Dostajesz pierwszą osobę, która czeka na ten sam tryb, i po {seconds(QUICK_MATCH_START_MS)} sekundach gracie. Gdy nikogo nie ma, podsuwamy bota o podobnym ELO.</p>
+        <h3>Własny pokój</h3>
+        <p>Wybierasz tryb i ustawienia, a kod z {CODE_LENGTH} znaków albo link wysyłasz ekipie. Każdy wchodzi ze swojego konta. Pokój publiczny widać na liście, do prywatnego wejdzie tylko ten, kto zna kod. Kto nie jest gospodarzem, klika „Zaproponuj” i podsuwa swoje ustawienia.</p>
+        <h3>Mecz z botem</h3>
+        <p>{MODE_ORDER.filter((m) => MODE_RULES[m].botMatch).map((m) => MODE_RULES[m].label).join(' albo ')} na ELO, które każdy zaczyna od {plNumber(ELO_START)}. Boty mają stały ranking, więc zmienia się tylko Twój.</p>
+        <h3 id="pojedynki">Wyzwanie i zaproszenie</h3>
+        <p>Widzisz znajomego online? „Wyzwij” wysyła pojedynek, a druga strona ma {seconds(CHALLENGE_TTL_MS)} sekund, żeby go przyjąć. Zaproszenie do pokoju żyje {Math.round(INVITE_TTL_MS / 60_000)} minut, a kto jest offline, znajdzie je w powiadomieniach.</p>
+        <div className="gcats">
+          <Fold name="Limity i prywatność"><p>Wyzwań wyślesz najwyżej {SEND_LIMITS.challenge.perMinute} na minutę i {SEND_LIMITS.challenge.perHour} na godzinę, a zaproszeń {SEND_LIMITS.invite.perMinute} i {SEND_LIMITS.invite.perHour}. W Ustawieniach zdecydujesz, czy widać, że jesteś online, i kto może Cię zapraszać. Zablokowana osoba nie zobaczy Cię nigdzie, a Ty jej. Jedno konto gra naraz w jednym meczu.</p></Fold>
+        </div>
+        <div className="gcta"><BtnLink href="/home">Zagraj teraz</BtnLink><Link className="lnk" href="/jak-grac#punkty">Jak liczymy punkty</Link></div>
+      </Paper>
+
+      <Paper id="online">
+        <h2>Jak działa pokój</h2>
+        <ul>
+          <li><b>Start.</b> Gdy dwie osoby są gotowe, rusza {seconds(LOBBY_COUNTDOWN_MS)} sekund odliczania. Gdy gotowi są wszyscy, gra startuje od razu.</li>
+          <li><b>Rozłączenie.</b> Miejsce czeka na Ciebie {SEAT_WAITS_S} sekund, więc odświeżenie strony nie wyrzuca z meczu. W pustym lobby czeka {LOBBY_WAITS_MIN} minuty, żebyś zdążył wysłać komuś kod.</li>
+          <li><b>Ustawienia.</b> Od {roundStops('standard', false).all[0]} do {last(roundStops('standard', false).all)} rund, od {TIME[0]} do {last(TIME)} sekund albo bez limitu, utrudnienia i modyfikatory. W trybach na przetrwanie liczba rund to tylko limit, od {CAP[0]} do {last(CAP)} albo żaden.</li>
+          <li><b>Guess Stress.</b> Opcja, w której każdy strzał skraca pozostałym czas, od {STRESS[0]} do {STRESS[1]}%.</li>
+          <li><b>Czat.</b> Działa w lobby i w meczu, z naklejkami i {CHAT_REACTION_KEYS.length} szybkimi reakcjami. Wiadomość, która przesadza, zgłosisz jednym kliknięciem.</li>
+        </ul>
+      </Paper>
+    </ReadPage>
   )
 }

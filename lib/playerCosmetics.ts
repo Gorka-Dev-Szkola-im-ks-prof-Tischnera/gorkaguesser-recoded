@@ -27,7 +27,7 @@ export interface PlayerCosmetics {
   fontName: string | null
   /** ShopItem.pinEffect of the equipped guess pin (components/pins/catalog.ts). */
   pinEffect: string | null
-  /** ShopItem.name of the equipped profile theme (lib/profileThemes.ts). */
+  /** ShopItem.name of the equipped profile theme (a key of PROFILE_COVERS in lib/redesign/profileCovers.ts). */
   themeName: string | null
 }
 
@@ -41,8 +41,8 @@ export const NO_COSMETICS: PlayerCosmetics = Object.freeze({
 }) as PlayerCosmetics
 
 /**
- * A player as a chip draws them: who they are plus what they wear. The shape
- * `<PlayerChip player>` takes, and what loadPlayerCards() returns.
+ * A player as a list draws them: who they are plus what they wear. The shape
+ * `PlayerName` and `PlayerTag` take, and what loadPlayerCards() returns.
  */
 export interface PlayerCard {
   id: number

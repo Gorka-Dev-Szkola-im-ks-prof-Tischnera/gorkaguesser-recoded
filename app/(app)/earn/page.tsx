@@ -1,11 +1,12 @@
-import { auth } from '@/lib/auth'
+import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import EarnPageClient from '@/components/ads/EarnPageClient'
-import { currentSeasonSafe } from '@/lib/season'
+import { EarnScreen } from '@/features/pass/EarnScreen'
+import { auth } from '@/lib/auth'
+
+export const metadata: Metadata = { title: 'Zarabiaj' }
 
 export default async function EarnPage() {
   const session = await auth()
   if (!session) redirect('/')
-  const season = await currentSeasonSafe()
-  return <EarnPageClient seasonLabel={season?.label ?? null} />
+  return <EarnScreen />
 }
