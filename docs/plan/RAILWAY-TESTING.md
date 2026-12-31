@@ -5,6 +5,27 @@ separate Railway environment with a scrubbed copy of the production database,
 runs a five-day test with real players, and then promotes the same build to
 production. Production is never touched until the go or no-go on day 5.
 
+## Since 3.1.0 (the redesign)
+
+The rest of this file was written for 3.0. Three things work differently now:
+
+- **The season seeds run by themselves.** `npm run start` calls
+  `prisma/launchSeason.ts` between the migrations and the server. When the
+  season "Plan lekcji" is missing, or its pass has fewer than 100 levels, it
+  runs `db:seed:shop` and `db:seed:season`; otherwise it only asks two
+  questions. The log says `> Season plan-lekcji: ready`. `SEASON_SEED=off`
+  leaves the seeds to you. The seeds of sections 4.3 and 9.5 are not needed.
+- **The season switch needs nobody.** At the start of a season (for "Plan
+  lekcji" 2027-01-01 00:00 in Warsaw) the first request archives the ranking of
+  the season before, puts every account back to level 1 with 0 XP and starts
+  the pass and the season points from zero (`lib/seasonRoll.ts`). Do not press
+  "Zakończ sezon teraz" for it: step 9.7 is history. The button is only for
+  ending a season early, and it refuses in the first three days of one. A
+  reset cannot be undone, so take the backup of step 9.2 before that night.
+- **A late deploy is fine.** If 3.1.0 goes live after midnight, the levels are
+  reset about three minutes after the start (the old process may still be paying
+  its last matches), and what players earned since midnight stays with them.
+
 Facts this runbook relies on (checked in the repo, December 2026):
 
 - `railway.json`: builder NIXPACKS, `buildCommand: npm run build`,
@@ -407,8 +428,8 @@ manual fix on the copy that is not yet in a migration file.
    is data only, and so is `20261212000000_season_starts_new_year`, which
    moves the 2026/2027 end and the "Plan lekcji" start from 4 to 1 January
    only where they still hold the old date. Watch the boot log as on day 1.
-5. Right after the deploy, run `npm run db:seed:shop` inside the production
-   service. Then choose when to run `npm run db:seed:season`, knowing what it
+5. (3.0 only, since 3.1.0 the start does it.) Right after the deploy, run
+   `npm run db:seed:shop` inside the production service. Then choose when to run `npm run db:seed:season`, knowing what it
    does the moment it runs, whatever the date:
    - It writes the 88 "Plan lekcji" cosmetics as ordinary, active shop items
      at once. Items that have never rotated are first in line, so the daily
@@ -427,7 +448,8 @@ manual fix on the copy that is not yet in a migration file.
    2027-01-01 the HUD and `/level-rewards` still show "Sezon 2026/2027" and
    there is no "Podgląd" chip. `/robots.txt` lists the sitemap and there is no
    `X-Robots-Tag` header (`SITE_NOINDEX` must be unset in production).
-7. **2027-01-01, the season switch** (00:00 Warsaw time, 2026-12-31 23:00
+7. (3.0 only, since 3.1.0 it happens by itself, levels included.)
+   **2027-01-01, the season switch** (00:00 Warsaw time, 2026-12-31 23:00
    UTC). Name, pass and shop switch by date on their own. The leaderboard does
    not archive itself: on 1 January 2027 an admin takes the ZIP export, then
    opens Admin, Sezon, types their password (or for a GorkaAPI-only admin logs

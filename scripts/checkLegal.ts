@@ -17,7 +17,8 @@
  *         DEVICE_COOKIE, FLOW_COOKIE_NAME ...).
  *     An argument may be a literal, a const in the same file, an imported
  *     const (followed through '@/' and relative imports and re-exports), a
- *     template or a `+` of those, or a ternary of them.
+ *     template or a `+` of those, a ternary of them, or `KEYS[id]` of a const
+ *     object, which counts as every key in it.
  *  2. Fails when the code uses a key the registry does not list, when a
  *     registry entry marked `source: code` is no longer used anywhere, when the
  *     storage kind disagrees (localStorage in code, sessionStorage in the
@@ -219,8 +220,32 @@ function resolveExpr(expr: ts.Expression, mod: ModuleInfo, seen: Set<string>): s
     const b = resolveExpr(e.whenFalse, mod, seen)
     return a && b ? [...a, ...b] : null
   }
+  if (ts.isElementAccessExpression(e)) return resolveTable(e.expression, mod, seen)
   if (ts.isIdentifier(e)) return resolveName(e.text, mod, seen)
   return null
+}
+
+/** `KEYS[id]`: any value of the const object KEYS in the same file. */
+function resolveTable(expr: ts.Expression, mod: ModuleInfo, seen: Set<string>): string[] | null {
+  const name = unwrap(expr)
+  const decls = ts.isIdentifier(name) ? mod.consts.get(name.text) : undefined
+  const table = decls?.length === 1 ? unwrap(decls[0]) : null
+  if (!table || !ts.isObjectLiteralExpression(table)) return null
+  const values = table.properties.map((p) => (ts.isPropertyAssignment(p) ? resolveExpr(p.initializer, mod, new Set(seen)) : null))
+  return values.some((v) => v === null) ? null : values.flatMap((v) => v ?? [])
+}
+
+/** The start of a cookie string up to the first part only known at run time. Its name is enough. */
+function cookieStart(expr: ts.Expression, mod: ModuleInfo): string[] | null {
+  const e = unwrap(expr)
+  if (!ts.isTemplateExpression(e)) return null
+  let texts = [e.head.text]
+  for (const span of e.templateSpans) {
+    const v = texts.every((t) => t.includes('=')) ? null : resolveExpr(span.expression, mod, new Set())
+    if (!v) break
+    texts = product([texts, v, [span.literal.text]])
+  }
+  return texts
 }
 
 function resolveName(name: string, mod: ModuleInfo, seen: Set<string>): string[] | null {
@@ -320,9 +345,7 @@ function scanFile(abs: string): void {
       node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
       node.left.getText(mod.sf).replace(/\s+/g, '').endsWith('document.cookie')
     ) {
-      const values = resolveExpr(node.right, mod, new Set())
-      const head = ts.isTemplateExpression(unwrap(node.right)) ? (unwrap(node.right) as ts.TemplateExpression).head.text : null
-      const texts = values ?? (head !== null ? [head] : null)
+      const texts = resolveExpr(node.right, mod, new Set()) ?? cookieStart(node.right, mod)
       const names = texts?.map((t) => /^\s*([^=;\s]+)\s*=/.exec(t)?.[1]).filter((n): n is string => Boolean(n))
       if (names && names.length > 0) {
         for (const key of names) hits.push({ key, kind: 'cookie', via: 'call', where: whereOf(mod, node) })

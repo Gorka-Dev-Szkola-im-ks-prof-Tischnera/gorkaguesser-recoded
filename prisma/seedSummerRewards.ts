@@ -9,9 +9,10 @@
  * (the admin /api/admin/seed endpoint runs this live). Rows of other seasons
  * are never touched. Shared plumbing: prisma/seasonTrack.ts.
  *
- * Every cosmetic here is an ordinary shop item too (no exclusives since
- * migration 20261211003100_no_exclusives): it rotates through the shop and is
- * never a limited edition.
+ * Every cosmetic here is a shop item of this season too: it rotates through the
+ * shop while the season runs and leaves it when the next one starts
+ * (lib/seasonItems.ts). What the track borrows from the shop (SHOP_GRANTS:
+ * boosts, chests, unlocks, five fonts) was sold before and belongs to no season.
  */
 
 import { PrismaClient } from '../lib/generated/prisma/client'
@@ -85,7 +86,7 @@ const FRAMES = [
   { level: 100, name: 'Ramka Mityczna',     frameEffect: 'mythic',        icon: '🏆', rarity: 'legendary', price: 900,   currency: 'gems' },
 ]
 
-/** 11 profile backgrounds. name MUST equal a key of THEMES in lib/profileThemes.ts. */
+/** 11 profile backgrounds. name MUST equal a key of PROFILE_COVERS in lib/redesign/profileCovers.ts. */
 const BACKGROUNDS = [
   { level: 11, name: 'Gwiezdny Pył',          icon: '🌟', rarity: 'uncommon',  price: 3000,  currency: 'coins' },
   { level: 21, name: 'Głębia Oceanu',         icon: '🌊', rarity: 'rare',      price: 6000,  currency: 'coins' },
@@ -232,7 +233,7 @@ async function main() {
     c: { level: number; name: string; icon: string; rarity: string; price: number; currency: string; frameEffect?: string; titleEffect?: string; pinEffect?: string },
     rewardCopy: string,
   ) => {
-    const item = await upsertCosmetic(prisma, {
+    const item = await upsertCosmetic(prisma, SEASON.key, {
       name: c.name,
       description: COSMETIC_COPY[category],
       icon: c.icon,

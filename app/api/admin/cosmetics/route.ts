@@ -4,13 +4,15 @@ import { writeFile } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { requireAdmin } from '@/lib/adminAuth'
+import { loadSeasonIndex } from '@/lib/seasonItems'
+import { adminItem } from './adminItem'
 
 export const dynamic = 'force-dynamic'
 
 /*
  * Admin CRUD for ShopItem rows (the admin panel's cosmetics tab). Admin only,
  * role re-read from the database by requireAdmin().
- *   GET   every item, active or not
+ *   GET   every item, active or not, each with its season (adminItem.ts)
  *   POST  create an item from a multipart form (features/admin/CosmeticFormModal)
  * Edit and delete are in [id]/route.ts; "delete" only sets isActive = false,
  * because inventories, battle-pass rewards and wishlists point at the row.
@@ -21,7 +23,7 @@ export const dynamic = 'force-dynamic'
  * committed art under public/gg/assets instead.
  *
  * Frames, themes and fonts are not drawn from the uploaded image: they are
- * code (components/avatarFrames.tsx, lib/profileThemes.ts, lib/shopFonts.ts),
+ * code (components/avatarFrames.tsx, lib/redesign/profileCovers.ts, lib/shopFonts.ts),
  * matched by frameEffect / item name. See AGENTS.md before adding one.
  */
 
@@ -30,8 +32,11 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
-    const items = await prisma.shopItem.findMany({ orderBy: { createdAt: 'desc' } })
-    return NextResponse.json(items)
+    const [items, seasons] = await Promise.all([
+      prisma.shopItem.findMany({ orderBy: { createdAt: 'desc' } }),
+      loadSeasonIndex(),
+    ])
+    return NextResponse.json(items.map((item) => adminItem(item, seasons)))
   } catch (err) {
     console.error('[admin cosmetics GET]', err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
@@ -119,7 +124,7 @@ export async function POST(request: Request) {
       data: { name, description, icon, imageUrl, category, itemType, rarity, isPermanent, isLimitedEdition, limitedUntil, price, currency, requiresItemId, isDailyFree, isActive, particleColor: particleColor || null, particleImageUrl: resolvedParticleImageUrl, titleEffect: titleEffect || null },
     })
 
-    return NextResponse.json(item)
+    return NextResponse.json(adminItem(item, await loadSeasonIndex()))
   } catch (err) {
     console.error('[admin cosmetics POST]', err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })

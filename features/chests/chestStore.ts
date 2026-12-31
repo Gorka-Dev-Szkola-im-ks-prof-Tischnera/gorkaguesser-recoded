@@ -1,24 +1,21 @@
 'use client'
 
 import { create } from 'zustand'
+import { say } from '@/components/redesign/app/say'
+import { ask } from '@/features/loot/ask'
 import type { Drop } from '@/lib/chestRoll'
 
 /**
- * Chest ceremony state.
+ * The chest that is being opened. A store, so that anything can start one (the card on the play screen, the backpack, the shop, the puzzle)
+ * while one place draws it (features/loot/LootLayer.tsx, mounted by AppOver).
  *
- * A store rather than a React context, deliberately. The ceremony renders
- * inside `AppDocks`, but the things that *start* one — a daily-chest card on
- * the home page, a chest in the backpack, a shop purchase — live all over the
- * app. A context would have to wrap the entire (app) tree just so those could
- * reach it; a store lets any component call `useChestStore.getState().openChest()`
- * with no provider at all, the same way the versus socket works.
- *
- * The server rolls the loot at `open` and only credits it at `collect`, so
- * everything here is theatre over a decided result — which is what makes it
- * safe. Closing the tab mid-ceremony loses nothing: the opening is on the row
- * and `GET /api/chests` hands it back as `pending`.
+ * The server rolls the loot in `open` and pays it out in `collect`, so what happens in between is only a show over a decided result.
+ * Closing the tab in the middle loses nothing: GET /api/chests hands the same chest back as `pending`, for resume().
  */
 
+export type ChestSource = 'daily' | 'puzzle' | 'shop'
+
+/** The answer of POST /api/chests/open, or `pending` of GET /api/chests. */
 export interface PendingChest {
   openingId: number
   tierKey: string
@@ -26,102 +23,80 @@ export interface PendingChest {
   hitsToOpen: number
   seed: string
   drops: Drop[]
+  /** the daily chest: the day of the streak, and how many percent it added */
+  streak?: number | null
+  bonusPct?: number
+  /** known when it was opened just now, not when it waited since an earlier visit */
+  source?: ChestSource
 }
 
-export type ChestPhase = 'idle' | 'cracking' | 'burst' | 'collected'
+/** What `collect` paid out. Zeros when it had been paid already: then only the balance has to be read again. */
+export interface Collected {
+  coins: number
+  gems: number
+  xp: number
+  leveledUp: boolean
+  newLevel: number | null
+}
 
 interface ChestState {
   pending: PendingChest | null
-  phase: ChestPhase
-  hits: number
-  error: string | null
+  /** `idle` while no chest is on the screen: a page reads its chests again when it comes back to this */
+  phase: 'idle' | 'open' | 'collected'
+  /** a request is on its way */
   busy: boolean
-  /**
-   * Roll a chest. `inventoryId` is required for a shop chest.
-   *
-   * "puzzle" is the crate a finished daily jigsaw earns. It is a separate source
-   * rather than a second daily so the two are capped independently by the
-   * unique index on (userId, source, dayKey).
-   */
-  openChest: (source: 'daily' | 'puzzle' | 'shop', inventoryId?: number) => Promise<void>
-  /** Resume a ceremony the server already rolled. */
+  /** why the last one did not open. The player has already been told on the tape */
+  error: string | null
+  /** 'shop' needs the row of the backpack (UserInventory.id). A chest that was left half open comes back instead of a new one. */
+  openChest: (source: ChestSource, inventoryId?: number) => Promise<void>
   resume: (chest: PendingChest) => void
-  /** One click on the lid. */
-  strike: () => void
-  /** Bank the loot. Resolves to the drops that were credited. */
-  collect: () => Promise<Drop[] | null>
+  /** Pays the loot out. Safe to call again after a failure. */
+  collect: () => Promise<{ ok: true; got: Collected } | { ok: false; error: string }>
   dismiss: () => void
 }
+
+/** The sprite and the engine, fetched while the server rolls, so the chest is there when the answer comes. */
+const warmUp = () => void import('@/lib/redesign/gg3d').catch(() => {})
 
 export const useChestStore = create<ChestState>((set, get) => ({
   pending: null,
   phase: 'idle',
-  hits: 0,
-  error: null,
   busy: false,
+  error: null,
 
   openChest: async (source, inventoryId) => {
-    if (get().busy || get().pending) return
+    const { busy, pending, phase } = get()
+    // the next chest may be asked for from the end of the one before
+    if (busy || (pending && phase !== 'collected')) return
     set({ busy: true, error: null })
-    try {
-      const res = await fetch('/api/chests/open', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source, inventoryId }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        set({ error: typeof data?.error === 'string' ? data.error : 'Nie udało się otworzyć skrzynki' })
-        return
-      }
-      set({ pending: data as PendingChest, hits: 0, phase: 'cracking' })
-    } catch {
-      set({ error: 'Brak połączenia' })
-    } finally {
-      set({ busy: false })
+    warmUp()
+    const answer = await ask<PendingChest>('/api/chests/open', { source, inventoryId })
+    if (answer.ok) return set({ pending: { ...answer.data, source }, phase: 'open', busy: false })
+    if (answer.status === 409) {
+      const chests = await ask<{ pending: PendingChest | null }>('/api/chests')
+      if (chests.ok && chests.data.pending) return get().resume(chests.data.pending)
     }
+    say(answer.error, { bad: true })
+    set({ busy: false, error: answer.error })
   },
 
-  resume: (chest) => set({ pending: chest, hits: 0, phase: 'cracking', error: null }),
-
-  strike: () => {
-    const { pending, hits, phase } = get()
-    if (!pending || phase !== 'cracking') return
-    const next = hits + 1
-    set({ hits: next, phase: next >= pending.hitsToOpen ? 'burst' : 'cracking' })
+  resume: (chest) => {
+    warmUp()
+    set({ pending: chest, phase: 'open', busy: false, error: null })
   },
 
   collect: async () => {
-    const pending = get().pending
-    if (!pending) return null
-    set({ busy: true })
-    try {
-      const res = await fetch('/api/chests/collect', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ openingId: pending.openingId }),
-      })
-      const data = await res.json()
-      // A 409 means it was already banked — from the player's point of view
-      // that is a success, not something to shout about.
-      if (!res.ok && res.status !== 409) {
-        set({ error: typeof data?.error === 'string' ? data.error : 'Nie udało się odebrać nagrody' })
-        return null
-      }
-      set({ phase: 'collected' })
-      return pending.drops
-    } catch {
-      set({ error: 'Brak połączenia' })
-      return null
-    } finally {
-      set({ busy: false })
-    }
+    const chest = get().pending
+    if (!chest) return { ok: false, error: 'Nie ma tu skrzynki do odebrania.' }
+    const answer = await ask<Collected>('/api/chests/collect', { openingId: chest.openingId })
+    // 409: an earlier request, or another tab, has already put it on the account
+    if (!answer.ok && answer.status !== 409) return { ok: false, error: answer.error }
+    if (get().pending === chest) set({ phase: 'collected' })
+    return { ok: true, got: answer.ok ? answer.data : { coins: 0, gems: 0, xp: 0, leveledUp: false, newLevel: null } }
   },
 
-  dismiss: () => set({ pending: null, phase: 'idle', hits: 0, error: null }),
+  dismiss: () => set({ pending: null, phase: 'idle', error: null }),
 }))
 
-/** Imperative entry point for anything that wants to pop a chest open. */
-export function openChest(source: 'daily' | 'shop', inventoryId?: number) {
-  return useChestStore.getState().openChest(source, inventoryId)
-}
+/** Opens a chest from any event handler. */
+export const openChest = (source: ChestSource, inventoryId?: number) => useChestStore.getState().openChest(source, inventoryId)

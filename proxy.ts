@@ -12,7 +12,7 @@ import { NOINDEX_HEADER, siteNoindex } from '@/lib/siteIndexing'
 // '/api/bot/' is here for the opposite reason to everything else on this list:
 // not because it is open, but because the check below is the wrong shape for it.
 // The Gorek Discord bot is a machine caller with no session cookie, so it would
-// take the 307 to /login and get an HTML page where it expected JSON — a failure
+// take the 307 to /login and get an HTML page where it expected JSON: a failure
 // that reads as an API bug rather than a routing one. Those routes carry their
 // own bearer check instead (`requireBot` in lib/botAuth.ts), which fails closed
 // when BOT_API_TOKEN is unset. Skipping this branch also spares them the live
@@ -32,7 +32,7 @@ import { NOINDEX_HEADER, siteNoindex } from '@/lib/siteIndexing'
 const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/cookies', '/dostepnosc', '/guest-game', '/banned', '/api/auth', '/api/health', '/api/bot/', '/api/game/guest', '/api/game/guest-panoramas', '/api/game/panorama/', '/forgot-password', '/reset-password', '/confirm-email', '/changelog', '/regulamin', '/verify-required', '/api/auth/send-verify', '/verify-email', '/lern-map', '/api/lern-map']
 
 // Browsable-by-guests routes, matched EXACTLY (never by prefix). These sit above
-// protected children — '/api/shop' as a prefix would also unlock /api/shop/buy —
+// protected children: '/api/shop' as a prefix would also unlock /api/shop/buy,
 // so they must not join PUBLIC_PATHS, which matches with startsWith().
 //
 // '/gorkaapi/done' is the landing page of the GorkaAPI popup, and it has to be
@@ -51,18 +51,24 @@ const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/cookies', '
 //
 // '/jak-grac', '/tryby', '/faq' and '/o-nas' are the player guides in
 // app/(public)/(site)/: plain content pages with no children, so exact.
-const PUBLIC_EXACT = ['/branding', '/shop', '/leaderboard', '/search', '/api/shop', '/api/leaderboard', '/api/seasons', '/api/search', '/gorkaapi/done', '/contact', '/api/contact', '/jak-grac', '/tryby', '/faq', '/o-nas']
+//
+// '/api/coin' is the GorkaCoin offer in the shop (what it costs, how many are
+// left), which guests see too. Exact, because ordering one and taking the order
+// back are its children (/api/coin/order, /api/coin/cancel) and need an account.
+// '/sezony' lists the seasons for everybody; the player's own numbers in it are
+// only there when somebody is signed in.
+const PUBLIC_EXACT = ['/branding', '/shop', '/sezony', '/leaderboard', '/search', '/api/shop', '/api/coin', '/api/leaderboard', '/api/seasons', '/api/search', '/gorkaapi/done', '/contact', '/api/contact', '/jak-grac', '/tryby', '/faq', '/o-nas']
 
 // Public read-only *sub*-trees. The trailing slash matters: '/profile/' opens
 // '/profile/someone' (another player's public card) while leaving '/profile'
-// — your own editable account page — behind auth. Both routes below are
+// (your own editable account page) behind auth. Both routes below are
 // GET-only and expose the same fields the public leaderboard already shows.
 //
 // '/versus/' is the same idiom and it fixes a real bug: /versus/<code> is the
 // only route in the app with its own OpenGraph card, and it was auth-gated, so
 // every Discord or Messenger unfurl of an invite link followed the 307 to
 // /login and previewed the generic site card instead. The trailing slash is
-// load-bearing — '/versus' in PUBLIC_PATHS would open the entire lobby, because
+// load-bearing: '/versus' in PUBLIC_PATHS would open the entire lobby, because
 // that list matches with startsWith().
 const PUBLIC_PREFIX = ['/profile/', '/api/users/', '/versus/']
 
@@ -85,15 +91,15 @@ const MOD_PREFIX = ['/api/admin/panoramas', '/admin/lern-map', '/api/admin/lern-
 // Regenerate with:
 //   find app -name 'page.ts*' | sed -E 's#^app/##; s#\([^)]*\)/##g; s#/?page\.tsx?$##' | cut -d/ -f1 | sort -u
 //
-// The countdown's old addresses (/prywatnosc, /kontakt, /nowosci, /o-grze, /monety)
+// Old addresses (/prywatnosc, /kontakt, /nowosci, /o-grze, /monety, /referrals)
 // are not here and need not be: the redirects in next.config.ts run before
 // this proxy (Next's order is config headers, config redirects, then Proxy),
 // so those requests are answered with a 307 and never reach route() below.
 const PAGE_SEGMENTS = new Set([
   '', 'admin', 'banned', 'branding', 'changelog', 'confirm-email', 'contact', 'cookies', 'dostepnosc', 'earn',
   'faq', 'forgot-password', 'game', 'gorkaapi', 'guest-game', 'home', 'jak-grac', 'klasy', 'leaderboard', 'lern-map',
-  'level-rewards', 'link', 'login', 'moderate', 'o-nas', 'privacy', 'profile', 'puzzle', 'queue', 'referrals',
-  'register', 'regulamin', 'reset-password', 'search', 'shop', 'submit-location', 'tryby', 'verify-email',
+  'level-rewards', 'link', 'login', 'moderate', 'o-nas', 'privacy', 'profile', 'puzzle', 'queue',
+  'register', 'regulamin', 'reset-password', 'search', 'sezony', 'shop', 'submit-location', 'tryby', 'verify-email',
   'verify-required', 'versus', 'znajomi',
 ])
 
@@ -185,7 +191,8 @@ async function route(request: NextRequest): Promise<NextResponse> {
     pathname.startsWith('/panoramas') ||
     pathname.startsWith('/maps') ||
     pathname.startsWith('/avatars') ||
-    pathname.includes('.')
+    // A file from public/. Never an API route: '/api/quests/12.0/claim' would walk past the ban check below.
+    (pathname.includes('.') && !pathname.startsWith('/api/'))
   ) {
     return NextResponse.next()
   }

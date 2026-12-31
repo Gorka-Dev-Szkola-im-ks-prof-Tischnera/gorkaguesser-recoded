@@ -5,10 +5,11 @@ ignored by git, so nothing raw gets committed by accident.
 
 ## The three steps
 
-1. **Generate.** Paste `docs/design/codex-reference.md` into Codex, one batch
-   at a time, and attach `docs/design/codex-reference-board.png` as the style
+1. **Generate.** Paste the prompts you need from `docs/archive/codex-reference.md`
+   into Codex (`node scripts/intakeArt.mjs --list` says which art is still
+   missing), and attach `docs/archive/codex-reference-board.png` as the style
    reference. Save every image under the exact name its prompt gives
-   (`sticker-gg.png`, `blob-duel.png`, `og-home.png` ...). Codex suffixes such
+   (`sticker-gg.png`, `og-home.png` ...). Codex suffixes such
    as `_1`, ` (1)`, `-copy` or a timestamp are fine; the intake drops them.
 
 2. **Drop and check.** Put the PNGs in this folder (subfolders are fine), then
@@ -33,8 +34,7 @@ ignored by git, so nothing raw gets committed by accident.
    sticker rim, sized, audited and written to its place under `public/`. A
    chat sticker goes live at once: the intake sets `delivered: true` for it in
    `lib/chatStickers.ts`. Everything else is listed under "Still to wire in
-   code" with the exact line to change. Look at the art in the app (light and
-   dark), commit `public/` and `lib/chatStickers.ts`, then empty this folder.
+   code" with the exact line to change. Look at the art in the app, commit `public/` and `lib/chatStickers.ts`, then empty this folder.
 
 ## Options
 

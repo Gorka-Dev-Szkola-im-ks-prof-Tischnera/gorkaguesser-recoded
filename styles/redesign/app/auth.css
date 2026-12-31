@@ -1,0 +1,106 @@
+/* Signing in, errors, bans, confirming an address, the cookie question.
+   Rules here work only inside the screen's root: end every selector with :where(.gg, .gg *) (the admin's with :where(.adm, .adm *)),
+   as the sheets next door do, and start the name of a new keyframe with ggr-. */
+
+/* ---------------------------------------------------------------- signing in */
+.wp11-desk:where(.gg, .gg *){position:absolute;inset:0;outline:none}
+/* the strip is wider than the window. Clipped, so that a field that takes the focus cannot push the whole screen aside */
+.wp11-strip:where(.gg, .gg *){position:absolute;inset:0;overflow:clip}
+.ph .wp11-strip:where(.gg, .gg *){bottom:auto;height:330px;overflow:visible;overflow-x:clip}
+.wp11-logo:where(.gg, .gg *){position:absolute;left:50%;top:10px;z-index:3;display:block;translate:-50% 0;rotate:-5deg}
+.wp11-logo img:where(.gg, .gg *){display:block;width:auto;height:96px;filter:drop-shadow(4px 5px 0 rgba(20,9,48,.75))}
+.wp11-logo.big:where(.gg, .gg *){left:max(40px,calc(50% - 610px));top:18px;translate:none;rotate:-6deg}
+.wp11-logo.big img:where(.gg, .gg *){height:128px;filter:drop-shadow(6px 7px 0 rgba(20,9,48,.7))}
+/* no photo of the school to show: its floor plan instead */
+.lpano.wp11-plan:where(.gg, .gg *){background:#ece3fa url(/gg/r/plans/plan-2.svg) 50% 50%/auto 260%;animation:none}
+
+/* with the cookie question over the bottom of a low phone, both ways in still stand above it */
+.ph.lgn.up.ask .logw:where(.gg, .gg *){margin-top:172px}
+/* and so does the way to an account: the steps get shorter, or give way to an invite, until the question is answered */
+.ph.lgn.up.ask .logc>.lsteps small:where(.gg, .gg *),.ph.lgn.up.ask .wp11-inv~.lsteps:where(.gg, .gg *){display:none}
+/* the paper slides down over the quiz and uncovers it */
+.ph.lgn .lquiz:where(.gg, .gg *){z-index:2}
+/* the edge of the shared paper is cut in per cent, which would bite into the tabs of a long form */
+.lgn .logc:where(.gg, .gg *){--paper:polygon(0 11px,5% 0,38% 9px,72% 0,100% 11px,98.6% 50%,100% calc(100% - 11px),64% 100%,30% calc(100% - 9px),3% 100%,1% 48%)}
+.wp11-form:where(.gg, .gg *){display:flex;flex-direction:column;gap:11px;scroll-margin-bottom:34px}
+.wp11-form .codemsg:where(.gg, .gg *){margin:0}
+.wp11-pair:where(.gg, .gg *){display:flex;flex-direction:column;gap:11px}
+/* on a computer nothing may leave the window: two fields in a row, and what is still too tall scrolls inside the paper */
+.dt .wp11-pair:where(.gg, .gg *){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.dt.lgn .logw:where(.gg, .gg *){display:flex;flex:none;max-height:calc(100% - 24px)}
+.dt.lgn.wp11-w .logw:where(.gg, .gg *){width:540px}
+/* a paper that reaches the bottom: the small print moves out from under it */
+.dt.lgn.wp11-w .logf:where(.gg, .gg *),.dt.lgn:has(.wp11-inv) .logf:where(.gg, .gg *){left:150px;right:calc(50% - 130px);gap:4px 12px}
+.dt.lgn .logc:where(.gg, .gg *){flex:1;min-width:0;overflow:hidden auto;scrollbar-width:thin}
+.dt.lgn .logc>*:where(.gg, .gg *){flex:none}
+.wp11-end:where(.gg, .gg *){align-items:center;margin:0}
+.wp11-mid:where(.gg, .gg *){align-self:center}
+.wp11-ways:where(.gg, .gg *){display:flex;flex-wrap:wrap;gap:0 18px}
+
+/* under a field: a hint, or in red what is wrong with it */
+.fl>small:where(.gg, .gg *),.wp11-err:where(.gg, .gg *){font-size:14px;line-height:1.25;color:var(--qd,#4a3d63)}
+.wp11-bad>small:where(.gg, .gg *),.wp11-err:where(.gg, .gg *){color:#a80a54}
+.logc .wp11-bad .field:where(.gg, .gg *){box-shadow:inset 0 0 0 3px #d10f6b}
+.logc .wp11-bad .field:focus-within:where(.gg, .gg *){box-shadow:inset 0 0 0 3px #d10f6b,inset 0 0 0 6px #ffd02e}
+.wp11-cnt:where(.gg, .gg *){flex:none;font:700 12px/1 var(--font-space-mono),monospace;color:var(--qd,#6d5f85)}
+.wp11-str:where(.gg, .gg *){display:flex;align-items:center;gap:10px;margin:-3px 0 0;font-size:14px;line-height:1.2;color:var(--qd,#4a3d63)}
+.wp11-str span:where(.gg, .gg *){display:flex;gap:4px}
+.wp11-str i:where(.gg, .gg *){width:26px;height:8px;background:#cfc4e2;clip-path:polygon(0 10%,96% 0,100% 90%,4% 100%)}
+.wp11-str.s1 .on:where(.gg, .gg *){background:#ff3d9a}
+.wp11-str.s2 .on:where(.gg, .gg *){background:#ff9a3d}
+.wp11-str.s3 .on:where(.gg, .gg *){background:#ffd02e}
+.wp11-str.s4 .on:where(.gg, .gg *){background:#8fd41f}
+.wp11-agree:where(.gg, .gg *){min-height:44px}
+.wp11-agree input:where(.gg, .gg *){flex:none;width:24px;height:24px;margin:0;accent-color:#141118}
+.wp11-agree.bad input:where(.gg, .gg *){outline:3px solid #d10f6b;outline-offset:1px}
+.wp11-cap:where(.gg, .gg *){min-height:65px}
+
+.wp11-off:where(.gg, .gg *){margin:0;padding:11px 13px 9px;background:#ffe58a;color:#141118;font-size:15px;line-height:1.35}
+.wp11-inv:where(.gg, .gg *){display:flex;align-items:center;gap:11px;padding:9px 13px 8px 9px;background:#c9ef7a;color:#141118}
+.wp11-inv .ic:where(.gg, .gg *){flex:none;width:46px;height:46px}
+.wp11-inv p:where(.gg, .gg *){margin:0;font-size:14px;line-height:1.35}
+.wp11-inv b:where(.gg, .gg *){display:block;font:400 17px/1.15 var(--font-palamecia),var(--font-space-mono),monospace;overflow-wrap:anywhere}
+.wp11-help:where(.gg, .gg *){align-self:center;margin:-5px 0 -8px}
+.wp11-perks:where(.gg, .gg *){margin:0;padding:0;list-style:none}
+.wp11-why:where(.gg, .gg *){grid-column:1/-1;gap:14px;padding:4px 0 10px;color:#141118}
+.wp11-ask:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 16px;margin-bottom:-6px}
+
+/* ---------------------------------------------------------------- dead ends: 404, an error, a ban, confirming an address */
+.wp11-back:where(.gg, .gg *){position:absolute;inset:0;overflow:hidden}
+.wp11-back.plain:where(.gg, .gg *){background:rgba(20,9,48,.55)}
+.wp11-back .rays2:where(.gg, .gg *){top:42%;width:900px;height:900px;margin:-450px 0 0 -450px}
+/* in the middle, and from the top down when the window is too low for it */
+.wp11-syr:where(.gg, .gg *){display:flex;overflow:hidden auto;outline:none}
+.wp11-syr .sy:where(.gg, .gg *){flex:none;margin:auto;padding:22px 0}
+.wp11-syr .sy.plain:where(.gg, .gg *)::before{content:none}
+.wp11-words:where(.gg, .gg *){position:relative;display:flex;flex-direction:column;align-items:center;transform:rotate(-4deg)}
+.wp11-words .wd:where(.gg, .gg *){margin-top:-4px}
+.wp11-tape:where(.gg, .gg *){position:relative;transform:rotate(2deg)}
+.wp11-over:where(.gg, .gg *){position:relative}
+.wp11-card:where(.gg, .gg *){width:100%}
+.synote a:where(.gg, .gg *){color:#ffd02e;text-decoration:underline;text-underline-offset:3px}
+.wp11-code:where(.gg, .gg *){color:#fff8ec;user-select:text}
+.wp11-mail:where(.gg, .gg *){font-family:inherit;text-transform:none;letter-spacing:0;overflow-wrap:anywhere}
+.wp11-white:where(.gg, .gg *){background:#fff;box-shadow:inset 0 0 0 3px #141118;clip-path:none}
+.wp11-white:focus-within:where(.gg, .gg *),.sycode:focus-within:where(.gg, .gg *){box-shadow:inset 0 0 0 3px #141118,inset 0 0 0 6px #ffd02e}
+.wp11-lines:where(.gg, .gg *){position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:0 20px}
+
+/* ---------------------------------------------------------------- the cookie question */
+.wp11-ck:where(.gg, .gg *){bottom:calc(10px + var(--safe-b, 0px));pointer-events:auto}
+.dt .wp11-ck:where(.gg, .gg *){bottom:calc(22px + var(--safe-b, 0px));width:404px}
+.ph .wp11-ck.high:where(.gg, .gg *){top:calc(84px + var(--safe-t, 0px));bottom:auto}
+.wp11-ck .btnw:where(.gg, .gg *){flex:1;display:flex}
+.wp11-ck .lnk:where(.gg, .gg *){align-self:flex-start}
+
+/* what a new password still needs */
+.wp11-need:where(.gg, .gg *){display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:0;list-style:none;font-size:15px;line-height:1.3;color:var(--qd,#4a3d63)}
+.wp11-need li:where(.gg, .gg *){display:flex;align-items:center;gap:6px}
+.wp11-need .ic:where(.gg, .gg *){width:20px;height:20px;filter:invert(1);opacity:.25}
+.wp11-need .on:where(.gg, .gg *){color:#141118}
+.wp11-need .on .ic:where(.gg, .gg *){opacity:1}
+.codemsg a:where(.gg, .gg *){color:inherit;text-decoration:underline;text-underline-offset:3px}
+/* something to type on Discord */
+.wp11-cmd:where(.gg, .gg *){font:700 .92em/1 var(--font-space-mono),monospace;user-select:text}
+
+/* ---------------------------------------------------------------- while a page is fetched */
+.wp11-wait:where(.gg, .gg *){position:absolute;inset:0;display:grid;place-items:center;outline:none;pointer-events:none}

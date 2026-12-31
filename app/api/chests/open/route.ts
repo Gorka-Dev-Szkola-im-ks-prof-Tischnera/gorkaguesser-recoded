@@ -4,13 +4,14 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { utcDayKey } from '@/lib/dayUtils'
 import { rollChest, type Drop } from '@/lib/chestRoll'
+import { SEASON_ITEM_SELECT, isRetired, loadSeasonIndex } from '@/lib/seasonItems'
 import { STREAK_SELECT, planStreakTouch } from '@/lib/streak'
 import { dailyStreakBonusPct, isGemMilestone, DAILY_MILESTONE_GEMS } from '@/lib/dailyChest'
 
 export const dynamic = 'force-dynamic'
 
 /**
- * Roll a chest. Phase one of two — this decides the loot and stores it; nothing
+ * Roll a chest. Phase one of two: this decides the loot and stores it; nothing
  * is credited until `POST /api/chests/collect`.
  *
  * The client never sees the drop table, only the result and a seed for its
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
 
   // One uncollected opening at a time. Without this a player could open the
   // daily chest, leave it uncollected, buy one, open that, and hold a growing
-  // pile of un-banked rolls to cash in later — and the client would have no
+  // pile of un-banked rolls to cash in later, and the client would have no
   // idea which ceremony it was playing.
   const outstanding = await prisma.chestOpening.findFirst({ where: { userId, collectedAt: null } })
   if (outstanding) {
@@ -62,7 +63,7 @@ export async function POST(request: Request) {
       })
       if (!settled) return NextResponse.json({ error: 'Najpierw skończ dzisiejsze puzzle' }, { status: 409 })
     }
-    // Pinned to the lowest-rank tier — see lib/dailyChest.ts for why a free
+    // Pinned to the lowest-rank tier: see lib/dailyChest.ts for why a free
     // chest whose tier climbs is serious inflation.
     const first = await prisma.chestTier.findFirst({ where: { isActive: true }, orderBy: { rank: 'asc' } })
     if (!first) return NextResponse.json({ error: 'Brak skrzynek' }, { status: 404 })
@@ -82,16 +83,21 @@ export async function POST(request: Request) {
     consumedInventoryId = row.id
   }
 
-  const tier = await prisma.chestTier.findUnique({
-    where: { key: tierKey },
-    include: { entries: { where: { isActive: true } } },
-  })
-  if (!tier || tier.entries.length === 0) {
+  const [tier, seasons] = await Promise.all([
+    prisma.chestTier.findUnique({
+      where: { key: tierKey },
+      include: { entries: { where: { isActive: true }, include: { item: { select: SEASON_ITEM_SELECT } } } },
+    }),
+    loadSeasonIndex(),
+  ])
+  // A thing whose season is over is in no chest any more.
+  const entries = tier?.entries.filter((e) => !e.item || !isRetired(e.item, seasons)) ?? []
+  if (!tier || entries.length === 0) {
     return NextResponse.json({ error: 'Skrzynka nie ma zawartości' }, { status: 409 })
   }
 
   const seed = randomBytes(8).toString('hex')
-  let drops = rollChest(tier.entries, tier.rollCount, seed)
+  let drops = rollChest(entries, tier.rollCount, seed)
 
   // ── The daily chest IS the daily reward ────────────────────────────────────
   // It replaced a flat coin payout, so it has to carry everything that payout
@@ -102,7 +108,7 @@ export async function POST(request: Request) {
   const bonusPct = streakPlan ? dailyStreakBonusPct(streakPlan.streak) : 0
 
   if (streakPlan) {
-    // Gems are left unscaled on purpose — they are the scarce currency, and the
+    // Gems are left unscaled on purpose: they are the scarce currency, and the
     // milestone below is where a long streak pays out in gems.
     if (bonusPct > 0) {
       drops = drops.map((d) =>
@@ -159,7 +165,7 @@ export async function POST(request: Request) {
           // Only the daily chest is capped; the unique index treats NULL as
           // distinct, so shop openings stay unlimited.
           // Set for every once-a-day source. This is what the unique index on
-          // (userId, source, dayKey) uses to cap them — leaving it null for the
+          // (userId, source, dayKey) uses to cap them: leaving it null for the
           // puzzle crate would make it farmable, since Postgres treats NULLs as
           // distinct.
           dayKey: source === 'daily' || source === 'puzzle' ? today : null,

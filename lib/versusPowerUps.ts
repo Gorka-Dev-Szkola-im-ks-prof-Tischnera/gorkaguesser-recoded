@@ -35,7 +35,6 @@
  */
 
 import type { ModifierKey } from '@/lib/gameSettings'
-import { ggIcon } from '@/lib/ggAssets'
 import {
   POWER_UP_KEYS,
   isGamemode,
@@ -45,66 +44,40 @@ import {
   type RoomSettings,
 } from '@/lib/versusTypes'
 
+/** Its picture and colour are the screens' business: POWER_UP_LOOK in features/versus. */
 export interface PowerUpDef {
   key: PowerUpKey
   /** Name on the slot and the stamp. */
   label: string
-  /** Two or three words under the name. */
-  short: string
   /** The whole effect in one Polish sentence. */
   desc: string
-  /** Die-cut icon art (public/gg/icons). */
-  icon: string
-  /** Sticker colour, and the ink that reads on it. */
-  color: string
-  ink: string
 }
 
 export const POWER_UPS: Record<PowerUpKey, PowerUpDef> = {
   extra_time: {
     key: 'extra_time',
     label: '+15 s',
-    short: 'Więcej czasu',
     desc: 'Dostajesz 15 sekund więcej na tę rundę. Pozostali grają na zwykłym zegarze.',
-    icon: ggIcon('fun', 'hourglass'),
-    color: 'var(--gg-yellow)',
-    ink: '#141118',
   },
   floor_hint: {
     key: 'floor_hint',
     label: 'Podpowiedź piętra',
-    short: 'Które piętro',
     desc: 'Pokazuje, na którym piętrze jest cel tej rundy.',
-    icon: ggIcon('ui', 'arrow-up'),
-    color: 'var(--gg-cyan)',
-    ink: '#141118',
   },
   narrow: {
     key: 'narrow',
     label: 'Zawężenie',
-    short: 'Koło na mapie',
     desc: 'Rysuje na mapie koło, w którym na pewno jest cel. Piętra nie zdradza.',
-    icon: ggIcon('fun', 'target'),
-    color: 'var(--gg-pink)',
-    ink: '#ffffff',
   },
   shield: {
     key: 'shield',
     label: 'Tarcza',
-    short: 'Blok na HP',
     desc: 'Następna utrata HP (próg albo cios w pojedynku) nic ci nie zabierze.',
-    icon: ggIcon('ui', 'shield'),
-    color: 'var(--gg-lime)',
-    ink: '#141118',
   },
   clear_view: {
     key: 'clear_view',
     label: 'Czysty obraz',
-    short: 'Bez efektów',
     desc: 'Zdejmuje modyfikatory obrazu z twojej panoramy do końca rundy.',
-    icon: ggIcon('nature', 'sun'),
-    color: 'var(--gg-orange)',
-    ink: '#141118',
   },
 }
 

@@ -1,0 +1,50 @@
+/* The profile, yours and other people's. Works under .p-me, which GamePage look="me" puts on the root. */
+/* the cover: a 3D scene of the theme, standing on the torn edge of the cards */
+.p-me .cvb:where(.p-me, .p-me *){left:0;right:0}
+.ph .cvb:where(.p-me, .p-me *){top:50px;height:212px;--ch:212px}
+.dt .cvb:where(.p-me, .p-me *){top:0;height:336px;--ch:266px;transition:translate .42s cubic-bezier(.2,.9,.2,1)}
+.idb:where(.p-me, .p-me *){position:relative;z-index:2;display:flex;gap:10px;align-items:flex-start;padding:0 12px 0 8px;margin:-94px 0 16px}
+.idb .idn:where(.p-me, .p-me *){flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding-top:76px}
+.dt .idh:where(.p-me, .p-me *){position:absolute;left:4px;right:0;top:110px;height:116px;z-index:3;display:flex;align-items:center;gap:16px;pointer-events:none;transition:top .42s cubic-bezier(.2,.9,.2,1)}
+.dt .idh>*:where(.p-me, .p-me *){pointer-events:auto}
+.dt .ppane:where(.p-me, .p-me *){position:absolute;left:0;right:0;top:216px;bottom:0;transition:top .42s cubic-bezier(.2,.9,.2,1)}
+.dt.fold .idh:where(.p-me, .p-me *){top:-10px}.dt.fold .ppane:where(.p-me, .p-me *){top:96px}.dt.fold .cvb:where(.p-me, .p-me *){translate:0 -120px}
+.covd .fxc:where(.p-me, .p-me *),.covd span.y:where(.p-me, .p-me *),.covd .fstar:where(.p-me, .p-me *){display:none}
+.pname:where(.p-me, .p-me *){font-size:40px;line-height:1.05;font-weight:400}
+.pname:not([class*="ff-"]):where(.p-me, .p-me *){font-family:var(--font-palamecia),var(--font-space-mono),monospace;text-transform:uppercase}
+.bioc:where(.p-me, .p-me *){position:relative;margin:4px 16px 0}
+.dt .bioc:where(.p-me, .p-me *){margin:0}
+.bioc p:where(.p-me, .p-me *){margin:0}
+.b-say:where(.p-me, .p-me *){padding:13px 15px 12px;background:#fff8ec;color:#141118;font-size:16px;line-height:1.4;clip-path:polygon(0 12px,24px 12px,34px 0,46px 12px,100% 15px,99% 100%,1% 97%)}
+.bioc.none p:where(.p-me, .p-me *){color:var(--qd,#5a4d73)}
+.dt .aside .b-say:where(.p-me, .p-me *){padding:0;background:none;clip-path:none}
+.b-note:where(.p-me, .p-me *){padding:12px 14px 12px 44px;background:linear-gradient(90deg,transparent 30px,rgba(229,72,77,.8) 30px 32px,transparent 32px),repeating-linear-gradient(transparent 0 23px,rgba(91,141,214,.45) 23px 24px),#fff;color:#141118;font-size:16px;line-height:24px;clip-path:polygon(0 2%,100% 0,99% 98%,1% 100%)}
+.b-tape p:where(.p-me, .p-me *){display:inline;padding:4px 10px 2px;background:#141118;color:#ffd02e;font:400 17px/1.8 var(--font-palamecia),var(--font-space-mono),monospace;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.b-neon:where(.p-me, .p-me *){padding:14px 16px;background:#141118;color:#ff9ccb;font-size:16px;line-height:1.4;box-shadow:inset 0 0 0 3px #ff3d9a;text-shadow:0 0 8px rgba(255,61,154,.8)}
+.biof:where(.p-me, .p-me *){display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.biof>span:where(.p-me, .p-me *){padding:5px 8px 3px;background:#141118;color:#fff8ec;font:700 10px/1.2 var(--font-space-mono),monospace;text-transform:uppercase}
+.b-neon .biof>span:where(.p-me, .p-me *){background:#ff3d9a;color:#141118;text-shadow:none}
+.b-tape .biof>span:where(.p-me, .p-me *){background:#fff8ec;color:#141118}
+.b-note.none p:where(.p-me, .p-me *),.b-neon.none p:where(.p-me, .p-me *){color:inherit;opacity:.7}
+.biopv:where(.p-me, .p-me *){padding:12px;background:#24094a}
+/* own photo and own cover */
+.ic-brush:where(.p-me, .p-me *){background-image:url(/gg/r/icons/paintbrush.png)}
+.havw:where(.p-me, .p-me *){position:relative;flex:none}
+.camb:where(.p-me, .p-me *){width:46px;height:46px;display:grid;place-items:center;background:#ffd02e;clip-path:polygon(9% 4%,96% 0,100% 92%,0 100%)}
+.camw:where(.p-me, .p-me *){position:absolute;left:-4px;bottom:-14px;z-index:2;filter:drop-shadow(3px 4px 0 rgba(20,9,48,.6))}
+.camb:active:where(.p-me, .p-me *){translate:0 2px}
+.cvo:where(.p-me, .p-me *){position:absolute;inset:0;background:center/cover no-repeat}
+.cvo.whole:where(.p-me, .p-me *){background-size:contain}
+.cvob:where(.p-me, .p-me *){position:absolute;inset:-14px;background:center/cover no-repeat;filter:blur(9px) saturate(1.2)}
+.picpv:where(.p-me, .p-me *){position:relative;height:152px;overflow:hidden;background:linear-gradient(168deg,#3a0f86,#5d18bd 46%,#93209f);clip-path:polygon(0 2%,99.4% 0,100% 98%,.5% 100%)}
+.ph .picpv .cvb:where(.p-me, .p-me *),.dt .picpv .cvb:where(.p-me, .p-me *){left:0;right:0;top:0;height:132px;--ch:132px;translate:none;transition:none}
+.dt .picpv:where(.p-me, .p-me *){height:196px}.dt .picpv .cvb:where(.p-me, .p-me *){height:172px;--ch:172px}
+.picpv .pcut:where(.p-me, .p-me *){position:absolute;left:0;right:0;bottom:0;height:34px;background:#24094a;clip-path:polygon(0 34%,9% 8%,20% 40%,33% 4%,46% 36%,60% 10%,72% 42%,86% 6%,100% 30%,100% 100%,0 100%)}
+.picpv .hav:where(.p-me, .p-me *){position:absolute;left:12px;bottom:5px;width:88px;height:88px;zoom:.92}
+.picpv.drag:where(.p-me, .p-me *){cursor:grab;touch-action:none}
+.picr:where(.p-me, .p-me *){display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.picr .btnw:where(.p-me, .p-me *){flex:none}
+.picn:where(.p-me, .p-me *){margin:0;font-size:13.5px;line-height:1.4;color:var(--qd,#3a2f4d)}
+.picn a:where(.p-me, .p-me *){color:#5d18bd;text-decoration:underline;text-underline-offset:3px}
+.biopv .bioc:where(.p-me, .p-me *){margin:0}
+@media (prefers-reduced-motion:reduce){.gg *:where(.p-me, .p-me *),.gg *:where(.p-me, .p-me *)::before,.gg *:where(.p-me, .p-me *)::after{animation:none!important;transition:none!important}}

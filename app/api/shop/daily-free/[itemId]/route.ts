@@ -1,20 +1,28 @@
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { isRetired, loadSeasonIndex, retiredMessage } from '@/lib/seasonItems'
+
+const itemParam = z.coerce.number().pipe(z.int32().positive())
 
 export async function POST(_req: Request, { params }: { params: Promise<{ itemId: string }> }) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
-    const { itemId: itemIdStr } = await params
-    const itemId = parseInt(itemIdStr)
-    if (isNaN(itemId)) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
+    const parsed = itemParam.safeParse((await params).itemId)
+    if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
+    const itemId = parsed.data
 
     const userId = parseInt(session.user.id)
 
-    const item = await prisma.shopItem.findUnique({ where: { id: itemId } })
+    const [item, seasons] = await Promise.all([
+      prisma.shopItem.findUnique({ where: { id: itemId } }),
+      loadSeasonIndex(),
+    ])
     if (!item || !item.isActive) return NextResponse.json({ error: 'Przedmiot niedostępny' }, { status: 404 })
+    if (isRetired(item, seasons)) return NextResponse.json({ error: retiredMessage(item, seasons) }, { status: 409 })
     if (!item.isDailyFree) return NextResponse.json({ error: 'Ten przedmiot nie jest darmowy' }, { status: 400 })
 
     const day = new Date().toISOString().slice(0, 10)

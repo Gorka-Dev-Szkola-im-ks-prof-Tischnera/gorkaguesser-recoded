@@ -35,7 +35,7 @@ existing effect. Give the new cosmetic a shape nothing else on the roster has.
 | Cosmetic | Add it here | Also needs |
 |---|---|---|
 | Avatar frame | `FRAMES` in `components/avatarFrames.tsx` | a `DecorKind` renderer, and its `gg-fx-*` keyframes. Older frames keep both in `avatarFrames.tsx` and `app/globals.css`; new ones put the renderer in `components/frames/*.tsx`, the keyframes in `components/frames/frames.css`, and the shop label in `components/frames/catalog.ts` |
-| Profile theme | `THEMES` in `lib/profileThemes.ts` | a matching `gg-bg-*` class in `app/globals.css` — the still `backgroundStyle` is the swatch, the class is what the profile mounts, and the two must paint the same thing |
+| Profile theme | `PROFILE_COVERS` in `lib/redesign/profileCovers.ts`, keyed by the shop item's name | `.thb-<id>`, `.tm-<id>` and `.cv-<id>` in `styles/redesign/covers.css` and two pictures in `public/gg/r/covers`. The swatch in the shop is the same component as the profile's own cover, so the two cannot drift apart. How to make one: `docs/design/covers.md` |
 | Title | `prisma/seedTitles.ts` or the season seed | a `titleEffect` `components/TitleBadge.tsx` renders |
 | Font | `prisma/shopSeed.ts` | an entry in `lib/shopFonts.ts`; a season font also needs its loader in `lib/shopFontFaces.ts` (`SEASON_FONT_VARIABLES` sits on `<html>`) |
 | Title tag style | `components/tags/tagStyles.ts` | its CSS in `components/tags/tags.css`; `TitleBadge` renders it, and titles are capped by `TITLE_MAX_CHARS` |
@@ -58,9 +58,9 @@ never hardcode a season name or date; `SEASON_PREVIEW=<key>` forces one on a
 test server. The current track is `prisma/seedSeasonPlanLekcji.ts` (season
 "Plan lekcji", `npm run db:seed:season`); the previous one,
 `prisma/seedSummerRewards.ts`, stays as season `2026-2027`. The track length is
-`SEASON_TRACK_LENGTH` in `lib/seasonPass.ts`, which the seeds and `MAX_TIER` in
-`app/(app)/level-rewards/page.tsx` all read. The pass unlocks by season points
-(`User.seasonXp`, earned next to every XP award), not by the account level.
+`SEASON_TRACK_LENGTH` in `lib/seasonPass.ts`, which the seeds and the pass page
+both read. The pass unlocks by season points (`User.seasonXp`, earned next to
+every XP award), not by the account level.
 
 Both seeds use `prisma/seasonTrack.ts`: `ensureSeason`, `upsertCosmetic` and
 `writeTrack`. They are idempotent and write rows in place by
@@ -68,9 +68,42 @@ Both seeds use `prisma/seasonTrack.ts`: `ensureSeason`, `upsertCosmetic` and
 way, and retire rows with `retireReward` rather than deleting them. Never touch
 another season's rows.
 
-No exclusives: every cosmetic on a track is also an ordinary shop item
-(`upsertCosmetic` makes it one, never a limited edition), priced by rarity, and
-it comes and goes with the daily rotation (`lib/shopRotation.ts`). Only the
-"Stała oferta" (`ShopItem.isPermanent`, set in `prisma/shopSeed.ts`) never
-rotates. Boosts, chests, fonts and unlocks the shop already sells are looked up
-by `ShopItem.name` and fall back to currency with a warning if missing.
+**Season things may be exclusive.** A cosmetic on a track can also be sold while
+its season runs (`upsertCosmetic`), priced by rarity, and it comes and goes with
+the daily rotation (`lib/shopRotation.ts`). When the season ends it leaves the
+shop and the rotation (`ShopItem.seasonKey`, `lib/seasonItems.ts`), unless an
+admin keeps it (`keepAfterSeason`). Whoever owns it keeps it and wears it
+everywhere, marked "Zdobyto · <season>"; for everybody else it says
+"Niedostępne". Only the "Stała oferta" (`ShopItem.isPermanent`, set in
+`prisma/shopSeed.ts`) never rotates and never leaves. Boosts, chests, fonts and
+unlocks the shop already sells are looked up by `ShopItem.name` and fall back to
+currency with a warning if missing.
+
+With a new season the level, the XP, the pass and the season points start from
+zero. Coins, gems, items, friends, the class and the all-time statistics stay.
+
+# The look
+
+The interface follows the redesign of January 2027: components in
+`components/redesign`, styles in `styles/redesign`, art in `public/gg/r`. Read
+`docs/design/design-system.md` before you draw anything. Start a page with
+`AppPage`; before adding a new part, look for it in `styles/redesign/pages.css`.
+
+Rules in `styles/redesign` work only inside `.gg` (admin panel: `.adm`): end a
+new selector with `:where(.gg, .gg *)` and start new keyframes with `ggr-`.
+
+- Stickers, torn paper, ink outlines, hard shadows. No rounded cards, soft
+  shadows, glass or gradients on buttons.
+- No mascot. The only logo is the pink one with the crown.
+- White icons come from `public/gg/icons` (small copies for the screen are in
+  `public/gg/r/icons`), coloured things from the 3D renders in
+  `public/gg/r/3d`. Do not redraw them as SVG and do not add an icon library.
+- Phone and computer are two layouts. On a computer nothing scrolls the page. On
+  a phone check 390 x 664 too: that is what an iPhone leaves under Safari's bars.
+- Anything that can be undone happens at once and offers "Cofnij".
+- Every effect stops with `prefersReducedMotion()`.
+- Sounds are CC0 recordings in `public/gg/r/sfx`, played by `sfx` from
+  `lib/redesign/sfx`. No synthesizer, no generated ones. The click under a button
+  is automatic; a sound of its own is one line. See `docs/design/sounds.md`.
+- Fonts live in this public repository, so every one has to allow redistribution.
+- Polish, casual, without the long dash.

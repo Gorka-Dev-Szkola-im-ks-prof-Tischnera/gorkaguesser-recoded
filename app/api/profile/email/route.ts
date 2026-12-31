@@ -4,11 +4,18 @@ import { prisma } from '@/lib/prisma'
 import { sendEmailChangeEmail } from '@/lib/email'
 import { generateVerificationCode } from '@/lib/verificationCode'
 import { findUserIdByEmail, normalizeEmail } from '@/lib/emailLookup'
+import { checkRateLimit, createRateLimitStore } from '@/lib/rateLimit'
 
-// Request email change — sends a 6-digit code to the new address
+/** Every request writes to an address somebody typed, so one account must not be able to flood it. */
+const requests = createRateLimitStore()
+
+// Request email change: sends a 6-digit code to the new address
 export async function PATCH(req: NextRequest) {
   const session = await auth()
   if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!checkRateLimit(requests, session.user.id, 6, 15 * 60_000)) {
+    return NextResponse.json({ error: 'Za dużo prób, spróbuj za kwadrans' }, { status: 429 })
+  }
 
   try {
     const { email } = await req.json()

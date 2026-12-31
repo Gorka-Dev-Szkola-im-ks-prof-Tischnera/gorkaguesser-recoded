@@ -14,7 +14,7 @@ import type { BadgeId } from '@/lib/badges'
  * art reads on the light and the dark wall alike. Static: no animation, so
  * there is nothing for reduced motion to stop.
  *
- * No hooks and no 'use client': server pages and PlayerChip render it.
+ * No hooks and no 'use client': server pages render it.
  */
 
 const INK = '#141118'

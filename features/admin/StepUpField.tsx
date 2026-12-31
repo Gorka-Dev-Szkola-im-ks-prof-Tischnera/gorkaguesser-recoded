@@ -1,92 +1,66 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useGorkaApiPopup } from '@/features/auth/gorkaapi/useGorkaApiPopup'
-import { SKETCH_BTN } from './styleTokens'
+import { useGet } from './useGet'
 
 /**
- * The confirmation an irreversible admin action asks for (season reset, shop
- * reset). It mirrors lib/adminAuth.ts verifyStepUp:
+ * The confirmation an irreversible admin action asks for (season reset, shop reset). It mirrors lib/adminAuth.ts verifyStepUp:
  *
- * - an account with a password types the password, exactly as before;
- * - an account created through GorkaAPI has no password, so it logs in again
- *   through GorkaAPI (the login counts for 10 minutes) and then retypes a
- *   fixed phrase, so a stray click on a fresh session cannot wipe a season.
+ * - an account with a password types the password;
+ * - an account created through GorkaAPI has no password, so it logs in again through GorkaAPI (the login counts for 10 minutes) and then
+ *   retypes a fixed phrase, so a stray click on a fresh session cannot wipe a season.
  *
- * The method comes from GET /api/admin/step-up, never from the client, so a
+ * With `always` a password account retypes the phrase too. The method comes from GET /api/admin/step-up, never from the client, so a
  * password account cannot be talked into the phrase path.
  */
 
 export interface StepUpValue {
   password?: string
   phrase?: string
-  /** True once the field holds what the route needs to be asked at all. */
+  /** Everything the route asks for is there. */
   ready: boolean
 }
 
-type Status =
-  | { state: 'loading' }
-  | { state: 'error' }
-  | { state: 'password' }
-  | { state: 'gorkaapi'; freshUntil: number | null }
+export const EMPTY_STEP_UP: StepUpValue = { ready: false }
+
+type Method = { method: 'password' } | { method: 'gorkaapi'; freshUntil: number | null }
+
+/** As lib/adminAuth.ts compares it: neither the case nor the spaces matter. */
+const same = (typed: string | undefined, phrase: string) => typed?.trim().replace(/\s+/g, ' ').toLocaleUpperCase('pl') === phrase
 
 interface Props {
   /** The phrase from STEP_UP_PHRASES that this action asks for. */
   phrase: string
+  always?: boolean
   value: StepUpValue
   onChange: (value: StepUpValue) => void
-  /** id of the error line under the form, for aria-describedby. */
+  /** id of the line with the server's refusal, when there is one. */
   errorId?: string
-  invalid?: boolean
   /** Where a phone lands after the full-page GorkaAPI login. */
-  returnTo?: string
+  returnTo: string
 }
 
-const LABEL = 'font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-[var(--gg-meta)]'
-const INPUT = 'gg-field min-h-11 px-3.5 py-2.5 font-mono text-sm'
-const NOTE = 'font-ui text-[12px] leading-[1.5] text-[var(--gg-muted)]'
-
-export const EMPTY_STEP_UP: StepUpValue = { ready: false }
-
-export default function StepUpField({ phrase, value, onChange, errorId, invalid, returnTo = '/admin' }: Props) {
-  const [status, setStatus] = useState<Status>({ state: 'loading' })
+export default function StepUpField({ phrase, always = false, value, onChange, errorId, returnTo }: Props) {
+  const asked = useGet<Method>('/api/admin/step-up')
   const [now, setNow] = useState(() => Date.now())
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch('/api/admin/step-up', { cache: 'no-store' })
-      if (!res.ok) { setStatus({ state: 'error' }); return }
-      const j = await res.json()
-      if (j?.method === 'gorkaapi') {
-        setStatus({ state: 'gorkaapi', freshUntil: typeof j.freshUntil === 'number' ? j.freshUntil : null })
-      } else {
-        setStatus({ state: 'password' })
-      }
-    } catch {
-      setStatus({ state: 'error' })
-    }
-  }, [])
+  const school = asked.data?.method === 'gorkaapi' ? asked.data : null
+  const freshUntil = school?.freshUntil ?? null
+  const fresh = freshUntil !== null && freshUntil > now
 
+  // Looks at the clock while a login is counting down, so the field asks for a new one when its ten minutes are over.
   useEffect(() => {
-    // The fetch settles after mount, so the state update is not synchronous.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load()
-  }, [load])
-
-  // A once-a-15-seconds clock, only while a GorkaAPI login is counting down,
-  // so the field flips back to "zaloguj się ponownie" when the window closes.
-  const fresh = status.state === 'gorkaapi' && status.freshUntil !== null && status.freshUntil > now
-  useEffect(() => {
-    if (status.state !== 'gorkaapi' || status.freshUntil === null) return
+    if (freshUntil === null) return
     const id = window.setInterval(() => setNow(Date.now()), 15_000)
     return () => window.clearInterval(id)
-  }, [status])
+  }, [freshUntil])
 
-  // Drop a typed phrase once the login it leaned on has gone stale.
+  // What was typed leaned on the login that has gone stale.
+  const stale = school !== null && !fresh && value.ready
   useEffect(() => {
-    if (status.state === 'gorkaapi' && !fresh && value.ready) onChange(EMPTY_STEP_UP)
-  }, [status.state, fresh, value.ready, onChange])
+    if (stale) onChange(EMPTY_STEP_UP)
+  }, [stale, onChange])
 
   const popup = useGorkaApiPopup({
     intent: 'login',
@@ -94,92 +68,53 @@ export default function StepUpField({ phrase, value, onChange, errorId, invalid,
     // Never carry a stored invite code into a re-login of an existing admin.
     referralCode: '',
     onResult: (result) => {
-      if (result.status === 'ok') void load()
+      if (result.status === 'ok') asked.reload()
     },
   })
 
-  if (status.state === 'loading') {
+  if (asked.error) {
     return (
-      <p className={`${NOTE} flex min-h-11 items-center gap-2`}>
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Sprawdzam, jak potwierdzić…
-      </p>
-    )
-  }
-
-  if (status.state === 'error') {
-    return (
-      <div className="flex flex-wrap items-center gap-3">
-        <p className={NOTE}>Nie udało się sprawdzić sposobu potwierdzenia.</p>
-        <button type="button" onClick={() => { setStatus({ state: 'loading' }); void load() }} className={`${SKETCH_BTN} min-h-11`}>
-          Spróbuj ponownie
-        </button>
+      <div className="row2" role="alert">
+        <span className="wp13-quiet">Nie udało się sprawdzić, jak masz to potwierdzić. {asked.error}</span>
+        <button type="button" className="b g s" onClick={() => asked.reload()}>Spróbuj jeszcze raz</button>
       </div>
     )
   }
+  if (!asked.data) return <p className="wp13-quiet" role="status">Sprawdzam, jak potwierdzić…</p>
 
-  if (status.state === 'password') {
+  if (school && !fresh) {
     return (
-      <label className="flex max-w-sm flex-col gap-1.5">
-        <span className={LABEL}>TWOJE HASŁO (POTWIERDZENIE)</span>
-        <input
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          value={value.password ?? ''}
-          onChange={(e) => onChange({ password: e.target.value, ready: e.target.value.length > 0 })}
-          aria-invalid={invalid ? true : undefined}
-          aria-describedby={invalid ? errorId : undefined}
-          className={INPUT}
-        />
-      </label>
-    )
-  }
-
-  if (!fresh) {
-    return (
-      <div className="flex max-w-md flex-col gap-2">
-        <span className={LABEL}>POTWIERDZENIE PRZEZ GORKAAPI</span>
-        <p className={NOTE}>
-          Twoje konto nie ma hasła, więc potwierdzasz ponownym logowaniem przez GorkaAPI.
-          Po zalogowaniu masz 10 minut na tę operację.
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={popup.start}
-            disabled={popup.pending}
-            className={`${SKETCH_BTN} min-h-11`}
-          >
-            {popup.pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-            Zaloguj się ponownie przez GorkaAPI
-          </button>
-          {popup.pending && (
-            <button type="button" onClick={popup.cancel} className="min-h-11 px-3 font-ui text-[12px] font-bold text-[var(--gg-muted)] underline">
-              Anuluj
-            </button>
-          )}
+      <div>
+        <p className="wp13-quiet">Twoje konto nie ma hasła, więc potwierdzasz ponownym logowaniem przez Gorka API. Potem masz 10 minut.</p>
+        <div className="row2 wp13-gap">
+          <button type="button" className="b g" disabled={popup.pending} onClick={popup.start}>{popup.pending ? 'Czekam na logowanie…' : 'Zaloguj się jeszcze raz'}</button>
+          {popup.pending && <button type="button" className="b g" onClick={popup.cancel}>Anuluj</button>}
         </div>
       </div>
     )
   }
 
-  const minutesLeft = Math.max(1, Math.ceil(((status.freshUntil ?? now) - now) / 60_000))
+  const change = (next: Partial<StepUpValue>) => {
+    const all = { ...value, ...next }
+    onChange({ ...all, ready: (school !== null || !!all.password) && (!(school || always) || same(all.phrase, phrase)) })
+  }
+  const wrong = { 'aria-invalid': errorId ? true : undefined, 'aria-describedby': errorId }
   return (
-    <label className="flex max-w-sm flex-col gap-1.5">
-      <span className={LABEL}>PRZEPISZ: {phrase}</span>
-      <input
-        type="text"
-        name="step-up-phrase"
-        autoComplete="off"
-        autoCapitalize="characters"
-        spellCheck={false}
-        value={value.phrase ?? ''}
-        onChange={(e) => onChange({ phrase: e.target.value, ready: e.target.value.trim().length > 0 })}
-        aria-invalid={invalid ? true : undefined}
-        aria-describedby={invalid ? errorId : undefined}
-        className={INPUT}
-      />
-      <span className={NOTE}>Logowanie GorkaAPI potwierdzone · zostało {minutesLeft} min.</span>
-    </label>
+    <div className="row2">
+      {(school || always) && (
+        <input
+          className="inp w" type="text" name="step-up-phrase" aria-label={`Przepisz: ${phrase}`} placeholder={`Wpisz: ${phrase}`}
+          autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={100}
+          value={value.phrase ?? ''} onChange={(e) => change({ phrase: e.target.value })} {...wrong}
+        />
+      )}
+      {!school && (
+        <input
+          className="inp w" type="password" name="password" aria-label="Twoje hasło, dla potwierdzenia" placeholder="Twoje hasło" autoComplete="current-password"
+          value={value.password ?? ''} onChange={(e) => change({ password: e.target.value })} {...wrong}
+        />
+      )}
+      {freshUntil !== null && <span className="wp13-quiet">Zalogowano przez Gorka API, zostało {Math.max(1, Math.ceil((freshUntil - now) / 60_000))} min.</span>}
+    </div>
   )
 }

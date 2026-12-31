@@ -7,10 +7,11 @@ import { currentSeasonSafe, seasonToJson } from '@/lib/season'
 import { seasonDaysLeft, seasonLabel } from '@/lib/seasonPass'
 import { accountAgeDays } from '@/lib/accountAge'
 import { isSellableCategory } from '@/lib/chatStickers'
+import { isRetired, seasonTag } from '@/lib/seasonItems'
 
 /*
  * The shop listing behind GET /api/shop: the catalogue plus today's shelf,
- * for guests and players. Also called by app/(app)/shop/layout.tsx so a
+ * for guests and players. Also called by app/(app)/shop/page.tsx so a
  * guest's (and a crawler's) first HTML already holds the shelf.
  *
  * The shelf comes from lib/shopRotation.ts: the "Stała oferta" (isPermanent)
@@ -19,6 +20,10 @@ import { isSellableCategory } from '@/lib/chatStickers'
  * "on the shelf" rule come from lib/shopPricing.ts, the same helpers
  * /api/shop/buy and /api/gifts charge with, so the price shown is the price
  * charged.
+ *
+ * Things of a season that is over (lib/seasonItems.ts) are not among `items`:
+ * nobody can buy them any more. `past` shows some of them, the rarest first,
+ * as what those seasons had and what this player has kept.
  *
  * Response (fields added for the season shop are marked +):
  * {
@@ -37,17 +42,21 @@ import { isSellableCategory } from '@/lib/chatStickers'
  *         free item or live limited edition); poza: not on sale today
  *     + leavesAt: ISO | null           (dzis, rotating: when it leaves; null = stays a while)
  *     + nextReturnAt: ISO | null       (poza: UTC day it is next on the shelf; an estimate)
- *     + returnsInDays: number | null   (poza: for "Wraca za ~N dni")
+ *     + returnsInDays: number | null   (poza: for "Wraca za ~N dni"; null: not before its
+ *                                       season ends, or further away than the estimate looks)
  *     + createdAt: ISO                 (for the "Nowe" sort)
  *     + isNew: boolean                 (a cosmetic on the newest open season's track, not a
  *                                       Stała oferta: the "Nowość" badge)
  *     + passLevel: number | null       (its level on that track)
+ *     + season: { key, name, gone } | null  (the season it leaves the shop with; null: it stays)
  *     owned, quantity, isEquipped, dailyFreeClaimed,
  *   }],
+ *   + past: [{ the same fields }],     (season.gone is true, inRotation false, never on sale;
+ *                                       at most PAST_SHOWN)
  *   resetAt: ISO,                      (next rotation, UTC midnight)
  *   + rotation: { date, resetAt, slots: { [category]: number } },
  *   + bundles: [{ id, name, description, icon, itemIds, items: [{ id, name, category, icon, rarity,
- *       price, currency, owned, frameEffect, pinEffect, nameEffect, stickerId, titleEffect }],
+ *       price, currency, owned, frameEffect, pinEffect, nameEffect, stickerId, titleEffect, season }],
  *       price: { coins, gems }, fullPrice: { coins, gems }, discountPercent,
  *       maxDiscountPercent, missingCount, ownedAll }],
  *     (buy with POST /api/shop/bundle { bundleId })
@@ -57,6 +66,12 @@ import { isSellableCategory } from '@/lib/chatStickers'
  * }
  */
 export type ShopListing = NonNullable<Awaited<ReturnType<typeof buildShopListing>>>
+
+/** How many things of finished seasons the shop shows. */
+const PAST_SHOWN = 24
+
+/** Low to high. Anything unknown counts as less than common. */
+const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary']
 
 /** The listing for `userId` (null: a guest), or null when that account is gone. */
 export async function buildShopListing(userId: number | null) {
@@ -105,12 +120,13 @@ export async function buildShopListing(userId: number | null) {
   const NEW_KINDS = new Set(['avatar_frame', 'profile_theme', 'title', 'font', 'guess_pin', 'name_style', 'sticker'])
   // The same snapshot `/api/shop/buy` and `/api/gifts` read, so the price on
   // the shelf is the price at the till. See lib/shopPricing.ts.
-  const snapshot: DailyShopSnapshot = { rotationIds: rotation.rotationIds, saleItemIds: rotation.saleItemIds }
+  const snapshot: DailyShopSnapshot = rotation
+  const { seasons } = rotation
 
   const ownedMap = new Map(ownedRows.map((r) => [r.itemId, r]))
   const claimedSet = new Set(claimedToday.map((c) => c.itemId))
 
-  const items = allItems
+  const listed = allItems
     .filter((item) => {
       // Omit expired limited edition items entirely
       if (item.isLimitedEdition && item.limitedUntil && item.limitedUntil <= now) return false
@@ -179,16 +195,24 @@ export async function buildShopListing(userId: number | null) {
         createdAt: item.createdAt.toISOString(),
         isNew: passLevelOf.has(item.id) && !item.isPermanent && NEW_KINDS.has(item.category),
         passLevel: passLevelOf.get(item.id) ?? null,
+        season: seasonTag(item, seasons),
         owned: !!inv,
         quantity: inv?.quantity ?? 0,
         isEquipped: inv?.isEquipped ?? false,
         dailyFreeClaimed: claimedSet.has(item.id),
       }
     })
+  const items = listed.filter((i) => !i.season?.gone)
+  const past = listed
+    .filter((i) => i.season?.gone)
+    .sort((a, b) =>
+      RARITIES.indexOf(b.rarity) - RARITIES.indexOf(a.rarity) || Number(b.owned) - Number(a.owned) || a.id - b.id)
+    .slice(0, PAST_SHOWN)
 
   const ownedIds = new Set(ownedRows.map((r) => r.itemId))
+  const sold = allItems.filter((i) => !isRetired(i, seasons))
   const bundles = SHOP_BUNDLES.flatMap((bundle) => {
-    const bundleItems = resolveBundle(bundle, allItems)
+    const bundleItems = resolveBundle(bundle, sold)
     if (!bundleItems) return []
     const quote = quoteBundle(bundleItems, ownedIds)
     return [{
@@ -211,6 +235,7 @@ export async function buildShopListing(userId: number | null) {
         nameEffect: i.nameEffect,
         stickerId: i.stickerId,
         titleEffect: i.titleEffect,
+        season: seasonTag(i, seasons),
       })),
       price: quote.price,
       fullPrice: quote.fullPrice,
@@ -223,6 +248,7 @@ export async function buildShopListing(userId: number | null) {
 
   return {
     items,
+    past,
     resetAt: rotation.resetAt.toISOString(),
     rotation: { date: rotation.date, resetAt: rotation.resetAt.toISOString(), slots: rotation.slots },
     bundles,

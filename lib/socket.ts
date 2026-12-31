@@ -1,5 +1,6 @@
 import type { Server as HTTPServer } from 'http'
 import { Server as SocketIOServer } from 'socket.io'
+import { curtainDown } from './curtain'
 import { prisma } from './prisma'
 import type { ClientToServerEvents, ServerToClientEvents } from './versusTypes'
 import type { SocketData } from './socket/types'
@@ -90,6 +91,8 @@ export function getSocketIO(server?: HTTPServer): VersusServerSocket | null {
 
   setIO(new SocketIOServer<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(server, {
     path: '/api/socket',
+    // Nobody plays behind the countdown (lib/curtain.ts).
+    allowRequest: (_req, done) => done(null, !curtainDown()),
     cors: {
       origin: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
       methods: ['GET', 'POST'],

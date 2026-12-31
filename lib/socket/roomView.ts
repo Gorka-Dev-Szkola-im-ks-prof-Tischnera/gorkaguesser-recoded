@@ -22,7 +22,8 @@ export function getRoomState(room: RoomData): RoomState {
     // `seatToken` MUST come out here. It is a bearer credential for a scoring
     // seat, and this object goes to every player in the room: leaking it would
     // let anyone reclaim anyone else's seat.
-    // `guess` comes out for the obvious reason: it is the answer.
+    // `guess` comes out for the obvious reason: it is the answer. Only that
+    // there is one goes out, while the round lasts.
     // `bot` comes out too: it carries the whole roster definition including the
     // taunt pools, and the client only needs to know that this seat is a bot
     // and which portrait to draw.
@@ -37,6 +38,7 @@ export function getRoomState(room: RoomData): RoomState {
       disconnected: disconnectedAt !== null,
       isBot: bot !== undefined,
       botKey: bot?.key,
+      ...(room.status === 'playing' ? { guessed: Boolean(guess) } : {}),
       ...(teams && !bot ? { team: team ?? null, teamLocked: Boolean(schoolClass) } : {}),
       ...(room.settings.powerUps && room.status !== 'lobby' && room.currentRound > 0 && powerUps?.usedRound === room.currentRound
         ? { usedPowerUp: true }

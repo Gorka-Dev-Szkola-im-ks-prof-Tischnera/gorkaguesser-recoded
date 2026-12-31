@@ -52,7 +52,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           type: 'contact_reply',
           title: 'Odpowiedź na Twoje zgłoszenie',
           body: `Moderator odpowiedział na Twoje zgłoszenie: "${thread.subject}"`,
-          link: `/contact`,
+          link: `/contact?rozmowa=${thread.id}`,
         },
       })
     } else if (!isStaff) {

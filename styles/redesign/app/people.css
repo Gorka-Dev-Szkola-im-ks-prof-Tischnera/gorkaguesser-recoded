@@ -1,0 +1,173 @@
+/* Ranking, friends, classes, challenges: /leaderboard, /znajomi, /klasy, components/realtime.
+   Rules here work only inside the screen's root: end every selector with :where(.gg, .gg *) (the admin's with :where(.adm, .adm *)),
+   as the sheets next door do, and start the name of a new keyframe with ggr-. */
+
+/* ---------------------------------------------------------------- a player in a row: portrait, theme behind it, nick, tags */
+.wp9-face:where(.gg, .gg *){position:relative;display:inline-block;flex:none}
+.wp9-face .rav:where(.gg, .gg *){position:relative;display:grid;place-items:center}
+.wp9-framed:where(.gg, .gg *){background:none;box-shadow:none}
+.wp9-ground:where(.gg, .gg *){position:absolute;inset:-22px -7px;overflow:hidden;clip-path:polygon(9% 0,100% 0,91% 100%,0 100%)}
+.wp9-ground .thbg:where(.gg, .gg *){inset:auto;left:0;top:0;width:200%;height:200%;scale:.5;transform-origin:0 0;animation:none}
+.wp9-nick:where(.gg, .gg *){display:flex;align-items:center;gap:6px;min-width:0}
+.wp9-nick b:where(.gg, .gg *){min-width:0}
+.wp9-you:where(.gg, .gg *),.wp9-staff:where(.gg, .gg *){flex:none;padding:3px 5px 1px;background:#141118;color:#fff8ec;font:700 11px/1 var(--font-space-mono),monospace;font-style:normal;text-transform:uppercase}
+.wp9-staff:where(.gg, .gg *){background:#ff3d9a;color:#141118;box-shadow:0 0 0 2px #141118}
+.wp9-staff.mod:where(.gg, .gg *){background:#22c9e0}
+.wp9-ol:where(.gg, .gg *){margin:0;list-style:none}
+/* what the page scrolls to, or the Tab key reaches, stays clear of the island, the head that sticks under it and the dock */
+.ph.p-rank .scroller:where(.gg, .gg *){scroll-padding:264px 0 170px}
+.ph.p-friends .scroller:where(.gg, .gg *){scroll-padding:84px 0 170px}
+.ph.p-friends .scroller:has(.stick):where(.gg, .gg *){scroll-padding-top:146px}
+
+/* ---------------------------------------------------------------- ranking */
+.wp9-lime .chip:where(.gg, .gg *){background:#8fd41f}
+.wp9-find:where(.gg, .gg *){width:18px;height:18px;background:currentColor;-webkit-mask:url(/gg/icons/svg/magnifying-glass.svg) center/contain no-repeat;mask:url(/gg/icons/svg/magnifying-glass.svg) center/contain no-repeat}
+.chip .wp9-find:where(.gg, .gg *){margin-right:6px;margin-top:-2px}
+.thead .wp9-seek:where(.gg, .gg *){display:flex;align-items:center;gap:7px;padding:3px 0 0;font:700 11px/1 var(--font-space-mono),monospace;letter-spacing:.4px;text-transform:uppercase;text-align:left;color:var(--ql,#d9c8f5)}
+.wp9-seek:hover:where(.gg, .gg *){color:#fff8ec}
+.thead button:where(.gg, .gg *){--fr:#ffd02e}.thead button.on:where(.gg, .gg *){--fr:#141118}
+.mebar:focus-visible:where(.gg, .gg *){outline:3px solid #141118;outline-offset:-6px}
+.wp9-hd:where(.gg, .gg *){text-align:right}
+/* while the list scrolls, the head of the page stops a little under the island */
+.ph.p-rank .stick:where(.gg, .gg *){margin-top:-8px;padding-top:8px}
+.wp9-stage:where(.gg, .gg *){display:flex;flex-direction:column;gap:22px}
+.dt .wp9-stage .podium:where(.gg, .gg *){zoom:1.2}
+.dt .wp9-stage .rpz+.podium:where(.gg, .gg *){zoom:1.05}
+.wp9-pav:where(.gg, .gg *){display:grid;place-items:center;background:var(--mc)}
+.wp9-podtag:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;max-width:124px}
+.p1 .wp9-podtag:where(.gg, .gg *){max-width:154px}
+/* the tags are drawn for paper */
+.wp9-slip:where(.gg, .gg *){padding:3px 6px;background:#fff8ec;clip-path:polygon(2% 0,100% 6%,98% 100%,0 94%)}
+.wp9-old:where(.gg, .gg *){opacity:.45;transition:opacity .2s .2s}
+.dt .wp9-ol:where(.gg, .gg *),.dt .wp9-blank:where(.gg, .gg *){padding:0 18px}
+.wp9-more:where(.gg, .gg *){margin-top:9px}
+.wp9-blank .rw:where(.gg, .gg *){opacity:.4}
+.wp9-blank .gg-grow i:where(.gg, .gg *){display:block;width:55%;height:12px;background:#b9aed0}
+.wp9-blank .gg-grow i+i:where(.gg, .gg *){width:32%;height:9px;margin-top:7px}
+.wp9-pager:where(.gg, .gg *){display:flex;align-items:center;justify-content:center;gap:16px;padding:20px 14px 0;text-align:center}
+.ph .wp9-pager:where(.gg, .gg *){padding-bottom:26px}
+.wp9-pager b:where(.gg, .gg *){display:block;font:400 18px/1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp9-pager small:where(.gg, .gg *){display:block;margin-top:4px;font:700 11px/1.2 var(--font-space-mono),monospace;letter-spacing:.3px;text-transform:uppercase;color:var(--ql,#d9c8f5)}
+.wp9-last:where(.gg, .gg *){margin:0 14px 12px}
+.dt .wp9-last:where(.gg, .gg *){margin:0 18px 12px}
+.wp9-last .rw:where(.gg, .gg *){min-height:54px;background:#e3d9f3}
+.wp9-medal:where(.gg, .gg *){width:34px;height:36px;background-image:url(/gg/r/3d/medal-1.webp)}
+
+/* ---------------------------------------------------------------- lists and fields on a white sheet */
+.dt .setsb>:is(.wp9-lil,.wp9-field,.wp9-said,.wp9-bigqr):where(.gg, .gg *){grid-column:1/-1}
+.wp9-lil:where(.gg, .gg *){display:flex;flex-direction:column;gap:9px;padding:2px 2px 8px}
+.wp9-lil .rw:where(.gg, .gg *){width:100%;background:#ece3fa;text-align:left}
+.wp9-lil .rw.mine:where(.gg, .gg *){background:#ffd02e}
+.wp9-lil .rw>.ic:where(.gg, .gg *){width:34px;height:34px;filter:drop-shadow(2px 3px 0 rgba(20,9,48,.6))}
+.wp9-lil .rw b:where(.gg, .gg *){display:block}
+.wp9-field:where(.gg, .gg *){background:#fff;box-shadow:inset 0 0 0 3px #141118;clip-path:none}
+.wp9-field:focus-within:where(.gg, .gg *){box-shadow:inset 0 0 0 3px #141118,inset 0 0 0 6px #ffd02e}
+.wp9-field input:where(.gg, .gg *)::-webkit-search-cancel-button{-webkit-appearance:none}
+.wp9-said:where(.gg, .gg *){min-height:16px;margin:0;font:700 11px/1.4 var(--font-space-mono),monospace;letter-spacing:.3px;text-transform:uppercase;color:var(--qd,#4a3d63)}
+
+/* ---------------------------------------------------------------- what comes from friends over any page: challenges, invitations */
+.wp9-calls:where(.gg, .gg *){position:absolute;display:flex;flex-direction:column-reverse;gap:12px;pointer-events:none}
+.ph .wp9-calls:where(.gg, .gg *){left:14px;right:14px;bottom:calc(136px + var(--safe-b,0px))}
+.dt .wp9-calls:where(.gg, .gg *){right:44px;bottom:40px;width:390px}
+/* above the wide dock of the play screen */
+.dt .wp9-calls.high:where(.gg, .gg *){bottom:160px}
+/* the versus browser and the lobby: under the island, never on the button that starts */
+.dt .wp9-calls.top:where(.gg, .gg *){top:112px;bottom:auto;flex-direction:column}
+/* a round: over the free part of the picture, away from the clock and from the map with its button */
+.dt .wp9-calls.left:where(.gg, .gg *),.dt .wp9-calls.peek:where(.gg, .gg *){left:24px;right:auto;top:112px;bottom:auto;flex-direction:column}
+.ph .wp9-calls.peek:where(.gg, .gg *){top:calc(136px + var(--safe-t,0px));bottom:auto;flex-direction:column}
+/* above the strip of the room the player sits in */
+body:has(.inroom):not(:has(.wp9-room)) .ph .wp9-calls:not(.peek):where(.gg, .gg *){bottom:calc(214px + var(--safe-b,0px))}
+body:has(.inroom):not(:has(.wp9-room)) .dt .wp9-calls:not(.top,.left,.peek,.high):where(.gg, .gg *){bottom:122px}
+.wp9-calls .fduel:where(.gg, .gg *){position:relative;inset:auto;width:auto;pointer-events:auto;outline:none}
+.fduel.inv .tp:where(.gg, .gg *){background:#22c9e0;color:#141118}
+.wp9-calls .fdr p:where(.gg, .gg *){margin:0;overflow-wrap:anywhere}
+.wp9-calls .fdb:where(.gg, .gg *){flex-wrap:wrap;gap:8px 14px}
+.wp9-clock:where(.gg, .gg *){display:flex;align-items:center;gap:10px;margin-top:12px}
+.wp9-clock .fdt:where(.gg, .gg *){flex:1;margin:0}
+.wp9-clock b:where(.gg, .gg *){min-width:26px;font:400 18px/1 var(--font-palamecia),var(--font-space-mono),monospace;text-align:right}
+.wp9-rest:where(.gg, .gg *){display:flex;align-items:center;gap:12px;pointer-events:auto}
+.wp9-rest .tp:where(.gg, .gg *){font-size:13px}
+.wp9-fold:where(.gg, .gg *){position:absolute;left:0;top:38%;display:flex;align-items:center;gap:6px;min-width:52px;min-height:48px;padding:4px 12px 4px 8px;border:3px solid #141118;border-left:0;background:#ff3d9a;color:#141118;font:400 20px/1 var(--font-palamecia),var(--font-space-mono),monospace;box-shadow:4px 5px 0 rgba(20,9,48,.85);pointer-events:auto;animation:ggr-wp9-fold .35s cubic-bezier(.2,1.5,.3,1) both}
+.wp9-fold .ic:where(.gg, .gg *){width:30px;height:30px}
+.wp9-fold:focus-visible:where(.gg, .gg *){outline:3px solid #ffd02e;outline-offset:2px}
+@keyframes ggr-wp9-fold{from{translate:-110% 0}}
+/* a cream button on cream paper */
+.btn.wp9-ink:where(.gg, .gg *){box-shadow:inset 0 0 0 3px #141118}
+.btn.wp9-x:where(.gg, .gg *){min-width:44px;padding-inline:0}
+
+/* ---------------------------------------------------------------- friends */
+.flist:where(.gg, .gg *),.fmay:where(.gg, .gg *),.wp9-lil:where(.gg, .gg *){margin-block:0;list-style:none}
+.wp9-lil:where(.gg, .gg *){padding-left:2px}
+.wp9-person .wp9-nick:where(.gg, .gg *){flex-wrap:wrap;gap:0 5px}
+.wp9-under:where(.gg, .gg *){display:block;min-width:0}
+/* three buttons: the nick on a line of its own with the dots at its end, the buttons under it */
+.wp9-wide:where(.gg, .gg *){display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:0 8px}
+.wp9-wide .gg-grow:where(.gg, .gg *),.wp9-wide .acts:where(.gg, .gg *){display:contents}
+.wp9-wide .wp9-look:where(.gg, .gg *){grid-area:1/1/3/2;margin-right:2px}
+.wp9-wide .wp9-nick:where(.gg, .gg *){grid-area:1/2/2/4}
+.wp9-wide .fdots:where(.gg, .gg *){grid-area:1/4/2/5;justify-self:end;margin-block:-8px -12px}
+.wp9-wide .wp9-under:where(.gg, .gg *){grid-area:2/2/3/3}
+.wp9-wide .btnw:where(.gg, .gg *){grid-row:2}
+.wp9-person small:where(.gg, .gg *){white-space:normal}
+.wp9-person small:where(.gg, .gg *)::first-letter{text-transform:uppercase}
+.wp9-look:where(.gg, .gg *){flex:none;display:block;color:inherit}
+/* the paper of a row cuts off a ring around the face, so it stands on the face: yellow and ink, one of them shows on any theme */
+.wp9-person .wp9-look:where(.gg, .gg *){position:relative}
+.wp9-person .wp9-look:focus-visible:where(.gg, .gg *){outline-offset:-3px;box-shadow:none}
+.wp9-person .wp9-look:focus-visible:where(.gg, .gg *)::after{content:"";position:absolute;inset:3px;z-index:3;border:3px solid #141118}
+.fmay:where(.gg, .gg *){scroll-padding-inline:14px}
+.dt .fmay:where(.gg, .gg *){scroll-padding-inline:18px}
+.fcard .wp9-look:where(.gg, .gg *){margin-bottom:3px}
+.fcard .rav:where(.gg, .gg *){margin-bottom:0}
+.fcard b:where(.gg, .gg *){width:100%}
+/* the room on top of the list says the same as the strip over every page, so that one steps aside */
+.wp9-room:where(.gg, .gg *){margin:14px 14px 0}
+.dt .wp9-room:where(.gg, .gg *){margin:14px 18px 0}
+body:has(.wp9-room) .inroom:where(.gg, .gg *){display:none}
+.wp9-two:where(.gg, .gg *){display:flex;gap:12px;margin-top:8px}
+.wp9-search:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 14px 0}
+.dt .wp9-search:where(.gg, .gg *){padding:14px 18px 0}
+.wp9-search .rww:where(.gg, .gg *){flex:1 1 210px}
+.wp9-search input:where(.gg, .gg *)::-webkit-search-cancel-button{-webkit-appearance:none}
+.wp9-guest:where(.gg, .gg *){margin:20px 14px 0}
+.dt .wp9-guest:where(.gg, .gg *){margin:20px 18px 0}
+.btn.wp9-pick:where(.gg, .gg *){max-width:210px;padding-right:32px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%);background-position:right 17px center,right 11px center;background-size:6px 6px;background-repeat:no-repeat;appearance:none;cursor:pointer}
+.wp9-pick option:where(.gg, .gg *){background:#141118;color:#fff8ec}
+.wp9-invite .wp5-inv:where(.gg, .gg *){width:100%}
+.wp9-bigqr:where(.gg, .gg *){display:grid;place-items:center;padding:4px 0 18px}
+
+/* ---------------------------------------------------------------- classes */
+.wp9-l3 b:where(.gg, .gg *){font-size:22px}.wp9-l4 b:where(.gg, .gg *){font-size:17px}
+.klem.sm.wp9-l3 b:where(.gg, .gg *){font-size:11.5px}.klem.sm.wp9-l4 b:where(.gg, .gg *){font-size:9.5px}
+.klem.wp9-xs:where(.gg, .gg *){width:38px;height:38px}
+.klem.wp9-xs:where(.gg, .gg *)::after{inset:6px}
+.klem.wp9-xs b:where(.gg, .gg *){font-size:12px}
+.klem.wp9-xs.wp9-l3 b:where(.gg, .gg *){font-size:10px}.klem.wp9-xs.wp9-l4 b:where(.gg, .gg *){font-size:8px}
+a.klc:where(.gg, .gg *){box-sizing:border-box}
+.dt .wp9-classes:where(.gg, .gg *){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 6px;align-items:start}
+.wp9-card:where(.gg, .gg *){margin:16px 14px 0}
+.wp9-next:where(.gg, .gg *){display:block;margin-top:6px}
+.wp9-end:where(.gg, .gg *){padding-bottom:20px}
+.wp9-thing:where(.gg, .gg *){flex:none;display:grid;place-items:center}
+.wp9-emo:where(.gg, .gg *){flex:none;display:grid;place-items:center;width:32px;height:32px;font-size:24px;line-height:1}
+.wp9-tit:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;gap:3px 7px}
+.wp9-all:where(.gg, .gg *){margin:4px 16px 0}
+.kpvl .wp9-all:where(.gg, .gg *){margin:2px 0 0;color:#141118}
+.kpvp .gg-grow b:where(.gg, .gg *){display:block}
+.kpvp small:where(.gg, .gg *){display:block;font:700 11px/1.3 var(--font-space-mono),monospace;text-transform:uppercase;color:var(--qd,#4a3d63)}
+.kpvp a.wp9-mine:where(.gg, .gg *){background:#ffd02e}
+.dt .kpvp.wp9-open:where(.gg, .gg *){max-height:236px;overflow:hidden auto}
+.wp9-ghost:where(.gg, .gg *){height:44px;background:#ece3fa;opacity:.6}
+.wp9-note:where(.gg, .gg *){margin:0;font-size:15px;line-height:1.35;color:var(--qd,#3a2f4d)}
+.kpvb h2:where(.gg, .gg *){margin:0 0 7px;font:400 16px/1.1 var(--font-palamecia),var(--font-space-mono),monospace}
+.kpvt .wp9-thing:where(.gg, .gg *),.kpvt .wp9-emo:where(.gg, .gg *){display:contents}
+.kpvh em:where(.gg, .gg *){overflow-wrap:anywhere}
+.kpvx:where(.gg, .gg *){white-space:nowrap}
+/* the same card on a page of its own */
+.wp9-classpage:where(.gg, .gg *){box-sizing:border-box;width:100%;max-width:960px;margin:0 auto;padding:10px 14px 24px}
+.wp9-class .kpvc:where(.gg, .gg *){height:auto;overflow:visible;clip-path:var(--paper)}
+.ph .wp9-class .kpvh:where(.gg, .gg *){padding:78px 16px 15px}
+.ph .wp9-class .kpvn:where(.gg, .gg *){top:24px;right:18px}
+.wp9-class .kpvn a:where(.gg, .gg *){display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;padding:3px 0 0;background:#141118;color:#fff8ec;font:400 21px/1 var(--font-palamecia),var(--font-space-mono),monospace;text-decoration:none;clip-path:polygon(8% 0,100% 8%,92% 100%,0 92%)}
+.wp9-class .kpvn a:focus-visible:where(.gg, .gg *),.kpvn button:focus-visible:where(.gg, .gg *){outline:3px solid #ffd02e;outline-offset:-6px}

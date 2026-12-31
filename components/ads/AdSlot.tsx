@@ -33,7 +33,7 @@ const PLACEMENTS: Record<
   AdPlacement,
   { slot: AdSlotName; surface: AdContentSurface; format: 'auto' | 'horizontal' | 'rectangle' }
 > = {
-  /** `/`: long-form explainer of the game; sits between the season strip and the FAQ. */
+  /** The reading pages (/o-nas, /jak-grac, /tryby, /faq, /changelog): between two parts of the text. */
   landing: { slot: 'landing', surface: 'article', format: 'horizontal' },
   /** `/leaderboard`: between the podium and the rows. */
   leaderboard: { slot: 'leaderboard', surface: 'content-listing', format: 'horizontal' },

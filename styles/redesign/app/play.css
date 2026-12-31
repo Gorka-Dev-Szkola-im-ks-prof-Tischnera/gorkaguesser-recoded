@@ -1,0 +1,146 @@
+/* Graj: /home, /, the welcome cards, the pop-ups of the day.
+   Rules here work only inside the screen's root: end every selector with :where(.gg, .gg *) (the admin's with :where(.adm, .adm *)),
+   as the sheets next door do, and start the name of a new keyframe with ggr-. */
+
+/* ---------------------------------------------------------------- the parts of the screen: what the boards wrote into style="" */
+.s-play-ph:where(.gg, .gg *),.s-play-dt:where(.gg, .gg *){--side:max(34px,calc(50% - 640px))}
+.plstage:where(.gg, .gg *){position:absolute;left:0;right:0;touch-action:pan-y}
+.plname:where(.gg, .gg *){position:relative;flex:none;rotate:-5deg;display:flex;flex-direction:column;align-items:center}
+.pltape:where(.gg, .gg *){position:relative;flex:none;margin-top:14px;rotate:2deg}
+/* the tape of a solo game is a button, with 7px more to hit above and below than it shows */
+.plset:where(.gg, .gg *){display:flex;align-items:center;margin:7px 0 -7px 26px;padding:7px 0}
+.plset .stks:where(.gg, .gg *){display:block}
+.plset .ic:where(.gg, .gg *){position:relative;z-index:1;width:40px;height:40px;margin:-6px 0 -4px -14px;filter:drop-shadow(2px 3px 0 #141118);transition:rotate .3s}
+.plset:hover .ic:where(.gg, .gg *),.plset:focus-visible .ic:where(.gg, .gg *){rotate:60deg}
+.plpicks:where(.gg, .gg *){display:flex;justify-content:center}
+.pltoday:where(.gg, .gg *){position:absolute;display:flex}
+.plstar:where(.gg, .gg *){position:absolute;left:0;right:0;top:-60px;overflow:hidden;pointer-events:none}
+.pldock>.stk:where(.gg, .gg *),.plrail>.stk:where(.gg, .gg *),.dk2>.stk:where(.gg, .gg *){position:absolute;inset:0;overflow:visible}
+.plshort:where(.gg, .gg *){display:block;margin-top:5px;font:700 11px/1 var(--font-space-mono),monospace;letter-spacing:1.5px;color:#141118}
+/* clear of the tail of the letter in DOŁĄCZ */
+.plshort.low:where(.gg, .gg *){margin-top:9px}
+.pldot:where(.gg, .gg *){position:absolute;box-sizing:border-box;border-radius:50%;background:#ff3d9a;border:2px solid #141118}
+
+/* a phone: the dock and everything that hangs over it from the bottom */
+.pldock:where(.gg, .gg *){position:absolute;left:50%;width:366px;margin-left:-183px;bottom:10px;height:114px;animation:ggr-rise .7s .15s cubic-bezier(.2,1.4,.35,1) both}
+.pldock .plstar:where(.gg, .gg *){height:120px}
+.pltabs:where(.gg, .gg *){position:absolute;top:50px;width:100px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pltabs .tab:where(.gg, .gg *){position:relative;height:56px}
+.pltabs .pldot:where(.gg, .gg *){top:2px;right:6px;width:15px;height:15px}
+.s-play-ph .plstage:where(.gg, .gg *){top:84px;bottom:var(--pl-under)}
+.s-play-ph .plname:where(.gg, .gg *){margin-top:-30px}
+.s-play-ph .plname .wd:where(.gg, .gg *){margin-top:-4px}
+.s-play-ph .plpicks:where(.gg, .gg *){position:absolute;left:0;right:0;bottom:var(--pl-picks);gap:8px}
+.s-play-ph .pltoday:where(.gg, .gg *){left:max(12px,calc(50% - 210px));right:max(12px,calc(50% - 210px));bottom:170px;gap:9px}
+/* "Odbierz" keeps clear of the stripes */
+.s-play-ph .scr.hot:where(.gg, .gg *){padding:0 11px;gap:4px}
+.s-play-ph .plclass:where(.gg, .gg *){position:absolute;left:max(14px,calc(50% - 208px));bottom:110px;z-index:6}
+
+/* The board is 844 tall, but a browser on a phone keeps 100 to 180 of that for its bars. So everything under the stage hangs from the bottom and the
+   stage gets what is left: when that is too little, its icon and lettering shrink. --pl-h is the height of the screen as a bare number of the
+   layout's pixels. The screen sets it once it has measured the window; until then the browser works it out here, so the first picture is right too. */
+@property --pl-tall{syntax:'<length>';inherits:true;initial-value:844px}
+.s-play-ph:where(.gg, .gg *){--pl-tall:calc(100dvh - var(--gg-safe-top,0px) - var(--gg-safe-bottom,0px));--pl-h:calc(tan(atan2(var(--pl-tall),1000px))*1000/var(--gg-zoom,1));--pl-under:314px;--pl-picks:250px;--pl-eat:408;--pl-of:326}
+.s-play-ph:is(.m-puzzle,.m-quick):where(.gg, .gg *){--pl-of:374}
+.plcol:where(.gg, .gg *){position:relative;width:100%;display:flex;flex-direction:column;align-items:center;zoom:max(.4,min(1,calc((var(--pl-h) - var(--pl-eat))/var(--pl-of))))}
+/* the hint wants 60 free pixels under the tape */
+@media (min-aspect-ratio:390/784){.s-play-ph .swh:where(.gg, .gg *){display:none}}
+@media (min-aspect-ratio:390/832){.s-play-ph:is(.m-puzzle,.m-quick) .swh:where(.gg, .gg *){display:none}}
+@media (min-aspect-ratio:390/760){.s-play-ph .pltall:where(.gg, .gg *){display:none}}
+
+/* a computer: a rail on each side, the stage between them */
+.s-play-dt .plstage:where(.gg, .gg *){top:92px;bottom:14px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.s-play-dt .plname:where(.gg, .gg *){margin-top:-34px}
+.s-play-dt .plname .wd:where(.gg, .gg *){margin-top:-6px}
+.s-play-dt .pltape .tp:where(.gg, .gg *){font-size:18px}
+.s-play-dt .plpicks:where(.gg, .gg *){position:relative;flex:none;gap:12px;margin-top:12px}
+.s-play-dt .plpicks>div:where(.gg, .gg *){display:flex;flex-direction:column;align-items:center;gap:2px}
+.dk2:where(.gg, .gg *){position:relative;flex:none;width:760px;height:116px;margin-top:30px;animation:ggr-rise .7s .15s cubic-bezier(.2,1.4,.35,1) both}
+.dk2 .plstar:where(.gg, .gg *){height:122px}
+/* a message would lie over GRAJ here: it goes under the bar, as it does over a sheet */
+:root:has(.s-play-dt) .toastw:where(.gg, .gg *){top:calc(var(--safe-t, 0px) + 92px);bottom:auto!important}
+.dk2 .pltoday:where(.gg, .gg *){top:54px;width:252px;gap:8px}
+.dk2 .plshort:where(.gg, .gg *){font-size:12px}
+.plrail:where(.gg, .gg *){left:var(--side);top:calc(50% - 150px);width:108px;height:380px;z-index:35}
+.plrail.r:where(.gg, .gg *){left:auto;right:var(--side);width:120px}
+.plrail .pldot:where(.gg, .gg *){top:10px;right:24px;width:16px;height:16px}
+.s-play-dt .plclass:where(.gg, .gg *){position:absolute;right:var(--side);top:calc(50% + 240px);width:120px;z-index:35}
+/* like the bar on top, the rails come in once: on the way back from another page they are already there */
+.pl-first .plrail:where(.gg, .gg *){animation:ggr-slideL .7s .1s cubic-bezier(.2,1.4,.35,1) both}
+.pl-first .plrail.r:where(.gg, .gg *){animation-name:ggr-slideR}
+
+/* what has not been done yet: under the bar on a phone, on it on a computer, where the bar is empty */
+.plnag:where(.gg, .gg *){position:absolute;left:max(12px,calc(50% - 210px));right:max(12px,calc(50% - 210px));top:82px;z-index:30}
+.s-play-dt .plnag:where(.gg, .gg *){left:calc(var(--side) + 150px);right:auto;top:30px;width:520px;z-index:51}
+/* the title is one line: --n letters in the room that the button leaves for it */
+.plnag .gg-grow:where(.gg, .gg *){container-type:inline-size}
+.plnag b:where(.gg, .gg *){font-size:min(15px,calc(100cqw/(var(--n)*.61)))}
+.plnag .nagp:where(.gg, .gg *){right:6px;top:auto;bottom:6px;width:40px;text-align:center;font-size:9px}
+
+/* a seat in a room (components/redesign/app/InRoom.tsx): on a phone its bar takes the place of the class and pushes the rest up, on a computer it lies on the bar on top */
+.s-play-ph.pl-room:where(.gg, .gg *){--pl-under:344px;--pl-picks:280px;--pl-eat:438}
+.s-play-ph.pl-room .pltoday:where(.gg, .gg *){bottom:200px}
+body:has(.s-play-dt) .inroom:where(.gg, .gg *){inset:26px auto auto calc(max(34px,50% - 640px) + 150px)!important;width:500px!important}
+
+/* a pop-up without a drawing of its own: the big icon, on a colour that goes with it */
+.pldpi:where(.gg, .gg *){width:124px;height:124px;margin-top:-6px}
+.dpop .xbtn:where(.gg, .gg *){--fr:#ffd02e}
+.dp-plain:where(.gg, .gg *){--dc:#7b2ff2;--pop:#ffd02e;--acc:#22c9e0}
+.dp-plain.dpi-puzzle:where(.gg, .gg *){--dc:#22c9e0;--acc:#ff3d9a}
+.dp-plain.dpi-gift:where(.gg, .gg *){--dc:#ff6a1a;--acc:#7b2ff2}
+.dp-plain.dpi-peace:where(.gg, .gg *){--dc:#ff3d9a}
+/* a phone on its side: the picture gives way, so the longest text still has its buttons */
+@media (max-height:480px){
+.dpop .dpart:where(.gg, .gg *){height:124px}
+.dpart>:not(.dprays,.dpn,.xbtn):where(.gg, .gg *){zoom:.64}
+}
+
+/* the cards after an update */
+.plwel .wr:where(.gg, .gg *){flex:none}
+.plwel .popc>.wd:where(.gg, .gg *){margin-top:-8px}
+.plwel .wrid b:where(.gg, .gg *){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.plwel .wrstats>:last-child:nth-child(odd):where(.gg, .gg *){grid-column:1/-1}
+
+/* ---------------------------------------------------------------- after GRAJ */
+.ov:where(.gg, .gg *){outline:none}
+.plsearch:where(.gg, .gg *){position:relative;display:flex;flex-direction:column;align-items:center;gap:12px}
+.plring:where(.gg, .gg *){position:relative;width:156px;height:156px;display:grid;place-items:center;margin-bottom:10px}
+.plring .hero:where(.gg, .gg *){width:100px;height:100px}
+.plwords:where(.gg, .gg *){display:flex;flex-direction:column;align-items:center;gap:12px}
+.plstop:where(.gg, .gg *){width:150px;height:50px;justify-content:center;gap:12px;font:400 17px/1 var(--font-palamecia),var(--font-space-mono),monospace;text-transform:uppercase}
+.plfound:where(.gg, .gg *){position:relative;rotate:-6deg;display:flex;flex-direction:column;align-items:center}
+.plfound .wd:where(.gg, .gg *){margin-top:-2px}
+.dt .plsearch:where(.gg, .gg *){gap:14px}
+.dt .plring:where(.gg, .gg *){width:170px;height:170px;margin-bottom:12px}
+.dt .plring .hero:where(.gg, .gg *){width:110px;height:110px}
+.dt .plwords:where(.gg, .gg *){flex-direction:row;gap:24px}
+.dt .plstop:where(.gg, .gg *){width:210px;height:56px;font-size:19px}
+.dt .plfound:where(.gg, .gg *){rotate:-5deg}
+.dt .plfound .wd:where(.gg, .gg *){margin-top:-6px}
+
+/* ---------------------------------------------------------------- without an account */
+.s-play-ph.pl-guest:where(.gg, .gg *){--pl-under:380px;--pl-picks:342px;--pl-eat:490;--pl-of:296}
+/* here the modes stand on the checked floor, so their names need an ink edge */
+.s-play-ph.pl-guest .pk:where(.gg, .gg *){opacity:1}
+.s-play-ph.pl-guest .pk small:where(.gg, .gg *){opacity:1;-webkit-text-stroke:4px #1a0638;paint-order:stroke fill}
+.s-play-ph .plcard:where(.gg, .gg *){position:absolute;left:max(14px,calc(50% - 208px));right:max(14px,calc(50% - 208px));bottom:184px;z-index:6}
+.s-play-ph.m-versus .plcard:where(.gg, .gg *){bottom:162px}
+.s-play-ph .pllinks:where(.gg, .gg *){position:absolute;left:max(14px,calc(50% - 208px));right:max(14px,calc(50% - 208px));bottom:106px;z-index:6}
+/* in a low window the note under the nick gives way first, and in Versus the line under the name: the code field says the same */
+@media (min-aspect-ratio:390/760){
+.s-play-ph.pl-guest:not(.m-versus):where(.gg, .gg *){--pl-under:318px;--pl-picks:280px;--pl-eat:428}
+.s-play-ph .plcard .gnote2:where(.gg, .gg *){display:none}
+.s-play-ph.pl-guest.m-versus:where(.gg, .gg *){--pl-of:244}
+.s-play-ph.pl-guest.m-versus .pltape:where(.gg, .gg *){display:none}
+}
+.dk2 .plcard:where(.gg, .gg *){position:absolute;width:254px}
+.dk2 .groom:where(.gg, .gg *){position:absolute;right:14px;top:95px;width:262px}
+.groom:where(.gg, .gg *){display:flex;justify-content:center;white-space:pre}
+.groom span:where(.gg, .gg *){min-width:0;overflow:hidden;text-overflow:ellipsis}
+.s-play-dt .pllinks:where(.gg, .gg *){position:absolute;right:var(--side);top:calc(50% + 244px);width:120px;z-index:35}
+/* the front page has six of them: a pair of corners on a phone, on each side of the star, two columns on a computer */
+.s-play-ph .pllinks.all:where(.gg, .gg *){bottom:96px;display:grid;grid-template-columns:auto auto}
+.pllinks.all>span:where(.gg, .gg *){display:flex}
+.pllinks.all>span:nth-child(even):where(.gg, .gg *){justify-content:flex-end}
+.s-play-ph .pllinks.all a:where(.gg, .gg *){min-height:33px;padding:0 6px;font-size:14.5px}
+.s-play-dt .pllinks.all:where(.gg, .gg *){display:grid;grid-template-columns:auto auto;justify-content:end;justify-items:center;gap:0 14px;width:auto}

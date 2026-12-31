@@ -4,7 +4,9 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { displayStreak } from '@/lib/streak'
 import { accountAgeDays } from '@/lib/accountAge'
+import { isRetired, loadSeasonIndex } from '@/lib/seasonItems'
 import { bundleItemsWhere, getBundle, quoteBundle, resolveBundle } from '@/lib/shopBundles'
+import { spend } from '@/lib/spend'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,8 +18,8 @@ export const dynamic = 'force-dynamic'
  * and the price (coins and gems, from the items' base prices). The client only
  * names the bundle.
  *
- * Atomic: one transaction charges both currencies with a conditional update
- * (balance >= price, so parallel purchases cannot spend the same coins twice)
+ * Atomic: one transaction charges both currencies with `spend` (lib/spend.ts:
+ * balance >= price, so parallel purchases cannot spend the same coins twice)
  * and creates one UserInventory row per missing item. If any of those items
  * was bought in the meantime, its insert hits the (userId, itemId) unique key,
  * the whole transaction rolls back, and the player gets a 409 to retry with a
@@ -25,7 +27,8 @@ export const dynamic = 'force-dynamic'
  *
  * 200 { success: true, bundleId, itemIds, price: { coins, gems }, discountPercent }
  * 400 bad body · 401 signed out · 403 banned or requirements · 404 unknown or
- * incomplete bundle · 409 nothing left to buy, or a race · 402 not enough.
+ * incomplete bundle, or its season is over · 409 nothing left to buy, or a race
+ * · 402 not enough.
  */
 
 const schema = z.object({ bundleId: z.string().min(1).max(40) })
@@ -49,14 +52,15 @@ export async function POST(request: Request) {
   const userId = parseInt(session.user.id)
 
   try {
-    const [candidates, user] = await Promise.all([
+    const [candidates, user, seasons] = await Promise.all([
       prisma.shopItem.findMany({ where: bundleItemsWhere([bundle]) }),
       prisma.user.findUnique({ where: { id: userId } }),
+      loadSeasonIndex(),
     ])
     if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (user.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
 
-    const items = resolveBundle(bundle, candidates)
+    const items = resolveBundle(bundle, candidates.filter((i) => !isRetired(i, seasons)))
     if (!items) return NextResponse.json({ error: 'Ten zestaw jest chwilowo niedostępny' }, { status: 404 })
 
     const owned = await prisma.userInventory.findMany({
@@ -96,11 +100,7 @@ export async function POST(request: Request) {
     if (user.gems < gems) return NextResponse.json({ error: 'Za mało gemów' }, { status: 402 })
 
     await prisma.$transaction(async (tx) => {
-      const charged = await tx.user.updateMany({
-        where: { id: userId, isBanned: false, coins: { gte: coins }, gems: { gte: gems } },
-        data: { coins: { decrement: coins }, gems: { decrement: gems } },
-      })
-      if (charged.count === 0) throw new BundleError(402, 'Niewystarczające środki')
+      if (!(await spend(tx, userId, quote.price))) throw new BundleError(402, 'Niewystarczające środki')
       for (const itemId of quote.missingIds) {
         await tx.userInventory.create({ data: { userId, itemId } })
       }

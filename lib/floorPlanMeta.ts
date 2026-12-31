@@ -17,7 +17,7 @@ export const VECTOR_PLAN_BUILDING: Building = 'WF-1'
 
 /**
  * Vector plans are on unless NEXT_PUBLIC_MAP_SVG=off, which brings back the
- * original PNG sheets in the same map UI (same coordinates, same controls).
+ * PNG copies of the plans in the same map UI (same coordinates, same controls).
  * Inlined at build time, so it is the same on server and client.
  */
 export const FLOOR_PLAN_SVG_ENABLED = process.env.NEXT_PUBLIC_MAP_SVG !== 'off'
@@ -30,7 +30,7 @@ function planFloor(building: Building, floor: number): PlanFloor | null {
 /** Public URL of the SVG plan, or null when this floor only has a PNG. */
 export function floorPlanSvgSrc(building: Building, floor: number): string | null {
   const f = planFloor(building, floor)
-  return f ? `/maps/svg/gg_floor_${f}.svg` : null
+  return f ? `/maps/clean/gg_floor_${f}.svg` : null
 }
 
 /** Public URL of the PNG sheet, or null when there is none. */

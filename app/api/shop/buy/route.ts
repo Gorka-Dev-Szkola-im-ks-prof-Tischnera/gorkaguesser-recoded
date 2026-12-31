@@ -4,34 +4,36 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { displayStreak } from '@/lib/streak'
 import { effectiveItemPrice, isItemAvailable, readDailyShopSnapshot } from '@/lib/shopPricing'
+import { isRetired, retiredMessage } from '@/lib/seasonItems'
+import { spend } from '@/lib/spend'
 import { grantsBannerUnlock } from '@/lib/unlocks'
 import { accountAgeDays } from '@/lib/accountAge'
 
 /*
  * Buy one shop item with coins or gems.
  *
- * Checks run cheapest first: item active, account not banned, level/games/
- * score/streak/account-age requirements, on the shelf today (lib/shopPricing.ts, the same
- * rule /api/shop renders), required prerequisite item, already owned. Then the
- * price is computed by the same helper the shop displays.
+ * Checks run cheapest first: item active, account not banned, its season not
+ * over (409, lib/seasonItems.ts), level/games/score/streak/account-age
+ * requirements, on the shelf today (lib/shopPricing.ts, the same rule /api/shop
+ * renders), required prerequisite item, already owned. Then the price is
+ * computed by the same helper the shop displays.
  *
  * Cosmetics and unlocks are owned once (a second purchase is a 409). Boosts
  * and other consumables stack as UserInventory.quantity.
  *
  * Currency safety: the balance check above is only for a friendly error. The
- * real guard is the conditional `updateMany` (balance >= price) inside the
- * transaction, so two parallel purchases cannot spend the same coins twice.
+ * real guard is `spend` (lib/spend.ts, balance >= price) inside the transaction,
+ * so two parallel purchases cannot spend the same coins twice.
  */
 
-const schema = z.object({ itemId: z.number().int().positive() })
+const schema = z.object({ itemId: z.int32().positive() })
 
 export async function POST(request: Request) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
-    const body = await request.json()
-    const parsed = schema.safeParse(body)
+    const parsed = schema.safeParse(await request.json().catch(() => null))
     if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
     const userId = parseInt(session.user.id)
@@ -47,6 +49,12 @@ export async function POST(request: Request) {
     if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (user.isBanned) return NextResponse.json({ error: 'Konto zablokowane' }, { status: 403 })
 
+    const now = new Date()
+    const snapshot = await readDailyShopSnapshot(now)
+    if (isRetired(item, snapshot.seasons)) {
+      return NextResponse.json({ error: retiredMessage(item, snapshot.seasons) }, { status: 409 })
+    }
+
     // Requirement check
     const unmet: string[] = []
     if (item.requiredLevel > 0 && user.level < item.requiredLevel)
@@ -54,7 +62,7 @@ export async function POST(request: Request) {
     if (item.requiredGamesPlayed > 0 && user.gamesPlayed < item.requiredGamesPlayed)
       unmet.push(`${item.requiredGamesPlayed} rozegranych gier`)
     if (item.requiredTotalScore > 0 && user.totalScore < item.requiredTotalScore)
-      unmet.push(`${item.requiredTotalScore.toLocaleString()} łącznych punktów`)
+      unmet.push(`${item.requiredTotalScore.toLocaleString('pl-PL')} łącznych punktów`)
     // displayStreak, not the raw column: a lapsed streak is still stored until
     // the player next plays, and it should not keep opening streak-gated items.
     if (item.requiredDailyStreak > 0 && displayStreak(user) < item.requiredDailyStreak)
@@ -66,11 +74,8 @@ export async function POST(request: Request) {
     if (unmet.length > 0)
       return NextResponse.json({ error: `Wymagania: ${unmet.join(', ')}` }, { status: 403 })
 
-    const now = new Date()
-
-    // Availability check — item must be in rotation, daily-free, or a live
+    // Availability check: item must be in rotation, daily-free, or a live
     // limited edition. Same predicate `/api/shop` renders `inRotation` with.
-    const snapshot = await readDailyShopSnapshot(now)
     if (!isItemAvailable(item, snapshot, now)) {
       return NextResponse.json({ error: 'Niedostępne: przedmiot nie jest dziś w sklepie' }, { status: 422 })
     }
@@ -95,34 +100,26 @@ export async function POST(request: Request) {
 
     const effectivePrice = effectiveItemPrice(item, snapshot, now)
 
-    const deductField = item.currency === 'coins' ? 'coins' : 'gems'
+    const price = item.currency === 'coins' ? { coins: effectivePrice } : { gems: effectivePrice }
     const userBalance = item.currency === 'coins' ? user.coins : user.gems
     if (userBalance < effectivePrice) {
       return NextResponse.json({ error: item.currency === 'coins' ? 'Za mało monet' : 'Za mało gemów' }, { status: 402 })
     }
 
     if (isConsumable && existingInv) {
-      const updated = await prisma.$transaction(async (tx) => {
-        const u = await tx.user.updateMany({
-          where: { id: userId, [deductField]: { gte: effectivePrice } },
-          data: { [deductField]: { decrement: effectivePrice } },
-        })
-        if (u.count === 0) throw new Error('insufficient_balance')
+      await prisma.$transaction(async (tx) => {
+        if (!(await spend(tx, userId, price))) throw new Error('insufficient_balance')
         await tx.userInventory.update({ where: { userId_itemId: { userId, itemId } }, data: { quantity: { increment: 1 } } })
         await tx.wishlistItem.deleteMany({ where: { userId, itemId } })
-        return true
       })
-      void updated
     } else {
-      // Only "Odblokowanie banera" unlocks the banner; the other unlock items
-      // ("Animowany avatar", "Animowany baner") must not (lib/unlocks.ts).
-      const extraData = grantsBannerUnlock(item) ? { bannerUnlocked: true } : {}
       await prisma.$transaction(async (tx) => {
-        const u = await tx.user.updateMany({
-          where: { id: userId, [deductField]: { gte: effectivePrice } },
-          data: { [deductField]: { decrement: effectivePrice }, ...extraData },
-        })
-        if (u.count === 0) throw new Error('insufficient_balance')
+        if (!(await spend(tx, userId, price))) throw new Error('insufficient_balance')
+        // Only "Odblokowanie banera" unlocks the banner; the other unlock items
+        // ("Animowany avatar", "Animowany baner") must not (lib/unlocks.ts).
+        if (grantsBannerUnlock(item)) {
+          await tx.user.update({ where: { id: userId }, data: { bannerUnlocked: true } })
+        }
         await tx.userInventory.create({ data: { userId, itemId } })
         await tx.wishlistItem.deleteMany({ where: { userId, itemId } })
       })

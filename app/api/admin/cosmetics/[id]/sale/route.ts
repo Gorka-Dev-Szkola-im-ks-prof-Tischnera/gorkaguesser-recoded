@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/adminAuth'
+import { loadSeasonIndex } from '@/lib/seasonItems'
+import { adminItem } from '../../adminItem'
 
 const schema = z.object({
   salePercent: z.number().int().min(1).max(90),
@@ -36,7 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       },
     })
 
-    return NextResponse.json(updated)
+    return NextResponse.json(adminItem(updated, await loadSeasonIndex()))
   } catch (err) {
     console.error('[admin sale POST]', err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
@@ -57,7 +59,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
       data: { onSale: false, salePercent: 0, saleEndsAt: null },
     })
 
-    return NextResponse.json(updated)
+    return NextResponse.json(adminItem(updated, await loadSeasonIndex()))
   } catch (err) {
     console.error('[admin sale DELETE]', err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })

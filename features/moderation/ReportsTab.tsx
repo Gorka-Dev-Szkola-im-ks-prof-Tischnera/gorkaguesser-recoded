@@ -1,437 +1,111 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
-import Link from 'next/link'
-import { Loader2 } from 'lucide-react'
-import { GGIcon, GGEmptyState, ggTabClass } from '@/components/gg'
-import { CHAT_MUTE_OPTIONS, formatMuteUntil } from '@/lib/chatMute'
+import { useState } from 'react'
+import type { PanelReport, ReportsData } from '@/features/admin/load/reports'
+import { Decided, Note, Pager, Pill, SearchBox, Segs, Table } from '@/features/admin/parts'
+import { REPORT_REASONS } from '@/features/admin/reasons'
+import { send, sendLast } from '@/features/admin/send'
+import { useLater } from '@/features/admin/useLater'
+import { useList, type ListQuery } from '@/features/admin/useList'
+import { ago } from '@/features/admin/when'
+import { count } from '@/features/admin/words'
+import { WARNINGS } from './PlayerActions'
+import { ReportCard } from './ReportCard'
 
-interface ReportData {
-  id: number
-  reason: string
-  details: string | null
-  status: string
-  createdAt: string
-  reporter: { id: number; username: string; goodReports: number; badReports: number }
-  reported: { id: number; username: string; warnCount: number; isBanned: boolean; mutedUntil?: string | null }
-  reviewedBy?: { username: string } | null
+const HEAD = ['Zgłasza', 'Na kogo', 'Powód', 'Kiedy', 'Decyzja']
+
+/** What one press on a row does, and what the row says then. */
+type Verdict = 'false' | 'valid' | 'warn'
+const VERDICT: Record<Verdict, { name: string; tone: '' | 'ok' | 'w2' }> = {
+  false: { name: 'Odrzucone', tone: '' }, valid: { name: 'Słuszne', tone: 'ok' }, warn: { name: 'Ostrzeżenie', tone: 'w2' },
 }
 
-const REASON_LABELS: Record<string, string> = {
-  spam: 'Spam',
-  offensive_username: 'Obraźliwa nazwa',
-  cheating: 'Oszustwo',
-  harassment: 'Nękanie',
-  chat: 'Czat',
-  other: 'Inne',
-}
+const reasonOf = (r: PanelReport) => REPORT_REASONS[r.reason] ?? r.reason
+/** What PUT /api/reports/[id] takes: whoever gets a warning was reported rightly. */
+const review = (verdict: Verdict) => ({ action: verdict === 'false' ? 'false' : 'valid' })
 
-/** Mono micro-caption that must keep its own casing (nicks, timestamps). */
-const META_LINE = 'font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-meta)]'
+/** Zgłoszenia: who complained about whom. Each row can be settled where it stands; its name opens everything else. */
+export function ReportsTab({ data, query, isAdmin }: { data: ReportsData; query: ListQuery; isAdmin: boolean }) {
+  const { now, pending, show } = useList(query)
+  const [open, setOpen] = useState<{ report: PanelReport; ban: boolean } | null>(null)
 
-/** The design's status tape: a hard colour block, black edge, offset shadow. */
-const TAPE =
-  'inline-flex items-center gap-1.5 border-2 border-[var(--gg-edge)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[1px] shadow-[2px_2px_0_var(--gg-shadow)]'
-
-const REASON_TAPE: Record<string, string> = {
-  spam: 'bg-[var(--gg-yellow)] text-[#141118]',
-  offensive_username: 'bg-[var(--gg-pink)] text-white',
-  cheating: 'bg-[var(--gg-purple)] text-white',
-  harassment: 'bg-[var(--gg-pink)] text-white',
-  chat: 'bg-[var(--gg-cyan)] text-[#141118]',
-  other: 'bg-[var(--gg-track)] text-[var(--gg-ink)]',
-}
-
-/** The design's row action buttons — hard tape blocks in the accent colours. */
-const ACT_BTN =
-  'inline-flex cursor-pointer items-center gap-1.5 border-2 px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[1px] transition-transform duration-150 hover:-translate-x-px hover:-translate-y-px disabled:opacity-50'
-/** Solid tape action; pair with a background + ink class. */
-const ACT_SOLID = `${ACT_BTN} border-[var(--gg-edge)] shadow-[2px_2px_0_var(--gg-shadow)]`
-/** Dashed pink action for the destructive content wipes. */
-const ACT_GHOST = `${ACT_BTN} border-dashed border-[var(--gg-pink)] bg-transparent text-[var(--gg-pink)]`
-
-function ActionRow({ report, onUpdate }: { report: ReportData; onUpdate: (id: number, patch: Partial<ReportData>) => void }) {
-  const [acting, setActing] = useState<string | null>(null)
-  const [warnInput, setWarnInput] = useState('')
-  const [banInput, setBanInput] = useState('')
-  const [showWarn, setShowWarn] = useState(false)
-  const [showBan, setShowBan] = useState(false)
-  const [showMute, setShowMute] = useState(false)
-  const [muteInput, setMuteInput] = useState('')
-  const [muteMinutes, setMuteMinutes] = useState<number>(CHAT_MUTE_OPTIONS[1].minutes)
-  const [removingAvatar, setRemovingAvatar] = useState(false)
-  const [removingBanner, setRemovingBanner] = useState(false)
-
-  async function removeContent(type: 'avatar' | 'banner') {
-    const setter = type === 'avatar' ? setRemovingAvatar : setRemovingBanner
-    setter(true)
-    try {
-      const res = await fetch(`/api/moderate/users/${report.reported.id}/remove-${type}`, { method: 'POST' })
-      const j = await res.json()
-      if (res.ok) {
-        toast.success(`${type === 'avatar' ? 'Avatar' : 'Baner'} usunięty`)
-      } else {
-        toast.error(j.error)
-      }
-    } finally {
-      setter(false)
-    }
-  }
-
-  async function resolve(action: 'valid' | 'false') {
-    setActing(action)
-    try {
-      const res = await fetch(`/api/reports/${report.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
-      })
-      if (res.ok) {
-        onUpdate(report.id, { status: action })
-        toast.success(action === 'valid' ? 'Zgłoszenie zaakceptowane' : 'Zgłoszenie oznaczone jako fałszywe')
-      } else {
-        const j = await res.json(); toast.error(j.error)
-      }
-    } finally { setActing(null) }
-  }
-
-  async function warn() {
-    if (!warnInput.trim()) return
-    setActing('warn')
-    try {
-      const res = await fetch(`/api/moderate/users/${report.reported.id}/warn`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: warnInput.trim() }),
-      })
-      const j = await res.json()
-      if (res.ok) {
-        onUpdate(report.id, { reported: { ...report.reported, warnCount: j.warnCount, isBanned: j.isBanned } })
-        toast.success(`Ostrzeżenie wysłane (${j.warnCount}/3)${j.isBanned ? ' · użytkownik zbanowany!' : ''}`)
-        setShowWarn(false); setWarnInput('')
-      } else { toast.error(j.error) }
-    } finally { setActing(null) }
-  }
-
-  async function ban() {
-    if (!banInput.trim()) return
-    setActing('ban')
-    try {
-      const res = await fetch(`/api/moderate/users/${report.reported.id}/ban`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: banInput.trim() }),
-      })
-      const j = await res.json()
-      if (res.ok) {
-        onUpdate(report.id, { reported: { ...report.reported, isBanned: true } })
-        toast.success('Użytkownik zbanowany')
-        setShowBan(false); setBanInput('')
-      } else { toast.error(j.error) }
-    } finally { setActing(null) }
-  }
-
-  /** Chat mute (User.mutedUntil); `minutes: 0` lifts it. */
-  async function mute(minutes: number) {
-    if (minutes > 0 && !muteInput.trim()) return
-    setActing('mute')
-    try {
-      const res = await fetch(`/api/moderate/users/${report.reported.id}/mute`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(minutes > 0 ? { minutes, reason: muteInput.trim() } : { minutes: 0 }),
-      })
-      const j = await res.json()
-      if (res.ok) {
-        onUpdate(report.id, { reported: { ...report.reported, mutedUntil: j.mutedUntil } })
-        toast.success(j.mutedUntil ? `Czat zablokowany do ${formatMuteUntil(j.mutedUntil)}` : 'Blokada czatu zdjęta')
-        setShowMute(false); setMuteInput('')
-      } else { toast.error(j.error) }
-    } finally { setActing(null) }
-  }
-
-  const isPending = report.status === 'pending'
-  // The API sends only a mute that is still running.
-  const mutedUntil = report.reported.mutedUntil ?? null
+  /** A warning is two requests: the player's, then the report's. */
+  const { decisions, note, decide, undo } = useLater<{ verdict: Verdict; report: PanelReport }>({
+    request: async (id, { verdict, report }) => {
+      const warned = verdict === 'warn' ? await send(`/api/moderate/users/${report.about.id}/warn`, 'POST', { reason: reasonOf(report) }) : null
+      const answer = warned && !warned.ok ? warned : await send(`/api/reports/${id}`, 'PUT', review(verdict))
+      return answer.ok ? answer : { ...answer, error: `Zgłoszenie na ${report.about.username}: ${answer.error}` }
+    },
+    leave: (id, { verdict, report }) => {
+      if (verdict === 'warn') sendLast(`/api/moderate/users/${report.about.id}/warn`, 'POST', { reason: reasonOf(report) })
+      sendLast(`/api/reports/${id}`, 'PUT', review(verdict))
+    },
+  })
+  const settle = (report: PanelReport, verdict: Verdict) => decide(report.id, { verdict, report })
+  const filters = [{ id: '', name: `Do rozpatrzenia (${data.pending})` }, { id: 'wszystkie', name: 'Wszystkie' }]
 
   return (
-    <div className="mt-3 space-y-2.5">
-      {/* Status tape — shown once resolved */}
-      {!isPending && (
-        <div className="flex flex-wrap items-center gap-2">
-          {report.status === 'valid' ? (
-            <span className={`${TAPE} bg-[var(--gg-lime)] text-[#141118]`}>
-              <GGIcon group="fun" name="checkmark" size={12} /> Ważne zgłoszenie
-            </span>
-          ) : (
-            <span className={`${TAPE} bg-[var(--gg-yellow)] text-[#141118]`}>
-              <GGIcon group="fun" name="cross" size={12} /> Fałszywe zgłoszenie
-            </span>
-          )}
-          {report.reviewedBy && <span className={META_LINE}>· {report.reviewedBy.username}</span>}
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        {/* Resolve buttons — only while pending */}
-        {isPending && (
-          <>
-            <button
-              onClick={() => resolve('false')}
-              disabled={!!acting}
-              className={`${ACT_SOLID} bg-[var(--gg-yellow)] text-[#141118]`}
-            >
-              {acting === 'false' ? <Loader2 className="h-3 w-3 animate-spin" /> : <GGIcon group="fun" name="cross" size={13} />}
-              Fałszywe
-            </button>
-            <button
-              onClick={() => resolve('valid')}
-              disabled={!!acting}
-              className={`${ACT_SOLID} bg-[var(--gg-lime)] text-[#141118]`}
-            >
-              {acting === 'valid' ? <Loader2 className="h-3 w-3 animate-spin" /> : <GGIcon group="fun" name="checkmark" size={13} />}
-              Ważne
-            </button>
-          </>
-        )}
-        {!report.reported.isBanned && (
-          <>
-            <button
-              onClick={() => { setShowWarn(!showWarn); setShowBan(false); setShowMute(false) }}
-              aria-expanded={showWarn}
-              className={`${ACT_SOLID} bg-[var(--gg-orange)] text-[#141118]`}
-            >
-              <GGIcon group="hexbtn" name="alert-rb" size={13} />
-              Ostrzeżenie
-            </button>
-            <button
-              onClick={() => { setShowMute(!showMute); setShowWarn(false); setShowBan(false) }}
-              aria-expanded={showMute}
-              className={`${ACT_SOLID} bg-[var(--gg-cyan)] text-[#141118]`}
-            >
-              <GGIcon group="ui" name="bubble-dots" size={13} />
-              {mutedUntil ? 'Czat: blokada' : 'Wycisz czat'}
-            </button>
-            <button
-              onClick={() => { setShowBan(!showBan); setShowWarn(false); setShowMute(false) }}
-              aria-expanded={showBan}
-              className={`${ACT_SOLID} bg-[var(--gg-pink)] text-white`}
-            >
-              <GGIcon group="ui" name="shield" size={13} />
-              Ban
-            </button>
-          </>
-        )}
-        <button
-          onClick={() => removeContent('avatar')}
-          disabled={removingAvatar}
-          title="Usuń avatar"
-          className={`${ACT_GHOST}`}
-        >
-          {removingAvatar ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GGIcon group="object" name="scissors" size={13} />}
-          Avatar
-        </button>
-        <button
-          onClick={() => removeContent('banner')}
-          disabled={removingBanner}
-          title="Usuń baner"
-          className={`${ACT_GHOST}`}
-        >
-          {removingBanner ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GGIcon group="object" name="scissors" size={13} />}
-          Baner
-        </button>
+    <>
+      <div className="bar2">
+        <SearchBox name="Szukaj zgłoszenia" hint="Szukaj po nicku" value={query.q} onSearch={(q) => show({ q })} />
+        <Segs name="Filtr zgłoszeń" value={now.stan} items={filters} onPick={(stan) => show({ stan })} />
+        <small className="wp13-quiet" role="status">{count(data.total)} z {count(data.all)}</small>
       </div>
-
-      {showWarn && (
-        <div className="flex gap-2">
-          <input
-            value={warnInput}
-            onChange={(e) => setWarnInput(e.target.value)}
-            placeholder="POWÓD OSTRZEŻENIA…"
-            className="flex-1 border-[3px] border-dashed border-[var(--gg-orange)] bg-[var(--gg-paper)] px-3 py-2 font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-ink)] outline-none placeholder:text-[var(--gg-meta)] focus:border-solid"
-          />
-          <button
-            onClick={warn}
-            disabled={!!acting || !warnInput.trim()}
-            className={`${ACT_SOLID} bg-[var(--gg-orange)] text-[#141118]`}
-          >
-            {acting === 'warn' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Wyślij'}
-          </button>
-        </div>
-      )}
-
-      {showMute && (
-        <div className="space-y-2">
-          {mutedUntil && (
-            <p className={META_LINE}>
-              Blokada czatu do {formatMuteUntil(mutedUntil)}.{' '}
-              <button
-                type="button"
-                onClick={() => mute(0)}
-                disabled={!!acting}
-                className="inline-flex min-h-11 cursor-pointer items-center font-mono text-[11px] font-bold uppercase tracking-[1px] text-[var(--gg-link)] underline underline-offset-2 disabled:opacity-50"
-              >
-                Zdejmij blokadę
-              </button>
-            </p>
-          )}
-          <div role="radiogroup" aria-label="Na jak długo" className="flex flex-wrap gap-2">
-            {CHAT_MUTE_OPTIONS.map((o) => (
-              <button
-                key={o.minutes}
-                type="button"
-                role="radio"
-                aria-checked={muteMinutes === o.minutes}
-                onClick={() => setMuteMinutes(o.minutes)}
-                className={`${ACT_BTN} border-[var(--gg-edge)] ${muteMinutes === o.minutes ? 'bg-[var(--gg-cyan)] text-[#141118] shadow-[2px_2px_0_var(--gg-shadow)]' : 'border-dashed bg-transparent text-[var(--gg-ink)]'}`}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <input
-              value={muteInput}
-              onChange={(e) => setMuteInput(e.target.value)}
-              placeholder="POWÓD BLOKADY CZATU…"
-              aria-label="Powód blokady czatu"
-              className="min-w-0 flex-1 border-[3px] border-dashed border-[var(--gg-cyan)] bg-[var(--gg-paper)] px-3 py-2 font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-ink)] outline-none placeholder:text-[var(--gg-meta)] focus:border-solid"
-            />
-            <button
-              onClick={() => mute(muteMinutes)}
-              disabled={!!acting || !muteInput.trim()}
-              className={`${ACT_SOLID} bg-[var(--gg-cyan)] text-[#141118]`}
-            >
-              {acting === 'mute' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Wycisz'}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {showBan && (
-        <div className="flex gap-2">
-          <input
-            value={banInput}
-            onChange={(e) => setBanInput(e.target.value)}
-            placeholder="POWÓD BANA…"
-            className="flex-1 border-[3px] border-dashed border-[var(--gg-pink)] bg-[var(--gg-paper)] px-3 py-2 font-mono text-[11px] font-bold tracking-[1px] text-[var(--gg-ink)] outline-none placeholder:text-[var(--gg-meta)] focus:border-solid"
-          />
-          <button
-            onClick={ban}
-            disabled={!!acting || !banInput.trim()}
-            className={`${ACT_SOLID} bg-[var(--gg-pink)] text-white`}
-          >
-            {acting === 'ban' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Zbanuj'}
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-export default function ReportsTab() {
-  const [reports, setReports] = useState<ReportData[]>([])
-  const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState<'pending' | 'all'>('pending')
-
-  useEffect(() => {
-    fetch('/api/reports')
-      .then((r) => r.json())
-      .then(setReports)
-      .finally(() => setLoading(false))
-  }, [])
-
-  function updateReport(id: number, patch: Partial<ReportData>) {
-    setReports((prev) => prev.map((r) => r.id === id ? { ...r, ...patch } : r))
-  }
-
-  const filtered = filter === 'pending' ? reports.filter((r) => r.status === 'pending') : reports
-
-  if (loading) return (
-    <div className="flex justify-center py-16">
-      <Loader2 className="h-7 w-7 animate-spin text-[var(--gg-pink)]" />
-    </div>
-  )
-
-  return (
-    <div className="mt-4 space-y-4">
-      {/* Filter toggle */}
-      <div className="flex flex-wrap gap-2">
-        {(['pending', 'all'] as const).map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            aria-pressed={filter === f}
-            className={ggTabClass(filter === f, 'yellow', 'sm')}
-          >
-            {f === 'pending' ? `Oczekujące (${reports.filter(r => r.status === 'pending').length})` : `Wszystkie (${reports.length})`}
-          </button>
-        ))}
-      </div>
-
-      {filtered.length === 0 ? (
-        <div className="gg-sketch">
-          <GGEmptyState
-            className="py-12"
-            icon={<GGIcon group="ui" name="shield" size={48} className="opacity-70" />}
-            title="czysto!"
-            hint="ZERO OTWARTYCH ZGŁOSZEŃ"
-          />
-        </div>
-      ) : (
-        filtered.map((r) => (
-          <div
-            key={r.id}
-            className="gg-surface space-y-3 p-4"
-            style={r.status === 'pending' ? { borderColor: 'var(--gg-pink)' } : undefined}
-          >
-            {/* Header row */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className={`${TAPE} ${REASON_TAPE[r.reason] ?? REASON_TAPE.other}`}>
-                {REASON_LABELS[r.reason] ?? r.reason}
-              </span>
-              <span className="flex-1" />
-              <span className="gg-meta">
-                {new Date(r.createdAt).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' })}
-              </span>
-            </div>
-
-            {/* Reporter & Reported */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="gg-graph-lite space-y-0.5 border-2 border-dashed border-[var(--gg-sketch)] p-2.5">
-                <span className="gg-meta">ZGŁASZA</span>
-                <Link href={`/profile/${r.reporter.username}`} className="block font-ui text-[13px] font-bold text-[var(--gg-ink)] no-underline hover:text-[var(--gg-pink)]">{r.reporter.username}</Link>
-                <p className="font-mono text-[11px]">
-                  <span className="text-[var(--gg-lime)]">{r.reporter.goodReports} trafnych</span>
-                  <span className="text-[var(--gg-meta)]"> · </span>
-                  <span className="text-[var(--gg-pink)]">{r.reporter.badReports} fałszywych</span>
-                </p>
-              </div>
-              <div className="gg-graph-lite space-y-0.5 border-2 border-dashed border-[var(--gg-sketch)] p-2.5">
-                <span className="gg-meta">ZGŁOSZONY</span>
-                <Link href={`/profile/${r.reported.username}`} className="block font-ui text-[13px] font-bold text-[var(--gg-ink)] no-underline hover:text-[var(--gg-pink)]">{r.reported.username}</Link>
-                {r.reported.isBanned ? (
-                  <span className={`${TAPE} bg-[var(--gg-pink)] text-white`}>Zbanowany</span>
-                ) : r.reported.warnCount > 0 ? (
-                  <span className={`${TAPE} bg-[var(--gg-orange)] text-[#141118]`}>{r.reported.warnCount}/3 ostrzeżeń</span>
+      <Table cols="1fr 1fr 1.6fr .7fr 1.7fr" head={HEAD} busy={pending} empty={!data.rows.length && (query.q ? 'Nikogo takiego tu nie ma.' : 'Czysto. Żadne zgłoszenie nie czeka.')}>
+        {data.rows.map((r) => {
+          const decided = r.state === 'pending' ? decisions.get(r.id) : undefined
+          return (
+            <div key={r.id} className={`tr ${decided || r.state !== 'pending' ? 'off' : ''}`}>
+              <span data-l="Zgłasza">{r.by.username}</span>
+              <span data-l="Na kogo" className="wp13-title"><button type="button" className="wp13-open" aria-label={`Szczegóły zgłoszenia na ${r.about.username}`} onClick={() => setOpen({ report: r, ban: false })}><b>{r.about.username}</b></button>{r.about.isBanned && <span className="by">zbanowany</span>}{!r.about.isBanned && r.about.warnCount > 0 && <span className="by">ostrzeżenia: {r.about.warnCount} z {WARNINGS}</span>}</span>
+              <span data-l="Powód" className="wp13-clip">{reasonOf(r)}{r.details && `: ${r.details}`}</span>
+              <span data-l="Kiedy">{ago(r.createdAt, data.now)}</span>
+              <span data-l="Decyzja" className="row2">
+                {decided ? (
+                  <Decided {...VERDICT[decided.what.verdict]} sent={decided.sent} onUndo={() => undo(r.id)} />
+                ) : r.state === 'pending' ? (
+                  <Verdicts report={r} isAdmin={isAdmin} onSettle={(verdict) => settle(r, verdict)} onAsk={(ban) => setOpen({ report: r, ban })} />
                 ) : (
-                  <span className="gg-meta">BRAK OSTRZEŻEŃ</span>
+                  <><Pill tone={VERDICT[r.state].tone}>{VERDICT[r.state].name}</Pill>{r.reviewedBy && <small className="wp13-quiet">{r.reviewedBy}</small>}</>
                 )}
-              </div>
+              </span>
             </div>
-
-            {/* Details */}
-            {r.details && (
-              <p className="border-l-[3px] border-[var(--gg-yellow)] bg-[var(--gg-paper)] px-3 py-2 font-ui text-[13px] leading-[1.5] text-[var(--gg-muted)]">
-                „{r.details}”
-              </p>
-            )}
-
-            <ActionRow report={r} onUpdate={updateReport} />
-          </div>
-        ))
+          )
+        })}
+      </Table>
+      <Note note={note} />
+      <Pager page={data.page} pages={data.pages} disabled={pending} onPage={(strona) => show({ strona })} />
+      {open && (
+        <ReportCard
+          report={open.report}
+          startWithBan={open.ban}
+          isAdmin={isAdmin}
+          now={data.now}
+          onPenalty={() => undo(open.report.id)}
+          onSettle={(verdict) => {
+            setOpen(null)
+            settle(open.report, verdict)
+          }}
+          onClose={() => setOpen(null)}
+        />
       )}
-    </div>
+    </>
+  )
+}
+
+/** The buttons of a row that waits. A ban, and a warning that turns into one, cannot be taken back in the row: they open the question. */
+function Verdicts({ report: { about }, isAdmin, onSettle, onAsk }: { report: PanelReport; isAdmin: boolean; onSettle: (verdict: Verdict) => void; onAsk: (ban: boolean) => void }) {
+  const untouchable = about.isAdmin || (about.isModerator && !isAdmin)
+  const button = (name: string, act: () => void, tone = 'g') => <button type="button" className={`b ${tone} s`} aria-label={`${name}: ${about.username}`} onClick={act}>{name}</button>
+  return (
+    <>
+      {button('Odrzuć', () => onSettle('false'))}
+      {untouchable || about.isBanned ? button('Słuszne', () => onSettle('valid')) : (
+        <>
+          {button('Ostrzeżenie', () => (about.warnCount + 1 >= WARNINGS ? onAsk(false) : onSettle('warn')))}
+          {button('Ban', () => onAsk(true), 'r')}
+        </>
+      )}
+    </>
   )
 }

@@ -30,6 +30,7 @@ import {
   ownRoom,
   IN_OTHER_MATCH_MESSAGE,
 } from './roomState'
+import { podiumFor } from './matchFinish'
 import { cleanupPlayer, holdSeat, reclaimSeat } from './playerCleanup'
 import { pickRandomPanoramaIds, panoramaCountFor } from './panoramaPool'
 import { evaluateLobbyStart } from './lobbyStart'
@@ -354,7 +355,7 @@ export function registerRoomLifecycleHandlers(socket: VersusSocket): void {
     const finished: SyncStatePayload['finished'] = room.status !== 'playing' && last
       && Date.now() - last.at < FINISHED_REPLAY_MS
       && last.results.some((r) => r.username === player.username)
-      ? { id: last.id, results: last.results, summary: last.summary }
+      ? { id: last.id, results: podiumFor(last, player.username), summary: last.summary }
       : null
 
     // This seat's own power-ups (tray, hint, +15 s clock), to it alone.

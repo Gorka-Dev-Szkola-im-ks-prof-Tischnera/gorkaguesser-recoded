@@ -1,8 +1,21 @@
 'use client'
 
 import { useEffect, useRef, useMemo, useState, useCallback, useId, useImperativeHandle, type Ref } from 'react'
-import { ggArt } from '@/lib/ggAssets'
+import { Btn } from '@/components/redesign/ui'
+import { useLayout } from '@/components/redesign/useLayout'
 import type { ModifierKey } from '@/lib/gameSettings'
+import { prefersReducedMotion } from '@/lib/reducedMotion'
+
+/**
+ * How much of the room is in view, in degrees: the closest, the widest and where a round starts. `Zoom` (the modifier) keeps the player
+ * close: the widest it lets them see is less than the usual start.
+ */
+const FOV = { near: 30, far: 90, still: 70, close: 26, closeFar: 42 } as const
+
+/** A double tap comes twice as close; from closer than this it goes back to the start. */
+const DOUBLE_TAP = { times: 2, back: 1.6, ms: 260 } as const
+
+const tanHalf = (fov: number) => Math.tan((fov * Math.PI) / 360)
 
 /**
  * How many blocks wide the `pixelated` view is, on every device.
@@ -114,6 +127,10 @@ export interface PanoramaInstance {
   ) => Promise<boolean>
   /** PSV's loader. Eksploruj warms the next sphere's file while you look at its arrow. */
   textureLoader?: { preloadPanorama?: (path: string) => Promise<unknown> }
+  /** The first photo on its way. It is asked for in the constructor, so this is the only hold on it. */
+  state?: { loadingPromise?: Promise<unknown> | null }
+  /** Takes away PSV's own message, which is in English and has no button. */
+  hideError: () => void
 }
 
 /**
@@ -129,6 +146,8 @@ interface PanoramaConfig {
   defaultPitch: number
   minFov: number
   maxFov: number
+  /** 0 is `maxFov`, 100 is `minFov` */
+  defaultZoomLvl: number
   navbar: boolean
   loadingImg: undefined
   touchmoveTwoFingers: boolean
@@ -158,14 +177,21 @@ interface PsvKeypressEvent {
   preventDefault: () => void
 }
 
+/** Its `dblclick` event: where on the sphere, for a finger as well as for a mouse. */
+interface PsvDoubleClickEvent {
+  data: { yaw: number; pitch: number }
+}
+
 /** Stable placeholder, so parking the re-apply callback never re-renders anything. */
 const noop = () => {}
 
 /** Imperative handle: `ref.current.resetView()` flies back to the round's start. */
 export interface PanoramaViewerHandle {
-  /** Wraca kamerą do pozycji startowej rundy. */
+  /** Turns the camera back to where the round started. */
   resetView: () => void
-  /** Surowa instancja podglądu, jeśli jest już gotowa. */
+  /** Only the zoom goes back; the camera keeps looking where it looks. */
+  resetZoom: () => void
+  /** The live instance, once there is one. */
   getViewer: () => PanoramaInstance | null
 }
 
@@ -202,6 +228,10 @@ interface Props {
   onSwapped?: (path: string) => void
   /** React 19 ref-as-prop, gives the parent `resetView()`. */
   ref?: Ref<PanoramaViewerHandle>
+  /** How many times closer than at the start the photo is now: 1.5 for "×1,5". Below 1 when it is further. */
+  onZoomed?: (times: number) => void
+  /** false for a screen that has something of its own over the photo until `onReady`. */
+  loader?: boolean
   /**
    * Whether the arrow, WASD and +/- keys turn and zoom the sphere. A game
    * screen turns this off while the map, the key help or the countdown is up,
@@ -254,8 +284,11 @@ export default function PanoramaViewer({
   swapZoom,
   onSwapped,
   ref,
+  onZoomed,
+  loader = true,
   keysEnabled = true,
 }: Props) {
+  const { scale } = useLayout()
   const containerRef = useRef<HTMLDivElement>(null)
   const mountRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<PanoramaInstance | null>(null)
@@ -267,12 +300,14 @@ export default function PanoramaViewer({
   useEffect(() => { onReadyRef.current = onReady }, [onReady])
   const onSwappedRef = useRef(onSwapped)
   useEffect(() => { onSwappedRef.current = onSwapped }, [onSwapped])
+  const onZoomedRef = useRef(onZoomed)
+  useEffect(() => { onZoomedRef.current = onZoomed }, [onZoomed])
   // Read by the key-press listener the viewer was built with.
   const keysEnabledRef = useRef(keysEnabled)
   useEffect(() => { keysEnabledRef.current = keysEnabled }, [keysEnabled])
-  // Through a ref so a parent passing a fresh arrow every render cannot cancel a fade.
-  const onSwapErrorRef = useRef(onError)
-  useEffect(() => { onSwapErrorRef.current = onError }, [onError])
+  // Through a ref so a parent passing a fresh arrow every render neither rebuilds the viewer nor cancels a fade.
+  const onErrorRef = useRef(onError)
+  useEffect(() => { onErrorRef.current = onError }, [onError])
 
   /*
    * In swap mode the path and the heading stop being reasons to rebuild the viewer:
@@ -289,15 +324,12 @@ export default function PanoramaViewer({
   const buildYaw = swapMode ? null : initialYaw
   /** The file the live viewer is showing, or fading towards. */
   const shownPathRef = useRef<string | null>(null)
-  const [hasError, setHasError] = useState(false)
+  /** Why there is no photo: it did not come, or this browser cannot draw a sphere at all. */
+  const [error, setError] = useState<'photo' | 'webgl' | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [retryCount, setRetryCount] = useState(0)
-  /**
-   * The live instance, once it has painted. `viewerRef` stays the source of truth for
-   * everything imperative; this is here so the pixelation effect has something to
-   * depend on, since the viewer only exists after an async `ready`.
-   */
-  const [readyViewer, setReadyViewer] = useState<PanoramaInstance | null>(null)
+  /** `viewerRef` holds a viewer that has painted. The effects below wait for it, since `ready` comes late. */
+  const [ready, setReady] = useState(false)
   /** The ratio PSV picked for this device, captured before we ever lower it. */
   const nativeRatioRef = useRef<number | null>(null)
   /** Re-applies the pixel grid. Set by the pixelation effect, called by the resize observer. */
@@ -307,6 +339,7 @@ export default function PanoramaViewer({
 
   const noMove = gamemode === 'no_move' || gamemode === 'no_move_no_zoom'
   const noZoom = gamemode === 'no_zoom' || gamemode === 'no_move_no_zoom'
+  const zoomedIn = modifiers.includes('zoomed_in')
 
   const showFog = modifiers.includes('fog_of_war')
   // A boolean, not the array: `modifiers` is rebuilt by its callers on every render,
@@ -316,9 +349,9 @@ export default function PanoramaViewer({
   useEffect(() => {
     if (!mountRef.current) return
     let destroyed = false
-    setHasError(false)
+    setError(null)
     setIsLoading(true)
-    setReadyViewer(null)
+    setReady(false)
     // A fresh renderer means a fresh native ratio to remember.
     nativeRatioRef.current = null
 
@@ -334,6 +367,13 @@ export default function PanoramaViewer({
     const startYaw = requestedYaw ?? randomYawRef.current.yaw
     startPosRef.current = { yaw: startYaw, pitch: 0, zoom: null }
 
+    const fail = (why: 'photo' | 'webgl') => {
+      if (destroyed) return
+      setError(why)
+      setIsLoading(false)
+      onErrorRef.current?.()
+    }
+
     async function initViewer() {
       const { Viewer } = await import('@photo-sphere-viewer/core')
       await import('@photo-sphere-viewer/core/index.css')
@@ -341,13 +381,19 @@ export default function PanoramaViewer({
 
       try {
         const Ctor = Viewer as unknown as PanoramaCtor
+        const maxFov = zoomedIn ? FOV.closeFar : noZoom ? FOV.still : FOV.far
+        const minFov = noZoom ? maxFov : zoomedIn ? FOV.close : FOV.near
+        const startZoom = zoomedIn ? 0 : 50
+        const fovAt = (level: number) => maxFov + (level / 100) * (minFov - maxFov)
+        const times = (level: number) => tanHalf(fovAt(startZoom)) / tanHalf(fovAt(level))
         const viewer = new Ctor({
           container: mountRef.current,
           panorama: path,
           defaultYaw: startYaw,
           defaultPitch: 0,
-          minFov: noZoom ? 70 : 30,
-          maxFov: noZoom ? 70 : 90,
+          minFov,
+          maxFov,
+          defaultZoomLvl: startZoom,
           navbar: false,
           loadingImg: undefined,
           touchmoveTwoFingers: false,
@@ -378,6 +424,21 @@ export default function PanoramaViewer({
           if (typing || taken || !keysEnabledRef.current || (noZoom && zoomKey)) ev.preventDefault()
         }) as (event: never) => void)
 
+        viewer.addEventListener('zoom-updated', (() => {
+          if (!destroyed) onZoomedRef.current?.(times(viewer.getZoomLevel()))
+        }) as (event: never) => void)
+
+        // Not where labels and arrows lie on the photo: there a quick second tap means the next one of them.
+        if (!noZoom && !plugins?.length) {
+          viewer.addEventListener('dblclick', ((ev: PsvDoubleClickEvent) => {
+            const closer = times(viewer.getZoomLevel()) <= DOUBLE_TAP.back
+            const fov = (Math.atan(tanHalf(fovAt(startZoom)) / DOUBLE_TAP.times) * 360) / Math.PI
+            const level = closer ? Math.min(100, ((maxFov - fov) / (maxFov - minFov)) * 100) : startZoom
+            const { yaw, pitch } = closer && !noMove ? ev.data : viewer.getPosition()
+            viewer.animate({ yaw, pitch, zoom: level, speed: prefersReducedMotion() ? 1 : DOUBLE_TAP.ms })
+          }) as (event: never) => void)
+        }
+
         viewer.addEventListener('ready', () => {
           if (destroyed) return
           setIsLoading(false)
@@ -393,25 +454,25 @@ export default function PanoramaViewer({
             const start = startPosRef.current
             if (start && start.zoom === null) start.zoom = viewer.getZoomLevel()
           } catch { /* zoom unavailable: reset falls back to rotate() */ }
-          setReadyViewer(viewer)
+          setReady(true)
           onReadyRef.current?.(viewer)
         }, { once: true })
 
-        viewer.addEventListener('error', () => {
-          if (!destroyed) {
-            setHasError(true)
-            setIsLoading(false)
-            onError?.()
-          }
-        }, { once: true })
+        // The first photo and every later one of a walk. The rejected promise says the same thing once more.
+        viewer.addEventListener('panorama-error', () => {
+          viewer.hideError()
+          fail('photo')
+        })
+        viewer.state?.loadingPromise?.catch(noop)
 
         viewerRef.current = viewer
-      } catch {
-        if (!destroyed) {
-          setHasError(true)
-          setIsLoading(false)
-          onError?.()
+        // Without WebGL the constructor puts its message up and stops halfway.
+        if (!viewer.renderer) {
+          viewer.hideError()
+          fail('webgl')
         }
+      } catch {
+        fail('photo')
       }
     }
 
@@ -423,19 +484,20 @@ export default function PanoramaViewer({
       destroyed = true
       viewerRef.current?.destroy()
       viewerRef.current = null
-      setReadyViewer(null)
+      setReady(false)
     }
-  }, [buildPath, buildYaw, swapMode, noMove, noZoom, retryCount, plugins])
+  }, [buildPath, buildYaw, swapMode, noMove, noZoom, zoomedIn, retryCount, plugins])
 
   // The walk: fade the next sphere in on the viewer that is already running.
   useEffect(() => {
-    if (!swapMode || !readyViewer || shownPathRef.current === panoramaPath) return
+    const viewer = viewerRef.current
+    if (!swapMode || !ready || !viewer || shownPathRef.current === panoramaPath) return
     shownPathRef.current = panoramaPath
     const { initialYaw: yaw, swapTransitionMs: ms, swapZoom: zoom } = latestRef.current
     const position = { yaw: yaw ?? 0, pitch: 0 }
     startPosRef.current = { yaw: position.yaw, pitch: 0, zoom: zoom ?? startPosRef.current?.zoom ?? null }
     let cancelled = false
-    readyViewer
+    viewer
       .setPanorama(panoramaPath, {
         position,
         ...(zoom !== undefined ? { zoom } : {}),
@@ -444,16 +506,10 @@ export default function PanoramaViewer({
       })
       .then(
         (done) => { if (!cancelled && done) onSwappedRef.current?.(panoramaPath) },
-        () => {
-          // PSV has already put its own message up; ours carries the retry button,
-          // and a retry rebuilds the viewer on the latest path.
-          if (cancelled) return
-          setHasError(true)
-          onSwapErrorRef.current?.()
-        },
+        noop, // `panorama-error` has said it; a retry rebuilds the viewer on the latest path
       )
     return () => { cancelled = true }
-  }, [swapMode, readyViewer, panoramaPath])
+  }, [swapMode, ready, panoramaPath])
 
   // Keep the canvas glued to the box we were given: the outer element can be
   // resized by a flex sibling growing or the paper panel below reflowing.
@@ -479,13 +535,14 @@ export default function PanoramaViewer({
   // pixelating. It also works wherever WebGL does, which the old `filter: url(data:…)`
   // never did: WebKit, and so every browser on iOS, refuses external filter references.
   useEffect(() => {
-    if (!readyViewer || !showPixelate) return
+    const viewer = viewerRef.current
+    if (!ready || !viewer || !showPixelate) return
     let cancelled = false
 
     const apply = () => {
       const box = mountRef.current
       if (cancelled || !box) return
-      const gl = readyViewer.renderer?.renderer
+      const gl = viewer.renderer?.renderer
       if (!isWebGLRendererLike(gl)) return
       // Capture the device's own ratio once. Re-reading it later would save our own
       // reduced ratio as "native" and leave the sphere permanently blurry on revert.
@@ -501,7 +558,7 @@ export default function PanoramaViewer({
       gl.domElement.style.imageRendering = 'pixelated'
       // CSSOM drops a keyword it does not know, which makes this a free feature test.
       if (!gl.domElement.style.imageRendering) gl.domElement.style.imageRendering = 'crisp-edges'
-      readyViewer.needsUpdate?.()
+      viewer.needsUpdate?.()
     }
 
     applyPixelateRef.current = apply
@@ -513,7 +570,7 @@ export default function PanoramaViewer({
     const raf = requestAnimationFrame(() => {
       if (cancelled) return
       apply()
-      const gl = readyViewer.renderer?.renderer
+      const gl = viewer.renderer?.renderer
       if (!isWebGLRendererLike(gl)) {
         setPixelateFallback(true)
         return
@@ -530,15 +587,15 @@ export default function PanoramaViewer({
       cancelAnimationFrame(raf)
       applyPixelateRef.current = noop
       setPixelateFallback(false)
-      const gl = readyViewer.renderer?.renderer
+      const gl = viewer.renderer?.renderer
       if (!isWebGLRendererLike(gl)) return
       try {
         gl.domElement.style.imageRendering = ''
         if (nativeRatioRef.current !== null) gl.setPixelRatio(nativeRatioRef.current)
-        readyViewer.needsUpdate?.()
+        viewer.needsUpdate?.()
       } catch { /* viewer torn down first */ }
     }
-  }, [readyViewer, showPixelate])
+  }, [ready, showPixelate])
 
   const resetView = useCallback(() => {
     const viewer = viewerRef.current
@@ -549,14 +606,19 @@ export default function PanoramaViewer({
         yaw: start.yaw,
         pitch: start.pitch,
         ...(start.zoom !== null ? { zoom: start.zoom } : {}),
-        speed: 700,
+        speed: prefersReducedMotion() ? 1 : 700,
       })
     } catch {
       try { viewer.rotate({ yaw: start.yaw, pitch: start.pitch }) } catch { /* gone */ }
     }
   }, [])
 
-  useImperativeHandle(ref, () => ({ resetView, getViewer: () => viewerRef.current }), [resetView])
+  const resetZoom = useCallback(() => {
+    const zoom = startPosRef.current?.zoom
+    if (viewerRef.current && zoom != null) viewerRef.current.animate({ zoom, speed: prefersReducedMotion() ? 1 : DOUBLE_TAP.ms })
+  }, [])
+
+  useImperativeHandle(ref, () => ({ resetView, resetZoom, getViewer: () => viewerRef.current }), [resetView, resetZoom])
 
   const cssColorFilter = useMemo(() => {
     const filters: string[] = []
@@ -583,10 +645,7 @@ export default function PanoramaViewer({
   const pixelateFallbackFilter = useFilterFallback ? `url(#${pixelateFilterId})` : undefined
 
   return (
-    <div ref={containerRef} className={`relative h-full w-full overflow-hidden bg-[#1B1524] ${className}`}>
-      {/* Dot wall: visible in the gaps while the sphere paints in */}
-      <span aria-hidden className="gg-dots pointer-events-none absolute inset-0" />
-
+    <div ref={containerRef} className={`relative h-full w-full overflow-hidden bg-[#24094a] ${className}`}>
       {/*
         One layer per modifier, and the nesting never changes shape: a layer whose
         modifier is off simply carries no style, so React never has to move `mountRef`
@@ -638,51 +697,19 @@ export default function PanoramaViewer({
         />
       )}
 
-      {/* Vignette: the design frames every panorama with an inset ink glow */}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{ boxShadow: 'inset 0 0 140px rgb(0 0 0 / 0.7)', zIndex: 6 }}
-      />
-
-      {/* Loading */}
-      {isLoading && !hasError && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-[#1B1524]">
-          <span aria-hidden className="gg-dots pointer-events-none absolute inset-0" />
-          <div
-            className="relative h-10 w-10 border-[3px] border-[var(--gg-rule)] border-t-[var(--gg-pink)]"
-            style={{ animation: 'ggspin 0.8s linear infinite' }}
-          />
-          <span className="gg-meta relative">Ładowanie panoramy</span>
+      {loader && isLoading && !error && (
+        <div className="gg wp2-photo" style={{ zoom: scale }} role="status">
+          <span aria-hidden className="wp2-wait"><span className="ic ic-pin" /></span>
+          <span className="stks"><span className="tp">Wczytuję zdjęcie</span></span>
         </div>
       )}
 
-      {/* Error overlay */}
-      {hasError && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#1B1524] p-5">
-          <span aria-hidden className="gg-dots pointer-events-none absolute inset-0" />
-          <div className="gg-surface relative flex max-w-xs -rotate-1 flex-col items-center gap-3 p-5 text-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={ggArt('blobSad')}
-              alt=""
-              aria-hidden
-              draggable={false}
-              width={76}
-              height={76}
-              className="w-[76px] select-none object-contain"
-              style={{ filter: 'drop-shadow(3px 4px 0 rgb(0 0 0 / 0.35))' }}
-            />
-            <p className="m-0 font-ui text-sm font-bold text-[var(--gg-ink)]">
-              Nie udało się załadować panoramy
-            </p>
-            <button
-              type="button"
-              onClick={() => { setHasError(false); setRetryCount((c) => c + 1) }}
-              className="gg-submit px-5 py-2.5 text-sm"
-            >
-              Spróbuj ponownie
-            </button>
+      {error && (
+        <div className="gg wp2-photo" style={{ zoom: scale }} role="alert">
+          <div className="card2 wp2-lost">
+            <h2>{error === 'webgl' ? 'Tu nie da się pokazać zdjęcia' : 'Zdjęcie się nie wczytało'}</h2>
+            <p>{error === 'webgl' ? 'Ta przeglądarka nie ma włączonego WebGL. Włącz w ustawieniach akcelerację sprzętową albo zagraj w innej.' : 'Sprawdź internet i spróbuj jeszcze raz.'}</p>
+            <Btn tone="y" onClick={() => { setError(null); setRetryCount((c) => c + 1) }}>Spróbuj jeszcze raz</Btn>
           </div>
         </div>
       )}

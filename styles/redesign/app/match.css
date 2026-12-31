@@ -1,0 +1,181 @@
+/* WP8: the Versus match: round, result, podium. Everything here starts with .wp8- or stands inside it; the board's own classes are in ../pages.css. */
+
+/* ---- the round: the photo lies under a layer that lets the pointer through wherever nothing stands */
+.wp8-pano:where(.gg, .gg *){position:absolute;inset:0;background:radial-gradient(circle,#7b2ff2 2px,transparent 2.6px) 0 0/22px 22px,#24094a}
+/* Until the photo is there: our dots and our "Wczytuję zdjęcie" (PanoramaViewer), not the library's white ground and grey "Loading...". Its sheet is in no layer. */
+.wp8-pano .psv-container:where(.gg, .gg *){background:none!important}
+.wp8-pano .psv-loader-container:where(.gg, .gg *){display:none!important}
+.wp8-live>.wp8-pano~div:where(.gg, .gg *){pointer-events:none}
+.wp8-live :is(button,a,input,textarea,[role=dialog],[role=alertdialog],.shade,.mdock,.vwait,.vsb,.wp8-hit):where(.gg, .gg *){pointer-events:auto}
+/* the window, also where the layout is bigger than it */
+.wp8-hud:where(.gg, .gg *){position:absolute;left:0;top:0;outline:none}
+.wp8-live .hx:where(.gg, .gg *){z-index:19}
+
+/* faces: a bought frame draws its own ring */
+.wp8-worn:where(.gg, .gg *){flex:none;display:grid;place-items:center;position:relative}
+
+/* the map leaves the chat and the players in sight */
+.dt.wp8-live .mapbox:where(.gg, .gg *){right:344px;width:min(680px,calc(100% - 650px))}
+.dt.wp8-live .mapbox .bt small:where(.gg, .gg *){display:none}
+
+/* players: a row that scrolls on a phone, a column on a computer */
+.vsb:where(.gg, .gg *){overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+.dt .vsb:where(.gg, .gg *){width:262px;overflow:hidden auto;max-height:calc(100% - 316px);overscroll-behavior-y:contain}
+.ph .vsb.wp8-many .vp:where(.gg, .gg *){flex:0 0 70px}
+.dt .vsb.wp8-many:where(.gg, .gg *){gap:4px}
+.dt .vsb.wp8-many .vp:where(.gg, .gg *){padding-top:3px;padding-bottom:3px}
+.vp:where(.gg, .gg *){flex-shrink:0}
+.vpn b:where(.gg, .gg *){min-width:0}
+.vp.wp8-out:where(.gg, .gg *){opacity:.55;filter:grayscale(1)}
+.vp.wp8-gone .vpn:where(.gg, .gg *){opacity:.6}
+.wp8-team:where(.gg, .gg *){position:absolute;left:0;top:0;padding:2px 4px 1px;background:#22c9e0;color:#141118;font:400 10px/1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp8-usedup:where(.gg, .gg *){position:absolute;right:2px;bottom:2px;width:14px;height:14px}
+
+/* strips next to the clock: what is on for you, what makes the photo harder */
+.wp8-chips:where(.gg, .gg *){position:absolute;z-index:11;display:flex;flex-wrap:wrap;gap:4px}
+.ph .wp8-chips:where(.gg, .gg *){left:12px;top:74px;width:132px}
+.dt .wp8-chips:where(.gg, .gg *){left:300px;top:26px;width:290px}
+.wp8-mine:where(.gg, .gg *){display:contents}
+.wp2-chip.wp8-off:where(.gg, .gg *){text-decoration:line-through;opacity:.65}
+.vfeed .tp:where(.gg, .gg *){font-size:12px;max-width:350px;overflow:hidden;text-overflow:ellipsis}
+.dt .vfeed .tp:where(.gg, .gg *){font-size:15px;max-width:620px}
+.vfeed.wp8-bad:where(.gg, .gg *){white-space:normal;width:max-content;max-width:340px;text-align:center}
+.vfeed.wp8-bad .tp:where(.gg, .gg *){background:#ff3d9a;color:#141118;line-height:1.2}
+
+/* the lower corners */
+.wp8-empty .wp8-slot:where(.gg, .gg *){display:grid;place-items:center;width:36px;height:36px;border:2px dashed #b9aed0;font:400 20px/1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp8-taunt:where(.gg, .gg *){display:flex;align-items:flex-end;gap:8px;max-width:290px;animation:ggr-rise .3s cubic-bezier(.2,1.4,.35,1) both}
+.wp8-taunt .rav:where(.gg, .gg *){width:40px;height:40px;box-shadow:0 0 0 2px #fff8ec}
+.wp8-say:where(.gg, .gg *){padding:7px 11px 6px;background:#fff8ec;color:#141118;font-size:14px;line-height:1.25;clip-path:polygon(0 4%,98% 0,100% 94%,2% 100%)}
+.wp8-say small:where(.gg, .gg *){display:block;font:700 10px/1.3 var(--font-space-mono),monospace;text-transform:uppercase;color:var(--qd,#4a3d63)}
+.wp8-corner:where(.gg, .gg *){position:absolute;z-index:11;left:34px;bottom:200px}
+.wp8-corner.up:where(.gg, .gg *){bottom:180px}
+
+/* chat over the photo */
+.mm:where(.gg, .gg *){box-sizing:border-box;overflow-wrap:anywhere}
+.mm.wp8-sys:where(.gg, .gg *){background:rgba(20,9,48,.7);font-size:12px;color:var(--ql,#d9c8f5)}
+.wp8-stk:where(.gg, .gg *){width:44px;height:44px;object-fit:contain}
+.mdock .mlist:where(.gg, .gg *){min-height:0}
+.wp8-whole:where(.gg, .gg *){align-self:flex-end;min-height:32px;padding:6px 9px 4px;background:rgba(20,9,48,.86);color:#fff8ec;font:700 11px/1.2 var(--font-space-mono),monospace;text-decoration:underline;text-underline-offset:3px}
+.wp8-chat:where(.gg, .gg *){bottom:var(--kb,0px);height:min(560px,calc(100% - var(--kb,0px) - 24px));box-sizing:border-box}
+.dt .wp8-chat:where(.gg, .gg *){left:auto;right:26px;bottom:20px;width:380px;height:min(620px,calc(100% - 110px));clip-path:var(--paper);padding:26px 16px 18px}
+.wp8-chatin:where(.gg, .gg *){flex:1;min-height:0;overflow:hidden}
+
+/* the word when a round opens; the cover before it is the solo game's */
+.wp8-start:where(.gg, .gg *){position:absolute;inset:0;z-index:41;display:grid;place-items:center;pointer-events:none}
+
+/* power-ups on the plan */
+.wp8-circle:where(.gg, .gg *){position:absolute;z-index:5;box-sizing:border-box;border:4px dashed #ff3d9a;border-radius:50%;background:rgba(255,61,154,.14);pointer-events:none}
+
+/* no connection */
+.wp8-h2:where(.gg, .gg *){font:400 24px/1.1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp8-wifi:where(.gg, .gg *){width:64px;height:64px;filter:invert(1);animation:ggr-throb 1.2s ease-in-out infinite}
+.wp8-dots i:first-child:where(.gg, .gg *){background:#ff3d9a}
+.wp8-dots i:where(.gg, .gg *){animation:ggr-wp8dot 1.2s steps(1) infinite}
+.wp8-dots i:nth-child(2):where(.gg, .gg *){animation-delay:.4s}.wp8-dots i:nth-child(3):where(.gg, .gg *){animation-delay:.8s}
+@keyframes ggr-wp8dot{0%,33%{background:#ff3d9a;scale:1.35}34%,100%{background:#cfc4e2;scale:1}}
+
+/* ---- the result of a round, and the rounds once more after the match */
+.wp8-sheet .tp:where(.gg, .gg *){font-size:14px;padding:6px 13px 3px;white-space:nowrap}
+.dt .wp8-sheet:where(.gg, .gg *){width:min(900px,calc(100% - 48px))}
+.dt .wp8-sheet .vrl:where(.gg, .gg *){max-height:430px;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:#141118 #e7dcf7}
+.wp8-sheet .vrl:where(.gg, .gg *){overscroll-behavior:contain}
+/* the plan is as tall as the table next to it; on a phone it takes what the table leaves, and never less than a small picture */
+.wp8-plan:where(.gg, .gg *){display:flex;align-self:stretch;min-width:0;min-height:284px}
+.ph .wp8-plan:where(.gg, .gg *){flex:0 100 300px;min-height:180px}
+.wp8-plan>.fp-root:where(.gg, .gg *){flex:1}
+.wp8-sheet .wp8-plan .fp-root .zw:where(.gg, .gg *){flex:1 1 auto;box-sizing:border-box;width:100%;height:auto;min-height:0;aspect-ratio:auto}
+/* up to twenty rounds: their numbers scroll, the way out stays */
+.wp8-sheet .vrnav:where(.gg, .gg *){flex:0 1 auto;min-width:0;overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+.wp8-sheet .vrnav button:where(.gg, .gg *),.wp8-sheet .vrf .btn:where(.gg, .gg *){flex:none}
+.dt .wp8-sheet .vrf:where(.gg, .gg *){padding:0 10px}
+.wp8-rows:where(.gg, .gg *){display:flex;flex-direction:column;gap:5px}
+.wp8-sheet .vrr:where(.gg, .gg *){grid-template-columns:20px 34px minmax(0,1fr) auto auto;flex:none}
+.wp8-face:where(.gg, .gg *){display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--pc);box-shadow:0 0 0 2px #141118}
+.wp8-face .rav:where(.gg, .gg *){width:26px;height:26px;box-shadow:0 0 0 2px #141118}
+.wp8-who:where(.gg, .gg *){min-width:0}
+.wp8-who b:where(.gg, .gg *){display:flex;align-items:center;gap:6px;min-width:0}
+.wp8-tag:where(.gg, .gg *){flex:none;max-width:50%}
+.ph .wp8-tag:where(.gg, .gg *){display:none}
+.wp8-hp:where(.gg, .gg *){display:block;height:4px;margin-top:3px;max-width:150px;background:#c4b4dd}
+.wp8-hp i:where(.gg, .gg *){display:block;height:100%;width:var(--to);background:#4c8a0a;animation:ggr-wp8hp .7s 1.1s cubic-bezier(.3,.8,.3,1) both}
+@keyframes ggr-wp8hp{from{width:var(--from);background:#d3281f}}
+.vrr.wp8-out:where(.gg, .gg *){opacity:.6}
+.wp8-none:where(.gg, .gg *){padding:14px;text-align:center;font-size:14px;color:var(--qd,#4a3d63)}
+.wp8-why:where(.gg, .gg *){flex:1;min-width:0;display:grid;gap:7px}
+.wp8-why b:where(.gg, .gg *){color:#141118}
+.wp8-next:where(.gg, .gg *){flex:none;display:block;padding:9px 12px 7px;background:#141118;color:#fff8ec;font:400 14px/1.1 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(0 6%,98% 0,100% 94%,2% 100%)}
+.wp8-next b:where(.gg, .gg *){color:#ffd02e;font-weight:400}
+.wp8-got:where(.gg, .gg *){display:flex;align-items:center;gap:8px;padding:5px 9px;color:#141118;clip-path:polygon(0 4%,99% 0,100% 95%,1% 100%)}
+.wp8-got .ic:where(.gg, .gg *){flex:none;width:28px;height:28px}
+.wp8-got b:where(.gg, .gg *){display:block;font:400 14px/1.15 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp8-got small:where(.gg, .gg *){display:block;font:700 10px/1.3 var(--font-space-mono),monospace}
+
+/* shots on the plan: a face in the colour of its row, the bought pin around it, a line to the place */
+.wp8-shot:where(.gg, .gg *){position:absolute;z-index:4;width:0;height:0}
+.wp8-decor:where(.gg, .gg *){position:absolute;left:-17px;top:-40px}
+.wp8-line:where(.gg, .gg *){z-index:3;border-top-color:var(--pc)}
+.wp8-sheet .vtrue:where(.gg, .gg *){z-index:5;width:40px;height:40px;margin:-20px 0 0 -20px}
+.wp8-floors:where(.gg, .gg *){pointer-events:auto}
+.wp8-floors .flrs:where(.gg, .gg *){display:flex;gap:5px}
+.wp8-floors .flrs .flr:where(.gg, .gg *){flex:none;width:44px;height:44px}
+
+/* classes, or everybody against the bot */
+.wp8-teams:where(.gg, .gg *){display:flex;flex-direction:column;gap:5px;padding-bottom:7px;border-bottom:3px dashed #141118}
+.wp8-sheet .vrr.wp8-tr:where(.gg, .gg *){grid-template-columns:20px minmax(0,1fr) auto}
+.wp8-tr:where(.gg, .gg *){background:#cfeff4}
+.wp8-coop:where(.gg, .gg *){flex:none;padding:9px 11px 11px;background:#141118;color:#fff8ec}
+.wp8-sides:where(.gg, .gg *){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:end;gap:10px}
+.wp8-sides span:last-child:where(.gg, .gg *){text-align:right}
+.wp8-sides small:where(.gg, .gg *){display:block;font:700 10px/1.3 var(--font-space-mono),monospace;text-transform:uppercase;color:#8fe6f5}
+.wp8-sides b:where(.gg, .gg *){font:400 22px/1 var(--font-palamecia),var(--font-space-mono),monospace;color:#ffd02e}
+.wp8-mid:where(.gg, .gg *){text-align:center;font:700 10px/1.3 var(--font-space-mono),monospace}
+.wp8-tug:where(.gg, .gg *){height:10px;margin-top:7px;background:#ff3d9a}
+.wp8-tug i:where(.gg, .gg *){display:block;height:100%;background:#8fd41f;box-shadow:3px 0 0 #141118}
+
+/* ---- the end */
+.wp8-sky:where(.gg, .gg *){position:absolute;inset:0;overflow:hidden;background:linear-gradient(168deg,#3a0f86,#5d18bd 46%,#93209f)}
+.wp8-sky.lose:where(.gg, .gg *){background:linear-gradient(168deg,#15072f,#2a1252 60%,#3a2a55)}
+.wp8-sky .rays2:where(.gg, .gg *){top:30%;width:1100px;height:1100px;margin:-550px 0 0 -550px}
+.vend.wp8-end:where(.gg, .gg *){background:none}
+.wp8-end>*:where(.gg, .gg *){flex:none}
+.wp8-how:where(.gg, .gg *){box-sizing:border-box;max-width:350px;line-height:1.2;text-align:center;text-wrap:balance}
+.ph .wp8-how.wp8-long:where(.gg, .gg *){font-size:13px}
+.dt .wp8-how:where(.gg, .gg *){max-width:620px}
+.wp8-podn:where(.gg, .gg *){margin-top:8px;max-width:100%}
+.pod .tp.wp8-own:where(.gg, .gg *){background:#ffd02e;color:#141118}
+.wp8-class:where(.gg, .gg *){display:grid;place-items:center;background:#fff8ec;color:#141118;font:400 22px/1 var(--font-palamecia),var(--font-space-mono),monospace}
+.p1 .wp8-class:where(.gg, .gg *){font-size:30px}
+.wp8-end .wp8-coop:where(.gg, .gg *){width:min(420px,100%);box-sizing:border-box;margin-bottom:4px}
+.wp8-under:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 16px}
+/* a target of 44 px that takes the room of its word */
+.wp8-end button.lnk:where(.gg, .gg *){height:44px;min-width:44px;justify-content:center}
+.wp8-under .lnk:where(.gg, .gg *){margin:-9px 0 -12px}
+.dt .wp8-under:where(.gg, .gg *){flex-wrap:nowrap}
+.dt .wp8-under .wp8-coop:where(.gg, .gg *){flex:none;width:420px;margin:0}
+/* what it paid: one under the other on a phone, side by side on a computer, where nothing scrolls */
+.wp8-pay:where(.gg, .gg *){display:flex;flex-direction:column;align-items:center;gap:11px;width:100%}
+.wp8-pay:empty:where(.gg, .gg *){display:none}
+.dt .wp8-pay:where(.gg, .gg *){flex-direction:row;justify-content:center;gap:10px 26px}
+.dt .wp8-pay>:is(.wp2-lvl,.wp5-mul):where(.gg, .gg *){flex:0 1 372px;width:auto;min-width:0}
+.wp8-end .loot:where(.gg, .gg *){margin:0;padding:0}
+.wp8-end .lt .wp2-note:where(.gg, .gg *){max-width:108px;line-height:1.25;text-align:center}
+.dt .wp8-end .lt .wp2-note:where(.gg, .gg *){max-width:160px}
+.wp8-end .wp2-lvl button:where(.gg, .gg *),.wp8-end .wp2-lvl a:where(.gg, .gg *){min-height:46px}
+.wp8-end .wp2-lvl .ic:where(.gg, .gg *){width:32px;height:32px}
+/* one board more on a computer, where nothing scrolls */
+.dt .wp8-end.wp8-tight .podium:where(.gg, .gg *){zoom:.7}
+/* a low phone: smaller steps, and the loot is on the first screen */
+.wp8-low .podium:where(.gg, .gg *){zoom:.74}
+.wp8-low .loot:where(.gg, .gg *){zoom:.88}
+/* the way on stays in sight; what lies above it scrolls under its edge */
+.wp8-btns:where(.gg, .gg *){position:sticky;bottom:-20px;z-index:3;align-items:center;margin-bottom:-8px;padding:14px 0 18px;max-width:none;background:linear-gradient(to top,#8a20a6 72%,rgba(138,32,166,0))}
+.lose .wp8-btns:where(.gg, .gg *){background:linear-gradient(to top,#36254f 72%,rgba(54,37,79,0))}
+.dt .wp8-btns:where(.gg, .gg *){max-width:none;margin:0;padding:8px 0;background:none}
+.wp8-all:where(.gg, .gg *){display:flex;flex-direction:column;gap:5px;margin:0;padding:0;list-style:none}
+.wp8-all .vrr:where(.gg, .gg *){grid-template-columns:24px 34px minmax(0,1fr) auto}
+/* A ring outside a cut-out button is cut off with the rest, so it goes inside; on a dark one it has to be yellow. */
+.m-versus .pu:focus-visible:where(.gg, .gg *){outline:3px solid var(--fr,#141118);outline-offset:-6px;box-shadow:none}
+.m-versus .pu.used:where(.gg, .gg *){--fr:#ffd02e}
+/* The result's plan starts zoomed in and lies over its own outline. */
+.wp8-plan .fp-view:focus-visible:where(.gg, .gg *)::after{content:"";position:absolute;inset:3px;z-index:7;border:3px solid #ffd02e;pointer-events:none}

@@ -1,6 +1,5 @@
 import { sitePageMetadata } from '@/components/site/metadata'
-import FriendsHub from './FriendsHub'
-import { parseFriendTab } from './tabs'
+import { FriendsScreen } from '@/features/people/friends/FriendsScreen'
 
 export const metadata = sitePageMetadata({
   title: 'Znajomi',
@@ -9,12 +8,7 @@ export const metadata = sitePageMetadata({
   noindex: true,
 })
 
-/** /znajomi[?tab=zaproszenia|szukaj|sugestie|zapros]: the friends hub. Signed in only (proxy.ts). */
-export default async function FriendsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
-}) {
-  const { tab } = await searchParams
-  return <FriendsHub initialTab={parseFriendTab(tab)} />
+/** /znajomi[?tab=zaproszenia|szukaj|zapros][&q=]: the crew. Signed in only (proxy.ts). */
+export default function FriendsPage() {
+  return <FriendsScreen />
 }

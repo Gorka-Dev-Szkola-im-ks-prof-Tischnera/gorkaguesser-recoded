@@ -1,0 +1,180 @@
+/* The puzzle of the day and the walk round the school: /puzzle, /lern-map.
+   Rules here work only inside the screen's root: end every selector with :where(.gg, .gg *) (the admin's with :where(.adm, .adm *)),
+   as the sheets next door do, and start the name of a new keyframe with ggr-. */
+
+/* ---------------------------------------------------------------- the puzzle of the day */
+.wp10-main:where(.gg, .gg *){flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;margin:0 -12px;padding:0 12px;outline:none}
+.dt .wp10-main:where(.gg, .gg *){gap:14px}
+.wp10-kc:where(.gg, .gg *){background:#141118;color:#fff8ec;box-shadow:none}
+.pzrr:where(.gg, .gg *){--fr:#ffd02e}
+/* nothing flashes up while the answer takes only a moment */
+.wp10-wait:where(.gg, .gg *){margin:auto;animation:ggr-fade .3s .6s both}
+.wp10-ring:where(.gg, .gg *){box-shadow:0 0 0 3px #141118}
+.pzrows:where(.gg, .gg *){margin:0;padding:0;list-style:none}
+.pzrow:where(.gg, .gg *){transition:translate .1s}
+.pzrow:hover:where(.gg, .gg *){translate:4px 0}
+/* words on the wall stand on a dark plate: the chequers would eat them */
+.pzsbe:where(.gg, .gg *){width:fit-content;margin:12px auto;padding:8px 12px 7px;background:rgba(20,9,48,.84)}
+.wp10-fill:where(.gg, .gg *){position:absolute;inset:0}
+/* the table with the pieces, under a magnifying glass */
+.wp10-table:where(.gg, .gg *){position:absolute;inset:0;transform-origin:0 0}
+.wp10-p:where(.gg, .gg *){aspect-ratio:auto}
+.wp10-p.lift:where(.gg, .gg *){will-change:translate}
+.wp10-at:where(.gg, .gg *){outline:3px solid #7b2ff2;outline-offset:3px}
+.wp10-out:where(.gg, .gg *){position:absolute;z-index:130;right:12px;top:12px;min-width:52px;height:44px;padding:3px 10px 0;background:#141118;color:#ffd02e;font:400 16px/1 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(4% 0,100% 8%,96% 100%,0 92%)}
+.wp10-out:focus-visible:where(.gg, .gg *),.wp10-look:focus-visible:where(.gg, .gg *){outline:3px solid #ffd02e;outline-offset:-6px}
+/* the pin and what the player wears on it, the tip in the middle of the bottom edge */
+.wp10-pin:where(.gg, .gg *){position:relative;display:block;width:36px;height:38px}
+.wp10-pin .mpin:where(.gg, .gg *){left:50%;top:100%}
+/* the whole photo, and the way into it */
+.wp10-look:where(.gg, .gg *){position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:7px;height:44px;padding:3px 13px 0 9px;background:#141118;color:#fff8ec;font:400 14px/1 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(2% 0,100% 8%,98% 100%,0 92%)}
+.wp10-look .ic:where(.gg, .gg *){width:24px;height:24px;margin-top:-3px}
+
+/* ---------------------------------------------------------------- a photo to stand in, over the whole window (also with "Powiększenie interfejsu") */
+.wp10-xw:where(.gg, .gg *){position:fixed}
+.wp10-win:where(.gg, .gg *){inset:var(--safe-t) 0 var(--safe-b)}
+.wp10-win .hx:where(.gg, .gg *){left:12px;top:16px}
+.dt .wp10-win .hx:where(.gg, .gg *){left:34px;top:24px}
+
+/* ---------------------------------------------------------------- Eksploruj: the plan and what is on it */
+.wp10-x:where(.gg, .gg *){outline:none}
+.ph .wp10-x:where(.gg, .gg *){margin-inline:-12px;padding-inline:12px}
+.wp10-listh:where(.gg, .gg *){margin:14px 0 8px}
+.wp10-x .xlist:where(.gg, .gg *){margin:0;padding-inline:0;list-style:none}
+.wp10-x .xrow:where(.gg, .gg *){width:100%;box-sizing:border-box}
+/* The card lies over the end of the list, and on a phone over the plan too: both can be pulled out from under it.
+   No transition: with less motion every change is a very short one, and the plan is scrolled before it has begun. */
+.ph .wp10-x .xmain.open:where(.gg, .gg *){padding-bottom:70vh;transition-property:none}
+.dt .wp10-x .xside.open .xlist:where(.gg, .gg *){padding-bottom:340px}
+.wp10-note:where(.gg, .gg *){display:flex;flex-direction:column;align-items:center;gap:12px;padding:8px 16px 12px;text-align:center;font-size:15px;line-height:1.4;color:var(--ql,#e7dcf7)}
+.wp10-note p:where(.gg, .gg *){padding:10px 14px 8px;background:rgba(20,9,48,.84);clip-path:polygon(0 4%,99.5% 0,100% 96%,.5% 100%)}
+/* what a room is, in one small square */
+.xk.k-wf:where(.gg, .gg *){background:radial-gradient(circle,#141118 0 2.5px,transparent 3px),#ffd02e}
+.xk.k-stolowka:where(.gg, .gg *){background:repeating-linear-gradient(#ff8a4c 0 2px,#ffe1cd 2px 5px)}
+.xk.k-biblioteka:where(.gg, .gg *){background:repeating-linear-gradient(90deg,#1789a0 0 2px,#8fe6f5 2px 4px)}
+.xk.k-biuro:where(.gg, .gg *){background:linear-gradient(#141118,#141118) 50% 3px/6px 2px no-repeat,linear-gradient(#141118,#141118) 50% 7px/6px 2px no-repeat,#fff8ec}
+.xk.k-schody:where(.gg, .gg *){background:linear-gradient(135deg,transparent 50%,#141118 50%),#f3e6cf}
+.xk.k-winda:where(.gg, .gg *){background:linear-gradient(#141118,#141118) 50% 0/2px 100% no-repeat,#d9cdea}
+.xk.k-korytarz:where(.gg, .gg *){background:linear-gradient(90deg,#141118 60%,transparent 60%) 0 50%/5px 2px repeat-x,#f3e6cf}
+.xk.k-widok:where(.gg, .gg *){border-radius:50%;background:radial-gradient(circle,#141118 0 2.5px,#22c9e0 3px)}
+.xk.k-wycieczka:where(.gg, .gg *){background:conic-gradient(#ff3d9a 0 25%,#fff8ec 0 50%,#ff3d9a 0 75%,#fff8ec 0)}
+/* a mark answers to a tap anywhere near it, so it is a picture and not a button; its name shows when it is picked, pointed at, or has room */
+.wp10-mk:where(.gg, .gg *){cursor:pointer}
+.wp10-mk b:where(.gg, .gg *){display:none}
+.wp10-mk.on b:where(.gg, .gg *),.wp10-mk.named b:where(.gg, .gg *){display:block}
+.wp10-mk.named:not(.on) b:where(.gg, .gg *){padding:4px 6px 2px;background:#fff8ec;color:#141118;font-size:11px;box-shadow:0 0 0 2px #141118;animation:none}
+@media (hover:hover){.wp10-mk:hover:where(.gg, .gg *){z-index:5}.wp10-mk:hover b:where(.gg, .gg *){display:block}}
+/* a 360 somebody can stand in: been there, or one step away */
+.wp10-spot:where(.gg, .gg *){position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#22c9e0;box-shadow:0 0 0 2px #fff8ec,0 0 0 4px #141118;cursor:pointer;transition:scale .15s cubic-bezier(.2,1.8,.4,1)}
+.ph .wp10-spot:where(.gg, .gg *){width:8px;height:8px;margin:-4px 0 0 -4px;box-shadow:0 0 0 2px #fff8ec,0 0 0 3.5px #141118}
+.wp10-spot:hover:where(.gg, .gg *){scale:1.3}
+.wp10-spot.been:where(.gg, .gg *){background:#d3f4fa}
+.wp10-spot.near:where(.gg, .gg *){box-shadow:0 0 0 2px #fff8ec,0 0 0 4px #141118,0 0 0 7px #8fd41f}
+.ph .wp10-spot.near:where(.gg, .gg *){box-shadow:0 0 0 2px #fff8ec,0 0 0 3.5px #141118,0 0 0 6px #8fd41f}
+.wp10-stairs:where(.gg, .gg *){position:absolute;z-index:3;translate:-50% -38px;padding:6px 9px 3px;background:#141118;color:#ffd02e;font:400 12px/1 var(--font-palamecia),var(--font-space-mono),monospace;white-space:nowrap;pointer-events:none}
+.dt .wp10-foot:where(.gg, .gg *){padding-left:20px}
+.wp10-foot b:where(.gg, .gg *){display:block;font:400 16px/1.2 var(--font-palamecia),var(--font-space-mono),monospace;color:#141118}
+/* the card of a room */
+.wp10-card .xsheetc:where(.gg, .gg *){max-height:calc(100vh - 90px);overflow:hidden auto;scrollbar-width:none;outline:none}
+.ph .wp10-card .xsheetc:where(.gg, .gg *){padding-bottom:calc(24px + var(--safe-b,0px))}
+.wp10-cardx:where(.gg, .gg *){right:14px;top:34px}
+.dt .wp10-cardx:where(.gg, .gg *){top:14px}
+.wp10-about:where(.gg, .gg *){max-height:7em;overflow:hidden auto;scrollbar-width:thin}
+.wp10-facts:where(.gg, .gg *){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.wp10-tour:where(.gg, .gg *){display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:3px dashed #cbbce3;padding-top:4px}
+.wp10-tour small:where(.gg, .gg *){font:700 11px/1.3 var(--font-space-mono),monospace;text-transform:uppercase;color:var(--qd,#4a3d63)}
+.wp10-tour .lnk:disabled:where(.gg, .gg *){opacity:.4;cursor:default}
+
+/* ---------------------------------------------------------------- Eksploruj: standing in a 360. Nothing here that moves with the photo has a filter: a slow phone would draw it anew for every frame. */
+.wp10-where:where(.gg, .gg *){display:flex;flex-direction:column;align-items:center;max-width:calc(100% - 24px);pointer-events:none}
+.wp10-where small:where(.gg, .gg *){max-width:min(100%,460px);box-sizing:border-box;padding:5px 9px 4px;background:rgba(20,9,48,.84);color:#fff8ec;font:700 11px/1.4 var(--font-space-mono),monospace;text-align:center;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.wp10-rb:where(.gg, .gg *){display:block;min-width:0;min-height:44px;text-align:left}
+.xrb b:where(.gg, .gg *){overflow:hidden;text-overflow:ellipsis}
+.wp10-going:where(.gg, .gg *){position:absolute;left:50%;top:50%;translate:-50% -50%;padding:8px 13px 5px;background:#8fd41f;color:#141118;font:400 14px/1 var(--font-palamecia),var(--font-space-mono),monospace;white-space:nowrap;pointer-events:none;animation:ggr-fade .2s .25s both}
+/* the arrows on the floor: the middle of each lies on its spot, its name over it */
+.wp10-stage:where(.gg, .gg *){position:absolute;inset:0;overflow:clip;pointer-events:none;opacity:0;transition:opacity .16s}
+.wp10-stage[data-ready]:where(.gg, .gg *){opacity:1}
+.wp10-stage .xa:where(.gg, .gg *){left:0;top:0;translate:-50% calc(-100% + 29px);animation:none;pointer-events:auto;transition:opacity .16s}
+.wp10-stage .xa.next:where(.gg, .gg *){z-index:2}
+.wp10-stage .xa:disabled:where(.gg, .gg *){cursor:default}
+/* the white edge of a sticker, cut like the tape in it: here without the filter that draws it elsewhere */
+.wp10-tape:where(.gg, .gg *){display:block;padding:3px;background:#fff8ec;clip-path:polygon(0 12%,3% 0,96% 7%,100% 0,98% 93%,100% 100%,3% 91%,0 100%)}
+.wp10-tape .tp:where(.gg, .gg *){display:block}
+.wp10-stage .xach:where(.gg, .gg *){position:relative;filter:none;transform:perspective(220px) rotateX(52deg) rotate(var(--dir,0rad))}
+.wp10-stage .xach:where(.gg, .gg *)::before{content:"";position:absolute;inset:0;translate:0 8px;background:rgba(20,9,48,.72);clip-path:polygon(50% 0,100% 62%,78% 62%,78% 100%,22% 100%,22% 62%,0 62%)}
+.wp10-stage .xach i:where(.gg, .gg *){position:relative}
+.wp10-stage .xach.stairs i:where(.gg, .gg *),.wp10-stage .xach.stairs:where(.gg, .gg *)::before{clip-path:polygon(50% 0,100% 44%,100% 66%,64% 34%,64% 46%,100% 78%,100% 100%,50% 56%,0 100%,0 78%,36% 46%,36% 34%,0 66%,0 44%)}
+.wp10-stage .xa.auto:not(.next) .xach i:where(.gg, .gg *){background:#e2d6f3}
+.wp10-stage[data-busy] .xa:not(.lit):where(.gg, .gg *){opacity:.25}
+.wp10-stage .xa.lit .xach i:where(.gg, .gg *){background:#8fd41f;animation:none}
+/* out of view: a tab on the edge that points the way to turn */
+.wp10-stage .xa[data-place=left]:where(.gg, .gg *),.wp10-stage .xa[data-place=right]:where(.gg, .gg *){flex-direction:row;min-height:44px;translate:0 -50%}
+.wp10-stage .xa[data-place=right]:where(.gg, .gg *){flex-direction:row-reverse;translate:-100% -50%}
+.wp10-stage .xa:not([data-place=floor]) .xach:where(.gg, .gg *){width:36px;height:32px;transform:rotate(var(--dir,0rad))}
+.wp10-stage .xa:not([data-place=floor]) .xach:where(.gg, .gg *)::before{translate:none;scale:1.28}
+.wp10-stage .xa[data-place=bottom]:where(.gg, .gg *){translate:-50% -50%}
+.wp10-stage .xa:not([data-place=floor]) .tp:where(.gg, .gg *){font-size:12px}
+/* the ways on from a photo that does not know its directions */
+.wp10-ways:where(.gg, .gg *){position:absolute;left:12px;right:0;bottom:172px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none}
+.dt .wp10-ways:where(.gg, .gg *){left:356px;right:34px;bottom:30px}
+.wp10-ways>small:where(.gg, .gg *){padding:4px 7px 3px;background:rgba(20,9,48,.84);color:var(--ql,#e7dcf7);font:700 11px/1.3 var(--font-space-mono),monospace;text-transform:uppercase}
+.wp10-ways>div:where(.gg, .gg *){display:flex;gap:8px;max-width:100%;box-sizing:border-box;padding-right:12px;overflow:auto hidden;scrollbar-width:none;pointer-events:auto}
+.wp10-ways button:where(.gg, .gg *){flex:none;display:flex;align-items:center;gap:9px;min-height:54px;padding:3px 14px 1px 11px;background:#fff8ec;color:#141118;text-align:left;clip-path:polygon(1% 5%,99% 0,100% 95%,0 100%)}
+.wp10-ways button:focus-visible:where(.gg, .gg *){outline:3px solid #141118;outline-offset:-6px;box-shadow:none}
+.wp10-ways button:hover:where(.gg, .gg *){background:#ffd02e}
+.wp10-ways button:disabled:where(.gg, .gg *){opacity:.5;cursor:default}
+.wp10-ways button.next:where(.gg, .gg *){background:#ff3d9a}
+.wp10-ways button.back:where(.gg, .gg *){background:#d9cdea}
+.wp10-ways i:where(.gg, .gg *){flex:none;width:26px;height:24px;background:#141118;clip-path:polygon(50% 0,100% 62%,74% 62%,74% 100%,26% 100%,26% 62%,0 62%)}
+.wp10-ways b:where(.gg, .gg *){display:block;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 15px/1.1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp10-ways span small:where(.gg, .gg *){display:block;font:700 11px/1.3 var(--font-space-mono),monospace;color:var(--qd,#3a2f4d)}
+.wp10-ways .next span small:where(.gg, .gg *){color:#141118}
+/* the plan in the corner */
+.wp10-sheet:where(.gg, .gg *){position:relative;display:block;overflow:hidden;background:#24094a no-repeat}
+.wp10-mini b small:where(.gg, .gg *){display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 10px/1.3 var(--font-space-mono),monospace;color:var(--qd,#4a3d63)}
+/* a label on a wall, and the slip of paper with what it says */
+.wp10-label:where(.gg, .gg *){display:flex;flex-direction:column;align-items:center}
+.wp10-label b:where(.gg, .gg *){padding:7px 10px 4px;background:var(--rc);color:#141118;font:400 13px/1 var(--font-palamecia),var(--font-space-mono),monospace;white-space:nowrap;box-shadow:0 0 0 2px #141118,3px 4px 0 2px rgba(20,9,48,.7)}
+.wp10-label i:where(.gg, .gg *){width:4px;height:20px;background:#141118}
+.wp10-slip:where(.gg, .gg *){position:absolute;z-index:20;left:12px;right:12px;bottom:18px;display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:22px 18px 18px;background:#fff8ec;color:#141118;clip-path:var(--paper);animation:ggr-popin .25s cubic-bezier(.2,1.5,.35,1) both}
+.dt .wp10-slip:where(.gg, .gg *){left:auto;right:34px;bottom:30px;width:420px;box-sizing:border-box}
+.wp10-slip>b:where(.gg, .gg *){padding-right:52px;font:400 20px/1.1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp10-slip>p:where(.gg, .gg *){max-height:9em;overflow:hidden auto;font-size:14px;line-height:1.4;color:var(--qd,#3a2f4d)}
+.wp10-slip .xbtn:where(.gg, .gg *){right:14px;top:14px}
+.wp10-slip .field:where(.gg, .gg *){width:100%;background:#f1e6fb}
+.wp10-slip select:where(.gg, .gg *){flex:1;height:48px;border:0;background:none;color:#141118;font:inherit;font-size:16px;outline:none}
+/* only for an admin */
+.wp10-edit:where(.gg, .gg *){position:absolute;right:12px;top:128px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+.wp10-edit>*:where(.gg, .gg *){pointer-events:auto}
+.dt .wp10-edit:where(.gg, .gg *){right:34px;top:24px;flex-direction:row;align-items:center}
+.wp10-edit p:where(.gg, .gg *){padding:8px 12px 5px;background:#ff3d9a;color:#141118;font:400 14px/1.1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp10-aim:where(.gg, .gg *){position:absolute;left:50%;top:50%;width:4px;height:54px;margin:-27px 0 0 -2px;background:#ff3d9a;box-shadow:0 0 0 2px #141118;pointer-events:none}
+.wp10-dir .cta:where(.gg, .gg *){min-height:0;gap:8px}
+.wp10-dirplan:where(.gg, .gg *){align-self:stretch;height:190px;display:flex}
+.wp10-dirplan>.fp-root:where(.gg, .gg *){flex:1}
+.dt .wp10-dirplan:where(.gg, .gg *){height:240px}
+
+/* ---------------------------------------------------------------- the admin's plan of rooms (features/explore/AreaMap) */
+.wp10-area:where(.gg, .gg *){position:absolute;z-index:1;translate:-50% -50%;box-sizing:border-box;border:3px solid var(--rc);background:color-mix(in srgb,var(--rc) 26%,transparent);box-shadow:0 0 0 2px #141118;cursor:pointer}
+.wp10-area.circle:where(.gg, .gg *){border-radius:50%}
+.wp10-area.draft:where(.gg, .gg *){border-style:dashed}
+.wp10-area[aria-pressed=true]:where(.gg, .gg *){z-index:2;border-color:#ff3d9a;background:rgba(255,61,154,.34);cursor:move}
+.wp10-areaname:where(.gg, .gg *){position:absolute;z-index:3;translate:-50% -50%;width:max-content;padding:4px 6px 2px;background:#fff8ec;color:#141118;font:700 11px/1.15 var(--font-space-mono),monospace;text-align:center;text-wrap:balance;box-shadow:0 0 0 2px #141118;pointer-events:none}
+.wp10-areaname.over:where(.gg, .gg *){translate:-50% -100%}
+.wp10-stand:where(.gg, .gg *){position:absolute;z-index:3;display:grid;place-items:center;width:28px;height:28px;margin:-14px 0 0 -14px}
+.wp10-stand i:where(.gg, .gg *){width:12px;height:12px;border-radius:50%;background:#22c9e0;box-shadow:0 0 0 2px #fff8ec,0 0 0 4px #141118}
+.wp10-stand:hover i:where(.gg, .gg *){scale:1.3}
+.wp10-stand[aria-pressed=true] i:where(.gg, .gg *){background:#ff3d9a;scale:1.35}
+.wp10-areapin:where(.gg, .gg *){position:absolute;z-index:4;translate:-50% -100%;width:34px;height:38px;cursor:pointer}
+.wp10-areapin .ic:where(.gg, .gg *){width:34px;height:38px}
+.wp10-areapin b:where(.gg, .gg *){position:absolute;left:50%;top:calc(100% + 5px);translate:-50% 0;padding:4px 6px 2px;background:#fff8ec;color:#141118;font:700 11px/1.1 var(--font-space-mono),monospace;white-space:nowrap;box-shadow:0 0 0 2px #141118}
+.wp10-areapin.draft:where(.gg, .gg *){opacity:.6}
+.wp10-areapin[aria-pressed=true]:where(.gg, .gg *){z-index:5;cursor:move}
+.wp10-areapin[aria-pressed=true] b:where(.gg, .gg *){background:#ff3d9a}
+.wp10-handle:where(.gg, .gg *){position:absolute;z-index:6;width:18px;height:18px;margin:-9px 0 0 -9px;box-sizing:border-box;border:3px solid #141118;background:#ff3d9a;touch-action:none}
+.wp10-handle.nw:where(.gg, .gg *),.wp10-handle.se:where(.gg, .gg *){cursor:nwse-resize}
+.wp10-handle.ne:where(.gg, .gg *),.wp10-handle.sw:where(.gg, .gg *){cursor:nesw-resize}
+.wp10-handle.r:where(.gg, .gg *){cursor:ew-resize}
+.wp10-draw:where(.gg, .gg *){position:absolute;z-index:7;box-sizing:border-box;border:3px dashed #ff3d9a;background:rgba(255,61,154,.2);pointer-events:none}
+/* the small words of the result lie on the chessboard and the dots: the same dark strip as under .pzhint */
+.pzdone .lt small:where(.gg, .gg *),.pzbig small:where(.gg, .gg *){padding:3px 7px 2px;background:rgba(20,9,48,.8)}

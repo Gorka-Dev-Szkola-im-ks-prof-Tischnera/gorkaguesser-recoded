@@ -8,7 +8,7 @@ import { deleteFile } from '@/lib/s3'
 const bodySchema = z.object({
   action: z.enum(['approve', 'reject']),
   name: z.string().min(1).max(100).optional(),
-  floor: z.number().int().min(1).max(4).optional(),
+  floor: z.number().int().min(1).max(5).optional(),
   x: z.number().finite().optional(),
   y: z.number().finite().optional(),
   rejectionReason: z.string().max(500).optional(),

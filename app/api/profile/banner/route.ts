@@ -5,6 +5,7 @@ import { MAX_AVATAR_SIZE_BYTES, ALLOWED_IMAGE_TYPES } from '@/lib/constants'
 import sharp from 'sharp'
 import { uploadFile } from '@/lib/s3'
 import { hasBannerUnlock } from '@/lib/unlocks'
+import { coverKey, rememberCover } from '../cover'
 
 export async function POST(request: Request) {
   const session = await auth()
@@ -86,6 +87,9 @@ export async function POST(request: Request) {
     }
 
     const blurBg = formData.get('blurBg') === 'true'
+    // Which part of it is in view. A new picture never inherits the place of the old one.
+    const y = parseFloat(String(formData.get('bannerY')))
+    const bannerY = y >= 0 && y <= 100 ? Math.round(y) : 50
 
     const MIME_TO_EXT: Record<string, string> = {
       'image/jpeg': 'jpg',
@@ -94,14 +98,16 @@ export async function POST(request: Request) {
       'image/webp': 'webp',
     }
     const ext = MIME_TO_EXT[detectedType] ?? 'jpg'
-    const key = `banners/banner-${session.user.id}-${Date.now()}.${ext}`
-    const bannerUrl = await uploadFile(key, buffer, detectedType)
+    const userId = parseInt(session.user.id)
+    const before = await prisma.user.findUnique({ where: { id: userId }, select: { bannerUrl: true } })
+    const bannerUrl = await uploadFile(coverKey(userId, ext), buffer, detectedType)
     await prisma.user.update({
-      where: { id: parseInt(session.user.id) },
-      data: { bannerUrl, bannerBlurBg: blurBg },
+      where: { id: userId },
+      data: { bannerUrl, bannerBlurBg: blurBg, bannerY },
     })
+    rememberCover(userId, before?.bannerUrl)
 
-    return NextResponse.json({ bannerUrl, bannerBlurBg: blurBg })
+    return NextResponse.json({ bannerUrl, bannerBlurBg: blurBg, bannerY })
   } catch (err) {
     console.error('[banner upload]', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })

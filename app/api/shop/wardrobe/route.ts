@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { CATEGORY_TO_FIELD, EQUIPPABLE_CATEGORY_LIST, type EquippableCategory } from '@/lib/equipCategory'
+import { SEASON_ITEM_SELECT, loadSeasonIndex, withSeasonTag } from '@/lib/seasonItems'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,11 +11,12 @@ export const dynamic = 'force-dynamic'
  * shop's try-on preview and the backpack on /profile.
  *
  * Read only. Behind auth (not in proxy.ts PUBLIC_EXACT, which only opens the
- * bare /api/shop). One user read with the inventory joined, so it costs one
- * pool connection.
+ * bare /api/shop). One user read with the inventory joined, and the seasons,
+ * which are cached.
  *
  * "Equipped" comes from the User.equipped*Id columns, which the equip routes
- * treat as the truth, not from UserInventory.isEquipped.
+ * treat as the truth, not from UserInventory.isEquipped. A thing whose season is
+ * over stays here and can be worn like any other; `season.gone` marks it.
  *
  * Response:
  * {
@@ -23,7 +25,8 @@ export const dynamic = 'force-dynamic'
  *   inventory: [{
  *     itemId, quantity, isEquipped, purchasedAt,
  *     item: { id, name, description, icon, imageUrl, category, itemType, rarity,
- *             frameEffect, titleEffect, pinEffect, nameEffect, stickerId, particleColor, isActive }
+ *             frameEffect, titleEffect, pinEffect, nameEffect, stickerId, particleColor, isActive,
+ *             season: { key, name, gone } | null }
  *   }]  (newest first)
  * }
  */
@@ -74,6 +77,7 @@ export async function GET() {
                 stickerId: true,
                 particleColor: true,
                 isActive: true,
+                ...SEASON_ITEM_SELECT,
               },
             },
           },
@@ -81,6 +85,7 @@ export async function GET() {
       },
     })
     if (!user) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const seasons = await loadSeasonIndex()
 
     const equipped = Object.fromEntries(
       EQUIPPABLE_CATEGORY_LIST.map((category) => [category, user[CATEGORY_TO_FIELD[category]] ?? null]),
@@ -102,7 +107,7 @@ export async function GET() {
         quantity: inv.quantity,
         purchasedAt: inv.purchasedAt.toISOString(),
         isEquipped: (equipped as Record<string, number | null>)[inv.item.category] === inv.itemId,
-        item: inv.item,
+        item: withSeasonTag(inv.item, seasons),
       })),
     })
   } catch (err) {

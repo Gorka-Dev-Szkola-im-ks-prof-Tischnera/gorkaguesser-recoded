@@ -9,9 +9,9 @@
  *
  * The name is a lookup key, not just a label, so renaming an item here creates
  * a second row and orphans the old one. Other code finds items by name too:
- * prisma/seedSummerRewards.ts (battle-pass rewards), lib/profileThemes.ts
- * (theme styles), lib/shopFonts.ts (font families) and the legacy branch of
- * app/api/boost/activate. Rename in all of them together, or not at all.
+ * prisma/seedSummerRewards.ts (battle-pass rewards),
+ * lib/redesign/profileCovers.ts (themes), lib/shopFonts.ts (font families) and
+ * the legacy branch of app/api/boost/activate. Rename in all of them together, or not at all.
  *
  * Frames point at components/avatarFrames.tsx through `frameEffect`; titles
  * at components/TitleBadge.tsx through `titleEffect`. AGENTS.md lists what a
@@ -22,7 +22,8 @@
  * starter cosmetic per type); every other item rotates through a fixed number
  * of daily slots per category, oldest-shown first, so everything comes back.
  * Season cosmetics are seeded by prisma/seedSummerRewards.ts and
- * prisma/seedSeasonPlanLekcji.ts, and rotate too.
+ * prisma/seedSeasonPlanLekcji.ts. They rotate too, but only until their season
+ * is over (lib/seasonItems.ts). What this file lists belongs to no season.
  */
 
 import { PrismaClient } from '../lib/generated/prisma/client'
@@ -706,7 +707,7 @@ const items = [
   {
     /* The duration is NOT in the name any more.
        It used to be ("XP Boost x2 (24h)"), and that meant every change to the
-       length of a boost was also a rename — which broke the level-reward rows
+       length of a boost was also a rename, which broke the level-reward rows
        that look these up by name, and the activation route that used to resolve
        the multiplier by matching the name. The description carries it instead. */
     name: 'XP Boost x2',
@@ -764,7 +765,7 @@ const items = [
   // ── Skrzynki ──────────────────────────────────────────────────────────────
   // `chestTierKey` is what makes a shop item BE a chest: /api/chests/open reads
   // it to resolve the drop table. Coin prices sit above each tier's coin EV
-  // (wood 96, silver 301) so buying chests can never print money — the upside
+  // (wood 96, silver 301) so buying chests can never print money: the upside
   // is in gems and XP. See lib/chestRoll.ts → expectedCoinValue.
   {
     name: 'Drewniana skrzynka',

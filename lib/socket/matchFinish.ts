@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto'
+import type { PassStep } from '@/lib/apiTypes'
 import { prisma } from '@/lib/prisma'
 import { coinsFromScore, xpFromCoins } from '@/lib/scoreUtils'
 import { handleLevelUp } from '@/lib/levelUtils'
@@ -10,7 +11,9 @@ import { calcXpBoost, calcCoinsBoost } from '@/lib/gameSettings'
 import { getBot } from '@/lib/bots/roster'
 import { applyElo, botPayout, type MatchResult } from '@/lib/bots/elo'
 import { planGrant } from '@/lib/grants'
-import { currentSeasonSafe, passPointsKey, seasonXpSyncOps } from '@/lib/season'
+import { passStep } from '@/lib/passStep'
+import { periodStatOps } from '@/lib/periodStats'
+import { currentSeasonSafe } from '@/lib/season'
 import { clanPoints, planClanPoints } from '@/lib/clans'
 import { gemsFromScore } from '@/lib/gems'
 import { seatLook } from '@/lib/playerCosmetics'
@@ -49,19 +52,24 @@ function xpMultiplierForPlayers(playerCount: number): number {
  *  - Currency is flat and capped at BOT_PAID_MATCHES_PER_DAY per UTC day. Past
  *    the cap the rating still moves and the coins stop, which is what keeps
  *    grinding bekier from out-earning the actual game.
- *  - The grant goes through `planGrant`, so it is unboosted by contract — a
+ *  - The grant goes through `planGrant`, so it is unboosted by contract: a
  *    stockpile of bot matches opened under a ×2 potion is not a thing.
  *
  * Idempotent on `matchRef`: the unique index is what actually enforces it, so a
  * double finish loses the race rather than re-rating the player.
+ *
+ * Returns what the payout did to the battle pass, null when nothing was paid out here.
  */
-export async function settleBotMatch(room: RoomData, code: string, forced?: MatchResult): Promise<void> {
+export async function settleBotMatch(room: RoomData, code: string, forced?: MatchResult): Promise<PassStep | null> {
   const match = room.botMatch
-  if (!match || match.settled) return
+  if (!match || match.settled) return null
+  // Leaving the lobby is no forfeit: the match has not started, or it is over
+  // and this is the rematch the room was already set up for.
+  if (forced && room.status === 'lobby') return null
   match.settled = true
 
   const bot = getBot(match.botKey)
-  if (!bot) return
+  if (!bot) return null
 
   const botSeat = Array.from(room.players.values()).find((p) => p.bot?.key === match.botKey)
   const humanSeat = Array.from(room.players.values()).find((p) => !p.bot)
@@ -78,12 +86,9 @@ export async function settleBotMatch(room: RoomData, code: string, forced?: Matc
   try {
     const user = await prisma.user.findUnique({
       where: { id: match.userId },
-      select: {
-        id: true, level: true, experience: true,
-        botElo: true, botPeakElo: true, botMatchesPlayed: true, botMatchesWon: true,
-      },
+      select: { id: true, isBanned: true, botElo: true, botPeakElo: true, botMatchesPlayed: true },
     })
-    if (!user) return
+    if (!user || user.isBanned) return null
 
     const elo = applyElo(user.botElo, bot.elo, result, user.botMatchesPlayed)
 
@@ -96,17 +101,13 @@ export async function settleBotMatch(room: RoomData, code: string, forced?: Matc
     const payout = botPayout(bot.elo, result, paidToday)
     const paid = payout.coins > 0 || payout.xp > 0
 
-    // The XP is battle-pass points too; with the live key a pile left from an
-    // older season is zeroed first, in the same transaction (lib/season.ts).
-    const passSeason = await currentSeasonSafe()
-    const grant = planGrant(user.id, { level: user.level, experience: user.experience }, {
-      coins: payout.coins,
-      xp: payout.xp,
-    }, { seasonKey: passPointsKey(passSeason) })
+    // The XP is battle-pass points too (lib/grants.ts).
+    const season = await currentSeasonSafe()
+    const grant = planGrant(user.id, { coins: payout.coins, xp: payout.xp }, season)
     // Past the daily bot cap a match stops feeding the class too.
     const clan = await planClanPoints(user.id, clanPoints.bot(result, paid))
 
-    await prisma.$transaction([
+    const [, granted] = await prisma.$transaction([
       prisma.botMatch.create({
         data: {
           matchRef: match.matchRef,
@@ -129,6 +130,7 @@ export async function settleBotMatch(room: RoomData, code: string, forced?: Matc
           modifiers: JSON.stringify(room.settings.modifiers),
         },
       }),
+      grant.op,
       prisma.user.update({
         where: { id: user.id },
         data: {
@@ -139,9 +141,10 @@ export async function settleBotMatch(room: RoomData, code: string, forced?: Matc
           botLastPlayedAt: new Date(),
         },
       }),
-      ...grant.ops,
       ...clan.ops,
     ])
+    const after = grant.read(granted)
+    const pass = season && await passStep(user.id, season, after.seasonXpBefore, after.seasonXpAfter)
 
     io?.to(code).emit('bot_match:settled', {
       matchRef: match.matchRef,
@@ -153,24 +156,47 @@ export async function settleBotMatch(room: RoomData, code: string, forced?: Matc
       coinsEarned: payout.coins,
       xpEarned: payout.xp,
       paid,
+      pass,
     })
-  } catch {
-    // A duplicate matchRef means somebody already settled this match — the
+    return pass
+  } catch (err) {
+    // A duplicate matchRef means somebody already settled this match: the
     // unique index doing its job. Anything else is a database problem the
     // player cannot act on, and must not take the room down with it.
+    if ((err as { code?: string } | null)?.code !== 'P2002') {
+      console.error('[bot match]', err instanceof Error ? err.message : err)
+    }
+    return null
   }
 }
 
+type Finish = NonNullable<RoomData['lastFinished']>
+
+/** The podium as one player may see it: with what the match did to their own battle pass, and nobody else's. */
+export function podiumFor(last: Finish, username: string): PlayerFinalResult[] {
+  const pass = last.passes.get(username)
+  return pass ? last.results.map((r) => (r.username === username ? { ...r, pass } : r)) : last.results
+}
+
 /**
- * Keep the podium on the room for `sync_state` (FINISHED_REPLAY_MS), so a
- * reload in the finish gap or on the podium lands back on it. The entries are
- * the same objects the awards finish filling in, so a late boost shows up in
- * the replay too. Returns the id sent with `game_finished`.
+ * Send everybody the podium, and keep it on the room for `sync_state`
+ * (FINISHED_REPLAY_MS), so a reload in the finish gap or on the podium lands
+ * back on it. The entries and `passes` are the same objects the awards finish
+ * filling in, so a late boost shows up in the replay too.
  */
-function rememberFinish(room: RoomData, final: PlayerFinalResult[], summary: MatchSummary | undefined): string {
+function sendPodium(
+  room: RoomData,
+  code: string,
+  results: PlayerFinalResult[],
+  summary: MatchSummary | undefined,
+  passes: Map<string, PassStep>,
+): void {
   const id = randomBytes(6).toString('hex')
-  room.lastFinished = { id, at: Date.now(), results: final, summary: summary ?? null }
-  return id
+  const last: Finish = { id, at: Date.now(), results, summary: summary ?? null, passes }
+  room.lastFinished = last
+  const own = Array.from(room.players.values()).filter((p) => passes.has(p.username))
+  io!.to(code).except(own.map((p) => p.socketId)).emit('game_finished', results, summary, id)
+  for (const p of own) io!.to(p.socketId).emit('game_finished', podiumFor(last, p.username), summary, id)
 }
 
 /** Rooms whose finish is in flight, so a second trigger cannot pay twice. */
@@ -191,7 +217,7 @@ async function finishGameOnce(room: RoomData, code: string) {
   if (room.resolveTimer) { clearTimeout(room.resolveTimer); room.resolveTimer = undefined }
   room.status = 'results'
   // Only players who are actually here earn the crowd bonus. Counting
-  // `room.players.size` paid the bonus for seats whose owner had dropped — and
+  // `room.players.size` paid the bonus for seats whose owner had dropped, and
   // once bots exist it would pay a human for playing against fake opponents.
   const humanCount = Math.max(1, connectedPlayerCount(room))
   const crowdMultiplier = xpMultiplierForPlayers(humanCount)
@@ -233,7 +259,7 @@ async function finishGameOnce(room: RoomData, code: string) {
 
   /* A bot match settles through its own path and pays nothing here.
      Routing it through the versus payout would credit `versusWins`, feed versus
-     quest progress and pay a full match's coins for beating a machine — three
+     quest progress and pay a full match's coins for beating a machine: three
      separate ways for the ladder to inflate the things it is supposed to leave
      alone. The podium is still emitted, so the player sees the scores. */
   if (room.botMatch) {
@@ -242,9 +268,8 @@ async function finishGameOnce(room: RoomData, code: string) {
       entry.gemsEarned = 0
       entry.xpEarned = 0
     }
-    await settleBotMatch(room, code)
-    const finishId = rememberFinish(room, final, outcome.summary)
-    io!.to(code).emit('game_finished', final, outcome.summary, finishId)
+    const pass = await settleBotMatch(room, code)
+    sendPodium(room, code, final, outcome.summary, new Map(pass ? [[room.botMatch.username, pass]] : []))
     room.players.forEach((p) => resetSeatForLobby(p, room.settings.startHp))
     room.currentRound = 0
     room.status = 'lobby'
@@ -268,13 +293,12 @@ async function finishGameOnce(room: RoomData, code: string) {
     return
   }
 
-  // Award economy to authenticated users — parallel to avoid N sequential DB round-trips
+  // Award economy to authenticated users, in parallel to avoid N sequential DB round-trips
   const paidUserIds = new Set<number>()
-  // Read once for the whole table: the XP is battle-pass points too, and a pile
-  // left from an older season is zeroed before the increment (lib/season.ts).
-  // Not awaited here, so a slow database still cannot hold the podium past the
-  // race below.
-  const passSeasonRead = currentSeasonSafe()
+  const passes = new Map<string, PassStep>()
+  // Read once for the whole table. Not awaited here, so a slow database still
+  // cannot hold the podium past the race below.
+  const seasonRead = currentSeasonSafe()
   const awards = Promise.allSettled(final.map(async (entry) => {
     const seatUserId = userIdByUsername.get(entry.username)
     // No authenticated account behind the seat (a bot), or this account was
@@ -284,13 +308,14 @@ async function finishGameOnce(room: RoomData, code: string) {
     const user = await prisma.user.findUnique({
       where: { id: seatUserId },
       select: {
-        id: true, level: true, experience: true,
+        id: true, isBanned: true, level: true, experience: true,
         xpBoostActiveUntil: true, xpBoostMultiplier: true,
         coinsBoostActiveUntil: true, coinsBoostMultiplier: true,
         ...STREAK_SELECT,
       },
     })
-    if (!user) return
+    // Banned in the middle of the match: the socket stays open, but nothing is paid any more.
+    if (!user || user.isBanned) return
 
     const now = new Date()
     const xpBoostFactor = (user.xpBoostActiveUntil && user.xpBoostActiveUntil > now)
@@ -312,7 +337,8 @@ async function finishGameOnce(room: RoomData, code: string) {
       wire.coinsEarned = finalCoinsEarned
     }
 
-    const { newLevel, newXP } = handleLevelUp(user.level, user.experience, finalXpEarned)
+    // A win over people. A co-op win over Węglarz is not one.
+    const won = ladderWinners.has(entry.username)
 
     // Same window materialization the solo route needs: quest progress only
     // ever updates rows that already exist, so a player who has never opened
@@ -322,15 +348,16 @@ async function finishGameOnce(room: RoomData, code: string) {
     // A versus match counts as activity for the daily streak.
     const streakPlan = planStreakTouch(user, now)
 
+    // The level is only expected here, for the "reach level N" quests; the
+    // payout below adds the XP to whatever level the row has by then.
     const questUpdates = await buildQuestProgressUpdates(user.id, {
       sessionScore: entry.totalScore,
-      newLevel,
+      newLevel: handleLevelUp(user.level, user.experience, finalXpEarned).newLevel,
       xpEarned: finalXpEarned,
       coinsEarned: finalCoinsEarned,
       gemsEarned: entry.gemsEarned,
       isVersus: true,
-      // A win over people: rank 1, the winning class. Not a co-op win over Węglarz.
-      won: ladderWinners.has(entry.username),
+      won,
       modifierCount: room.settings.modifiers.length,
     }, now)
 
@@ -338,25 +365,23 @@ async function finishGameOnce(room: RoomData, code: string) {
     // class, and a team that beat Węglarz, get it (with 2+ people present).
     const clan = await planClanPoints(user.id, clanPoints.versus(entry.totalScore, entry.won === true, humanCount), now)
 
-    const passSeason = await passSeasonRead
-    await prisma.$transaction([
-      ...seasonXpSyncOps(user.id, passSeason),
+    const season = await seasonRead
+    // The XP is battle-pass points too (lib/grants.ts).
+    const grant = planGrant(user.id, { coins: finalCoinsEarned, gems: entry.gemsEarned, xp: finalXpEarned }, season)
+    const [granted] = await prisma.$transaction([
+      grant.op,
       prisma.user.update({
         where: { id: user.id },
         data: {
-          coins: { increment: finalCoinsEarned },
-          gems: { increment: entry.gemsEarned },
-          experience: newXP,
-          seasonXp: { increment: finalXpEarned },
-          level: newLevel,
           gamesPlayed: { increment: 1 },
           totalScore: { increment: entry.totalScore },
-          ...(ladderWinners.has(entry.username) ? { wins: { increment: 1 }, versusWins: { increment: 1 } } : {}),
+          ...(won ? { wins: { increment: 1 }, versusWins: { increment: 1 } } : {}),
           dailyStreak: streakPlan.streak,
           streakLastDay: utcDayKey(now),
           streakBest: Math.max(user.streakBest, streakPlan.streak),
         },
       }),
+      ...periodStatOps(user.id, { points: entry.totalScore, won }, season, now),
       prisma.streakDay.createMany({
         data: [{ userId: user.id, day: utcDayKey(now), source: 'versus' }],
         skipDuplicates: true,
@@ -365,7 +390,7 @@ async function finishGameOnce(room: RoomData, code: string) {
       // per (player, mode); the increments are atomic, the best a greatest().
       prisma.$executeRaw`
         INSERT INTO "VersusModeStat" ("userId", mode, matches, wins, "bestScore", "updatedAt")
-        VALUES (${user.id}, ${mode.key}, 1, ${ladderWinners.has(entry.username) ? 1 : 0}, ${entry.totalScore}, NOW())
+        VALUES (${user.id}, ${mode.key}, 1, ${won ? 1 : 0}, ${entry.totalScore}, NOW())
         ON CONFLICT ("userId", mode) DO UPDATE SET
           matches = "VersusModeStat".matches + 1,
           wins = "VersusModeStat".wins + EXCLUDED.wins,
@@ -374,18 +399,23 @@ async function finishGameOnce(room: RoomData, code: string) {
       ...questUpdates,
       ...clan.ops,
     ])
+    const after = grant.read(granted)
+    if (season) passes.set(entry.username, await passStep(user.id, season, after.seasonXpBefore, after.seasonXpAfter))
   }))
 
   // Emit AFTER the awards so the podium shows the numbers that were actually
   // credited. Bounded, because a slow or stuck database must never leave the
-  // players staring at nothing — on timeout the podium simply shows the
+  // players staring at nothing: on timeout the podium simply shows the
   // unboosted base, which is what it always used to show.
   await Promise.race([awards, new Promise((resolve) => setTimeout(resolve, 1500))])
-  const finishId = rememberFinish(room, final, outcome.summary)
-  io!.to(code).emit('game_finished', final, outcome.summary, finishId)
-  await awards
+  sendPodium(room, code, final, outcome.summary, passes)
+  for (const award of await awards) {
+    if (award.status === 'rejected') {
+      console.error('[versus award]', award.reason instanceof Error ? award.reason.message : award.reason)
+    }
+  }
 
-  /* Reset room to lobby for play-again — players can start another game without
+  /* Reset room to lobby for play-again: players can start another game without
      re-joining. A bot stays ready for the same reason it never gets unreadied
      anywhere else: it has no socket to ready itself with. Bot matches return
      early above and never reach this, but keeping the rule in one shape means a

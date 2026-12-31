@@ -2,8 +2,10 @@
 
 import { useEffect, useSyncExternalStore } from 'react'
 import Link from 'next/link'
-import { ggIcon } from '@/lib/ggAssets'
-import '@/components/site/site.css'
+import { usePathname } from 'next/navigation'
+import { Over } from '@/components/redesign/app/Over'
+import { say } from '@/components/redesign/app/say'
+import { Btn } from '@/components/redesign/ui'
 
 export type Consent = 'accepted' | 'rejected'
 type GtagFn = (cmd: string, ...args: unknown[]) => void
@@ -135,8 +137,22 @@ export function useConsent(): Consent | null | undefined {
   return useSyncExternalStore<Consent | null | undefined>(subscribeConsent, readConsent, serverSnapshot)
 }
 
+/** What the strip says after an answer. */
+const SAVED: Readonly<Record<Consent, string>> = {
+  rejected: 'Zapisane: tylko niezbędne.',
+  accepted: 'Zapisane. Zmienisz to na stronie Cookies.',
+}
+
+/** Signing in keeps its button at the top and leaves room under the paper (AuthScreen). Everywhere else a phone has GRAJ, the dock or the map down there. */
+const ROOM_BELOW = /^\/(login|register|forgot-password|reset-password)(\/|$)/
+
+/**
+ * The question, over every page until it is answered: two equal buttons, then the details. On a computer it lies in the bottom left corner.
+ * On a phone it hangs under the island, so neither GRAJ nor the way to an account is behind it.
+ */
 export default function CookieConsent() {
   const stored = useConsent()
+  const low = ROOM_BELOW.test(usePathname())
 
   // A returning visitor, whatever they chose: re-apply the NPA flag in case
   // adsbygoogle was re-initialised (ads here are never personalised). A side
@@ -147,52 +163,23 @@ export default function CookieConsent() {
 
   if (stored !== null) return null
 
-  /* z-[130] (in .gg-cookie) sits above every game layer (full-screen game
-     screens are z-100, the guest game's sign-up bar is z-120), or a visitor
-     who lands straight on /guest-game could neither see nor answer it. It
-     stays under modals (z-250), which are things the player opened on
-     purpose. */
+  const answer = (consent: Consent) => {
+    decideConsent(consent)
+    say(SAVED[consent], { sound: 'close' })
+  }
   return (
-    <section className="gg-cookie -rotate-[0.6deg]" aria-labelledby="gg-cookie-title">
-      <div className="flex items-start gap-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={ggIcon('fun', 'cake')}
-          alt=""
-          aria-hidden
-          draggable={false}
-          width={44}
-          height={44}
-          className="w-11 flex-none -rotate-6"
-        />
-        <div className="min-w-0">
-          <h2
-            id="gg-cookie-title"
-            className="m-0 font-display text-[20px] uppercase leading-tight tracking-[1px] text-[var(--gg-ink)]"
-          >
-            Ciasteczka?
-          </h2>
-          <p className="m-0 mt-1 font-ui text-[14px] leading-snug text-[var(--gg-muted)]">
-            Niezbędne pliki utrzymują Twoje logowanie. Za zgodą Google AdSense zapisze też swoje, do
-            liczenia i limitu reklam. Reklamy są zawsze niespersonalizowane.{' '}
-            <Link
-              href="/cookies"
-              className="font-bold text-[var(--gg-link)] underline decoration-dashed underline-offset-2"
-            >
-              Szczegóły
-            </Link>
-          </p>
+    <Over layer="cookies">
+      <section className={`ckb wp11-ck ${low ? '' : 'high'}`} aria-labelledby="ciasteczka">
+        <div className="ckc">
+          <b id="ciasteczka">Ciasteczka</b>
+          <p>Niezbędne trzymają Twoje logowanie i ustawienia. Po „{CONSENT_LABELS.accepted}” swoje pliki może zapisać też Google, który pokazuje u nas reklamy. Reklamy i tak nie są dobierane pod Ciebie.</p>
+          <div className="ckbtn">
+            <Btn tone="y" small onClick={() => answer('rejected')}>{CONSENT_LABELS.rejected}</Btn>
+            <Btn tone="y" small onClick={() => answer('accepted')}>{CONSENT_LABELS.accepted}</Btn>
+          </div>
+          <Link className="lnk" href="/cookies">Co dokładnie zapisujemy</Link>
         </div>
-      </div>
-
-      <div className="mt-3.5 flex gap-2.5">
-        <button type="button" onClick={() => decideConsent('rejected')} className="gg-cookie-btn gg-cookie-btn--quiet">
-          {CONSENT_LABELS.rejected}
-        </button>
-        <button type="button" onClick={() => decideConsent('accepted')} className="gg-cookie-btn gg-cookie-btn--accept">
-          {CONSENT_LABELS.accepted}
-        </button>
-      </div>
-    </section>
+      </section>
+    </Over>
   )
 }

@@ -60,7 +60,8 @@ export async function POST(request: Request) {
       },
     })
     return NextResponse.json(panorama, { status: 201 })
-  } catch {
+  } catch (err) {
+    console.error('[panorama upload]', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }

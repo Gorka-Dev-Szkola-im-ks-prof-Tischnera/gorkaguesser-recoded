@@ -19,45 +19,29 @@ import type { VersusSocket } from './versusSocket'
  */
 
 export interface PowerUpGrantNotice {
-  /** Bumps on every grant, so the same power-up twice still stamps twice. */
-  id: number
   key: PowerUpKey
   reason: PowerUpGrantReason
   round: number
-}
-
-export interface PowerUpBlockNotice {
-  id: number
-  round: number
-  blocked: number
 }
 
 interface PowerUpStore {
   /** The last state the server sent this socket. Check `roomCode` before use. */
   self: PowerUpSelfState | null
   grant: PowerUpGrantNotice | null
-  block: PowerUpBlockNotice | null
+  /** How many HP your own Tarcza took, and in which round. */
+  block: { round: number; blocked: number } | null
   /** Who else used one, per round (the room only ever learns that much). */
   markers: { round: number; usernames: string[] }
   /** A use waiting for the server's answer. */
   pending: PowerUpKey | null
-  /** The last refusal, for the tray's one-line note. */
-  error: { id: number; text: string } | null
-  clearGrant: () => void
-  clearError: () => void
 }
 
-let noticeId = 0
-
-export const usePowerUpStore = create<PowerUpStore>((set) => ({
+export const usePowerUpStore = create<PowerUpStore>(() => ({
   self: null,
   grant: null,
   block: null,
   markers: { round: 0, usernames: [] },
   pending: null,
-  error: null,
-  clearGrant: () => set({ grant: null }),
-  clearError: () => set({ error: null }),
 }))
 
 /** Attach the power-up events to the versus socket. Called once, by getVersusSocket. */
@@ -71,14 +55,12 @@ export function attachPowerUpListeners(s: VersusSocket): void {
     usePowerUpStore.setState({ self: null, grant: null, block: null, markers: { round: 0, usernames: [] } })
   })
 
-  s.on('powerup:granted', ({ key, reason, round }) => {
-    usePowerUpStore.setState({ grant: { id: ++noticeId, key, reason, round } })
-  })
+  s.on('powerup:granted', ({ key, reason, round }) => usePowerUpStore.setState({ grant: { key, reason, round } }))
 
   s.on('powerup:applied', ({ username, round, phase, blocked }) => {
     const st = usePowerUpStore.getState()
     if (phase === 'blocked') {
-      usePowerUpStore.setState({ block: { id: ++noticeId, round, blocked: blocked ?? 0 } })
+      usePowerUpStore.setState({ block: { round, blocked: blocked ?? 0 } })
       return
     }
     const prev = st.markers.round === round ? st.markers.usernames : []
@@ -102,15 +84,11 @@ export function requestPowerUp(s: VersusSocket, key: PowerUpKey): Promise<PowerU
   if (usePowerUpStore.getState().pending) {
     return Promise.resolve({ ok: false, error: POWER_UP_REFUSALS.usedThisRound })
   }
-  usePowerUpStore.setState({ pending: key, error: null })
+  usePowerUpStore.setState({ pending: key })
   return new Promise((resolve) => {
     s.timeout(USE_TIMEOUT_MS).emit('powerup:use', { key }, (err, res) => {
       const result: PowerUpUseResult = err ? { ok: false, error: POWER_UP_REFUSALS.failed } : res
-      usePowerUpStore.setState((st) => ({
-        pending: null,
-        self: result.state ?? st.self,
-        error: result.ok ? null : { id: ++noticeId, text: result.error },
-      }))
+      usePowerUpStore.setState((st) => ({ pending: null, self: result.state ?? st.self }))
       resolve(result)
     })
   })

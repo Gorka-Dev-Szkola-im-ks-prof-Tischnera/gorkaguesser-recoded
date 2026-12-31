@@ -1,4 +1,6 @@
-/** Shapes of GET /api/shop and GET /api/shop/wardrobe, as the shop UI reads them. */
+import type { SeasonTag } from '@/lib/apiTypes'
+
+/** What lib/shopListing.ts puts on the shelves (also GET /api/shop), and the wardrobe of GET /api/shop/wardrobe. */
 
 /** stala: "Stała oferta", always here · dzis: on today's shelf · poza: back later. */
 export type RotationState = 'stala' | 'dzis' | 'poza'
@@ -19,13 +21,8 @@ export interface ShopItem {
   currency: string
   onSale: boolean
   salePercent: number
-  originalPrice: number | null
-  saleEndsAt: string | null
-  stock: number
   isDailyFree: boolean
   requiresItemId: number | null
-  particleColor: string | null
-  particleImageUrl: string | null
   titleEffect: string | null
   frameEffect: string | null
   pinEffect: string | null
@@ -36,8 +33,6 @@ export interface ShopItem {
   requiredTotalScore: number
   requiredDailyStreak: number
   requiredAccountAgeDays: number
-  lastRotatedAt: string | null
-  lastSaleAt: string | null
   isLocked: boolean
   /** Purchasable today. */
   inRotation: boolean
@@ -48,10 +43,12 @@ export interface ShopItem {
   nextReturnAt: string | null
   returnsInDays: number | null
   createdAt: string
-  /** On the newest season's track: the "Nowość" badge. */
+  /** On the newest season's track. */
   isNew: boolean
   /** Its level on that track, or null. */
   passLevel: number | null
+  /** The season it leaves the shop with. `gone`: that season is over, so nobody can buy it any more. */
+  season: SeasonTag | null
   owned: boolean
   quantity: number
   isEquipped: boolean
@@ -111,15 +108,16 @@ export interface UserStats { level: number; gamesPlayed: number; totalScore: num
 
 export interface ShopData {
   items: ShopItem[]
+  /** Things from seasons that are over: not for sale, the player's own marked. */
+  past: ShopItem[]
+  /** The next rotation: midnight in UTC. */
   resetAt: string
-  rotation?: { date: string; resetAt: string; slots: Record<string, number> }
-  bundles?: ShopBundle[]
-  season?: ShopSeason | null
-  newSeason?: { key: string; label: string } | null
+  bundles: ShopBundle[]
+  season: ShopSeason | null
+  /** The season whose track the `isNew` things are on. */
+  newSeason: { key: string; label: string } | null
   userStats: UserStats
 }
-
-export interface Balance { coins: number; gems: number }
 
 export type EquipSlot = 'avatar_frame' | 'profile_theme' | 'title' | 'font' | 'guess_pin' | 'name_style'
 
@@ -162,19 +160,3 @@ export interface Wardrobe {
   equipped: Record<EquipSlot, number | null>
   inventory: WardrobeEntry[]
 }
-
-/** What the try-on needs of a cosmetic: any shop, bundle or wardrobe item fits. */
-export interface LookPiece {
-  id?: number
-  category: string
-  name: string
-  icon: string
-  frameEffect?: string | null
-  titleEffect?: string | null
-  pinEffect?: string | null
-  nameEffect?: string | null
-  stickerId?: string | null
-}
-
-/** The selected thing in the shop: one item or one bundle. */
-export type ShopSelection = { kind: 'item'; id: number } | { kind: 'bundle'; id: string }

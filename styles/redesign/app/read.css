@@ -1,0 +1,175 @@
+/* Pages to read: about, how to play, modes, questions, contact, news, the legal ones.
+   Rules here work only inside the screen's root: end every selector with :where(.gg, .gg *) (the admin's with :where(.adm, .adm *)),
+   as the sheets next door do, and start the name of a new keyframe with ggr-. */
+
+/* the text can be selected and copied, unlike the rest of the game */
+.gar:where(.gg, .gg *){user-select:text}
+/* what is placed absolutely in the text (words for screen readers) belongs to the paper that scrolls, not to the frame around it */
+.gar:where(.gg, .gg *){position:relative}
+/* where a jump stops: under the island and the row of pages on a phone, just under the edge on a computer */
+.gar [id]:where(.gg, .gg *),.gar[id]:where(.gg, .gg *){scroll-margin-top:12px}
+.ph .gar [id]:where(.gg, .gg *),.ph .gar[id]:where(.gg, .gg *){scroll-margin-top:146px}
+.wp12-top:where(.gg, .gg *){display:block;scroll-margin-top:400px}
+.wp12-up:where(.gg, .gg *){align-self:flex-end;margin:-6px 4px -18px}
+@media (prefers-reduced-motion:no-preference){html:not([data-a11y-motion]) main:has(>.gar):where(.gg *),html:not([data-a11y-motion]) .scroller:has(.gar):where(.gg *){scroll-behavior:smooth}}
+
+/* contents: links instead of the board's buttons, so they work without scripts */
+.gtocl a:where(.gg, .gg *){display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-height:44px;padding:4px 6px;color:#141118;font-size:17px;line-height:1.2;text-align:left;text-decoration:none}
+.dt .gtocl a:where(.gg, .gg *){min-height:33px;font-size:16px}
+.dt .gtocl:has(li:nth-child(13)) a:where(.gg, .gg *){min-height:28px}
+.gtocl a:hover:where(.gg, .gg *){background:#ece3fa}
+.gtocl a.on:where(.gg, .gg *){background:#ffd02e}
+.gtocl a.on i:where(.gg, .gg *){color:#141118}
+.wp12-aside:where(.gg, .gg *){width:290px;margin:-34px 16px 0 0;rotate:1.2deg}
+
+/* the strip with every link: a finger needs more room than the board gives it, and our text face is wider than the board's */
+.ph .gftc a:where(.gg, .gg *){min-height:44px}
+.gftc a[href^="mailto"]:where(.gg, .gg *){white-space:nowrap}
+.ph .gftc a[href^="mailto"]:where(.gg, .gg *){font-size:15px}
+
+/* folds: a question's heading can be of any level, and the contents on a phone are one of them */
+.gde summary h2:where(.gg, .gg *){margin:0;font:400 17px/1.22 var(--font-palamecia),var(--font-space-mono),monospace;text-wrap:balance}
+.dt .gde summary h2:where(.gg, .gg *){font-size:18px}
+.gde>ul:where(.gg, .gg *){display:flex;flex-direction:column;gap:8px;margin:0;list-style:none}
+.gde>ul>li:where(.gg, .gg *){position:relative;max-width:66ch;padding-left:20px;font-size:17px;line-height:1.45;color:var(--qd,#2c2340);text-wrap:pretty}
+.gde>ul>li:where(.gg, .gg *)::before{content:"";position:absolute;left:1px;top:.5em;width:9px;height:9px;background:var(--acc);clip-path:polygon(8% 0,100% 14%,88% 100%,0 86%)}
+.gde summary:focus-visible:where(.gg, .gg *){outline:3px solid #7b2ff2;outline-offset:-4px}
+
+/* rule pages: where an old address of a part still lands */
+.wp12-was:where(.gg, .gg *){position:absolute}
+/* a new kind of data is marked in its closed fold, so the mark stands next to the plus */
+.gcats .gnew:where(.gg, .gg *){margin-right:-4px}
+.gcats summary code:where(.gg, .gg *){box-shadow:none}
+/* the switches of the accessibility page */
+.wp12-size:where(.gg, .gg *){flex-wrap:wrap}
+.wp12-size .gg-grow:where(.gg, .gg *){flex:1 1 200px}
+.wp12-size .seg:where(.gg, .gg *){flex:1 0 250px;margin:0}
+.gsw .lnk:where(.gg, .gg *){align-self:flex-start;color:#5d18bd}
+
+/* what only a phone needs, because a computer has it in the card at the side */
+.dt .gwr:has(>.wp12-phone):where(.gg, .gg *){display:none}
+
+/* a photo to look around in */
+.ghw:where(.gg, .gg *){container-type:size}
+.ghp:focus-visible:where(.gg, .gg *){outline:3px solid #ffd02e;outline-offset:-3px}
+.wp12-ask:where(.gg, .gg *){font-size:44px}
+.ph .wp12-ask:where(.gg, .gg *){font-size:25px!important}
+a.lan:where(.gg, .gg *){display:grid;place-items:center;box-sizing:border-box;text-decoration:none}
+.wp12-shot:where(.gg, .gg *){background-size:auto 150%!important;background-position:66% 50%!important}
+.wp12-pin:where(.gg, .gg *){display:block;position:relative;height:104px;overflow:hidden}
+.dt .wp12-pin:where(.gg, .gg *){height:118px}
+.wp12-pin img:where(.gg, .gg *){object-fit:cover;scale:1.5}
+.wp12-far:where(.gg, .gg *){margin-top:16px!important}
+.wp12-flush:where(.gg, .gg *){padding:0!important}
+
+/* how to play */
+.wp12-key:where(.gg, .gg *){display:contents}
+.wp12-key dt:has(:nth-child(6)):where(.gg, .gg *){display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:4px 0}
+.wp12-nb:where(.gg, .gg *){white-space:nowrap}
+.gkeys dd small:where(.gg, .gg *){color:var(--qd,#4a3d63)}
+.wp12-steps:where(.gg, .gg *){margin:10px 0 0;padding:0;list-style:none}
+.wp12-steps li:where(.gg, .gg *){display:grid;grid-template-columns:44px minmax(0,1fr);gap:13px;align-items:start;padding:11px 0}
+.wp12-steps li+li:where(.gg, .gg *){border-top:2px dotted #cbbde4}
+.wp12-steps em:where(.gg, .gg *){background:#ffd02e}
+/* the longest word in it, "kierunek", is wider than the label in the size of the board */
+.gmis em:where(.gg, .gg *){font-size:16px}
+.gsh .gde>ul:where(.gg, .gg *){margin:0;padding:0 18px 16px 16px}
+.gsh .gde>p+ul:where(.gg, .gg *){margin-top:-6px}
+
+/* modes */
+.gmob .gde:where(.gg, .gg *){margin-top:12px;background:#ece3fa}
+.gmob .gde summary:where(.gg, .gg *){min-height:44px;padding:8px 10px 6px 14px}
+.gde summary h4:where(.gg, .gg *){margin:0;font:400 16px/1.22 var(--font-palamecia),var(--font-space-mono),monospace}
+.gmob a:where(.gg, .gg *){color:#5d18bd;text-decoration-thickness:2px;text-underline-offset:3px}
+.gmob>ul:not(.gch):where(.gg, .gg *){display:flex;flex-direction:column;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+.gmob>ul:not(.gch) li:where(.gg, .gg *){font-size:17px;line-height:1.42;color:var(--qd,#2c2340)}
+.gmob>ul:not(.gch) b:where(.gg, .gg *){font-weight:400;color:#141118}
+
+/* contact: the ways to reach us, the categories (real radio buttons under the tiles), the conversations */
+.dt .wp12-ways:where(.gg, .gg *){grid-template-columns:minmax(0,1fr);gap:14px}
+.gkat label:where(.gg, .gg *){position:relative;display:flex;box-sizing:border-box;align-items:center;gap:9px;min-height:56px;padding:7px 10px 5px;background:#ece3fa;color:#141118;font:400 15px/1.12 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(0 5%,98% 0,100% 95%,2% 100%);cursor:pointer}
+.dt .gkat label:where(.gg, .gg *){flex-direction:column;justify-content:center;gap:5px;min-height:88px;padding:8px 6px 6px;text-align:center}
+.ph .gkat label:last-child:where(.gg, .gg *){grid-column:1/-1}
+.gkat label:hover:where(.gg, .gg *){background:#dccdf5}
+.gkat label.on:where(.gg, .gg *){background:var(--pop)}
+.gkat label:has(:focus-visible):where(.gg, .gg *){outline:3px solid #7b2ff2;outline-offset:-3px}
+.gkat input:where(.gg, .gg *){position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.wp12-hint:where(.gg, .gg *){margin-top:8px!important;font-size:16px!important;color:var(--qd,#4a3d63)!important}
+.wp12-wrong:where(.gg, .gg *){margin-top:8px!important;font-size:16px!important;color:#a80a54!important}
+.wp12-first:where(.gg, .gg *){margin-top:12px!important;font-size:16px!important}
+.wp12-refused:where(.gg, .gg *){margin:14px 0 0!important}
+.wp12-count:where(.gg, .gg *){font-size:16px;color:var(--qd,#4a3d63)}
+.wp12-talk:where(.gg, .gg *){color:#141118;text-decoration:none}
+.wp12-talk b:where(.gg, .gg *){display:block}
+.wp12-talk .gg-grow:where(.gg, .gg *){min-width:0}
+.wp12-talk small:where(.gg, .gg *){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.gthr .lnk:where(.gg, .gg *){align-self:flex-start}
+.gsh .wp12-back:where(.gg, .gg *){color:#141118}
+.wp12-head:where(.gg, .gg *){display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:6px}
+.wp12-head h2:where(.gg, .gg *){min-width:0;overflow-wrap:anywhere;outline:none}
+.wp12-head .gth:where(.gg, .gg *){flex:none;margin-top:5px}
+.gms p:where(.gg, .gg *){white-space:pre-wrap;overflow-wrap:anywhere}
+.wp12-reply:where(.gg, .gg *){margin-top:16px}
+.gsh .wp12-reply textarea:where(.gg, .gg *){field-sizing:content;min-height:52px;max-height:260px}
+@supports not (field-sizing:content){.gsh .wp12-reply textarea:where(.gg, .gg *){min-height:96px}}
+.wp12-reply .gcta:where(.gg, .gg *){margin-top:12px}
+
+/* a form that has gone out: the whole card comes into view, not only its text */
+.gar .gok[id]:where(.gg, .gg *){scroll-margin-top:46px}
+.ph .gar .gok[id]:where(.gg, .gg *){scroll-margin-top:180px}
+
+/* sending a place: the box a photo is dropped on, the plan, the consent */
+.wp12-form:where(.gg, .gg *){display:contents}
+.wp12-drop:where(.gg, .gg *){position:relative;display:flex;align-items:center;gap:14px;box-sizing:border-box;min-height:92px;margin-top:14px;padding:14px 16px 12px;border:3px dashed #141118;background:#ece3fa;color:#141118;cursor:pointer}
+.wp12-drop:hover:where(.gg, .gg *),.wp12-drop.over:where(.gg, .gg *){background:#ffe680}
+.wp12-drop.bad:where(.gg, .gg *){border-color:#d10f6b}
+.wp12-drop:has(:focus-visible):where(.gg, .gg *){outline:3px solid #7b2ff2;outline-offset:2px}
+.wp12-drop input:where(.gg, .gg *){position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.wp12-drop .ic:where(.gg, .gg *){flex:none;width:54px;height:54px}
+.wp12-drop .gg-grow:where(.gg, .gg *){min-width:0}
+.wp12-drop .t:where(.gg, .gg *){display:block;font:400 18px/1.2 var(--font-palamecia),var(--font-space-mono),monospace;overflow-wrap:anywhere}
+.wp12-drop small:where(.gg, .gg *){display:block;margin-top:3px;font-size:16px;line-height:1.35;color:var(--qd,#4a3d63)}
+/* a shadow drawn by a filter would be drawn again on every frame of a drag */
+.wp12-still:where(.gg, .gg *){filter:none}
+.wp12-plan:where(.gg, .gg *){margin-top:14px}
+.wp12-plan+.lnk:where(.gg, .gg *){margin-top:4px;color:#5d18bd}
+.wp12-agree:where(.gg, .gg *){align-items:flex-start;gap:12px;min-height:44px;font-size:17px;line-height:1.4;color:var(--qd,#2c2340);cursor:pointer}
+.wp12-agree input:where(.gg, .gg *){flex:none;width:26px;height:26px;margin:0;accent-color:#141118}
+.wp12-agree.bad input:where(.gg, .gg *){outline:3px solid #d10f6b;outline-offset:1px}
+.gside .wp12-steps:where(.gg, .gg *){margin-top:6px}
+.gside .wp12-steps li:where(.gg, .gg *){grid-template-columns:30px minmax(0,1fr);gap:11px;padding:8px 0}
+.gside .wp12-steps p:where(.gg, .gg *){margin:0;font-size:15px;line-height:1.34}
+.gside .wp12-steps p .t:where(.gg, .gg *){font-size:16px}
+.gde>.wp12-steps:where(.gg, .gg *){margin:0;padding:0 18px 12px 16px}
+
+/* the brand: the logo on the wall's dots, files, colours, fonts */
+.dt .wp12-press:where(.gg, .gg *){display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:28px;align-items:center}
+.wp12-on:where(.gg, .gg *){display:grid;place-items:center;box-sizing:border-box;padding:16px;background:radial-gradient(circle,#7b2ff2 2px,transparent 2.6px) 0 0/22px 22px,#24094a}
+.wp12-on.light:where(.gg, .gg *){background:#ece3fa}
+.wp12-press .wp12-on:where(.gg, .gg *){margin-top:18px}
+.dt .wp12-press .wp12-on:where(.gg, .gg *){margin:0;rotate:2deg}
+.wp12-press img:where(.gg, .gg *){display:block;width:min(100%,190px);height:auto}
+.gsh .wp12-files:where(.gg, .gg *),.gsh .wp12-fonts:where(.gg, .gg *),.wp12-sws:where(.gg, .gg *){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.dt .wp12-files:where(.gg, .gg *){grid-template-columns:repeat(4,minmax(0,1fr))}
+.dt .wp12-sws:where(.gg, .gg *){grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.ph .wp12-fonts:where(.gg, .gg *){grid-template-columns:minmax(0,1fr)}
+.gsh .wp12-files li:where(.gg, .gg *),.gsh .wp12-fonts li:where(.gg, .gg *){padding:0}
+.gsh .wp12-files li:where(.gg, .gg *)::before,.gsh .wp12-fonts li:where(.gg, .gg *)::before{content:none}
+.gsh .wp12-files a:where(.gg, .gg *){display:flex;flex-direction:column;height:100%;background:#ece3fa;color:#141118;text-decoration:none}
+.wp12-files .wp12-on:where(.gg, .gg *){height:132px;padding:12px}
+.wp12-files img:where(.gg, .gg *){display:block;max-width:100%;max-height:108px}
+.wp12-swn:where(.gg, .gg *){display:block;padding:9px 11px 9px;text-align:left}
+.wp12-swn .t:where(.gg, .gg *),.wp12-fonts .t:where(.gg, .gg *){display:block;font:400 16px/1.2 var(--font-palamecia),var(--font-space-mono),monospace;color:#141118}
+.wp12-swn small:where(.gg, .gg *){display:block;margin-top:3px;font-size:15px;line-height:1.3;color:var(--qd,#4a3d63)}
+.wp12-files a:hover .t:where(.gg, .gg *),.wp12-sw:hover .t:where(.gg, .gg *){text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.wp12-sw:where(.gg, .gg *){display:flex;flex-direction:column;background:#ece3fa;box-shadow:inset 0 0 0 3px #141118;color:#141118;cursor:pointer}
+.wp12-hex:where(.gg, .gg *){display:flex;align-items:flex-end;box-sizing:border-box;width:100%;height:76px;padding:9px 11px;border:3px solid #141118;font:700 14px/1 var(--font-space-mono),monospace}
+.wp12-sw:active .wp12-hex:where(.gg, .gg *){filter:brightness(1.12)}
+.gsh .wp12-fonts li:where(.gg, .gg *){padding:15px 16px 13px;background:#ece3fa}
+.wp12-face:where(.gg, .gg *){display:block;margin-bottom:9px;font-size:31px;line-height:1.1;color:#141118;overflow-wrap:anywhere}
+.wp12-fonts p:where(.gg, .gg *){margin-top:3px!important;font-size:16px!important;line-height:1.4!important}
+.wp12-rules:where(.gg, .gg *){display:grid;gap:12px;margin:14px 0 0}
+.dt .wp12-rules:where(.gg, .gg *){grid-template-columns:repeat(3,minmax(0,1fr))}
+.wp12-rules>div:where(.gg, .gg *){padding:14px 15px 13px;background:#ece3fa}
+.wp12-rules dt:where(.gg, .gg *){font:400 17px/1.2 var(--font-palamecia),var(--font-space-mono),monospace;color:#141118}
+.wp12-rules dd:where(.gg, .gg *){margin:5px 0 0;font-size:16px!important;line-height:1.42!important}

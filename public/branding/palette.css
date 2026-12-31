@@ -1,15 +1,15 @@
 /* GórkaGuesser brand palette. Source: gorkaguesser.pl/branding */
 :root {
-  --gg-gorka-pink: #ff3d9a; /* Kolor wiodący, logo, CTA */
-  --gg-marker-yellow: #ffd02e; /* Taśmy, ostrzeżenia, wyróżnienia */
-  --gg-spray-purple: #7b2ff2; /* Cienie tekstu, linki, numery */
-  --gg-wlepka-lime: #8fd41f; /* Sukces, poprawna odpowiedź */
-  --gg-y2k-cyan: #22c9e0; /* Informacje, mapa */
-  --gg-tag-orange: #ff6b1a; /* Seria, ogień, pilne */
-  --gg-ink: #141118; /* Obrys, tekst w jasnym motywie */
-  --gg-night-wall: #0f0a17; /* Tło w ciemnym motywie */
-  --gg-night-card: #241b33; /* Karty w ciemnym motywie */
-  --gg-paper: #f4efe3; /* Tło w jasnym motywie */
-  --gg-card-cream: #fdfbf6; /* Karty w jasnym motywie */
-  --gg-halo: #ffffff; /* Kremowa obwódka naklejek */
+  --gg-gorka-pink: #ff3d9a; /* GRAJ, jeden główny przycisk, Solo */
+  --gg-marker-yellow: #ffd02e; /* To, co bierzesz: nagrody, monety, poziom */
+  --gg-spray-purple: #7b2ff2; /* Ściana, Versus */
+  --gg-wlepka-lime: #8fd41f; /* Gotowe, online, XP, Eksploruj */
+  --gg-y2k-cyan: #22c9e0; /* Gemy, informacje, Puzzle */
+  --gg-tag-orange: #ff6b1a; /* Seria, Szybki mecz, sklep */
+  --gg-ink: #141118; /* Obrysy i tekst na jasnym */
+  --gg-paper: #fff8ec; /* Kartki i tekst na ciemnym */
+  --gg-night-paper: #24094a; /* Kartka w kropki pod stronami */
+  --gg-wall-top: #3a0f86; /* Góra ściany */
+  --gg-wall: #5d18bd; /* Środek ściany */
+  --gg-wall-glow: #93209f; /* Dół ściany, gradient 168° */
 }

@@ -1,0 +1,437 @@
+/* The admin panel and the moderators' one: /admin, /moderate.
+   Rules here work only inside the screen's root: end every selector with :where(.gg, .gg *) (the admin's with :where(.adm, .adm *)),
+   as the sheets next door do, and start the name of a new keyframe with ggr-. */
+
+/* ---------------------------------------------------------------- the frame */
+
+/* The panel measures itself, not the window, so the magnified interface (data-a11y-zoom) counts as a smaller one. */
+.adm:where(.adm, .adm *){--vh:100dvh;display:block;height:var(--vh);min-height:0;container:panel/inline-size}
+:root[data-a11y-zoom='110'] .adm:where(.adm, .adm *){--vh:calc(100dvh/1.1)}
+:root[data-a11y-zoom='125'] .adm:where(.adm, .adm *){--vh:calc(100dvh/1.25)}
+:root[data-a11y-zoom='150'] .adm:where(.adm, .adm *){--vh:calc(100dvh/1.5)}
+.wp13-frame:where(.adm, .adm *){display:grid;grid-template-columns:216px minmax(0,1fr);height:100%}
+/* Whatever scrolls holds what is laid out absolutely inside it (.sr-only file fields), or the page itself grows by it. */
+.wp13-frame:where(.adm, .adm *),.wp13-body:where(.adm, .adm *){position:relative}
+.main2:focus:where(.adm, .adm *){outline:none}
+.adm .aside2:where(.adm, .adm *){min-height:0}
+.wp13-tabs:where(.adm, .adm *){position:relative;display:flex;flex-direction:column;gap:2px;min-height:0;margin:-4px;padding:4px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#4a4258 transparent}
+.wp13-tabs hr:where(.adm, .adm *){flex:none;width:auto;height:1px;margin:7px 10px;border:0;background:#3a3248}
+.wp13-tabs .nav2:where(.adm, .adm *){flex:none;margin:0;padding:0 10px;color:var(--ql,#d6d0e2);font-size:15px;text-decoration:none}
+.wp13-tabs .nav2.on:where(.adm, .adm *){color:#17131f}
+.wp13-tabs hr~.nav2:where(.adm, .adm *){min-height:32px;font-size:14px}
+.aside2 .nav2:focus-visible:where(.adm, .adm *),.wp13-back:focus-visible:where(.adm, .adm *){outline-color:#ffd02e;outline-offset:-3px}
+.wp13-going:where(.adm, .adm *){animation:ggr-wait 1s .15s ease-in-out infinite alternate}
+@keyframes ggr-wait{to{opacity:.45}}
+.aside2 .wp13-back:where(.adm, .adm *){flex:none;border-radius:6px}
+.wp13-back:hover:where(.adm, .adm *){background:#2a2338}
+.top2:where(.adm, .adm *){flex:none}
+.top2 small:where(.adm, .adm *){min-width:0}
+.wp13-actions:where(.adm, .adm *){display:flex;gap:8px;margin-left:auto}
+
+/* ---------------------------------------------------------------- przegląd */
+
+.card em.wp13-even:where(.adm, .adm *){color:var(--mut)}
+.bars i:where(.adm, .adm *){min-height:2px}
+
+/* ---------------------------------------------------------------- parts */
+
+.tr:where(.adm, .adm *){grid-template-columns:var(--cols);padding-block:5px}
+.tr>*:where(.adm, .adm *){min-width:0;overflow-wrap:anywhere}
+.tbl:where(.adm, .adm *){scroll-margin-top:22px}
+.tbl:focus:where(.adm, .adm *){outline:none}
+.tbl[aria-busy]:where(.adm, .adm *){opacity:.55;transition:opacity .15s .1s}
+.tr .pill:where(.adm, .adm *){white-space:nowrap}
+.empty2 .b:where(.adm, .adm *){margin-top:12px}
+a.b:where(.adm, .adm *){display:inline-flex;align-items:center;text-decoration:none}
+.b.s:where(.adm, .adm *),.b:where(.adm, .adm *){white-space:nowrap}
+.b.g:hover:where(.adm, .adm *){background:#f6f3fb}
+.b.g:disabled:where(.adm, .adm *){background:#f4f2f7;color:var(--mut)!important}
+.b[aria-expanded=true]:where(.adm, .adm *){background:#efe7fb}
+.sw:where(.adm, .adm *){flex:none}
+.sw:disabled:where(.adm, .adm *){opacity:.5;cursor:default}
+.line2:has(+[role=status]):where(.adm, .adm *){border:0}
+.inp:where(.adm, .adm *){max-width:100%}
+textarea.inp:where(.adm, .adm *){display:block;width:100%;min-height:84px;padding:9px 12px;font:inherit;line-height:1.45;resize:vertical}
+.inp::placeholder:where(.adm, .adm *){color:#7b7389;opacity:1}
+.msg2:where(.adm, .adm *){overflow-wrap:anywhere}
+.msg2.wp13-bad:where(.adm, .adm *){background:#fbe1df;color:#8a1c16}
+.panel .msg2:where(.adm, .adm *){color:#1f5a0b;font-size:14px}
+.panel .msg2.wp13-bad:where(.adm, .adm *){color:#8a1c16}
+.wp13-quiet:where(.adm, .adm *){color:var(--mut);font-size:13px}
+.wp13-gap:where(.adm, .adm *){margin-top:10px}
+.wp13-below:where(.adm, .adm *){margin-top:14px}
+.wp13-pager:where(.adm, .adm *){margin:12px 0 0;font-size:14px;color:var(--mut)}
+.wp13-flat:where(.adm, .adm *){min-height:0}
+.wp13-badge:where(.adm, .adm *){display:flex;align-items:center;gap:10px;padding:6px 0}
+.wp13-field:where(.adm, .adm *){display:grid;gap:5px;font-size:13px}
+.wp13-field>span:where(.adm, .adm *){font-weight:700}
+.wp13-field small:where(.adm, .adm *){color:var(--mut);font-size:12.5px}
+.wp13-field .inp:where(.adm, .adm *){font-size:15px}
+.wp13-field.wide .inp:where(.adm, .adm *){width:100%}
+.wp13-check:where(.adm, .adm *){display:flex;align-items:flex-start;gap:9px;min-height:24px;font-size:14px;cursor:pointer}
+.wp13-check input:where(.adm, .adm *){flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--acc)}
+.wp13-check small:where(.adm, .adm *){display:block;color:var(--mut);font-size:12.5px}
+.wp13-ask:where(.adm, .adm *){display:grid;gap:10px;margin-top:10px;padding:12px;border:1px solid #b9b2c6;border-radius:8px;background:#faf9fc}
+.wp13-ask:focus:where(.adm, .adm *){outline:none}
+.wp13-ask p:where(.adm, .adm *){color:var(--ink);font-size:14px}
+
+.wp13-body a:not([class]):where(.adm, .adm *){color:var(--acc);text-decoration:underline;text-underline-offset:2px}
+
+/* The column on the right stays in sight while a long list scrolls. */
+.wp13-side:where(.adm, .adm *),.wp13-aside:where(.adm, .adm *){position:sticky;top:0;max-height:calc(var(--vh) - 60px - 22px);overflow-y:auto;scrollbar-width:thin}
+.wp13-aside .wp13-side:where(.adm, .adm *){position:static;max-height:none}
+
+/* Windows over the panel. */
+.wp13-only-narrow:where(.adm, .adm *){display:none}
+.wp13-shade:where(.adm, .adm *){position:fixed;inset:0;z-index:50;background:rgba(23,19,31,.55);touch-action:none}
+.wp13-over:where(.adm, .adm *){position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px}
+.wp13-dialog:where(.adm, .adm *){position:relative;z-index:51;width:min(560px,100%);max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+.wp13-dialog.wide:where(.adm, .adm *){width:min(860px,100%)}
+.wp13-dialog:focus:where(.adm, .adm *),.wp13-side:focus:where(.adm, .adm *){outline:none}
+.wp13-head:where(.adm, .adm *){display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
+.wp13-label:where(.adm, .adm *){display:block}
+.wp13-full:where(.adm, .adm *){width:100%}
+
+/* fields side by side, and a line that ends with a button */
+.wp13-fields:where(.adm, .adm *){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-items:start}
+.wp13-fields .inp:where(.adm, .adm *){width:100%}
+.wp13-line:where(.adm, .adm *){display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.inp:disabled:where(.adm, .adm *){background:#f4f2f7;color:var(--mut)}
+select.inp:where(.adm, .adm *){padding-right:8px;font:inherit;color:inherit}
+details.grp summary:where(.adm, .adm *){font-weight:700;font-size:13px;cursor:pointer}
+.wp13-colour:where(.adm, .adm *){display:flex;gap:8px}
+.wp13-colour input[type=color]:where(.adm, .adm *){flex:none;width:48px;height:40px;padding:3px;border:1px solid #b9b2c6;border-radius:6px;background:#fff;cursor:pointer}
+.wp13-colour input[type=color]:disabled:where(.adm, .adm *){opacity:.5;cursor:default}
+.thumb.wp13-thing:where(.adm, .adm *){flex:none;width:48px;height:48px;background-size:contain}
+
+/* ---------------------------------------------------------------- kody */
+
+.wp13-code:where(.adm, .adm *){width:170px;text-transform:uppercase}
+.wp13-mono:where(.adm, .adm *){font-family:var(--font-space-mono),monospace}
+.wp13-create:where(.adm, .adm *){margin-bottom:12px}
+.wp13-create .bar2:where(.adm, .adm *){margin-bottom:0}
+.wp13-unit:where(.adm, .adm *){display:inline-flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}
+.wp13-unit .inp:where(.adm, .adm *){color:var(--ink);font-size:15px}
+.wp13-unit .inp[type=text]:where(.adm, .adm *){width:96px}
+.wp13-short:where(.adm, .adm *){width:110px}
+.wp13-made:where(.adm, .adm *){max-height:300px;margin-top:8px;overflow-y:auto}
+
+/* ---------------------------------------------------------------- zgłoszenia */
+
+.wp13-clip:where(.adm, .adm *){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.wp13-said:where(.adm, .adm *){margin:0 0 12px;padding:10px 14px;border-left:3px solid var(--acc);background:#faf9fc;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* ---------------------------------------------------------------- sezon */
+
+.cards.wp13-three:where(.adm, .adm *){grid-template-columns:repeat(3,minmax(0,1fr))}
+.two.wp13-halves:where(.adm, .adm *){grid-template-columns:repeat(2,minmax(0,1fr))}
+.danger p:where(.adm, .adm *){margin-top:6px;font-size:14px;max-width:86ch}
+
+/* ---------------------------------------------------------------- monety */
+
+.cols.wp13-coins:where(.adm, .adm *){grid-template-columns:minmax(0,1fr) 380px;margin-top:14px}
+.wp13-coins .two:where(.adm, .adm *){grid-template-columns:repeat(2,minmax(0,1fr))}
+.card .lgd b:where(.adm, .adm *){display:none;margin:0;color:var(--ink);font:inherit;font-weight:700}
+.stp2 button[aria-disabled=true]:where(.adm, .adm *){color:#a59eb3;cursor:default;background:none}
+.stp2 button:focus-visible:where(.adm, .adm *){outline-offset:-3px}
+
+/* ---------------------------------------------------------------- popupy, lokalizacje: a form in the column on the right */
+
+.cols.wp13-form:where(.adm, .adm *){grid-template-columns:minmax(0,1fr) 400px}
+.wp13-end:where(.adm, .adm *){margin-left:auto}
+.wp13-order:where(.adm, .adm *){display:flex;align-items:center}
+.wp13-order button:where(.adm, .adm *){width:30px;height:32px;color:var(--mut);font-size:12px;border-radius:6px}
+.wp13-order button:hover:where(.adm, .adm *){background:#f1edf7;color:var(--ink)}
+.wp13-order button[aria-disabled=true]:where(.adm, .adm *){color:#cfc8db;background:none;cursor:default}
+.wp13-grip:where(.adm, .adm *){flex:none;width:22px;height:32px;margin-left:-6px;border-radius:6px;background:radial-gradient(circle,#a59eb3 1.6px,transparent 2px) center/7px 7px;background-clip:content-box;padding:5px 4px;cursor:grab;touch-action:none}
+.wp13-grip[data-held]:where(.adm, .adm *){cursor:grabbing}
+.tr:has([data-held]):where(.adm, .adm *){background:#efe7fb}
+.wp13-open:where(.adm, .adm *){position:relative;text-align:left}
+.wp13-open:hover b:where(.adm, .adm *){text-decoration:underline}
+.icp button:focus-visible:where(.adm, .adm *){outline-offset:3px}
+
+/* ---------------------------------------------------------------- lokalizacje */
+
+.wp13-tall:where(.adm, .adm *){min-height:54px}
+.drop:where(.adm, .adm *){cursor:pointer}
+.drop:focus-within:where(.adm, .adm *){outline:3px solid var(--acc);outline-offset:2px}
+.drop.wp13-into:where(.adm, .adm *){border-color:var(--acc)!important;background:#efe7fb}
+.drop>span:nth-child(2):where(.adm, .adm *){min-width:0;overflow-wrap:anywhere}
+.wp13-photo:where(.adm, .adm *){position:relative;margin-top:12px;cursor:pointer}
+.wp13-photo .b:where(.adm, .adm *){position:absolute;right:8px;bottom:8px;display:inline-flex;align-items:center}
+.wp13-sphere:where(.adm, .adm *){position:relative;display:grid;height:min(60vh,430px);border-radius:6px;overflow:hidden;background:#17131f}
+.wp13-plan.bare:where(.gg, .gg *, .adm, .adm *){aspect-ratio:1961/1133;border:1px solid var(--line,#dcd6e6);border-radius:6px;overflow:hidden;background:#24094a}
+.wp13-plan.bare .zhint:where(.gg, .gg *, .adm, .adm *){display:none}
+.wp13-plan-in:where(.gg, .gg *, .adm, .adm *){height:100%}
+.wp13-dot:where(.gg, .gg *, .adm, .adm *){display:block;width:18px;height:18px;border-radius:50%;background:#ff3d9a;box-shadow:0 0 0 3px #fff,0 0 0 5px #17131f;translate:0 50%}
+
+/* ---------------------------------------------------------------- wiadomości */
+
+.cols.wp13-talks:where(.adm, .adm *){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.wp13-line1:where(.adm, .adm *){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wp13-talk:where(.adm, .adm *){display:flex;flex-direction:column;gap:12px;max-height:calc(var(--vh) - 60px - 22px - 34px)}
+.wp13-talk>*:where(.adm, .adm *){flex:none}
+.wp13-talk h3:where(.adm, .adm *){overflow-wrap:anywhere}
+.wp13-talk ol:where(.adm, .adm *){flex:0 1 auto;display:flex;flex-direction:column;gap:12px;min-height:120px;padding:12px;border:1px solid var(--line);border-radius:6px;background:#faf9fc;list-style:none;overflow-y:auto}
+.wp13-talk li:where(.adm, .adm *){align-self:flex-start;max-width:85%}
+.wp13-talk li p:where(.adm, .adm *){padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.wp13-talk li small:where(.adm, .adm *){display:block;margin-top:3px;color:var(--mut);font-size:12px}
+.wp13-talk li.ours:where(.adm, .adm *){align-self:flex-end;text-align:right}
+.wp13-talk li.ours p:where(.adm, .adm *){border-color:#cdb8ee;background:#efe7fb;text-align:left}
+.wp13-talk form:where(.adm, .adm *){display:grid;gap:8px}
+.wp13-talk textarea:where(.adm, .adm *){min-height:70px}
+
+/* ---------------------------------------------------------------- anty-bot */
+
+.wp13-lead:where(.adm, .adm *){max-width:92ch;margin-bottom:12px}
+.wp13-signal:where(.adm, .adm *){padding:9px 0;border-top:1px solid var(--line)}
+.grp>b+.wp13-signal:where(.adm, .adm *){padding-top:0;border:0}
+.wp13-signal b:where(.adm, .adm *){font-size:14px}
+.wp13-signal p:where(.adm, .adm *){margin-top:4px;color:var(--ink);font-size:14px}
+
+/* ---------------------------------------------------------------- ogłoszenia */
+
+.two.wp13-top:where(.adm, .adm *){margin-top:0}
+.wp13-news:where(.adm, .adm *){padding:12px 0;border-top:1px solid var(--line)}
+.h2+div>.wp13-news:first-child:where(.adm, .adm *){padding-top:0;border:0}
+.wp13-news h3:where(.adm, .adm *){font:700 15px/1.3 var(--font-space-grotesk),sans-serif;overflow-wrap:anywhere}
+.wp13-news p:where(.adm, .adm *){margin:3px 0 4px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.wp13-news small:where(.adm, .adm *){margin:0}
+.wp13-find:where(.adm, .adm *){margin-bottom:12px}
+.wp13-find .inp:where(.adm, .adm *){width:100%}
+.wp13-found:where(.adm, .adm *){display:grid;gap:2px;margin-top:4px;padding:4px;border:1px solid var(--line);border-radius:6px;background:#faf9fc}
+.wp13-found button:where(.adm, .adm *){min-height:36px;padding:0 9px;border-radius:4px;font-size:14px;text-align:left;overflow-wrap:anywhere}
+.wp13-found button:hover:where(.adm, .adm *){background:#efe7fb}
+.wp13-found p:where(.adm, .adm *){padding:6px 9px}
+.wp13-letter:where(.adm, .adm *){min-height:220px}
+
+/* ---------------------------------------------------------------- klasy */
+
+.wp13-class:where(.adm, .adm *){display:flex;align-items:center;gap:9px}
+.wp13-class i:where(.adm, .adm *){flex:none;width:18px;height:18px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(23,19,31,.25)}
+.wp13-colours:where(.adm, .adm *){display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;padding:0;border:0}
+.wp13-colours legend:where(.adm, .adm *){margin-bottom:5px;padding:0;font-weight:700;font-size:13px}
+.wp13-colours label:where(.adm, .adm *){position:relative;width:34px;height:34px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(23,19,31,.25);cursor:pointer}
+.wp13-colours label:has(:checked):where(.adm, .adm *){box-shadow:inset 0 0 0 3px #fff;outline:3px solid var(--ink)}
+.wp13-colours label:has(:focus-visible):where(.adm, .adm *){outline:3px solid var(--acc);outline-offset:3px}
+.wp13-colours label input:where(.adm, .adm *){position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.wp13-colours .wp13-colour input[type=color]:where(.adm, .adm *){width:48px;height:34px}
+
+/* ---------------------------------------------------------------- statystyki */
+
+.wp13-figures b:where(.adm, .adm *){font-size:22px}
+.wp13-days:where(.adm, .adm *){display:flex;align-items:flex-end;height:130px;margin-top:12px;border-bottom:1px solid var(--line)}
+.wp13-days span:where(.adm, .adm *){flex:1;display:flex;align-items:flex-end;justify-content:center;height:100%;padding:0 1px}
+.wp13-days i:where(.adm, .adm *){display:block;width:100%;max-width:24px;border-radius:4px 4px 0 0;background:var(--acc)}
+.wp13-days span.on i:where(.adm, .adm *){background:var(--ink)}
+.wp13-axis:where(.adm, .adm *){display:flex;justify-content:space-between;margin-top:5px;color:var(--mut);font-size:12px}
+.wp13-read:where(.adm, .adm *){margin-top:6px;font-size:14px}
+.card .wp13-read b:where(.adm, .adm *){display:inline;margin:0;font:inherit;font-weight:700}
+.card details:where(.adm, .adm *){margin-top:8px}
+.card summary:where(.adm, .adm *){color:var(--mut);font-size:13px;cursor:pointer}
+.wp13-list:where(.adm, .adm *){max-height:220px;margin:8px 0 0;overflow-y:auto;font-variant-numeric:tabular-nums}
+.wp13-share:where(.adm, .adm *){display:grid;grid-template-columns:150px minmax(0,1fr) 70px;align-items:center;gap:12px;min-height:30px;font-size:14px}
+.wp13-share>i:where(.adm, .adm *){height:10px;border-radius:5px;background:#e6e2ee;overflow:hidden}
+.wp13-share>i>i:where(.adm, .adm *){display:block;height:100%;background:var(--acc)}
+.card .wp13-share b:where(.adm, .adm *){margin:0;font:inherit;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+
+/* ---------------------------------------------------------------- the editors: a plan that fills the window, and what it is about next to it */
+
+.wp13-body.wide:where(.adm, .adm *){display:flex;flex-direction:column;padding-bottom:22px;overflow:hidden}
+.wp13-map:where(.adm, .adm *){flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;min-height:0}
+.wp13-board:where(.adm, .adm *){position:relative;height:100%}
+.wp13-board .planw:where(.adm, .adm *){border-width:1px;border-radius:8px}
+.wp13-board .maphead:where(.adm, .adm *){display:contents}
+.wp13-board .flrs:where(.adm, .adm *){flex:none;margin-bottom:10px}
+.wp13-board .flr:where(.adm, .adm *){width:auto;min-width:44px;height:40px;border:1px solid #b9b2c6;border-radius:6px;background:#fff;color:var(--ink);clip-path:none;font:700 14px/1 var(--font-space-grotesk),sans-serif}
+.wp13-board .flr.on:where(.adm, .adm *){background:var(--ink);color:#fff}
+.wp13-board .flr.pinned:where(.adm, .adm *)::after{right:3px;top:3px;width:8px;height:8px;background:var(--bad);box-shadow:none}
+.wp13-board .zctl:where(.adm, .adm *){position:absolute;right:8px;bottom:8px;z-index:6}
+.wp13-board .zctl .flr:where(.adm, .adm *){font-size:18px}
+.wp13-board .fp-corner .zhint:where(.adm, .adm *){padding:5px 7px 4px;background:rgba(20,9,48,.85);color:#fff8ec;line-height:1.35}
+.wp13-tool:where(.adm, .adm *){min-height:0;overflow-y:auto;scrollbar-width:thin}
+.wp13-tool>[role=status]:where(.adm, .adm *){position:sticky;top:0;z-index:2}
+.wp13-tool>[role=status]:not(:empty):where(.adm, .adm *){margin-bottom:12px;box-shadow:0 0 0 7px #fff;background:#fff}
+.wp13-tool>[role=status] .msg2:where(.adm, .adm *){margin:0}
+.wp13-tool>.segs:where(.adm, .adm *){margin-bottom:14px}
+.wp13-stack:where(.adm, .adm *){display:grid;gap:14px}
+.wp13-stack .grp:where(.adm, .adm *){margin-top:0}
+.wp13-range:where(.adm, .adm *){display:grid;grid-template-columns:80px minmax(0,1fr) 42px;align-items:center;gap:10px;min-height:36px;font-size:14px}
+.wp13-range input:where(.adm, .adm *){width:100%;accent-color:var(--acc)}
+.wp13-range output:where(.adm, .adm *){text-align:right;font-variant-numeric:tabular-nums}
+.wp13-spots:where(.adm, .adm *),.wp13-props:where(.adm, .adm *),.wp13-stops:where(.adm, .adm *),.wp13-legend:where(.adm, .adm *){padding:0;list-style:none}
+.wp13-spots:where(.adm, .adm *){margin:10px -8px 0}
+.wp13-spots button:where(.adm, .adm *),.wp13-way-row:where(.adm, .adm *){display:flex;align-items:center;gap:9px;width:100%;min-height:var(--tap);padding:4px 8px;border-radius:6px;font-size:14px;text-align:left}
+.wp13-spots button:hover:where(.adm, .adm *),.wp13-way-row:hover:where(.adm, .adm *){background:#f1edf7}
+.wp13-spots button:focus-visible:where(.adm, .adm *),.wp13-way-row:focus-visible:where(.adm, .adm *),.wp13-props li>button:first-child:focus-visible:where(.adm, .adm *){outline-offset:-3px}
+.wp13-spots i:where(.adm, .adm *){flex:none;width:14px;height:14px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(23,19,31,.45)}
+.wp13-spots i.circle:where(.adm, .adm *){border-radius:50%}
+.wp13-spots i.pin:where(.adm, .adm *){border-radius:50% 50% 50% 0;rotate:-45deg}
+.wp13-spots span:nth-child(2):where(.adm, .adm *){flex:1;min-width:0;overflow-wrap:anywhere}
+.wp13-spots small:where(.adm, .adm *){color:var(--mut)}
+.msg2.wp13-warn:where(.adm, .adm *){margin:0 0 12px;background:#fdf0c8;color:#6b4d00}
+.wp13-textlink:where(.adm, .adm *){color:var(--acc);text-decoration:underline;text-underline-offset:2px}
+.wp13-legend:where(.adm, .adm *){display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.wp13-legend li:where(.adm, .adm *){display:inline-flex;align-items:center;gap:6px}
+.wp13-ways:where(.adm, .adm *){min-width:0;padding:0;border:0;font-size:14px}
+.wp13-ways legend:where(.adm, .adm *){margin-bottom:3px;padding:0;font-weight:700;font-size:13px}
+.wp13-ways label:where(.adm, .adm *){display:flex;align-items:center;gap:9px;min-height:var(--tap-s);cursor:pointer}
+.wp13-ways input:where(.adm, .adm *){flex:none;width:18px;height:18px;margin:0;accent-color:var(--acc)}
+.wp13-props li:where(.adm, .adm *){display:flex;align-items:center;gap:6px;padding:7px 8px;border-top:1px solid var(--line)}
+.wp13-props li:first-child:where(.adm, .adm *),.wp13-stops>li:first-child:where(.adm, .adm *){border:0}
+.wp13-props li.sel:where(.adm, .adm *){background:#efe7fb;box-shadow:inset 3px 0 0 var(--acc)}
+.wp13-props li>:first-child:where(.adm, .adm *),.wp13-stop>span:where(.adm, .adm *){flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
+.wp13-props b:where(.adm, .adm *),.wp13-stop b:where(.adm, .adm *){display:block;font-size:14px}
+.wp13-props small:where(.adm, .adm *),.wp13-stop small:where(.adm, .adm *),.wp13-way-row small:where(.adm, .adm *){display:block;color:var(--mut);font-size:12.5px}
+.wp13-stops>li:where(.adm, .adm *){padding:10px 0;border-top:1px solid var(--line)}
+.wp13-stop:where(.adm, .adm *){display:flex;align-items:center;gap:6px}
+.wp13-way-row:where(.adm, .adm *){margin-top:4px}
+.wp13-way-row svg:where(.adm, .adm *){flex:none;color:var(--acc)}
+
+/* what lies on the plan: ways between panoramas, and the panoramas */
+.wp13-links:where(.adm, .adm *){position:absolute;inset:0;overflow:visible;pointer-events:none}
+.wp13-way:where(.adm, .adm *){fill:none;stroke-linecap:round}
+.wp13-way.under:where(.adm, .adm *){stroke:#141118}
+.wp13-way.walk:where(.adm, .adm *){stroke:#22c9e0}
+.wp13-way.door:where(.adm, .adm *){stroke:#ffd02e}
+.wp13-way.stairs:where(.adm, .adm *){stroke:#b48cff;stroke-dasharray:7 5}
+.wp13-way.wall:where(.adm, .adm *){stroke:#ff3b30}
+.wp13-way.ghost:where(.adm, .adm *){stroke:#b6ec5a;stroke-dasharray:8 6;animation:ggr-march .9s linear infinite}
+.wp13-way.ghost.up:where(.adm, .adm *){stroke:#d9c8fb}
+.wp13-way.on:where(.adm, .adm *){stroke:#ff3d9a}
+.wp13-way.no:where(.adm, .adm *){stroke:#ff3b30;stroke-dasharray:2 5;opacity:.75}
+@keyframes ggr-march{to{stroke-dashoffset:-28}}
+.wp13-point:where(.adm, .adm *){fill:#fff8ec;stroke:#141118}
+.wp13-point.on:where(.adm, .adm *){fill:#ff3d9a}
+.wp13-hit:where(.adm, .adm *){fill:none;stroke:transparent;stroke-linecap:round;pointer-events:stroke;cursor:pointer}
+.wp13-tag:where(.adm, .adm *){padding:3px 5px 1px;background:#fff8ec;color:#141118;font:700 11px/1.15 var(--font-space-mono),monospace;white-space:nowrap;box-shadow:0 0 0 2px #141118;pointer-events:none}
+.wp13-tag.line:where(.adm, .adm *){position:absolute;z-index:2;translate:-50% -50%;background:#24094a;color:#fff8ec}
+.wp13-node:where(.adm, .adm *){position:absolute;z-index:4;display:grid;place-items:center;width:44px;height:44px;margin:-22px 0 0 -22px;touch-action:manipulation}
+.wp13-node i:where(.adm, .adm *){width:14px;height:14px;border-radius:50%;background:#22c9e0;box-shadow:0 0 0 2px #fff8ec,0 0 0 4px #141118}
+.wp13-node.alone i:where(.adm, .adm *){background:#24094a}
+.wp13-node.off i:where(.adm, .adm *){background:#9587ae}
+.wp13-node.wall i:where(.adm, .adm *){background:#ff3b30}
+.wp13-node[aria-pressed=true]:where(.adm, .adm *){z-index:5}
+.wp13-node[aria-pressed=true] i:where(.adm, .adm *){width:20px;height:20px;background:#ff3d9a}
+.wp13-node .wp13-tag:where(.adm, .adm *){position:absolute;left:50%;top:calc(50% + 14px);translate:-50% 0}
+.wp13-node:focus-visible:where(.adm, .adm *),.wp13-floor:focus-visible:where(.adm, .adm *){outline-color:#ffd02e;outline-offset:-4px}
+.wp13-floor:where(.adm, .adm *){position:absolute;z-index:3;display:grid;place-items:center;min-width:44px;height:32px;margin:-16px 0 0 -22px;background:#5d18bd;color:#fff;font:700 12px/1 var(--font-space-mono),monospace;box-shadow:0 0 0 2px #141118}
+
+/* the arrows inside one panorama */
+.wp13-arrowbox:where(.adm, .adm *){display:flex;flex-direction:column;width:min(1060px,100%);height:min(780px,100%)}
+.wp13-arrowbox>*:where(.adm, .adm *){flex:none}
+.wp13-arrowbox .wp13-grow:where(.adm, .adm *){flex:1;height:auto;min-height:190px}
+.wp13-sphere-in:where(.adm, .adm *){height:100%}
+.wp13-arrowlist:where(.adm, .adm *){max-height:min(190px,30%);margin-top:10px;overflow-y:auto}
+.wp13-arrows:where(.adm, .adm *){position:absolute;inset:0;z-index:5;overflow:hidden;pointer-events:none}
+.wp13-arrow:where(.adm, .adm *){position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:44px;pointer-events:auto;cursor:grab;touch-action:none;user-select:none}
+.wp13-arrow.held:where(.adm, .adm *){cursor:grabbing}
+.wp13-sign:where(.adm, .adm *){display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#b6ec5a;color:#141118;box-shadow:0 0 0 2px #fff8ec,0 0 0 4px #141118}
+.wp13-arrow.manual .wp13-sign:where(.adm, .adm *){background:#ffd02e}
+.wp13-arrow.on .wp13-sign:where(.adm, .adm *){background:#ff3d9a}
+.wp13-arrow:focus-visible:where(.adm, .adm *){outline:none}
+.wp13-arrow:focus-visible .wp13-sign:where(.adm, .adm *){outline:3px solid #22c9e0;outline-offset:5px}
+.wp13-arrow .wp13-tag:where(.adm, .adm *){max-width:176px;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------------------------------------------------------------- puzzle dnia */
+
+.wp13-log:where(.adm, .adm *){max-height:220px;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:#faf9fc;font:400 12px/1.5 var(--font-space-mono),monospace;white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere}
+.tr>.wp13-ask:where(.adm, .adm *){grid-column:1/-1;margin:2px 0 8px}
+
+/* ---------------------------------------------------------------- narrow windows */
+
+/* A finger needs 44 px, a mouse does not. */
+.adm:where(.adm, .adm *){--tap:40px;--tap-s:32px}
+.b:where(.adm, .adm *),.inp:where(.adm, .adm *),.segs button:where(.adm, .adm *){min-height:var(--tap)}
+.b.s:where(.adm, .adm *){min-height:var(--tap-s)}
+.segs:where(.adm, .adm *){justify-self:start;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.segs button:where(.adm, .adm *){flex:none;min-height:calc(var(--tap) - 2px)}
+.segs button:focus-visible:where(.adm, .adm *){outline-offset:-3px}
+@media (pointer:coarse){
+.adm:where(.adm, .adm *){--tap:44px;--tap-s:44px}
+.inp:where(.adm, .adm *),.wp13-field .inp:where(.adm, .adm *),.wp13-unit .inp:where(.adm, .adm *){font-size:16px}
+.sw:where(.adm, .adm *)::before{content:"";position:absolute;inset:-9px 0}
+.wp13-check:where(.adm, .adm *){min-height:44px;align-items:center}
+.wp13-order button:where(.adm, .adm *),.wp13-grip:where(.adm, .adm *){height:44px}
+.wp13-order button:where(.adm, .adm *){width:44px}
+.stp2 button:where(.adm, .adm *){width:44px;height:44px}
+.wp13-tabs hr~.nav2:where(.adm, .adm *),.nav2:where(.adm, .adm *),.wp13-back:where(.adm, .adm *){min-height:44px}
+.wp13-open:where(.adm, .adm *){min-height:32px}
+.wp13-open:where(.adm, .adm *)::after{content:"";position:absolute;inset:-8px -10px}
+.line2:where(.adm, .adm *){padding-block:7px}
+.wp13-found button:where(.adm, .adm *),.card summary:where(.adm, .adm *),details.grp summary:where(.adm, .adm *){min-height:44px}
+.card summary:where(.adm, .adm *),details.grp summary:where(.adm, .adm *){padding-block:12px}
+.wp13-colours label:where(.adm, .adm *),.wp13-colours .wp13-colour input[type=color]:where(.adm, .adm *){height:44px}
+.wp13-colours label:where(.adm, .adm *){width:44px}
+}
+
+/* No room for two columns: the right one waits, and lies over the list when it is asked for (Side in features/admin/parts.tsx). */
+@container panel (max-width:1240px){
+.wp13-body:where(.adm, .adm *){--narrow:1}
+.cols:where(.adm, .adm *),.cols.wp13-coins:where(.adm, .adm *),.cols.wp13-form:where(.adm, .adm *),.cols.wp13-talks:where(.adm, .adm *){grid-template-columns:minmax(0,1fr)}
+.wp13-only-narrow:where(.adm, .adm *){display:block}
+.wp13-sidehead:where(.adm, .adm *){position:sticky;top:-16px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-16px -16px 14px;padding:8px 16px;border-bottom:1px solid var(--line);background:#faf9fc;color:var(--mut);font-size:13px}
+.wp13-side:where(.adm, .adm *),.wp13-aside .wp13-side:where(.adm, .adm *){display:none}
+.wp13-side.open:where(.adm, .adm *),.wp13-aside .wp13-side.open:where(.adm, .adm *){display:block;overscroll-behavior:contain;position:fixed;z-index:51;inset:0 0 0 auto;width:min(480px,100%);max-height:none;border-width:0 0 0 1px;border-radius:0}
+.wp13-aside:where(.adm, .adm *){position:static;max-height:none;overflow:visible}
+.wp13-talk:where(.adm, .adm *){max-height:none}
+}
+
+/* An editor's plan on top, its panel under it. */
+@container panel (max-width:1000px){
+.wp13-body.wide:where(.adm, .adm *){display:block;overflow:auto}
+.wp13-map:where(.adm, .adm *){grid-template-columns:minmax(0,1fr)}
+.wp13-board:where(.adm, .adm *){height:clamp(320px,calc(var(--vh)*.6),640px)}
+.wp13-tool:where(.adm, .adm *){overflow:visible;scroll-margin-top:90px}
+}
+
+/* The tabs become one row on top that stays there, and everything under it scrolls as one. */
+@container panel (max-width:880px){
+.wp13-frame:where(.adm, .adm *){display:block;overflow:auto}
+.adm .aside2:where(.adm, .adm *){position:sticky;top:-40px;z-index:20;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:0 12px}
+.aside2 .brand:where(.adm, .adm *){display:flex;align-items:baseline;gap:8px;height:40px;padding:10px 4px 0}
+.aside2 .wp13-back:where(.adm, .adm *){grid-area:1/2;min-height:40px;margin:0;padding:10px 4px 0}
+.wp13-tabs:where(.adm, .adm *){grid-column:1/-1;flex-direction:row;align-items:center;gap:4px;margin:0 -12px;padding:6px 12px 8px;overflow:auto hidden;scrollbar-width:none}
+.wp13-tabs .nav2:where(.adm, .adm *),.wp13-tabs hr~.nav2:where(.adm, .adm *){gap:7px;min-height:44px;padding:0 12px;font-size:15px;white-space:nowrap}
+.wp13-tabs hr:where(.adm, .adm *){width:1px;height:24px;margin:0 4px}
+.main2:where(.adm, .adm *){height:auto;overflow:visible}
+.top2:where(.adm, .adm *){flex-wrap:wrap;gap:0 12px;min-height:52px;padding:10px 16px}
+.wp13-body:where(.adm, .adm *),.wp13-body.wide:where(.adm, .adm *){padding:16px 16px calc(28px + env(safe-area-inset-bottom));overflow:visible}
+.tbl:where(.adm, .adm *){scroll-margin-top:74px}
+.cards:where(.adm, .adm *){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.two:where(.adm, .adm *),.two.wp13-halves:where(.adm, .adm *),.wp13-coins .two:where(.adm, .adm *){grid-template-columns:minmax(0,1fr)}
+}
+
+/* Rows turn into cards: the first cell is the title, the others say their own name. */
+@container panel (max-width:760px){
+.tr.th2:where(.adm, .adm *){display:none}
+.tr:where(.adm, .adm *){display:flex;flex-wrap:wrap;gap:5px 16px;padding:12px 14px}
+.tr>*:first-child:where(.adm, .adm *){flex:1 0 100%;font-size:16px}
+.tr>[data-l]:not(.row2):where(.adm, .adm *)::before{content:attr(data-l) ": ";color:var(--mut);font-size:13px;font-weight:400}
+.tr .num:where(.adm, .adm *){text-align:left}
+.tr>.row2:where(.adm, .adm *),.tr>.wp13-ask:where(.adm, .adm *){flex:1 0 100%}
+.tr>.row2:where(.adm, .adm *){padding-top:4px}
+.tr .by:where(.adm, .adm *){display:inline;margin-left:6px}
+.tr>*:first-child .by:where(.adm, .adm *){display:block;margin-left:0}
+.tr>[data-l]:empty:where(.adm, .adm *){display:none}
+.tr>[data-l]:has(>.sw):where(.adm, .adm *){display:inline-flex;align-items:center;gap:7px}
+.tr>.wp13-title:where(.adm, .adm *){order:-1;flex:1 0 100%;font-size:16px}
+.tr:has(>.wp13-title)>*:first-child:where(.adm, .adm *){flex:none;font-size:inherit}
+.tr .wp13-line1:where(.adm, .adm *){display:block;margin:0}
+.tr>:has(>.wp13-line1):where(.adm, .adm *){flex:1 0 100%;width:100%}
+.tr>.thumb:first-child:where(.adm, .adm *),.tr>.wp13-order:first-child:where(.adm, .adm *){flex:none}
+.tr>.thumb+*:where(.adm, .adm *),.tr>.wp13-order+*:where(.adm, .adm *){flex:1 1 calc(100% - 150px);font-size:16px}
+}
+
+@container panel (max-width:620px){
+.cards.wp13-three:where(.adm, .adm *),.wp13-fields:where(.adm, .adm *){grid-template-columns:minmax(0,1fr)}
+.card:where(.adm, .adm *),.panel:where(.adm, .adm *),.danger:where(.adm, .adm *){padding:14px}
+.card b:where(.adm, .adm *){font-size:24px}
+.inp.w:where(.adm, .adm *),.bar2>select:where(.adm, .adm *){flex:1 1 100%;width:100%}
+.wp13-end:where(.adm, .adm *){margin-left:0}
+.wp13-over:where(.adm, .adm *){padding:0;place-items:end stretch}
+.wp13-dialog:where(.adm, .adm *),.wp13-dialog.wide:where(.adm, .adm *){width:100%;max-height:94%;padding-bottom:calc(16px + env(safe-area-inset-bottom));border-radius:12px 12px 0 0}
+.wp13-share:where(.adm, .adm *){grid-template-columns:120px minmax(0,1fr) 50px}
+.pool i:where(.adm, .adm *){font-size:0}
+.card .lgd b:where(.adm, .adm *){display:inline}
+}

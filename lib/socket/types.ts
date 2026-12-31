@@ -1,3 +1,4 @@
+import type { PassStep } from '@/lib/apiTypes'
 import type { VersusPreload } from '@/lib/versusPreload'
 import type { BotDefinition } from '@/lib/bots/roster'
 import type { FinishedReplay, PlayerRoundResult, PowerUpHint, PowerUpKey, RoomKind, RoomSettings, RoomStatus, RoundModeInfo } from '@/lib/versusTypes'
@@ -64,7 +65,7 @@ export interface PlayerState {
   eliminatedAtRound?: number | null
   /**
    * Bearer token for this seat. Lets a player reclaim their scoring slot after
-   * a refresh or a dropped connection. MUST be stripped in `getRoomState` —
+   * a refresh or a dropped connection. MUST be stripped in `getRoomState`:
    * broadcasting it would hand every player everyone else's seat, and
    * `finishGame` pays out by username.
    */
@@ -79,7 +80,7 @@ export interface PlayerState {
    * two is what would break the capacity gate, the host handover and the
    * early-resolve set all at once.
    *
-   * MUST be stripped in `getRoomState` — the wire carries `isBot`/`botKey`, not
+   * MUST be stripped in `getRoomState`: the wire carries `isBot`/`botKey`, not
    * the whole definition with its taunt pools.
    */
   bot?: BotDefinition
@@ -199,9 +200,11 @@ export interface RoomData {
   /**
    * The last match's podium and when it was sent, replayed by `sync_state`
    * for FINISHED_REPLAY_MS while the room waits in its lobby. Cleared when
-   * the next match starts.
+   * the next match starts. `passes` is what the match did to each player's
+   * battle pass, by username: theirs alone, so `results` never holds it and
+   * `podiumFor` (matchFinish.ts) puts it on the copy for that player.
    */
-  lastFinished?: FinishedReplay & { at: number }
+  lastFinished?: FinishedReplay & { at: number; passes: Map<string, PassStep> }
   /** The last `round_results`, replayed by `sync_state` between rounds. */
   lastResults?: {
     roundNumber: number

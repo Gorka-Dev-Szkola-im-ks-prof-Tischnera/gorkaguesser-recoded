@@ -1,12 +1,22 @@
 import { prisma } from '@/lib/prisma'
+import { MONTH_SORTS, type MonthInfo, type MonthSort } from '@/lib/apiTypes'
 import { loadCosmetics, NO_COSMETICS } from '@/lib/cosmetics'
+import { Prisma } from '@/lib/generated/prisma/client'
+import { closeFinishedMonths, monthInfo } from '@/lib/monthly'
+import { monthPeriod, periodBoard, readBoard, seasonPeriod, type Board, type BoardLine, type BoardRow, type BoardSort } from '@/lib/periodStats'
 import type { PlayerCosmetics } from '@/lib/playerCosmetics'
+import { currentSeason } from '@/lib/season'
 import { seasonLabel } from '@/lib/seasonPass'
 
 /**
  * The ranking queries, shared by the page (which server-renders the first
  * 20 rows so the HTML a crawler gets IS the ranking) and by GET
  * /api/leaderboard (which serves every later sort, page and season switch).
+ *
+ * Three boards with one row shape: the running season, the running month, and
+ * the archive of a finished season. The first two are made of what was played
+ * in that time (lib/periodStats.ts), so `totalScore`, `gamesPlayed` and `wins`
+ * of a row are the period's, never the account's all-time numbers.
  *
  * Server-only: it imports the Prisma client. Client code imports the types
  * from here with `import type`, which erases at build time.
@@ -19,13 +29,29 @@ export function isLeaderboardSort(value: string): value is LeaderboardSort {
   return (LEADERBOARD_SORTS as readonly string[]).includes(value)
 }
 
+export function isMonthSort(value: string): value is MonthSort {
+  return (MONTH_SORTS as readonly string[]).includes(value)
+}
+
 export const LEADERBOARD_PAGE_SIZE = 20
 
-const SORT_LABELS: Record<LeaderboardSort, string> = {
+const SORT_LABELS: Record<LeaderboardSort | MonthSort, string> = {
   level: 'Poziom',
   totalScore: 'Wynik',
   coins: 'Monety',
   gamesPlayed: 'Gry',
+  points: 'Punkty',
+  games: 'Gry',
+  average: 'Średnia',
+  wins: 'Wygrane',
+}
+
+/** The season's sorts by the names lib/periodStats.ts has for them. */
+const SEASON_SORT: Record<LeaderboardSort, BoardSort> = {
+  level: 'level',
+  totalScore: 'points',
+  coins: 'coins',
+  gamesPlayed: 'games',
 }
 
 export interface LeaderboardEntry {
@@ -35,10 +61,14 @@ export interface LeaderboardEntry {
   avatarUrl: string | null
   frameEffect: string | null
   level: number
+  /** Points of the period the board shows. */
   totalScore: number
+  /** 0 on the archive of a season: coins are not archived. */
   coins: number
   gamesPlayed: number
-  wins?: number
+  /** Matches won against people in that period. */
+  wins: number
+  /** Place on this board in this sort. */
   rank: number
   isAdmin: boolean
   isModerator: boolean
@@ -65,44 +95,23 @@ export interface LeaderboardPayload {
   total: number
   page: number
   pages: number
-  sort: LeaderboardSort
+  /** What the rows are really sorted by. */
+  sort: LeaderboardSort | MonthSort
   sortLabel: string
   /** The caller's position on this board, or null for a guest or a player
-   *  who has not played this season. */
+   *  who has not played in this period. */
   callerRank: number | null
   /** The caller's own row, also when it is not on the requested page. */
   callerEntry: LeaderboardEntry | null
+  /** The place right above the caller, in the value this board is sorted by
+   *  (an average is rounded), for "Do #N brakuje ...". Null for the first
+   *  place, for a guest and for somebody who is not on the board. */
+  callerAbove: { rank: number; value: number } | null
+  /** Set on the archive of a finished season, null on the running boards. */
   season: LeaderboardSeason | null
+  /** Set on the board of the month, null on every other one. */
+  month: MonthInfo | null
 }
-
-/**
- * Who is on the live board at all.
- *
- * A season reset puts every account back to level 1 with no games and no score,
- * so an account whose owner last played two seasons ago is indistinguishable
- * from one that registered this morning: both sit at the reset values and both
- * used to fill page after page of the ranking. Playing one game is what puts a
- * player in this season's ranking, which is also the rule the bot's ELO ladder
- * already applies to `botMatchesPlayed` for the same reason.
- *
- * Coins survive a reset, so the coins sort would otherwise be the one place
- * those accounts still outranked everybody. The filter is on the board, not on
- * the sort, so every column shows the same set of players.
- */
-const RANKED = { isBanned: false, gamesPlayed: { gt: 0 } } as const
-
-const ROW_SELECT = {
-  id: true,
-  username: true,
-  displayName: true,
-  avatarUrl: true,
-  level: true,
-  totalScore: true,
-  coins: true,
-  gamesPlayed: true,
-  isAdmin: true,
-  isModerator: true,
-} as const
 
 /** The flat cosmetic fields a row has always carried, plus the whole look. */
 function flatLook(c: PlayerCosmetics) {
@@ -117,7 +126,52 @@ function flatLook(c: PlayerCosmetics) {
   }
 }
 
-/** The live (current season) board, one page of it. */
+/** A board from the database as the answer both callers send. One query more, for what everybody on it wears. */
+async function toPayload(
+  board: Board,
+  { sort, page, season = null, month = null }: {
+    sort: LeaderboardSort | MonthSort
+    page: number
+    season?: LeaderboardSeason | null
+    month?: MonthInfo | null
+  },
+): Promise<LeaderboardPayload> {
+  const looks = await loadCosmetics([...board.rows, ...(board.mine ? [board.mine] : [])].map((r) => r.id))
+  const toEntry = (r: BoardRow): LeaderboardEntry => ({
+    id: r.id,
+    username: r.username,
+    displayName: r.displayName || r.username,
+    avatarUrl: r.avatarUrl,
+    level: r.level,
+    totalScore: r.points,
+    coins: r.coins,
+    gamesPlayed: r.games,
+    wins: r.wins,
+    rank: r.rank,
+    isAdmin: r.isAdmin,
+    isModerator: r.isModerator,
+    ...flatLook(looks.get(r.id) ?? NO_COSMETICS),
+  })
+  return {
+    users: board.rows.map(toEntry),
+    total: board.total,
+    page,
+    pages: Math.ceil(board.total / LEADERBOARD_PAGE_SIZE),
+    sort,
+    sortLabel: SORT_LABELS[sort],
+    callerRank: board.mine?.rank ?? null,
+    callerEntry: board.mine ? toEntry(board.mine) : null,
+    callerAbove: board.above ? { rank: board.above.rank, value: Math.round(board.above.value) } : null,
+    season,
+    month,
+  }
+}
+
+/**
+ * One page of the running season's board. Playing one game in the season is
+ * what puts a player on it: without that line everybody who has not come back
+ * since the last season would sit there on level 1.
+ */
 export async function getLiveLeaderboard({
   sort,
   page,
@@ -127,133 +181,89 @@ export async function getLiveLeaderboard({
   page: number
   callerId: number | null
 }): Promise<LeaderboardPayload> {
-  const limit = LEADERBOARD_PAGE_SIZE
-
-  /* Three reads in one round; the pool is capped at three connections. The
-     caller's own row comes back with the full row select, because the sticky
-     "your row" bar needs it exactly when the caller is NOT on this page. */
-  const [total, users, callerUser] = await Promise.all([
-    prisma.user.count({ where: RANKED }),
-    prisma.user.findMany({
-      where: RANKED,
-      orderBy: { [sort]: 'desc' },
-      skip: (page - 1) * limit,
-      take: limit,
-      select: ROW_SELECT,
-    }),
-    callerId
-      ? prisma.user.findUnique({ where: { id: callerId }, select: { ...ROW_SELECT, isBanned: true } })
-      : Promise.resolve(null),
-  ])
-
-  // Caller rank. Counted among the same players the board lists, and left
-  // null for a caller who has not played this season: they are not on the
-  // board, so there is no position of theirs to report.
-  let callerRank: number | null = null
-  const callerRanked = callerUser !== null && !callerUser.isBanned && callerUser.gamesPlayed > 0
-  if (callerUser && callerRanked) {
-    const allAbove = await prisma.user.count({
-      where: { ...RANKED, [sort]: { gt: callerUser[sort] } },
-    })
-    callerRank = allAbove + 1
-  }
-
-  // What every row plus the caller wears: one query (lib/cosmetics.ts).
-  const rows = callerUser && callerRanked ? [...users, callerUser] : users
-  const looks = await loadCosmetics(rows.map((u) => u.id))
-
-  const toEntry = (u: (typeof users)[number], rank: number): LeaderboardEntry => ({
-    id: u.id,
-    username: u.username,
-    displayName: u.displayName || u.username,
-    avatarUrl: u.avatarUrl,
-    level: u.level,
-    totalScore: u.totalScore,
-    coins: u.coins,
-    gamesPlayed: u.gamesPlayed,
-    isAdmin: u.isAdmin,
-    isModerator: u.isModerator,
-    rank,
-    ...flatLook(looks.get(u.id) ?? NO_COSMETICS),
+  const season = await currentSeason()
+  const board = await periodBoard(seasonPeriod(season.key), {
+    sort: SEASON_SORT[sort], page, pageSize: LEADERBOARD_PAGE_SIZE, callerId,
   })
+  return toPayload(board, { sort, page })
+}
 
-  const entries = users.map((u, i) => toEntry(u, (page - 1) * limit + i + 1))
-  const callerEntry =
-    callerUser && callerRank !== null
-      ? entries.find((e) => e.id === callerUser.id) ?? toEntry(callerUser, callerRank)
-      : null
+/** One page of the running month's board, which starts from zero on the first (UTC). */
+export async function getMonthLeaderboard({
+  sort,
+  page,
+  callerId,
+}: {
+  sort: MonthSort
+  page: number
+  callerId: number | null
+}): Promise<LeaderboardPayload> {
+  const now = new Date()
+  // Before the answer is built: on the first of the month it says who won the last one.
+  await closeFinishedMonths(now).catch((err) => console.error('[month]', err instanceof Error ? err.message : err))
+  const month = await monthInfo(now)
+  const board = await periodBoard(monthPeriod(now), { sort, page, pageSize: LEADERBOARD_PAGE_SIZE, callerId })
+  return toPayload(board, { sort, page, month })
+}
 
-  return {
-    users: entries,
-    total,
-    page,
-    pages: Math.ceil(total / limit),
-    sort,
-    sortLabel: SORT_LABELS[sort],
-    callerRank,
-    callerEntry,
-    season: null,
-  }
+/** The order of an archive: `rank` is the final place, by points. */
+const ARCHIVE_ORDER: Record<Exclude<LeaderboardSort, 'coins'>, { value: Prisma.Sql; order: Prisma.Sql }> = {
+  totalScore: { value: Prisma.sql`e."totalScore"`, order: Prisma.sql`e.rank ASC` },
+  level: { value: Prisma.sql`e.level`, order: Prisma.sql`e.level DESC, e.experience DESC, e.rank ASC` },
+  gamesPlayed: { value: Prisma.sql`e."gamesPlayed"`, order: Prisma.sql`e."gamesPlayed" DESC, e.rank ASC` },
 }
 
 /**
- * A finished season's frozen board, from its snapshot table. Null when the
- * season does not exist or has not ended yet.
+ * A finished season's frozen board with everybody who played in it, from its
+ * snapshot table. Null when the season does not exist or has not ended yet.
+ *
+ * The snapshot froze the standings, not the person: name, picture and look are
+ * today's while the account exists, so the row leads to a profile that is
+ * there. Coins are not archived; asked to sort by them it answers in the final
+ * order, and `sort` says so.
  */
 export async function getSeasonLeaderboard({
   seasonId,
   page,
+  callerId = null,
+  sort = 'totalScore',
 }: {
   seasonId: number
   page: number
+  callerId?: number | null
+  sort?: LeaderboardSort
 }): Promise<LeaderboardPayload | null> {
-  const limit = LEADERBOARD_PAGE_SIZE
   const season = await prisma.season.findUnique({ where: { id: seasonId } })
   if (!season || season.endedAt === null) return null
 
-  const [total, entries] = await Promise.all([
-    prisma.seasonLeaderboardEntry.count({ where: { seasonId } }),
-    prisma.seasonLeaderboardEntry.findMany({
-      where: { seasonId },
-      orderBy: { rank: 'asc' },
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
-  ])
+  const by = sort === 'coins' ? 'totalScore' : sort
+  const from = (page - 1) * LEADERBOARD_PAGE_SIZE
+  const lines = await prisma.$queryRaw<BoardLine[]>`
+    WITH board AS (
+      SELECT e."userId" AS id, e."totalScore" AS points, e."gamesPlayed" AS games, e.wins, e.level,
+             ${ARCHIVE_ORDER[by].value} AS value, e.username, e."displayName", e."avatarUrl",
+             (ROW_NUMBER() OVER (ORDER BY ${ARCHIVE_ORDER[by].order}))::int AS rank
+        FROM "SeasonLeaderboardEntry" e
+       WHERE e."seasonId" = ${seasonId}
+    )
+    SELECT size.total, b.id, b.rank, b.points, b.games, b.wins, b.level, b.value, 0 AS coins,
+           COALESCE(u.username, b.username) AS username, COALESCE(u."displayName", b."displayName") AS "displayName",
+           CASE WHEN u.id IS NULL THEN b."avatarUrl" ELSE u."avatarUrl" END AS "avatarUrl",
+           false AS "isAdmin", false AS "isModerator"
+      FROM (SELECT COUNT(*)::int AS total, MAX(rank) FILTER (WHERE id = ${callerId}::int) AS mine FROM board) size
+      LEFT JOIN board b ON (b.rank > ${from} AND b.rank <= ${from + LEADERBOARD_PAGE_SIZE}) OR b.rank IN (size.mine, size.mine - 1)
+      LEFT JOIN "User" u ON u.id = b.id
+     ORDER BY b.rank`
 
-  /* The snapshot froze the standings, not the look: an archived row wears
-     what the player wears today, read live like every other chip. */
-  const looks = await loadCosmetics(entries.map((e) => e.userId))
-
-  return {
-    users: entries.map((e) => ({
-      id: e.userId,
-      username: e.username,
-      displayName: e.displayName || e.username,
-      avatarUrl: e.avatarUrl,
-      ...flatLook(looks.get(e.userId) ?? NO_COSMETICS),
-      level: e.level,
-      totalScore: e.totalScore,
-      coins: 0,
-      gamesPlayed: e.gamesPlayed,
-      wins: e.wins,
-      rank: e.rank,
-      isAdmin: false,
-      isModerator: false,
-    })),
-    total,
+  return toPayload(readBoard(lines, { from, pageSize: LEADERBOARD_PAGE_SIZE, callerId }), {
+    sort: by,
     page,
-    pages: Math.ceil(total / limit),
-    sort: 'level',
-    sortLabel: SORT_LABELS.level,
-    callerRank: null,
-    callerEntry: null,
     season: {
       id: season.id,
       number: season.number,
       label: seasonLabel(season.name || String(season.number)),
-      startedAt: season.startedAt.toISOString(),
+      startedAt: season.startsAt.toISOString(),
       endedAt: season.endedAt.toISOString(),
     },
-  }
+  })
 }

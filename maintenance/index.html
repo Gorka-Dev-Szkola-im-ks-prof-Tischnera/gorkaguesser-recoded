@@ -108,23 +108,6 @@
                          100% 92%, 95% 100%, 90% 90%, 85% 100%, 80% 92%, 20% 92%, 15% 100%, 10% 90%, 5% 100%, 0 92%);
     }
 
-    .blob {
-      position: absolute;
-      top: -70px;
-      right: 0;
-      width: 120px;
-      height: auto;
-      transform: rotate(8deg);
-      transform-origin: 50% 80%;
-      filter: drop-shadow(4px 5px 0 rgb(20 17 24 / 0.35));
-      animation: breathe 4.8s ease-in-out infinite;
-    }
-
-    @keyframes breathe {
-      0%, 100% { transform: rotate(8deg) scale(1, 1); }
-      50% { transform: rotate(8deg) scale(1.04, 0.96); }
-    }
-
     .chip {
       display: inline-block;
       margin: 0 0 14px;
@@ -238,7 +221,6 @@
       .wrap { padding-top: 44px; gap: 40px; }
       .card { padding: 40px 34px 30px; }
       .support { padding: 26px 34px 24px; }
-      .blob { width: 150px; top: -82px; right: -34px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -252,7 +234,6 @@
 
     <section class="card" aria-labelledby="title">
       <span class="tape" aria-hidden="true"></span>
-      <img class="blob" src="/assets/blob-sleeping.png" alt="" width="256" height="256">
       <p class="chip">Przerwa między sezonami</p>
       <h1 id="title">Na razie nieczynne</h1>
       <p class="lead">Przepraszamy! GórkaGuesser jest chwilowo wyłączona.</p>

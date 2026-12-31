@@ -1,154 +1,96 @@
 'use client'
 
-import { useState } from 'react'
-import type { Floor } from '@/lib/constants'
-import { ggArt } from '@/lib/ggAssets'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { GuessPinDecor } from '@/components/guessPins'
-import FloorPlanCanvas from '@/components/map/FloorPlanCanvas'
-import { CARD, PLAYER_COLORS, TAPE } from '@/features/versus/versusTheme'
-import type { PlayerRoundResult } from '@/features/versus/versusTypes'
+import FloorPlanCanvas, { type ViewCommand } from '@/components/map/FloorPlanCanvas'
+import { FloorTabs } from '@/components/redesign/map/PlanParts'
+import { floorLabel, type Floor } from '@/lib/constants'
+import { faceOf } from '@/lib/redesign/faces'
+import type { PlayerRoundResult } from '@/lib/versusTypes'
+import { nameOf } from './lobby/people'
+import { MY_COLOR, pinColor, sortRows } from './match/seats'
 
-/* eslint-disable @next/next/no-img-element -- the design's flat icon art is
-   served straight from /public at fixed sizes; the optimiser would add a
-   request per glyph for no benefit. Matches components/gg. */
+/** The school is one building for a match: panoramas of the other one are never drawn for it. */
+const BUILDING = 'WF-1'
+/** The whole plan first, then it closes in on the pins: a metre is five pixels wide on a phone. */
+const CLOSE_IN = { after: 1100, most: 2.6 }
+const DECOR = { w: 34, h: 40 }
 
-// ── Post-round read-only map with all guess pins ──────────────────────────────
+interface Shot {
+  r: PlayerRoundResult
+  x: number
+  y: number
+  floor: Floor
+  color: string
+}
 
-/**
- * Every player's pin and the answer, on the same plan the round was guessed
- * on: components/map/FloorPlanCanvas, as the solo answer map
- * (features/game/FloorPlanMap) uses. It used to draw the PNG sheet itself, so
- * a player guessed on the vector plan and then read the answer off a
- * different drawing.
- *
- * Only the floors that hold a pin get a button: the answer's, and any floor
- * someone guessed on. The floor of your own guess carries the dot.
- */
-export function RoundResultsMap({
-  results,
-  panorama,
-  selfUsername,
-}: {
-  results: PlayerRoundResult[]
-  panorama: { floor: number; x: number; y: number }
-  selfUsername: string
-}) {
-  const correctFloor = panorama.floor as Floor
-  const [activeFloor, setActiveFloor] = useState<Floor>(correctFloor)
-  // A new round's results turn the map back to that round's answer floor.
-  const [seenPanorama, setSeenPanorama] = useState(panorama)
-  if (seenPanorama !== panorama) {
-    setSeenPanorama(panorama)
-    setActiveFloor(correctFloor)
-  }
+/** The plan after a round: where the photo was taken, everybody's face where they shot and a line from each to the place. */
+export default function RoundResultsMap({ spot, rows, username }: { spot: { floor: number; x: number; y: number }; rows: readonly PlayerRoundResult[]; username: string }) {
+  const answer = spot.floor as Floor
+  const [floor, setFloor] = useState<Floor>(answer)
+  const [command, setCommand] = useState<ViewCommand | null>(null)
 
-  // One colour per player for the whole map and the legend, in result order.
-  const guessed = results.filter(
-    (r): r is PlayerRoundResult & { guessX: number; guessY: number; guessFloor: number } =>
-      r.guessX !== undefined && r.guessY !== undefined && r.guessFloor !== undefined,
-  )
-  const colourOf = (username: string) => PLAYER_COLORS[Math.max(0, guessed.findIndex((r) => r.username === username)) % PLAYER_COLORS.length]
-  const floorChoices = [...new Set<Floor>([correctFloor, ...guessed.map((r) => r.guessFloor as Floor)])]
-    .filter((f) => f >= 1 && f <= 5)
-    .sort((a, b) => a - b)
-  const mine = guessed.find((r) => r.username === selfUsername)
-  const guessesHere = guessed.filter((r) => r.guessFloor === activeFloor)
+  // In the order of the table, so a pin and its row have the same colour everywhere; you are drawn last and lie on top.
+  const shots = useMemo<Shot[]>(() => {
+    let k = 0
+    return sortRows(rows)
+      .flatMap((r) => {
+        const color = r.username === username ? MY_COLOR : pinColor(k++)
+        return r.guessX !== undefined && r.guessY !== undefined && r.guessFloor ? [{ r, x: r.guessX, y: r.guessY, floor: r.guessFloor as Floor, color }] : []
+      })
+      .sort((a, b) => Number(a.r.username === username) - Number(b.r.username === username))
+  }, [rows, username])
 
+  const { x, y } = spot
+  useEffect(() => {
+    const near = shots.filter((s) => s.floor === answer)
+    const t = setTimeout(() => setCommand({ type: 'fit', points: [{ x, y }, ...near], most: CLOSE_IN.most, seq: 1 }), CLOSE_IN.after)
+    return () => clearTimeout(t)
+  }, [shots, answer, x, y])
+
+  const floors = [...new Set([answer, ...shots.map((s) => s.floor)])].sort((a, b) => a - b)
+  const mine = shots.find((s) => s.r.username === username)
+  const here = shots.filter((s) => s.floor === floor)
   return (
-    <div className={`gg-graph flex h-full flex-col overflow-hidden ${CARD}`}>
-      <FloorPlanCanvas
-        building="WF-1"
-        floor={activeFloor}
-        onFloorChange={setActiveFloor}
-        floorChoices={floorChoices}
-        floorMarks={mine ? [mine.guessFloor as Floor] : []}
-        // Read-only and small: the legend and the zoom column would cover the
-        // pins. Pinch, the wheel and + - 0 still zoom.
-        legend={false}
-        zoomControls={false}
-        cursor="grab"
-        label={`Wyniki rundy na planie, piętro ${activeFloor}. Strzałki przesuwają, plus i minus przybliżają.`}
-        overlay={(api) => {
-          const target = activeFloor === correctFloor ? api.toScreen(panorama.x, panorama.y) : null
-          return (
-            <>
-              {/* Dashed line from each guess to the answer, under the pins. */}
-              {target && (
-                <svg className="pointer-events-none absolute left-0 top-0 overflow-visible" width={1} height={1} style={{ zIndex: 10 }}>
-                  {guessesHere.map((r) => {
-                    const g = api.toScreen(r.guessX, r.guessY)
-                    return (
-                      <line
-                        key={r.username}
-                        x1={g.left} y1={g.top} x2={target.left} y2={target.top}
-                        stroke={colourOf(r.username)} strokeWidth="3" strokeDasharray="7,5" opacity="0.85"
-                      />
-                    )
-                  })}
-                </svg>
-              )}
-
-              {target && (
-                <div className="pointer-events-none absolute" style={{ left: target.left, top: target.top, transform: 'translate(-50%, -100%)', zIndex: 22 }}>
-                  <img
-                    src={ggArt('pinTarget')}
-                    alt=""
-                    aria-hidden
-                    draggable={false}
-                    className="w-[44px] max-w-none"
-                    style={{ filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.4))' }}
-                  />
-                  <span className="absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap border-2 border-[var(--gg-edge)] bg-[var(--gg-lime)] px-1.5 py-px font-mono text-[11px] font-bold text-[#141118]">
-                    CEL
-                  </span>
-                </div>
-              )}
-
-              {guessesHere.map((r) => {
-                const g = api.toScreen(r.guessX, r.guessY)
-                const self = r.username === selfUsername
-                return (
-                  <div key={r.username} className="pointer-events-none absolute" style={{ left: g.left, top: g.top, transform: 'translate(-50%, -100%)', zIndex: self ? 21 : 20 }}>
-                    {/* Each player's own earned pin effect, drawn behind the
-                        cut-out so it never covers the tip, where the dashed
-                        line to the answer starts. */}
-                    <GuessPinDecor effect={r.pinEffect} width={34} height={34} />
-                    <img
-                      src={ggArt(self ? 'pinYou' : 'pinRival')}
-                      alt=""
-                      aria-hidden
-                      draggable={false}
-                      className="relative w-[34px] max-w-none"
-                      style={{ filter: 'drop-shadow(2px 3px 0 rgb(0 0 0 / 0.4))' }}
-                    />
-                    <span
-                      className="absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap border-2 border-[var(--gg-edge)] px-1.5 py-px font-mono text-[11px] font-bold"
-                      style={{ background: colourOf(r.username), color: '#141118' }}
-                    >
-                      {r.displayName || r.username}
-                    </span>
-                  </div>
-                )
-              })}
-            </>
-          )
-        }}
-        className="min-h-0 flex-1"
-      />
-
-      {/* Legend */}
-      <div className="flex flex-wrap items-center gap-2 border-t-[3px] border-[var(--gg-edge)] bg-[var(--gg-card)] px-3 py-2">
-        <span className={`${TAPE} bg-[var(--gg-lime)] text-[#141118]`}>Cel · P{correctFloor}</span>
-        {guessed.map((r) => (
-          <span
-            key={r.username}
-            className={TAPE}
-            style={{ background: colourOf(r.username), color: '#141118' }}
-          >
-            {r.displayName || r.username}{r.guessFloor !== correctFloor ? ` · P${r.guessFloor}` : ''}
-          </span>
-        ))}
-      </div>
-    </div>
+    <FloorPlanCanvas
+      building={BUILDING}
+      floor={floor}
+      head={null}
+      legend={false}
+      labelsFrom={1.6}
+      scaleBar={false}
+      zoomControls="inside"
+      viewCommand={command}
+      label={`Plan piętra ${floor} ze strzałami wszystkich graczy. Strzałki przesuwają, plus i minus przybliżają.`}
+      corner={(
+        <>
+          <span className="wp2-chip">Zdjęcie z {floorLabel(BUILDING, answer)}</span>
+          {floors.length > 1 && (
+            <div className="wp8-floors wp8-hit">
+              <FloorTabs building={BUILDING} floors={floors} floor={floor} marks={mine && mine.floor !== answer ? [mine.floor] : []} markLabel=", tu jest twój strzał" hit={answer} onPick={setFloor} />
+            </div>
+          )}
+        </>
+      )}
+      overlay={(api) => {
+        const goal = floor === answer ? api.toScreen(x, y) : null
+        return (
+          <>
+            {goal && here.map(({ r, color, ...p }) => {
+              const from = api.toScreen(p.x, p.y)
+              const [dx, dy] = [goal.left - from.left, goal.top - from.top]
+              return <span key={r.username} aria-hidden className="mline wp8-line" style={{ ...from, width: Math.hypot(dx, dy), transform: `rotate(${Math.atan2(dy, dx)}rad)`, '--pc': color } as CSSProperties} />
+            })}
+            {goal && <span className="vtrue" role="img" aria-label={`Tu zrobiono zdjęcie, ${floorLabel(BUILDING, answer)}`} style={goal}><span aria-hidden className="ic ic-check" /></span>}
+            {here.map(({ r, color, ...p }, k) => (
+              <span key={r.username} className="wp8-shot" style={{ ...api.toScreen(p.x, p.y), '--pc': color } as CSSProperties}>
+                {r.pinEffect && <span className="wp8-decor" style={{ width: DECOR.w, height: DECOR.h }}><GuessPinDecor effect={r.pinEffect} width={DECOR.w} height={DECOR.h} /></span>}
+                <span className="vpin" role="img" aria-label={`Strzał: ${r.username === username ? 'ty' : nameOf(r)}`} style={{ backgroundImage: `url("${faceOf(r.avatarUrl, r.username)}")`, animationDelay: `${150 + k * 130}ms` }} />
+              </span>
+            ))}
+          </>
+        )
+      }}
+    />
   )
 }

@@ -1,0 +1,92 @@
+/* The pass, the seasons, earning: /level-rewards, /sezony, /earn.
+   Rules here work only inside the screen's root: end every selector with :where(.gg, .gg *) (the admin's with :where(.adm, .adm *)),
+   as the sheets next door do, and start the name of a new keyframe with ggr-. */
+
+/* a control that is tabbed to stops clear of the island and of the dock */
+.ph .scroller:has(.wp5-when,.wp5-earn,.wp5-two):where(.gg, .gg *){scroll-padding:146px 0 170px}
+
+/* level 100 is a digit longer: a smaller number stays clear of the player's face */
+.lv[data-level="100"] .num:where(.gg, .gg *){padding-right:2px;font-size:15px}
+
+/* pass: progress and the season's end */
+.lvb .wp5-hundred:where(.gg, .gg *){font-size:30px}
+.wp5-when:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin:-10px 0 -8px;padding:0 16px;font:700 11px/1.4 var(--font-space-mono),monospace;letter-spacing:.3px;text-transform:uppercase;color:var(--ql,#d9c8f5)}
+/* on a phone these words fill a line of their own: they stay clear of the star above */
+.ph .wp5-when:where(.gg, .gg *){margin-top:2px}
+.wp5-when b:where(.gg, .gg *){padding:4px 7px 2px;background:#ffd02e;color:#141118}
+.wp5-when a:where(.gg, .gg *){display:inline-flex;align-items:center;min-height:44px;margin-left:auto;color:#ffd02e;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+
+/* pass: the track */
+.wp5-n:where(.gg, .gg *){display:inline-block;min-width:20px;padding:3px 4px 1px;background:#141118;color:#fff8ec;font-size:13px;text-align:center}
+.wp5-dot:where(.gg, .gg *){position:absolute;right:5px;bottom:5px;width:9px;height:9px;background:#ff3d9a;border:2px solid #141118;rotate:8deg}
+.wp5-cash:where(.gg, .gg *){--rc:#b9aed0}
+.wp5-nw:where(.gg, .gg *){white-space:nowrap}
+.lv button.rw:focus-visible:where(.gg, .gg *),.jump button:focus-visible:where(.gg, .gg *){outline:3px solid #141118;outline-offset:-6px}
+
+/* pass: a level up close */
+.wp5-thing:where(.gg, .gg *){grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:7px;padding:4px 6px 6px;text-align:center}
+.wp5-thing>b:where(.gg, .gg *){margin-top:6px;font:400 24px/1.1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp5-thing>small:where(.gg, .gg *){font:700 11px/1.3 var(--font-space-mono),monospace;letter-spacing:.3px;text-transform:uppercase;color:var(--qd,#4a3d63)}
+.wp5-thing>p:where(.gg, .gg *){font-size:15px;line-height:1.4;color:var(--qd,#3a2f4d);text-wrap:pretty}
+.wp5-thing>.tp:where(.gg, .gg *){margin-top:6px;font-size:14px}
+.wp5-thing>.wp5-ok:where(.gg, .gg *){background:#8fd41f;color:#141118}
+.wp5-art:where(.gg, .gg *){display:grid;place-items:center;height:150px}
+.wp5-art .thing:where(.gg, .gg *){width:120px;height:120px}
+
+/* pass: quests on a page of a notebook */
+.wp5-aside:where(.gg, .gg *){display:flex;flex-direction:column;width:388px;margin:-30px 14px 14px 0;rotate:1.2deg}
+.wp5-asidet:where(.gg, .gg *){position:absolute;left:50%;top:-14px;z-index:2;translate:-50% 0;rotate:-3deg}
+.wp5-aside .wp5-quests:where(.gg, .gg *),.wp5-page:where(.gg, .gg *){display:flex;flex-direction:column;flex:1;min-height:0}
+.wp5-page .note:where(.gg, .gg *){flex:1;min-height:0;padding-top:30px}
+.wp5-quests .rww:where(.gg, .gg *){margin:0 14px}
+.wp5-quests .chips:where(.gg, .gg *){flex-wrap:wrap;padding:0 0 8px;overflow:visible}
+.wp5-quests .chip:where(.gg, .gg *){background:#141118;color:#fff8ec}
+.wp5-quests .on .chip:where(.gg, .gg *){background:#ff3d9a;color:#141118}
+.wp5-quests .chw:not(.on) .chip:where(.gg, .gg *){--fr:#ffd02e}
+.wp5-new:where(.gg, .gg *){display:block;margin:2px 0;font:700 11px/1.4 var(--font-space-mono),monospace;letter-spacing:.3px;text-transform:uppercase;color:var(--qd,#4a3d63)}
+.wp5-qt:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px}
+.wp5-qt .diff:where(.gg, .gg *){margin:0}
+.wp5-none:where(.gg, .gg *){padding:18px 0;font-size:15px;color:var(--qd,#3a2f4d)}
+.q.wp5-hot .rews:where(.gg, .gg *){opacity:1}
+.q .rews>.ic-chest:where(.gg, .gg *){width:44px;height:44px}
+
+/* the people a player has invited: features/pass/InviteRewards.tsx */
+.wp5-inv:where(.gg, .gg *){display:flex;flex-direction:column;gap:12px;width:100%;text-align:left}
+.wp5-invl:where(.gg, .gg *){display:flex;align-items:center;gap:10px;width:100%;min-height:44px;color:inherit;text-decoration:none}
+.wp5-invl small:where(.gg, .gg *){display:block;margin-top:4px;font-size:12px;line-height:1.2;color:var(--qd,#4a3d63)}
+.fbro>.wp5-invc:where(.gg, .gg *){justify-content:center;padding:6px 0 2px;background:none}
+
+/* seasons */
+.dt .wp5-two:where(.gg, .gg *){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:0 6px}
+.wp5-card:where(.gg, .gg *){margin:0 14px}
+.rtape.wp5-gone:where(.gg, .gg *){margin:0;background:#ff9a8f}
+.rtape.wp5-stays:where(.gg, .gg *){margin:0;background:#8fd41f}
+.sznrow.wp5-three:where(.gg, .gg *){grid-template-columns:repeat(3,minmax(0,1fr))}
+.dt .wp5-items:where(.gg, .gg *){grid-template-columns:repeat(3,minmax(0,1fr))}
+.wp5-more:where(.gg, .gg *){display:flex;justify-content:center;padding-top:14px}
+
+/* earning */
+.dt .wp5-earn:where(.gg, .gg *){display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:0 6px}
+.dt .wp5-ads:where(.gg, .gg *){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.wp5-ads .ladder:where(.gg, .gg *){grid-template-columns:repeat(3,minmax(0,1fr))}
+.ph .wp5-ads>*+*:where(.gg, .gg *){margin-top:12px}
+.wp5-small:where(.gg, .gg *){display:grid;gap:8px;margin:16px 14px 0;padding:14px 16px 12px;background:#141118;color:#fff8ec;font-size:14px;line-height:1.4;clip-path:polygon(0 4%,99.5% 0,100% 97%,.6% 100%)}
+.wp5-small a:where(.gg, .gg *){color:#ffd02e;text-decoration:underline;text-underline-offset:3px}
+.wp5-code:where(.gg, .gg *){display:block;filter:drop-shadow(3px 4px 0 rgba(20,9,48,.75))}
+.wp5-code input:where(.gg, .gg *){text-transform:uppercase}
+.invite.wp5-friends:where(.gg, .gg *){gap:14px}
+.set .wp5-way:where(.gg, .gg *){display:block;margin-top:2px;font-size:14px;line-height:1.35;color:var(--qd,#3a2f4d)}
+button.set:where(.gg, .gg *){width:100%;text-align:left}
+.wp5-earn .set:focus-visible:where(.gg, .gg *){outline:3px solid #141118;outline-offset:-6px}
+.set.wp5-ready:where(.gg, .gg *){background:#ffd02e}
+
+/* ads: components/ads */
+.wp5-adbox:where(.gg, .gg *){grid-column:1/-1;justify-content:center;min-height:84px}
+.wp5-adbox b:where(.gg, .gg *){line-height:1.35}
+.wp5-adbox.wp5-noad:where(.gg, .gg *){background:#ff9a8f;color:#141118}
+.wp5-adbox .adbar:where(.gg, .gg *){overflow:hidden}
+.wp5-adbox .adbar i:where(.gg, .gg *){width:40%;animation:ggr-wp5load 1.1s ease-in-out infinite alternate}
+@keyframes ggr-wp5load{from{translate:0 0}to{translate:150% 0}}
+.wp5-mul .rw:where(.gg, .gg *){width:100%;min-height:58px;padding:8px 12px;gap:10px;text-align:left}
+.wp5-mul .rw .ic:where(.gg, .gg *){width:34px;height:34px}
+.wp5-x15:where(.gg, .gg *){flex:none;padding:6px 9px 3px;background:#141118;color:#ffd02e;font:400 17px/1 var(--font-palamecia),var(--font-space-mono),monospace;rotate:-3deg}

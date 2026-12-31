@@ -3,10 +3,10 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { planGrant } from '@/lib/grants'
-import { currentSeason as currentPassSeason, passPointsKey } from '@/lib/season'
+import { currentSeason as currentPassSeason } from '@/lib/season'
 import { CLAN_MIN_CONTRIBUTION, currentClanSeason } from '@/lib/clans'
 
-const schema = z.object({ rewardId: z.number().int().positive() })
+const schema = z.object({ rewardId: z.int32().positive() })
 
 /**
  * Claim one unlocked tier of your class pass, once per season.
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
 
   const season = await currentClanSeason()
   const [user, reward, membership] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { level: true, experience: true, isBanned: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } }),
     prisma.clanReward.findUnique({
       where: { id: parsed.data.rewardId },
       select: {
@@ -72,16 +72,19 @@ export async function POST(request: Request) {
         }),
       ])
     } else {
-      const passSeason = reward.rewardType === 'xp' ? await currentPassSeason() : null
-      const grant = planGrant(userId, user, {
+      const grant = planGrant(userId, {
         coins: reward.rewardType === 'coins' ? reward.rewardValue : 0,
         gems: reward.rewardType === 'gems' ? reward.rewardValue : 0,
         xp: reward.rewardType === 'xp' ? reward.rewardValue : 0,
-      }, { seasonKey: passPointsKey(passSeason) })
-      await prisma.$transaction([claim, ...grant.ops])
+      }, await currentPassSeason())
+      await prisma.$transaction([claim, grant.op])
     }
-  } catch {
-    return NextResponse.json({ error: 'Nagroda już odebrana' }, { status: 409 })
+  } catch (err) {
+    if ((err as { code?: string } | null)?.code === 'P2002') {
+      return NextResponse.json({ error: 'Nagroda już odebrana' }, { status: 409 })
+    }
+    console.error('[class reward]', err instanceof Error ? err.message : err)
+    return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 
   return NextResponse.json({ ok: true, reward: { name: reward.name, type: reward.rewardType, value: reward.rewardValue } })

@@ -2,6 +2,17 @@
 
 Written by the coordinator from each phase's agent reports. Read the notes for the areas you touch. Newest phase first.
 
+## 3.1.0 (the redesign of January 2027)
+
+Read `docs/design/design-system.md` first: everything the phases below say about the look (HUD, dock, Gorek, light and dark theme, GG kit, `GG_ART` mascots) is history. Rules that came with it:
+
+- SEASONS: `lib/seasonRoll.ts` starts a season by itself: archive, everybody back to level 1, pass and season points from zero. `prisma/launchSeason.ts` (in `npm start`) seeds "Plan lekcji" when it is missing. A thing with `ShopItem.seasonKey` leaves the shop with its season (`lib/seasonItems.ts`) unless `keepAfterSeason` is set.
+- PAYOUTS: XP, coins and gems go through `planGrant` (`lib/grants.ts`), one atomic UPDATE; season, month and year numbers through `periodStatOps` (`lib/periodStats.ts`) in the same transaction. Do not read a level, add to it and write it back.
+- SPENDING: `spend()` in `lib/spend.ts` is the only way to take coins and gems: what came from ads leaves first. Only the GorkaCoin uses `spendEarned()`.
+- GORKACOIN: `lib/gorkaCoin.ts`. Before an account is deleted by hand, run the SQL in its header, so a waiting coin goes back to its part.
+- SCREENS: a page starts with `AppPage`; its styles go to `styles/redesign/app/<area>.css`. Phone and computer are two layouts, and nothing scrolls the page on a computer.
+- GUESTS play solo. A Versus room still needs an account: an invite link sends a guest to the sign-in and back to the room.
+
 ## Phase 8 (release)
 
 Phase 8 is committed on `claude/friendly-babbage-9cyt5j` on top of phases 0 to 6 ("Phase 8: release"). The Railway test runbook is docs/plan/RAILWAY-TESTING.md; read its sections 3, 9 and 10 before any deploy.

@@ -45,7 +45,7 @@ export type ChatStickerId = (typeof CHAT_STICKER_IDS)[number]
 
 export interface ChatSticker {
   id: ChatStickerId
-  /** Art key for the delivered PNG, to add to GG_ART in lib/ggAssets.ts. */
+  /** The name of the art in the delivery list. */
   art: string
   /** Where the delivered PNG goes, under /public. */
   file: string
@@ -341,7 +341,7 @@ export function chatStickerSrc(id: string): string | null {
 }
 
 /** The delivery list for the artist: one PNG per sticker, die-cut through
- *  scripts/diecut.mjs at the default 512 px width (docs/design/asset-prompts.md),
- *  saved to `public` + `file`, then registered in GG_ART under `art`. */
+ *  scripts/diecut.mjs at the default 512 px width (docs/archive/asset-prompts.md),
+ *  saved to `public` + `file`. */
 export const CODEX_STICKER_FILES: readonly { file: string; art: string; brief: string }[] =
   CHAT_STICKERS.map(({ file, art, brief }) => ({ file: `public${file}`, art, brief }))

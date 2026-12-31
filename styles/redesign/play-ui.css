@@ -1,0 +1,69 @@
+/* The few parts of pages.css that the Graj screens need: sheets, fields, buttons. */
+.gg:where(.gg, .gg *){--tear:polygon(0 20px,3.3% 28px,6.7% 13px,10% 25px,13.3% 9px,16.7% 22px,20% 30px,23.3% 15px,26.7% 24px,30% 8px,33.3% 19px,36.7% 29px,40% 14px,43.3% 23px,46.7% 10px,50% 21px,53.3% 30px,56.7% 16px,60% 26px,63.3% 11px,66.7% 22px,70% 29px,73.3% 13px,76.7% 24px,80% 9px,83.3% 20px,86.7% 28px,90% 14px,93.3% 25px,96.7% 12px,100% 22px,100% 100%,0 100%);--paper:polygon(0 3%,5% 0,38% 2.5%,72% 0,100% 3%,98.6% 50%,100% 97%,64% 100%,30% 97.5%,3% 100%,1% 48%)}
+.btnw:where(.gg, .gg *){display:inline-flex;filter:drop-shadow(3px 4px 0 rgba(20,9,48,.75))}
+.btn:where(.gg, .gg *){position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;min-height:48px;padding:5px 18px 7px;background:var(--bf,#ff3d9a);color:#141118;font:400 17px/1 var(--font-palamecia),var(--font-space-mono),monospace;white-space:nowrap;clip-path:polygon(0 8%,97% 0,100% 90%,3% 100%);box-shadow:inset 0 -6px 0 rgba(20,17,24,.3);transition:translate .07s,box-shadow .07s}
+.btn:active:where(.gg, .gg *){translate:0 3px;box-shadow:inset 0 -2px 0 rgba(20,17,24,.3)}
+.btn.y:where(.gg, .gg *){--bf:#ffd02e}.btn.l:where(.gg, .gg *){--bf:#8fd41f}.btn.c:where(.gg, .gg *){--bf:#fff8ec}.btn.cy:where(.gg, .gg *){--bf:#22c9e0}
+.btn.k:where(.gg, .gg *){--bf:#141118;color:#fff8ec;box-shadow:inset 0 -6px 0 #3a2a55}
+.btn.sm:where(.gg, .gg *){min-height:44px;padding:4px 12px 6px;font-size:14px;box-shadow:inset 0 -5px 0 rgba(20,17,24,.3)}
+.btn.off:where(.gg, .gg *){--bf:#b9aed0;color:var(--qd,#3a2a55);box-shadow:none;cursor:default}
+.gg-grow:where(.gg, .gg *){flex:1;min-width:0}
+.a-key:where(.gg, .gg *){background-image:url(/gg/r/3d/key.webp)}
+.a-lock:where(.gg, .gg *){background-image:url(/gg/r/3d/padlock.webp)}
+.shade:where(.gg, .gg *){position:absolute;inset:0;z-index:55;background:rgba(20,9,48,.74);animation:ggr-fade .15s both}
+.sheetup:where(.gg, .gg *){position:absolute;left:0;right:0;bottom:0;z-index:56;filter:drop-shadow(0 -6px 0 rgba(20,9,48,.5));animation:ggr-sheetUp .4s cubic-bezier(.2,1.3,.3,1) both}
+.sheetup .try:where(.gg, .gg *){padding:44px 16px 26px;clip-path:var(--tear)}
+.xbtn:where(.gg, .gg *){position:absolute;right:22px;top:50px;z-index:4;width:44px;height:44px;display:grid;place-items:center;background:#141118;color:#fff8ec;font:400 20px/1 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(8% 0,100% 10%,92% 100%,0 90%)}
+@keyframes ggr-sheetUp{from{translate:0 105%}}
+.a-xp:where(.gg, .gg *){background-image:url(/gg/r/3d/xp.webp)}
+.field:where(.gg, .gg *){display:flex;align-items:center;gap:8px;box-sizing:border-box;min-height:52px;padding:0 14px;background:#fff8ec;color:#141118;clip-path:polygon(0 6%,99% 0,100% 94%,1% 100%)}
+.field input:where(.gg, .gg *){flex:1;min-width:0;height:48px;border:0;padding:0;background:none;font:inherit;font-size:17px;color:#141118;outline:none;user-select:text}
+.field input:where(.gg, .gg *)::placeholder{color:var(--qd,#6d5f85)}
+.field:focus-within:where(.gg, .gg *){background:#ffffff}
+.tog:where(.gg, .gg *){position:relative;flex:none;width:64px;height:44px}
+.tog:where(.gg, .gg *)::before{content:"";position:absolute;left:0;right:0;top:6px;height:32px;background:#141118;clip-path:polygon(0 8%,100% 0,97% 100%,3% 92%);transition:background .15s}
+.tog i:where(.gg, .gg *){position:absolute;left:5px;top:10px;width:24px;height:24px;background:#fff8ec;clip-path:polygon(8% 0,100% 8%,92% 100%,0 92%);transition:translate .2s cubic-bezier(.2,1.7,.4,1),background .15s}
+.tog.on:where(.gg, .gg *)::before{background:#8fd41f}
+.tog.on i:where(.gg, .gg *){translate:30px 0;background:#141118}
+.flr:where(.gg, .gg *){width:44px;height:44px;background:#e3d9f3;color:#141118;font:400 18px/1 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(8% 0,100% 8%,92% 100%,0 92%)}
+.flr.on:where(.gg, .gg *){background:#ffd02e}
+.flr.hit:where(.gg, .gg *){box-shadow:inset 0 -6px 0 #8fd41f}
+.flr:where(.gg, .gg *){font-size:16px}
+.flr.sm:where(.gg, .gg *){width:44px}
+.flr.k:where(.gg, .gg *){background:#141118;color:#fff8ec}
+.flr.pinned:where(.gg, .gg *)::after{content:"";position:absolute;right:4px;top:4px;width:9px;height:9px;border-radius:50%;background:#ff3d9a;box-shadow:0 0 0 2px #141118}
+.flr:where(.gg, .gg *){position:relative}
+.lnk:where(.gg, .gg *){display:inline-flex;align-items:center;gap:6px;min-height:44px;color:#141118;font:400 14px/1 var(--font-palamecia),var(--font-space-mono),monospace;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.lnk .ic:where(.gg, .gg *){width:22px;height:22px}
+.lnk.on:where(.gg, .gg *){text-decoration-color:#ff3d9a}
+.gnote:where(.gg, .gg *){font:700 11px/1.35 var(--font-space-mono),monospace;text-transform:uppercase;color:var(--qd,#4a3d63)}
+.gtxt:where(.gg, .gg *){font-size:15px;line-height:1.4;color:var(--qd,#3a2f4d)}
+.codemsg:where(.gg, .gg *){margin:10px 16px 0;display:inline-block;padding:6px 10px 4px;font:400 15px/1.2 var(--font-palamecia),var(--font-space-mono),monospace;color:#141118;background:#ff9a8f}
+.codemsg.ok:where(.gg, .gg *){background:#8fd41f}
+.lnk.lt:where(.gg, .gg *){color:#fff8ec}
+.popw:where(.gg, .gg *){position:absolute;left:50%;top:50%;z-index:61;width:min(350px,calc(100% - 28px));translate:-50% -50%;filter:drop-shadow(7px 9px 0 rgba(20,9,48,.85));animation:ggr-popin .4s cubic-bezier(.2,1.5,.35,1) both}
+.dt .popw:where(.gg, .gg *){width:420px}
+.popc:where(.gg, .gg *){position:relative;display:flex;flex-direction:column;gap:12px;padding:34px 18px 20px;background:#fff8ec;color:#141118;clip-path:var(--paper)}
+.popw .stks:where(.gg, .gg *){filter:url(#stks)}
+.popc>.wd:where(.gg, .gg *){align-self:center;rotate:-3deg;margin-bottom:2px}
+@keyframes ggr-popin{from{scale:.6;rotate:-5deg;opacity:0}}
+.btn.api:where(.gg, .gg *){width:100%;min-height:54px;font-size:18px}
+.or:where(.gg, .gg *){display:flex;align-items:center;gap:10px;font:700 11px/1 var(--font-space-mono),monospace;letter-spacing:.4px;text-transform:uppercase;color:var(--qd,#6d5f85)}
+.or:where(.gg, .gg *)::before,.or:where(.gg, .gg *)::after{content:"";flex:1;border-top:3px dashed #cfc4e2}
+.field.area:where(.gg, .gg *){align-items:stretch;padding:10px 14px;background:#fff;box-shadow:inset 0 0 0 3px #141118;clip-path:none}
+.field textarea:where(.gg, .gg *){flex:1;min-width:0;border:0;padding:0;background:none;resize:none;font:inherit;font-size:16px;line-height:1.4;color:#141118;outline:none;user-select:text}
+.field textarea:where(.gg, .gg *)::placeholder{color:var(--qd,#6d5f85)}
+.sheetup .seg.sf:where(.gg, .gg *){margin-right:52px}
+.klem:where(.gg, .gg *){position:relative;flex:none;display:grid;place-items:center;width:92px;height:92px;rotate:-6deg}
+.klem:where(.gg, .gg *)::before{content:"";position:absolute;inset:0;background:var(--ec,#ffd02e);clip-path:polygon(50% 0,61% 12%,77% 6%,80% 22%,96% 25%,89% 40%,100% 52%,88% 62%,93% 78%,77% 79%,71% 95%,57% 87%,43% 98%,35% 83%,19% 86%,19% 70%,3% 63%,13% 50%,2% 36%,18% 30%,20% 13%,36% 16%);filter:drop-shadow(0 0 0 #141118)}
+.klem:where(.gg, .gg *)::after{content:"";position:absolute;inset:14px;border-radius:50%;background:#141118}
+.klem b:where(.gg, .gg *){position:relative;z-index:1;padding-top:4px;font:400 28px/1 var(--font-palamecia),var(--font-space-mono),monospace;color:var(--ec,#ffd02e)}
+.klem.sm:where(.gg, .gg *){width:46px;height:46px;rotate:-4deg}
+.klem.sm:where(.gg, .gg *)::after{inset:7px}
+.klem.sm b:where(.gg, .gg *){font-size:14px;padding-top:2px}
+.e-p:where(.gg, .gg *){--ec:#ff3d9a}.e-y:where(.gg, .gg *){--ec:#ffd02e}.e-c:where(.gg, .gg *){--ec:#22c9e0}.e-l:where(.gg, .gg *){--ec:#8fd41f}.e-o:where(.gg, .gg *){--ec:#ff6b1a}.e-v:where(.gg, .gg *){--ec:#c9a6ff}.e-k:where(.gg, .gg *){--ec:#fff8ec}
+.popc .klem:where(.gg, .gg *){width:76px;height:76px}
+.popc .klem b:where(.gg, .gg *){font-size:22px}
+.popc .klbig:where(.gg, .gg *){font-size:30px}
+.lnk.wait:where(.gg, .gg *){opacity:.6;text-decoration:none;cursor:default}
+.klem.fa:where(.gg, .gg *),.klem.fb:where(.gg, .gg *){animation:ggr-emA .45s cubic-bezier(.2,1.6,.35,1) both}.klem.fb:where(.gg, .gg *){animation-name:ggr-emB}

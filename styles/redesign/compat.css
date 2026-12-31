@@ -1,0 +1,27 @@
+/* Tailwind's reset (preflight) switches off things the design leans on: content-box sizing, browser margins, sizes of h1 to h3 and small, bullets, inline pictures.
+   This puts the browser's own defaults back, but only inside .gg and .adm. It sits in the base layer, so every class and utility still wins.
+   Import it right after 'tailwindcss'. Parts written from scratch with utilities want Tailwind's reset: give their root the class "tw". */
+@layer base {
+  html :where(.gg, .gg *, .adm, .adm *):where(:not(.tw, .tw *, svg, svg *, img, canvas, video)),
+  html :where(.gg, .gg *, .adm, .adm *):where(:not(.tw, .tw *, svg, svg *))::before,
+  html :where(.gg, .gg *, .adm, .adm *):where(:not(.tw, .tw *, svg, svg *))::after {
+    all: revert;
+  }
+  html :where(.gg, .adm) :where(svg, img, canvas, video):where(:not(.tw, .tw *)) {
+    display: inline;
+    vertical-align: baseline;
+    max-width: none;
+    box-sizing: content-box;
+  }
+  html :where(.gg, .adm) {
+    line-height: normal;
+  }
+}
+
+/* The notch and the home bar, where useLayout() can read them. */
+:root {
+  --gg-safe-top: env(safe-area-inset-top, 0px);
+  --gg-safe-right: env(safe-area-inset-right, 0px);
+  --gg-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --gg-safe-left: env(safe-area-inset-left, 0px);
+}

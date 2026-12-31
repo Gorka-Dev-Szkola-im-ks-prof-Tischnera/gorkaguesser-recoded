@@ -1,0 +1,130 @@
+/* The shop and the GorkaCoin: features/shop, features/coin, and components/ItemArt.tsx, which other pages use as well.
+   Rules here work only inside the screen's root: end every selector with :where(.gg, .gg *) (the admin's with :where(.adm, .adm *)),
+   as the sheets next door do, and start the name of a new keyframe with ggr-. */
+
+/* ---------------------------------------------------------------- a thing, wherever it is drawn (ItemArt, ThingArt) */
+.wp4-well:where(.gg, .gg *){position:relative;display:inline-grid;flex:none;place-items:center;overflow:hidden;background:radial-gradient(circle,rgba(20,17,24,.17) 1.4px,transparent 1.8px) 0 0/8px 8px,var(--rc,#e7dcf7);clip-path:polygon(0 4%,100% 0,98% 96%,2% 100%)}
+.wp4-fit:where(.gg, .gg *){display:grid;place-items:center}
+.wp4-img:where(.gg, .gg *){display:block;width:86px;height:86px;object-fit:contain;filter:drop-shadow(3px 4px 0 rgba(20,17,24,.5))}
+/* moved up by what the effect needs under the tip, so the two together stand in the middle */
+.wp4-pin:where(.gg, .gg *){position:relative;top:-15px;display:block;zoom:1.2;width:40px;height:38px}
+.wp4-pin .mpin:where(.gg, .gg *){width:40px;height:40px;animation:none}
+/* the effect keeps the size GuessPinDecor gives it (2.6 times the pin), or it slides off the tip */
+.pinw .wp4-pin svg:where(.gg, .gg *){inset:auto;width:104px;height:104px;animation:none}
+.wp4-unl:where(.gg, .gg *){position:relative;display:grid;place-items:center}
+.wp4-unl>.ic:where(.gg, .gg *){position:absolute;right:-14px;bottom:-12px;width:46px;height:46px;filter:drop-shadow(2px 3px 0 rgba(20,17,24,.5))}
+.wp4-emo:where(.gg, .gg *){font-size:46px;line-height:1}
+
+/* ---------------------------------------------------------------- cards */
+.itw .wp4-art:where(.gg, .gg *){content-visibility:auto;contain-intrinsic-size:auto 160px auto 104px}
+.pr s:where(.gg, .gg *){margin-left:3px;font:700 12px/1 var(--font-space-mono),monospace;color:#5c4f73}
+.pr.wp4-both:where(.gg, .gg *){font-size:15px;gap:4px}
+.pr.wp4-both .ic:where(.gg, .gg *){width:19px;height:19px}
+.pr .ic:where(.gg, .gg *){width:22px;height:22px}
+.pr.mine .ic:where(.gg, .gg *){width:20px;height:20px}
+.ph .wp4-stp:where(.gg, .gg *){right:-7px}
+.wp4-qty:where(.gg, .gg *){position:absolute;right:5px;bottom:7px;padding:4px 7px 2px;background:#141118;color:#fff8ec;font:400 15px/1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp4-bag:where(.gg, .gg *){position:relative;display:block;width:150px;height:96px}
+.wp4-bag>span:where(.gg, .gg *){position:absolute;left:50%;top:50%;display:grid;place-items:center;zoom:.62;translate:-50% -58%}
+.wp4-bag>span:nth-child(1):where(.gg, .gg *){margin-left:-62px;rotate:-10deg}
+.wp4-bag>span:nth-child(2):where(.gg, .gg *){margin-left:58px;margin-top:-10px;rotate:8deg}
+.wp4-bag>span:nth-child(3):where(.gg, .gg *){margin-top:-46px;rotate:-2deg}
+.wp4-bag>.ic:where(.gg, .gg *){position:absolute;left:50%;bottom:-5px;width:62px;height:62px;margin-left:-31px;filter:drop-shadow(3px 4px 0 rgba(20,17,24,.55))}
+
+/* ---------------------------------------------------------------- the page */
+.wp4-time:where(.gg, .gg *){font-variant-numeric:tabular-nums;white-space:nowrap}
+.wp4-none:where(.gg, .gg *){width:120px;height:120px}
+.wp4-more:where(.gg, .gg *){display:flex;justify-content:center;margin:0;padding:18px 14px 4px}
+.wp4-srt:where(.gg, .gg *){display:flex;align-items:center;gap:4px;padding:2px 16px 0}
+.wp4-srt small:where(.gg, .gg *){font:700 11px/1 var(--font-space-mono),monospace;letter-spacing:.4px;text-transform:uppercase;color:var(--pm)}
+.wp4-srt .srt:where(.gg, .gg *){flex-wrap:wrap;gap:0 6px;padding:0}
+
+/* the magnifying glass: a sticker in the band of the title, and what it unfolds under the categories */
+.wp4-findw:where(.gg, .gg *){position:absolute;z-index:7;right:12px;top:-88px;rotate:5deg;filter:drop-shadow(3px 4px 0 rgba(20,9,48,.75))}
+.dt .wp4-findw:where(.gg, .gg *){right:366px;top:-96px;rotate:3deg}
+.wp4-find:where(.gg, .gg *){position:relative;display:flex;align-items:center;gap:8px;min-width:50px;height:50px;padding:0 13px;background:#fff8ec;color:#141118;font:400 16px/1 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(4% 8%,96% 0,100% 90%,0 100%);transition:translate .2s cubic-bezier(.2,1.7,.4,1)}
+.wp4-find:hover:where(.gg, .gg *){translate:0 -3px}
+.wp4-find.on:where(.gg, .gg *){background:var(--pop)}
+.wp4-find i:where(.gg, .gg *){font:400 15px/1 var(--font-palamecia),var(--font-space-mono),monospace;font-style:normal}
+.wp4-find:focus-visible:where(.gg, .gg *),.wp4-cmp:focus-visible:where(.gg, .gg *){outline:3px solid var(--fr,#141118);outline-offset:-6px}
+.wp4-lens:where(.gg, .gg *){flex:none;width:24px;height:24px;background:currentColor;mask:radial-gradient(circle at 10px 10px,transparent 4.6px,#000 5.1px),url(/gg/icons/svg/magnifying-glass.svg) center/contain no-repeat;mask-composite:intersect}
+.wp4-tools:where(.gg, .gg *){display:flex;flex-direction:column;gap:8px;margin:2px 14px 6px;padding:14px 14px 10px;background:#fff8ec;color:#141118;clip-path:polygon(0 2%,99% 0,100% 97%,1% 100%);animation:ggr-rise .25s cubic-bezier(.2,1.4,.35,1) both}
+.wp4-line:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;gap:0 14px}
+.wp4-line .field:where(.gg, .gg *){flex:1 1 240px;background:#fff;box-shadow:inset 0 0 0 3px #141118;clip-path:none}
+.wp4-line .field:focus-within:where(.gg, .gg *){box-shadow:inset 0 0 0 3px #141118,inset 0 0 0 6px #ffd02e}
+.wp4-line .lnk:where(.gg, .gg *){margin-left:auto}
+.wp4-found:where(.gg, .gg *){margin:0;font:700 12px/1.2 var(--font-space-mono),monospace;text-transform:uppercase}
+.wp4-found:empty:where(.gg, .gg *){display:none}
+.seg.wp4-seg:where(.gg, .gg *){display:flex;margin-top:0}
+.seg.wp4-seg button:where(.gg, .gg *){flex:none;padding:3px 11px 0}
+.wp4-tools .wp4-srt:where(.gg, .gg *){padding:0}
+.wp4-tools .wp4-srt small:where(.gg, .gg *){color:var(--qd,#4a3d63)}
+.wp4-tools .srt button:where(.gg, .gg *){flex:none;color:#141118;opacity:1}
+/* on a phone every choice is one strip that slides, so what was found shows under them */
+.ph .seg.wp4-seg:where(.gg, .gg *),.ph .wp4-tools .srt:where(.gg, .gg *){flex-wrap:nowrap;overflow:auto hidden;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -14px;padding:0 14px}
+.ph .wp4-tools .srt:where(.gg, .gg *){flex:1;min-width:0;margin-left:0;padding-left:0}
+.dt .wp4-tools:where(.gg, .gg *){flex-flow:row wrap;align-items:center;gap:8px 14px;margin:0 18px 8px;padding:14px 18px 12px}
+.dt .wp4-line:where(.gg, .gg *){flex:1 1 100%}
+
+/* ---------------------------------------------------------------- the fitting room */
+.wp4-aside:where(.gg, .gg *){display:flex;flex-direction:column;width:326px;margin:-34px 16px 0 0;rotate:1.4deg;outline:none;min-height:0}
+.wp4-aside .try:where(.gg, .gg *){flex:0 1 auto;min-height:0}
+.wp4-name:where(.gg, .gg *){position:absolute;left:50%;top:-14px;z-index:2;translate:-50% 0;rotate:-3deg}
+.wp4-up:where(.gg, .gg *){display:flex;flex-direction:column;max-height:calc(100% - 64px)}
+.wp4-up .xbtn:where(.gg, .gg *),.cbx .xbtn:where(.gg, .gg *){--fr:#ffd02e}
+.wp4-up .try:where(.gg, .gg *){min-height:0;padding-bottom:calc(20px + var(--safe-b,0px))}
+.wp4-body:where(.gg, .gg *){flex:0 1 auto;display:flex;flex-direction:column;gap:11px;min-height:0;margin:-6px -18px 0;padding:6px 18px 10px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#7b2ff2 transparent;mask:linear-gradient(#000 calc(100% - 10px),transparent)}
+.wp4-up .wp4-body:where(.gg, .gg *){margin:-6px -16px 0;padding:6px 16px 10px;scrollbar-width:none}
+.wp4-body>*:where(.gg, .gg *){flex:none}
+.wp4-foot:where(.gg, .gg *){flex:none;display:flex;flex-direction:column;gap:11px;container-type:inline-size}
+.try.wp4-try:where(.gg, .gg *){gap:1px}
+@container (max-width:335px){.wp4-wide:where(.gg, .gg *){display:none}}
+/* the picture gives way first when the window is low, as long as everything on it can still be told apart */
+.wp4-room:where(.gg, .gg *){--lh:150px;position:relative;display:flex;flex:0 1 var(--lh);min-height:130px}
+.wp4-room.wp4-tall:where(.gg, .gg *){--lh:200px;min-height:150px}
+.dt .wp4-room:where(.gg, .gg *){--lh:200px}
+.dt .wp4-room.wp4-tall:where(.gg, .gg *){--lh:216px}
+.wp4-try .wp4-room>.look:where(.gg, .gg *){flex:1;height:auto}
+.wp4-cmp:where(.gg, .gg *){position:absolute;right:0;bottom:-5px;z-index:2;min-width:58px;height:44px;padding:4px 10px 0;background:#fff8ec;color:#141118;font:400 13px/1 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(4% 22%,96% 16%,100% 88%,0 94%)}
+.wp4-cmp.on:where(.gg, .gg *){background:var(--pop)}
+.slip.wp4-slip:where(.gg, .gg *){padding:6px 8px 5px}
+.look .wp4-slip:where(.gg, .gg *),.look .col:where(.gg, .gg *),.look>.fav:where(.gg, .gg *){position:relative}
+/* a nick may have 32 characters: a long one is drawn smaller first, and cut only when that is not enough */
+.wp4-nick:where(.gg, .gg *){--fit:14;box-sizing:border-box;max-width:100%;zoom:clamp(.45,calc(var(--fit)/var(--n)),1)}
+.wp4-nick .nk:where(.gg, .gg *){margin-top:-.2em;padding-top:.2em;overflow:hidden;text-overflow:ellipsis}
+.dt .wp4-nick:where(.gg, .gg *){--fit:8.6}
+.look .wp4-nick.sm:where(.gg, .gg *){--fit:17.5}
+.dt .look .pvn .wp4-nick:where(.gg, .gg *){--fit:8.6}
+.look .pvlob .wp4-nick:where(.gg, .gg *){--fit:14}
+.look.lkt .wp4-nick:where(.gg, .gg *){zoom:clamp(.5,calc(20/var(--n)),.8)}
+.look .fav:where(.gg, .gg *){flex:none}
+.look .col:where(.gg, .gg *){min-width:0;max-width:calc(100% - 146px)}
+.look.lkt .col:where(.gg, .gg *){max-width:calc(100% - 103px)}
+.look .pvlob:where(.gg, .gg *){box-sizing:border-box;max-width:calc(100% - 132px)}
+.wp4-big:where(.gg, .gg *){display:grid;place-items:center}
+.look .wp4-big>.thing:where(.gg, .gg *){width:96px;height:96px}
+.look .wp4-unl>.th:where(.gg, .gg *){position:relative;inset:auto;width:86px;height:70px;rotate:4deg;border:3px solid #141118;box-shadow:5px 5px 0 rgba(20,17,24,.35)}
+.cta .wp4-sale:where(.gg, .gg *){flex:none}
+.wp4-sum:where(.gg, .gg *){display:inline-flex;align-items:center;gap:5px}
+.wp4-sum .ic:where(.gg, .gg *){width:24px;height:24px}
+.wp4-way:where(.gg, .gg *){flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin:-6px 0 -8px}
+.tinfo .wp4-also:where(.gg, .gg *){margin:8px 0 0;font-size:14px;line-height:1.35;color:var(--qd,#3a2f4d)}
+.wp4-needs:where(.gg, .gg *){flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px 12px;margin:0;padding:0;list-style:none}
+.wp4-needs li:where(.gg, .gg *){display:flex;align-items:center;gap:6px;font-size:15px}
+.wp4-needs .ic:where(.gg, .gg *){width:22px;height:22px}
+.wp4-needs .met:where(.gg, .gg *){color:var(--qd,#4a3d63);text-decoration:line-through}
+.lnk .wp4-dim:where(.gg, .gg *){opacity:.55}
+.wp4-parts:where(.gg, .gg *){display:flex;flex-direction:column;gap:5px;margin:9px 0 0;padding:0;list-style:none}
+.wp4-parts li:where(.gg, .gg *){display:flex;align-items:center;gap:9px;min-height:44px;padding:2px 9px 2px 2px;background:#ece3fa}
+.wp4-parts b:where(.gg, .gg *){display:block;overflow:hidden;font:400 15px/1.15 var(--font-pakenham),var(--font-space-grotesk),sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.wp4-parts small:where(.gg, .gg *){display:block;font:700 11px/1.2 var(--font-space-mono),monospace;color:var(--qd,#4a3d63)}
+.wp4-parts .wp4-sum:where(.gg, .gg *),.wp4-has:where(.gg, .gg *){flex:none;font:400 14px/1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp4-parts .wp4-sum .ic:where(.gg, .gg *),.wp4-has .ic:where(.gg, .gg *){width:19px;height:19px}
+.wp4-has:where(.gg, .gg *){display:inline-flex;align-items:center;gap:4px}
+
+/* ---------------------------------------------------------------- the GorkaCoin */
+.wp4-step:where(.gg, .gg *){outline:none}
+.cbxr .wp4-step.cbdone:where(.gg, .gg *){font-size:inherit}
+.wp4-miss.codemsg:where(.gg, .gg *){margin:0;align-self:flex-start}
+.wp4-miss:empty:where(.gg, .gg *){display:none}
+.ph .cbch button:where(.gg, .gg *){min-height:44px}

@@ -1,227 +1,164 @@
 'use client'
 
-import { useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { toast } from 'sonner'
-import { Loader2 } from 'lucide-react'
-import { FIELD_BASE, FIELD, SELECT, MODAL_SCRIM, MODAL_BOX, CTA_LIME, SKETCH_BTN } from './styleTokens'
-import type { AdminCosmetic } from './types'
+import { useState } from 'react'
+import { validateTitleName } from '@/components/tags/tagStyles'
+import { kindOf, RARITIES, RARITY_NAME, rarityOf } from '@/features/shop/shopCatalog'
+import { CosmeticSale } from './CosmeticSale'
+import { CATEGORIES, EFFECTS, FROM_CODE, ITEM_TYPES } from './cosmeticWords'
+import type { PanelCosmetic } from './load/cosmetics'
+import { Check, Dialog, Field, Note, Segs } from './parts'
+import { PicturePick } from './PicturePick'
+import { send } from './send'
+import { useDo } from './useDo'
+import { fromLocalInput, toLocalInput } from './when'
 
-/** The add/edit cosmetic form modal — the largest single form on the admin screen. */
-export default function CosmeticFormModal({
-  cosmetic,
-  setCosmetics,
-  onClose,
-}: {
-  cosmetic: AdminCosmetic | null
-  setCosmetics: Dispatch<SetStateAction<AdminCosmetic[]>>
-  onClose: () => void
-}) {
-  const editingCosmetic = cosmetic
-  const [savingCosmetic, setSavingCosmetic] = useState(false)
-  const [cosImagePreview, setCosImagePreview] = useState<string | null>(null)
-  const [cosParticlePreview, setCosParticlePreview] = useState<string | null>(null)
-  const [cosCategory, setCosCategory] = useState<string>(editingCosmetic?.category ?? 'avatar_frame')
-  const cosFileRef = useRef<HTMLInputElement>(null)
-  const cosParticleFileRef = useRef<HTMLInputElement>(null)
+const CURRENCIES = [{ id: 'coins', name: 'Monety' }, { id: 'gems', name: 'Klejnoty' }]
 
-  async function handleSaveCosmetic(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setSavingCosmetic(true)
-    try {
-      const form = new FormData(e.currentTarget)
-      if (cosFileRef.current?.files?.[0]) {
-        form.set('imageFile', cosFileRef.current.files[0])
-      }
-      if (cosParticleFileRef.current?.files?.[0]) {
-        form.set('particleFile', cosParticleFileRef.current.files[0])
-      }
-      const url = editingCosmetic ? `/api/admin/cosmetics/${editingCosmetic.id}` : '/api/admin/cosmetics'
-      const method = editingCosmetic ? 'PUT' : 'POST'
-      const res = await fetch(url, { method, body: form })
-      const j = await res.json()
-      if (res.ok) {
-        toast.success(editingCosmetic ? 'Zaktualizowano' : 'Dodano kosmetyk')
-        setCosmetics((prev) => editingCosmetic
-          ? prev.map((c) => c.id === j.id ? j : c)
-          : [j, ...prev]
-        )
-        onClose()
-      } else {
-        toast.error(j.error)
-      }
-    } finally {
-      setSavingCosmetic(false)
+interface Draft {
+  name: string
+  description: string
+  icon: string
+  category: string
+  itemType: string
+  rarity: string
+  price: string
+  currency: string
+  titleEffect: string
+  particleColor: string
+  isActive: boolean
+  isPermanent: boolean
+  isDailyFree: boolean
+  isLimitedEdition: boolean
+  /** as <input type="datetime-local"> holds it */
+  limitedUntil: string
+  keepAfterSeason: boolean
+}
+
+const EMPTY: Draft = {
+  name: '', description: '', icon: '📦', category: 'avatar_frame', itemType: 'cosmetic', rarity: 'common', price: '100', currency: 'coins', titleEffect: '', particleColor: '',
+  isActive: true, isPermanent: false, isDailyFree: false, isLimitedEdition: false, limitedUntil: '', keepAfterSeason: false,
+}
+
+const draftOf = (item: PanelCosmetic): Draft => ({
+  ...item, price: String(item.price), rarity: rarityOf(item), titleEffect: item.titleEffect ?? '', particleColor: item.particleColor ?? '',
+  limitedUntil: item.limitedUntil ? toLocalInput(item.limitedUntil) : '',
+})
+
+/** What is missing or wrong, in the order of the fields. */
+function problemOf(draft: Draft): string | null {
+  if (!draft.name.trim()) return 'Wpisz nazwę'
+  if (draft.category === 'title') {
+    const title = validateTitleName(draft.name)
+    if (!title.ok) return title.error
+  }
+  if (!draft.description.trim()) return 'Wpisz opis'
+  if (!/^\d+$/.test(draft.price)) return 'Wpisz cenę'
+  if (draft.particleColor && !/^#[\da-f]{6}$/i.test(draft.particleColor)) return 'Kolor cząsteczek wygląda tak: #a78bfa'
+  return null
+}
+
+/** What the form sends. */
+function formOf(draft: Draft, files: { image: File | null; particle: File | null }): FormData {
+  const form = new FormData()
+  for (const [key, value] of Object.entries(draft)) form.set(key, typeof value === 'string' ? value.trim() : String(value))
+  form.set('limitedUntil', draft.isLimitedEdition ? fromLocalInput(draft.limitedUntil) : '')
+  form.set('titleEffect', draft.category === 'title' ? draft.titleEffect : '')
+  if (files.image) form.set('imageFile', files.image)
+  if (files.particle) form.set('particleFile', files.particle)
+  return form
+}
+
+/** A new thing for the shop, or one that is there already. */
+export function CosmeticFormModal({ item, now, onClose }: { item: PanelCosmetic | null; now: string; onClose: () => void }) {
+  const { busy, note, setNote, run } = useDo<'save'>()
+  const [draft, setDraft] = useState<Draft>(item ? draftOf(item) : EMPTY)
+  const [files, setFiles] = useState<{ image: File | null; particle: File | null }>({ image: null, particle: null })
+  const set = (change: Partial<Draft>) => {
+    setNote(null)
+    setDraft({ ...draft, ...change })
+  }
+  const problem = problemOf(draft)
+  const categories = CATEGORIES.filter((c) => item || !FROM_CODE.includes(c.id))
+
+  const save = async () => {
+    const body = formOf(draft, files)
+    if (item) {
+      if (await run('save', () => send(`/api/admin/cosmetics/${item.id}`, 'PUT', body), 'Zapisano.')) setFiles({ image: null, particle: null })
+      return
+    }
+    if (await run('save', () => send('/api/admin/cosmetics', 'POST', body), `Dodano: ${draft.name.trim()}. Możesz dodać następny.`)) {
+      setDraft(EMPTY)
+      setFiles({ image: null, particle: null })
     }
   }
 
   return (
-    <div className={MODAL_SCRIM}>
-      <div className={`${MODAL_BOX} max-h-[90vh] w-full max-w-lg overflow-y-auto`}>
-        <div className="gg-panel-head sticky top-0 z-10">
-          <span className="font-display text-lg tracking-[1px] text-white" style={{ textShadow: '2px 2px 0 var(--gg-lime)' }}>
-            {editingCosmetic ? 'Edytuj kosmetyk' : 'Nowy przedmiot'}
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Zamknij"
-            className="cursor-pointer border-0 bg-transparent font-mono text-lg font-bold text-white transition-colors hover:text-[var(--gg-pink)]"
-          >
-            ×
-          </button>
+    <Dialog wide name={item ? item.name : 'Nowy kosmetyk'} note={item ? `${kindOf(item)}${item.season ? `, sezon ${item.season.name}` : ''}` : 'Ramki, motywy i czcionki są w kodzie i szuka się ich po nazwie, więc nazwa musi się zgadzać.'} onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); if (!problem) void save() }}>
+        <div className="wp13-fields">
+          <Field wide name="Nazwa"><input className="inp" type="text" value={draft.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} /></Field>
+          <Field name="Typ">
+            <select className="inp" value={draft.category} onChange={(e) => set({ category: e.target.value })}>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </Field>
+          <Field name="Jak działa">
+            <select className="inp" value={draft.itemType} onChange={(e) => set({ itemType: e.target.value })}>
+              {ITEM_TYPES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </Field>
+          <Field wide name="Opis"><input className="inp" type="text" value={draft.description} maxLength={300} onChange={(e) => set({ description: e.target.value })} /></Field>
+          <Field name="Cena"><input className="inp" type="text" inputMode="numeric" value={draft.price} maxLength={9} onChange={(e) => set({ price: e.target.value.replace(/\D/g, '') })} /></Field>
+          <div className="wp13-field"><span>Waluta</span><Segs name="Waluta" value={draft.currency} items={CURRENCIES} onPick={(currency) => set({ currency })} /></div>
+          <Field name="Rzadkość">
+            <select className="inp" value={draft.rarity} onChange={(e) => set({ rarity: e.target.value })}>
+              {RARITIES.map((r) => <option key={r} value={r}>{RARITY_NAME[r]}</option>)}
+            </select>
+          </Field>
+          {draft.category === 'title' && (
+            <Field name="Wygląd tytułu">
+              <select className="inp" value={draft.titleEffect} onChange={(e) => set({ titleEffect: e.target.value })}>
+                <option value="">Zwykły</option>
+                {EFFECTS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            </Field>
+          )}
         </div>
-        <form onSubmit={handleSaveCosmetic} className="space-y-3.5 p-5">
-          <div className="grid grid-cols-2 gap-3">
-            <label className="col-span-2 flex flex-col gap-1.5">
-              <span className="gg-meta">NAZWA</span>
-              <input name="name" required defaultValue={editingCosmetic?.name} className={`${FIELD_BASE} font-ui text-sm font-bold`} />
-            </label>
-            <label className="col-span-2 flex flex-col gap-1.5">
-              <span className="gg-meta">OPIS</span>
-              <input name="description" required defaultValue={editingCosmetic?.description} className={`${FIELD_BASE} font-ui text-sm`} />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="gg-meta">IKONA (EMOJI)</span>
-              <input name="icon" defaultValue={editingCosmetic?.icon ?? '📦'} className={FIELD} />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="gg-meta">KATEGORIA</span>
-              <select name="category" required value={cosCategory} onChange={(e) => setCosCategory(e.target.value)} className={SELECT}>
-                <option value="avatar_frame">Ramka avatara</option>
-                <option value="profile_theme">Motyw profilu</option>
-                <option value="boost">Boost</option>
-                <option value="title">Tytuł</option>
-                <option value="unlock">Odblokowanie</option>
-                <option value="features">Funkcja (animacja)</option>
-                <option value="cosmetic">Kosmetyk</option>
-              </select>
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="gg-meta">TYP PRZEDMIOTU</span>
-              <select name="itemType" required defaultValue={editingCosmetic?.itemType ?? 'cosmetic'} className={SELECT}>
-                <option value="cosmetic">Kosmetyk</option>
-                <option value="consumable">Konsumable</option>
-                <option value="unlock">Odblokowanie</option>
-              </select>
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="gg-meta">CENA</span>
-              <input name="price" type="number" min={0} required defaultValue={editingCosmetic?.price ?? 100} className={FIELD} />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="gg-meta">WALUTA</span>
-              <select name="currency" required defaultValue={editingCosmetic?.currency ?? 'coins'} className={SELECT}>
-                <option value="coins">Monety</option>
-                <option value="gems">Gemy</option>
-              </select>
-            </label>
-            <label className="col-span-2 flex flex-col gap-1.5">
-              <span className="gg-meta">OBRAZ (PNG/GIF, OPCJONALNIE)</span>
-              {cosImagePreview && <img src={cosImagePreview} alt="" className="h-16 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] object-contain p-1" />}
-              {!cosImagePreview && editingCosmetic?.imageUrl && <img src={editingCosmetic.imageUrl} alt="" className="h-16 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] object-contain p-1" />}
-              <input ref={cosFileRef} type="file" accept="image/*" className={`${FIELD} cursor-pointer file:mr-3 file:cursor-pointer file:border-2 file:border-[var(--gg-edge)] file:bg-[var(--gg-yellow)] file:px-3 file:py-1 file:font-mono file:text-[11px] file:font-bold file:uppercase file:tracking-[1px] file:text-[#141118]`} onChange={(e) => {
-                const f = e.target.files?.[0]
-                if (f) setCosImagePreview(URL.createObjectURL(f))
-              }} />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="gg-meta">RZADKOŚĆ</span>
-              <select name="rarity" defaultValue={editingCosmetic?.rarity ?? 'common'} className={SELECT}>
-                <option value="common">Zwykły</option>
-                <option value="uncommon">Niezwykły</option>
-                <option value="rare">Rzadki</option>
-                <option value="epic">Epicki</option>
-                <option value="legendary">Legendarny</option>
-              </select>
-            </label>
-            {cosCategory === 'title' && (
-              <label className="flex flex-col gap-1.5">
-                <span className="gg-meta">EFEKT TYTUŁU</span>
-                <select name="titleEffect" defaultValue={editingCosmetic?.titleEffect ?? ''} className={SELECT}>
-                  <option value="">Brak efektu</option>
-                  <option value="glow">Glow (świecący)</option>
-                  <option value="shiny">Shiny (lśniący)</option>
-                  <option value="rainbow">Rainbow (tęczowy)</option>
-                  <option value="particles">Particles (cząsteczki)</option>
-                </select>
-              </label>
-            )}
-            <div className="flex flex-col gap-1.5">
-              <span className="gg-meta">KOLOR CZĄSTECZEK (HEX)</span>
-              <div className="flex gap-2">
-                <input name="particleColor" defaultValue={editingCosmetic?.particleColor ?? ''} placeholder="#a78bfa" className={`${FIELD} flex-1`} />
-                <input
-                  type="color"
-                  aria-label="Wybierz kolor cząsteczek"
-                  defaultValue={editingCosmetic?.particleColor ?? '#a78bfa'}
-                  onChange={(e) => { const el = document.querySelector('input[name=particleColor]') as HTMLInputElement; if (el) el.value = e.target.value }}
-                  className="h-11 w-12 flex-none cursor-pointer border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] p-1 shadow-[2px_2px_0_var(--gg-shadow)]"
-                />
-              </div>
-            </div>
-            <label className="col-span-2 flex flex-col gap-1.5">
-              <span className="gg-meta">OBRAZ CZĄSTECZEK (PNG, OPCJONALNIE)</span>
-              {cosParticlePreview && <img src={cosParticlePreview} alt="" className="h-8 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] object-contain p-1" />}
-              {!cosParticlePreview && editingCosmetic?.particleImageUrl && <img src={editingCosmetic.particleImageUrl} alt="" className="h-8 self-start border-2 border-[var(--gg-edge)] bg-[var(--gg-paper)] object-contain p-1" />}
-              <input ref={cosParticleFileRef} type="file" accept="image/png,image/gif,image/webp" className={`${FIELD} cursor-pointer file:mr-3 file:cursor-pointer file:border-2 file:border-[var(--gg-edge)] file:bg-[var(--gg-yellow)] file:px-3 file:py-1 file:font-mono file:text-[11px] file:font-bold file:uppercase file:tracking-[1px] file:text-[#141118]`} onChange={(e) => {
-                const f = e.target.files?.[0]
-                if (f) setCosParticlePreview(URL.createObjectURL(f))
-              }} />
-            </label>
-            <div className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-2.5 border-y-2 border-dashed border-[var(--gg-rule)] py-3">
-              <label className="flex cursor-pointer items-center gap-2">
-                <input type="checkbox" name="isDailyFree" value="true" defaultChecked={editingCosmetic?.isDailyFree} className="h-4 w-4 accent-[var(--gg-lime)]" />
-                <span className="font-ui text-[12px] font-bold text-[var(--gg-muted)]">Darmowy dzienny</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2">
-                <input type="checkbox" name="isPermanent" value="true" defaultChecked={(editingCosmetic as AdminCosmetic & { isPermanent?: boolean })?.isPermanent} className="h-4 w-4 accent-[var(--gg-lime)]" />
-                <span className="font-ui text-[12px] font-bold text-[var(--gg-muted)]">Stały (zawsze w sklepie)</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  name="isLimitedEdition"
-                  value="true"
-                  defaultChecked={(editingCosmetic as AdminCosmetic & { isLimitedEdition?: boolean })?.isLimitedEdition}
-                  className="h-4 w-4 accent-[var(--gg-pink)]"
-                  onChange={(e) => {
-                    const el = document.getElementById('limitedUntilField') as HTMLDivElement | null
-                    if (el) el.style.display = e.target.checked ? 'block' : 'none'
-                  }}
-                />
-                <span className="font-ui text-[12px] font-bold text-[var(--gg-muted)]">Limitowana edycja <span className="text-[var(--gg-pink)]">(tylko admin)</span></span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2">
-                <input type="checkbox" name="isActive" value="true" defaultChecked={editingCosmetic?.isActive ?? true} className="h-4 w-4 accent-[var(--gg-lime)]" />
-                <span className="font-ui text-[12px] font-bold text-[var(--gg-muted)]">Aktywny</span>
-              </label>
-            </div>
-            <div
-              id="limitedUntilField"
-              className="col-span-2 space-y-1.5"
-              style={{ display: (editingCosmetic as AdminCosmetic & { isLimitedEdition?: boolean })?.isLimitedEdition ? 'block' : 'none' }}
-            >
-              <span className="gg-meta">DOSTĘPNY DO (WYGAŚNIĘCIE OFERTY)</span>
-              <input
-                name="limitedUntil"
-                type="datetime-local"
-                defaultValue={(editingCosmetic as AdminCosmetic & { limitedUntil?: string })?.limitedUntil?.slice(0, 16) ?? ''}
-                className={FIELD}
-              />
-              <span className="gg-meta">ZOSTAW PUSTE, ABY OFERTA NIE WYGASAŁA</span>
-            </div>
+
+        <div className="grp wp13-fields">
+          <PicturePick name="Obrazek" file={files.image} now={item?.imageUrl ?? null} onPick={(image) => setFiles({ ...files, image })} onRefuse={(text) => setNote({ text, bad: true })} />
+          <Field name="Emoji, gdy nie ma obrazka"><input className="inp" type="text" value={draft.icon} maxLength={8} onChange={(e) => set({ icon: e.target.value })} /></Field>
+        </div>
+
+        <div className="grp wp13-fields">
+          <Check name="W sklepie" note="Wyłączone nie jest nigdzie na sprzedaż, a kto je ma, ten je ma." on={draft.isActive} onFlip={(isActive) => set({ isActive })} />
+          <Check name="Stała oferta" note="Zawsze na sprzedaż, bez codziennej rotacji." on={draft.isPermanent} onFlip={(isPermanent) => set({ isPermanent })} />
+          <Check name="Raz dziennie za darmo" note="Każdy odbiera jedno dziennie." on={draft.isDailyFree} onFlip={(isDailyFree) => set({ isDailyFree })} />
+          {item?.season && <Check name="Zostaje po sezonie" note={item.season.gone ? 'Wróci do sklepu od razu, choć sezon się skończył.' : `Nie zniknie ze sklepu, kiedy skończy się sezon ${item.season.name}.`} on={draft.keepAfterSeason} onFlip={(keepAfterSeason) => set({ keepAfterSeason })} />}
+          <Check name="Edycja limitowana" note="Na sprzedaż bez rotacji, do dnia, który wybierzesz." on={draft.isLimitedEdition} onFlip={(isLimitedEdition) => set({ isLimitedEdition })} />
+          {draft.isLimitedEdition && <Field name="Do kiedy" note="Puste: bez końca."><input className="inp" type="datetime-local" value={draft.limitedUntil} onChange={(e) => set({ limitedUntil: e.target.value })} /></Field>}
+        </div>
+
+        <details className="grp">
+          <summary>Cząsteczki</summary>
+          <div className="wp13-fields wp13-gap">
+            <Field name="Kolor">
+              <span className="wp13-colour">
+                <input className="inp" type="text" aria-label="Kolor cząsteczek, zapis szesnastkowy" placeholder="#a78bfa" value={draft.particleColor} maxLength={7} onChange={(e) => set({ particleColor: e.target.value })} />
+                <input type="color" aria-label="Wybierz kolor cząsteczek" value={/^#[\da-f]{6}$/i.test(draft.particleColor) ? draft.particleColor : '#a78bfa'} onChange={(e) => set({ particleColor: e.target.value })} />
+              </span>
+            </Field>
+            <PicturePick name="Obrazek cząsteczki" file={files.particle} now={item?.particleImageUrl ?? null} onPick={(particle) => setFiles({ ...files, particle })} onRefuse={(text) => setNote({ text, bad: true })} />
           </div>
-          <div className="flex gap-2 pt-1">
-            <button type="submit" disabled={savingCosmetic} className={`${CTA_LIME} flex-1`}>
-              {savingCosmetic ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              {editingCosmetic ? 'Zapisz zmiany' : 'Dodaj'}
-            </button>
-            <button type="button" onClick={onClose} className={SKETCH_BTN}>
-              Anuluj
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        </details>
+
+        <div className="grp row2">
+          <button type="submit" className="b" disabled={problem !== null || busy !== null}>{busy ? 'Zapisuję…' : item ? 'Zapisz' : 'Dodaj do sklepu'}</button>
+          {problem && <small className="wp13-quiet">{problem}</small>}
+        </div>
+        <Note note={note} />
+      </form>
+      {item && item.price > 0 && <CosmeticSale item={item} now={now} />}
+    </Dialog>
   )
 }

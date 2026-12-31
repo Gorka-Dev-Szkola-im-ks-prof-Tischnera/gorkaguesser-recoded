@@ -1,5 +1,54 @@
 # Changelog
 
+## [3.1.0] - 2027-01-01
+
+The redesign: every screen drawn again, and the server features it needed. It goes live together with the season "Plan lekcji".
+
+### Added
+- **A new look for the whole site.** Stickers on a wall, torn paper, ink outlines and loud lettering, from the sign-in to the admin panel. The phone and the computer are two layouts, not one stretched: a phone gets a dock and big buttons, a computer gets keys (space plays, arrows change the mode, Escape goes back) and a page that never scrolls. The parts are in `components/redesign`, the styles in `styles/redesign`, and `docs/design/design-system.md` says how to use them.
+- **One mode at a time.** The play screen shows a single mode with its picture and its rules; swipe or press an arrow for the next one.
+- **Chests, boosts and frames in 3D.** Turn a chest and break its lock, drink a boost through a straw, hang a frame on yourself in front of the mirror. A small WebGL engine of our own (`lib/redesign/gg3d.js`), no library.
+- **Sounds.** Real CC0 recordings (`public/gg/r/sfx`), listed with their authors in `docs/design/sounds-credits.md`, with a switch and a volume in the settings.
+- **The pass after a game.** The summary of a solo game and of a match shows how far the pass moved, and what it unlocked can be collected right there.
+- **Past seasons at `/sezony`.** Every season with your place, level, points and the things that came with it.
+- **The ranking of the month**, next to the season and the all-time boards, and the best player of every finished month.
+- **The GorkaCoin in the shop.** A real 3D-printed coin for 10 000 coins and 1 000 gems. Only what was earned by playing counts (not what came from ads), one per person, with a limited number of pieces. The order asks for a Discord or Instagram name, can be taken back while nobody has handled it, and is managed in the admin panel.
+- **Pop-ups of the day.** Up to three a day, chosen and written in the admin panel, shown only to those they fit, and silenced until something new is published.
+- **A profile you can shape.** A description in several styles, favourite floor and mode, the place of the cover picture, a sign for a linked school account.
+- **Your year.** The first visit after the update shows your numbers of 2026.
+- **Floor plans drawn with a ruler**, in the same coordinates as before, plus the two floors of the gym (switched off until it has panoramas).
+
+### Changed
+- **A new season starts everybody from zero**: the level, the XP, the pass and the season points. Coins, gems, items, friends, the class and the all-time statistics stay. The final standings of the season before are stored first (`lib/seasonRoll.ts`).
+- **The things of a finished season leave the shop.** Whoever owns them keeps and wears them, marked with the season they come from; an admin can keep a single item on sale. This replaces "no exclusives" from 3.0.0.
+- **Total points, games and wins are never zeroed.** The season and month boards read their own counters (`PlayerPeriodStat`).
+- **The dock** has Sklep, Karnet, GRAJ, Ranking and Znajomi; the profile and the settings open from the avatar.
+- **The faces of the interface** are GG Titling and GG Text, made from Paytone One and Saira Semi Condensed (`scripts/fonts/gg-faces.py`) with the metrics the design was drawn for.
+
+- **Mails** (new password, confirmation codes, messages from the team) wear the new look, with our own fonts instead of ones from another server.
+- **`npm start` brings the season itself.** `prisma/launchSeason.ts` runs the shop and season seeds when "Plan lekcji" is missing from the database (`SEASON_SEED=off` stops it), so nobody has to do it by hand before midnight.
+- **The game can wait behind the countdown.** With `LAUNCH_AT` its server shows the pages of `countdown/` until that moment and then opens by itself (`lib/curtain.ts`), so a launch at midnight needs no deploy at midnight.
+- **The brand kit** on `/branding` is packed from the page's own data (`npm run brand:kit`): the crowned logo, the palette and our fonts with their licences. 0.6 MB instead of 10.
+
+### Removed
+- Gorek, the mascot. The logo is the pink one with the crown.
+- The light and dark theme: there is one look. "Wysoki kontrast", "Mniej ruchu" and the other accessibility switches stay.
+- The old component kits `components/gg` and `components/shell`, and the pictures only they used.
+
+### Fixed
+- Two rewards at the same moment can no longer overwrite each other's XP: every payout adds to what the row holds at that moment (`planGrant`).
+- Leaving the podium after a match against a bot was saved as a second, lost match.
+- Six games that ended at once paid the invitation bonus six times, and an achievement with a duplicate row paid more than once. Both pay once.
+- An API path with a dot in it skipped the check for banned accounts, and a player banned in the middle of a match was still paid.
+- Several games of one player that ended together overwrote each other's quest progress.
+- Broken request bodies answer 400 instead of 500 in the shop, the pass, the ads and the end of a game.
+- A quick match keeps searching after the connection drops for a moment, and a shot given into a dead connection is sent again when it is back.
+- A reload in the middle of a solo game keeps the game when the server cannot answer for a moment; it used to start over.
+- The "×1,5" ad button on the podium of an online match is gone: it could never pay.
+
+### Database
+Eight migrations, `20261230100000` to `20261231190000`: counters per season, month and year, the GorkaCoin, the season of every shop item, the archive of a season, pop-ups, profile descriptions, an index and an empty December, because the monthly ranking begins in January. They only add.
+
 ## [3.0.0] - 2026-12-12 (wersja testowa)
 
 A test build of the redesign and the season "Plan lekcji", for the test server before it reaches players. It covers phases 0 to 8 of `docs/plan/PLAN.md`: stability, the game shell, the game screen, the season and its shop, online modes and power-ups, the social layer, the school walk, the school-account login and the release pass.

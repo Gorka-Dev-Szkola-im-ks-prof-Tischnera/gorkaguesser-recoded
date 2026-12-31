@@ -16,17 +16,15 @@ import type {
 } from '@/lib/socket/realtimeContract'
 import { attachRealtime, detachRealtime, emitWithAck, getRealtimeSocket } from './realtimeSocket'
 import { realtimeActions, useRealtimeStore } from './realtimeStore'
-import ToastStack from './ToastStack'
-import OnlineSheet from './OnlineSheet'
-import './realtime.css'
+import { Calls } from './Calls'
 
 /** A hidden tab lets go of its connection after this long (unless it holds a versus seat). */
 const PAUSE_HIDDEN_AFTER_MS = 5 * 60_000
 
 /**
  * The realtime layer for a signed-in tab: presence, duel challenges, party
- * invites. Mounted by app/(app)/layout.tsx for signed-in players only, so a
- * guest or a public page never opens a socket for it.
+ * invites. Mounted by components/redesign/app/AppOver.tsx for signed-in players
+ * only, so a guest or a public page never opens a socket for it.
  *
  * One connection per tab: this attaches to the versus socket
  * (features/versus/versusSocket.ts), which already reconnects with backoff
@@ -39,8 +37,8 @@ const PAUSE_HIDDEN_AFTER_MS = 5 * 60_000
  * is shown or focused again. A tab seated in a versus room never pauses: the
  * seat would be lost.
  *
- * Leaving the app shell (a soft navigation to /lern-map, the landing page or
- * a site page) unmounts this but keeps the socket; the tab then detaches
+ * A soft navigation to a page without AppOver (the landing page, signing in)
+ * unmounts this but keeps the socket; the tab then detaches
  * (realtimeSocket.ts), so it reads offline and the server sends
  * Notifications instead of pop-ups nobody would see. Coming back attaches it
  * again, and the server re-sends whatever is still pending.
@@ -49,10 +47,8 @@ const PAUSE_HIDDEN_AFTER_MS = 5 * 60_000
  * not yank the player out of it: the start waits as a "Pojedynek czeka" card
  * that shows when the round ends (both seats already exist).
  *
- * Renders the toast stack and the "Online" sheet; both are fixed and sit
- * straight under the layout, so no transformed ancestor can re-anchor them.
- * The way into the sheet is the "● N" control in the HUD, next to the bell
- * (OnlineHudButton.tsx, `openShellSheet('online')`).
+ * Renders the pop-ups (Calls.tsx), straight under the layout and over every
+ * page. Who is online is on the Versus page and on /znajomi.
  */
 export default function RealtimeProvider() {
   const router = useRouter()
@@ -61,7 +57,7 @@ export default function RealtimeProvider() {
   const phase = useGameStore((s) => s.phase)
   const solo = pathname === '/game' && (phase === 'loading' || phase === 'playing' || phase === 'round-result')
   const soloRef = useRef(solo)
-  /** A solo round being played right now (the toast stack folds for it too). */
+  /** A solo round being played right now (the pop-ups fold for it too). */
   const liveRound = pathname === '/game' && (phase === 'loading' || phase === 'playing')
   const liveRoundRef = useRef(liveRound)
 
@@ -106,9 +102,9 @@ export default function RealtimeProvider() {
       if (outgoing) {
         // The challenger is told what happened, in the server's words.
         const tone = c.reason === 'accepted' ? 'good' : c.reason === 'cancelled' ? null : 'warn'
-        if (tone && c.message) realtimeActions.notify(c.message, tone, outgoing.to)
-      } else if (incoming && (c.reason === 'cancelled' || c.reason === 'failed') && c.message) {
-        realtimeActions.notify(c.message, 'info', incoming.from)
+        if (tone && c.message) realtimeActions.notify(c.message, tone)
+      } else if (incoming && (c.reason === 'cancelled' || c.reason === 'failed' || c.reason === 'timeout') && c.message) {
+        realtimeActions.notify(c.message)
       }
     }
     const onStart = (c: ChallengeStart) => {
@@ -126,11 +122,11 @@ export default function RealtimeProvider() {
     const onInvite = (i: InviteIncoming) => realtimeActions.addInvite(i)
     const onInviteClosed = (i: InviteClosed) => realtimeActions.dropInvite(i.id)
     const onAnswered = (a: InviteAnswered) => {
+      realtimeActions.dropSentInvite(a.to.id)
       // `accepted` comes once the seat has landed (lib/socket/invites.ts).
       realtimeActions.notify(
         a.accepted ? `${a.to.displayName} jest już w pokoju.` : `${a.to.displayName}: nie teraz.`,
         a.accepted ? 'good' : 'info',
-        a.to,
       )
     }
 
@@ -171,6 +167,12 @@ export default function RealtimeProvider() {
     const s = getRealtimeSocket()
     if (s.connected) s.emit('presence:activity', { solo })
   }, [solo])
+
+  // The server closes the invitations to a room whose match starts, and does not tell who sent them.
+  const inLobby = useVersusSession((s) => s.inRoom && s.room?.status === 'lobby')
+  useEffect(() => {
+    if (!inLobby) realtimeActions.clearSentInvites()
+  }, [inLobby])
 
   // Pause a long-hidden tab, resume on return.
   useEffect(() => {
@@ -221,10 +223,5 @@ export default function RealtimeProvider() {
     return () => clearInterval(timer)
   }, [pending])
 
-  return (
-    <>
-      <ToastStack />
-      <OnlineSheet />
-    </>
-  )
+  return <Calls />
 }

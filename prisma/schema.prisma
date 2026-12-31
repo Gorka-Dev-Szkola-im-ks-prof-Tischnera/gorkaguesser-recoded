@@ -14,6 +14,10 @@ model User {
   email          String          @unique
   passwordHash   String
   bio            String          @default("")
+  /// How the description looks on the profile: "say" | "note" | "tape" | "neon" (lib/bio.ts).
+  bioStyle       String          @default("say")
+  /// Small facts under the description, each from a fixed list: { floor?, mode?, when? } (lib/bio.ts).
+  bioFacts       Json            @default("{}")
   instagram      String          @default("")
   discord        String          @default("")
   avatarUrl      String?
@@ -72,18 +76,32 @@ model User {
   /// item's `nameEffect` is the lib/nameStyles.ts id. No FK, like the slots above.
   equippedNameStyleId Int?
   /// Battle-pass points for the season named by `seasonKey`, earned next to
-  /// every XP award (lib/season.ts). Account level/experience never reset; this
-  /// does, lazily, when `seasonKey` is not the current season's key.
+  /// every XP award (lib/season.ts). A new season starts these and the account
+  /// level/experience from zero, for everybody at once (lib/seasonRoll.ts).
   seasonXp         Int             @default(0)
   seasonKey        String?
   lastActiveAt     DateTime?
   bannerUnlocked   Boolean         @default(false)
   bannerBlurBg     Boolean         @default(false)
+  /// Which part of an own cover picture shows, percent from the top (0 to 100).
+  bannerY          Int             @default(50)
   totalPlaytimeMs  BigInt          @default(0)
   xpBoostActiveUntil    DateTime?
   xpBoostMultiplier     Float       @default(1.0)
   coinsBoostActiveUntil DateTime?
   coinsBoostMultiplier  Float       @default(1.0)
+
+  /// The part of `coins` / `gems` that came from rewarded ads. It buys anything
+  /// except the GorkaCoin, and it is spent first (lib/spend.ts).
+  adCoins               Int         @default(0)
+  adGems                Int         @default(0)
+
+  /// UTC day key of the last day this player closed the popups of the day.
+  popupsSeenDay         String?
+  /// "Nie pokazuj, dopóki nie wyjdą nowe": hides popups published before this.
+  popupsMutedAt         DateTime?
+  /// Key of the newest welcome cards the account has seen (lib/welcome.ts).
+  welcomeSeen           String?
   // referral system
   referralCode             String?  @unique  // = username by default, used in /register/referal/[code]
   referredById             Int?
@@ -161,6 +179,10 @@ model User {
   accountSignals    AccountSignal[]
   altLinksA         AltLink[]  @relation("AltLinkA")
   altLinksB         AltLink[]  @relation("AltLinkB")
+
+  /// Points, games and wins per season, month and year (lib/periodStats.ts).
+  periodStats       PlayerPeriodStat[]
+  coinOrders        CoinOrder[]
 
   @@index([displayName])
   @@index([botElo])
@@ -320,6 +342,8 @@ model GameSession {
   /// GameRound.serverElapsedMs are measured from here.
   roundHandedOutAt DateTime?
   rounds      GameRound[]
+
+  @@index([userId, completedAt])
 }
 
 model GameRound {
@@ -388,6 +412,12 @@ model ShopItem {
   stickerId        String?
   lastRotatedAt    DateTime?
   lastSaleAt       DateTime?
+
+  /// Season.key of the track this cosmetic was made for. When that season is
+  /// over the item leaves the shop (owners keep it), unless keepAfterSeason.
+  /// Null: an ordinary item that belongs to no season (lib/seasonItems.ts).
+  seasonKey        String?
+  keepAfterSeason  Boolean         @default(false)
   /// Set on a shop item that IS a chest; resolved against ChestTier.key.
   chestTierKey     String?
   /// What activating this consumable does. "xp" | "coins" | null (not a boost).
@@ -403,6 +433,8 @@ model ShopItem {
   inventory        UserInventory[]
   wishlistedBy     WishlistItem[]
   dailyFreeClaims  DailyFreeClaim[]
+
+  @@index([seasonKey])
 }
 
 model UserInventory {
@@ -573,7 +605,7 @@ model Season {
   id        Int      @id @default(autoincrement())
   number    Int      @unique
   startedAt DateTime @default(now())
-  /// Set by the admin season reset when the leaderboard is archived.
+  /// When it was over: set when the next season starts, by itself or by an admin.
   endedAt   DateTime?
   /// Stable slug ("plan-lekcji"): LevelReward.season and User.seasonKey hold it.
   key       String   @unique
@@ -583,8 +615,11 @@ model Season {
   startsAt  DateTime @default(now())
   endsAt    DateTime?
   /// When the season-pass points of every player were reset for this season
-  /// (the lazy roll in lib/season.ts). Null until the season first goes live.
+  /// (lib/seasonRoll.ts). Null until the season first goes live.
   rolledAt  DateTime?
+  /// When the account levels were put back to 1 for this season (once, by the
+  /// first request that sees it live). Null: not done yet (lib/seasonRoll.ts).
+  levelResetAt DateTime?
   entries   SeasonLeaderboardEntry[]
 }
 
@@ -597,6 +632,10 @@ model SeasonLeaderboardEntry {
   displayName String   @default("")
   avatarUrl   String?
   level       Int
+  /// XP inside that level when the season closed.
+  experience  Int      @default(0)
+  /// Battle-pass tier the player finished on (0: an archive from before it was stored).
+  passLevel   Int      @default(0)
   totalScore  Int
   gamesPlayed Int
   wins        Int
@@ -605,6 +644,109 @@ model SeasonLeaderboardEntry {
 
   @@unique([seasonId, userId])
   @@index([seasonId, rank])
+}
+
+/// Points, games and wins of one player in one period, written next to every
+/// match payout (lib/periodStats.ts). `period` is "season:<Season.key>",
+/// "month:YYYY-MM" or "year:YYYY" (UTC). User.totalScore, gamesPlayed and wins
+/// stay all-time; a new season or month simply starts without a row.
+model PlayerPeriodStat {
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period    String
+  points    Int      @default(0)
+  games     Int      @default(0)
+  wins      Int      @default(0)
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@id([userId, period])
+  @@index([period, points(sort: Desc)])
+}
+
+/// The winner of a finished month, stored once (the month is the key). Points
+/// tie: more wins, then fewer games, then the older account.
+model MonthlyResult {
+  /// "YYYY-MM", UTC.
+  month       String   @id
+  /// Null when nobody played that month. No foreign key: the result outlives the account.
+  userId      Int?
+  username    String   @default("")
+  displayName String   @default("")
+  points      Int      @default(0)
+  games       Int      @default(0)
+  /// The free GorkaCoin that came with first place, when the ranking pool had one.
+  coinOrderId Int?     @unique
+  closedAt    DateTime @default(now())
+}
+
+/// How the 100 GorkaCoins are shared out. One row (id 1). A pool holds coins
+/// still to give; an order takes one from its pool, a cancelled one puts it back.
+model CoinSettings {
+  id           Int      @id @default(1)
+  total        Int      @default(100)
+  shopLeft     Int      @default(0)
+  rankLeft     Int      @default(0)
+  otherLeft    Int      @default(0)
+  /// First place of the month gets a coin by itself, while rankLeft lasts.
+  autoRanking  Boolean  @default(false)
+  onePerPerson Boolean  @default(true)
+  updatedAt    DateTime @default(now()) @updatedAt
+}
+
+/// A real GorkaCoin to hand over at school (lib/gorkaCoin.ts).
+model CoinOrder {
+  id           Int       @id @default(autoincrement())
+  userId       Int
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "shop" | "ranking" | "contest" | "help" | "other"
+  source       String
+  /// What it was for, e.g. the month "2026-12" of a ranking prize.
+  note         String    @default("")
+  discord      String    @default("")
+  instagram    String    @default("")
+  /// When the player is easiest to catch: "long_break" | "before" | "after" | "any"
+  pickup       String    @default("any")
+  /// "new" | "done" | "cancelled"
+  status       String    @default("new")
+  /// Number stamped on the coin, set when it is handed over.
+  serial       Int?      @unique
+  /// What was paid, given back in full on cancel. Zero for a prize.
+  paidCoins    Int       @default(0)
+  paidGems     Int       @default(0)
+  createdAt    DateTime  @default(now())
+  closedAt     DateTime?
+  /// Admin who handed it over or cancelled it (no foreign key, like Notification.actorId).
+  closedById   Int?
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+/// A popup of the day on the play screen (lib/popups.ts). At most three a day,
+/// from the top of the list, skipping those that do not fit the player.
+model Popup {
+  id          Int      @id @default(autoincrement())
+  /// Set on the ones that ship with the game, so a later migration can find them.
+  key         String?  @unique
+  /// One of POPUP_ICONS.
+  icon        String
+  title       String
+  body        String
+  /// "all" | "no_class" | "few_friends" | "no_school" | "new_players"
+  audience    String   @default("all")
+  /// Internal route the button opens, or "discord".
+  target      String
+  position    Int      @default(0)
+  active      Boolean  @default(true)
+  publishedAt DateTime @default(now())
+  /// How many times it was shown and opened, for the admin list.
+  views       Int      @default(0)
+  opens       Int      @default(0)
+  createdById Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@index([active, position])
 }
 
 model Quest {

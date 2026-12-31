@@ -1,27 +1,16 @@
 'use client'
 
 /**
- * "Efekt kończącego się czasu": the red vignette, shake and heartbeat a round
- * plays when the clock runs low (phase 2, `components/gg/GGLowTimeFx.tsx`).
- *
- * Stored in localStorage under `gg-lowtime-fx` as "1" or "0". A missing key
- * means ON: the effect is part of the game as designed, and a player opts out
- * in the Ustawienia sheet. Nothing here leaves the browser.
- *
- * The effect is CSS-driven, so "Mniej ruchu" and the OS reduced-motion setting
- * already still its shake on their own; this switch is for a player who does
- * not want the red rim at all.
+ * "Efekt kończącego się czasu": the red rim, the shake and the heartbeat of a round whose time runs out. Kept in localStorage under
+ * `gg-lowtime-fx` as "1" or "0"; a missing key means on, because the effect is part of the game and a player opts out in the settings.
+ * "Mniej ruchu" stops the shake by itself. This switch is for a player who does not want the red rim at all.
  */
 import { useSyncExternalStore } from 'react'
 import { LOW_TIME_FX_KEY } from './storageKeys'
 
-export { LOW_TIME_FX_KEY }
-
 const listeners = new Set<() => void>()
 
-/** One-shot read, safe during SSR (answers the default, which is on). */
-export function readLowTimeFx(): boolean {
-  if (typeof window === 'undefined') return true
+function readLowTimeFx(): boolean {
   try {
     return localStorage.getItem(LOW_TIME_FX_KEY) !== '0'
   } catch {

@@ -1,3 +1,4 @@
+import { Prisma } from '@/lib/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
 
 export interface QuestEvent {
@@ -16,6 +17,14 @@ export interface QuestEvent {
   modifierCount: number
 }
 
+/** Goes on from what the row holds when it is written: two games that end together both count, and a finished quest stays finished. */
+const advance = (id: number, progress: Prisma.Sql, target: number, now: Date) => prisma.$executeRaw`
+  UPDATE "UserQuest" SET
+    progress = ${progress},
+    completed = completed OR ${progress} >= ${target},
+    "completedAt" = COALESCE("completedAt", CASE WHEN ${progress} >= ${target} THEN ${now}::timestamp END)
+  WHERE id = ${id}`
+
 /**
  * Builds the list of UserQuest update operations for one finished game.
  * Returns un-awaited Prisma promises meant to be spread into a `$transaction`.
@@ -31,7 +40,7 @@ export async function buildQuestProgressUpdates(userId: number, event: QuestEven
     include: { quest: true },
   })
 
-  return activeQuests.flatMap((uq) => {
+  return activeQuests.flatMap((uq): Prisma.PrismaPromise<unknown>[] => {
     const q = uq.quest
     const target = q.requirementValue
 
@@ -44,12 +53,7 @@ export async function buildQuestProgressUpdates(userId: number, event: QuestEven
       })]
     }
     if (q.requirementType === 'score_session') {
-      const best = Math.max(uq.progress, event.sessionScore)
-      const done = best >= target
-      return [prisma.userQuest.update({
-        where: { id: uq.id },
-        data: { progress: best, completed: done, completedAt: done && !uq.completed ? now : uq.completedAt },
-      })]
+      return [advance(uq.id, Prisma.sql`GREATEST(progress, ${event.sessionScore}::int)`, target, now)]
     }
 
     // Incrementing quests.
@@ -67,15 +71,6 @@ export async function buildQuestProgressUpdates(userId: number, event: QuestEven
 
     if (increment === 0) return []
 
-    const newProgress = Math.min(uq.progress + increment, target)
-    const nowComplete = newProgress >= target
-    return [prisma.userQuest.update({
-      where: { id: uq.id },
-      data: {
-        progress: newProgress,
-        completed: nowComplete,
-        completedAt: nowComplete && !uq.completed ? now : uq.completedAt,
-      },
-    })]
+    return [advance(uq.id, Prisma.sql`LEAST(progress + ${increment}::int, ${target}::int)`, target, now)]
   })
 }

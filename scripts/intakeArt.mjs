@@ -9,7 +9,8 @@
  *   node scripts/intakeArt.mjs --force      overwrite art that is already delivered
  *   node scripts/intakeArt.mjs --list       the inventory, with what is delivered
  *   node scripts/intakeArt.mjs --check-doc  every id has a prompt in
- *                                           docs/design/codex-reference.md, and back
+ *                                           docs/archive/codex-reference.md (which also
+ *                                           holds prompts for the look before 2027)
  *
  * What it does with each file:
  *
@@ -19,7 +20,7 @@
  *   2. Refuses to touch an id that is already delivered unless --force.
  *   3. Cuts it: scripts/diecut.mjs (dieCut) for the transparent kinds, then the
  *      white die-cut halo, a square canvas where the app draws the art in a
- *      square box, and the final size. Opaque kinds (link cards, banners) are
+ *      square box, and the final size. Opaque kinds (link cards) are
  *      cover-cropped to their size instead.
  *   4. Runs the diecut audit (audit) over everything it produced, and fails a
  *      file that came out opaque or empty instead of copying it.
@@ -49,34 +50,25 @@ const rel = (p) => path.relative(ROOT, p).split(path.sep).join('/')
 const abs = (p) => path.join(ROOT, p)
 
 const STICKER_SOURCE = 'lib/chatStickers.ts'
-const REFERENCE_DOC = 'docs/design/codex-reference.md'
+const REFERENCE_DOC = 'docs/archive/codex-reference.md'
 const DEFAULT_IN = 'incoming-art'
 const IMAGE_EXT = /\.(png|jpe?g|webp)$/i
 
 /* ── Kinds ───────────────────────────────────────────────────────────────────
    How each kind of art is cut and sized. `halo` is the white die-cut rim as a
-   share of the art's longer side (the delivered Gorek poses measure 2.4 %).
+   share of the art's longer side (2.4 % on a sticker).
    `square` pads the art onto a square canvas, because chat and the shop draw
    stickers into a fixed square <img> without object-contain.
    ─────────────────────────────────────────────────────────────────────────── */
 
 export const KINDS = {
   sticker: { cut: true, halo: 0.024, square: true, size: 512, codex: '1024x1024' },
-  mascot: { cut: true, halo: 0.024, square: true, size: 768, small: 256, codex: '1024x1024' },
-  icon: { cut: true, halo: 0.03, square: true, size: 256, codex: '1024x1024' },
-  item: { cut: true, halo: 0, square: false, size: 512, codex: '1024x1024' },
-  emblem: { cut: true, halo: 0.024, square: true, size: 1024, codex: '1024x1024' },
   og: { cut: false, width: 1200, height: 630, logo: true, codex: '1536x1024' },
-  banner: { cut: false, width: 1536, height: 512, logo: false, codex: '1536x1024' },
 }
 
 export const BATCHES = {
   1: 'Chat stickers',
-  2: 'Gorek poses',
-  3: 'Icons: notifications, power-ups, modes',
-  4: 'Link cards (Open Graph)',
-  5: 'Season "Plan lekcji" key art',
-  6: 'Puzzle and bot ladder',
+  2: 'Link cards (Open Graph)',
 }
 
 /* ── Inventory ───────────────────────────────────────────────────────────────
@@ -88,199 +80,34 @@ export const BATCHES = {
    so a new sticker there shows up in the intake without touching this file.
    ─────────────────────────────────────────────────────────────────────────── */
 
-const ASSETS = 'public/gg/assets'
-
 /** @type {Array<{id:string,batch:number,kind:string,target:string,size?:number,tol?:number,holes?:boolean,usedAt:string[],wire:string}>} */
 const ITEMS = [
-  // ── Batch 2: Gorek poses ──────────────────────────────────────────────────
+  // ── Batch 2: link cards ───────────────────────────────────────────────────
   {
-    id: 'blob-friends', batch: 2, kind: 'mascot', target: `${ASSETS}/blob-friends.png`,
-    usedAt: ['app/(app)/znajomi/FriendsHub.tsx:279 banner (blobLaughingSm)', 'app/(app)/znajomi/loading.tsx:8'],
-    wire: "GG_ART blobFriends + blobFriendsSm; swap blobLaughingSm in FriendsHub.tsx:279 and znajomi/loading.tsx (add 'blobFriendsSm' to GGLoadingBlob)",
-  },
-  {
-    id: 'blob-duel', batch: 2, kind: 'mascot', target: `${ASSETS}/blob-duel.png`,
-    usedAt: ['components/realtime/ToastStack.tsx:162 "Wyzwanie na pojedynek" (no mascot)', 'components/realtime/ToastStack.tsx:235 "Pojedynek czeka"'],
-    wire: 'GG_ART blobDuel + blobDuelSm; show blobDuelSm in the challenge toast and the "Pojedynek czeka" card',
-  },
-  {
-    id: 'blob-invite', batch: 2, kind: 'mascot', target: `${ASSETS}/blob-invite.png`,
-    usedAt: ['components/realtime/ToastStack.tsx:203 "Zaproszenie do gry" (no mascot)'],
-    wire: 'GG_ART blobInvite + blobInviteSm; show blobInviteSm in the party invite toast',
-  },
-  {
-    id: 'blob-arrived', batch: 2, kind: 'mascot', target: `${ASSETS}/blob-arrived.png`,
-    usedAt: ['features/explore/RouteBanner.tsx:49 "Jesteś na miejscu" (no art)'],
-    wire: 'GG_ART blobArrived + blobArrivedSm; add it to the arrived state of RouteBanner',
-  },
-  {
-    id: 'blob-badge', batch: 2, kind: 'mascot', target: `${ASSETS}/blob-badge.png`,
-    usedAt: ['components/badges/BadgeShelf.tsx (no mascot)', 'features/notifications/NotificationPanel.tsx:35 badge_granted'],
-    wire: 'GG_ART blobBadge + blobBadgeSm; use on the badge shelf and wherever a new badge is announced',
-  },
-  {
-    id: 'blob-levelup', batch: 2, kind: 'mascot', target: `${ASSETS}/blob-levelup.png`,
-    usedAt: ["app/(app)/level-rewards/page.tsx:782 pass banner (blobMoney)", "features/game/GameSummary.tsx:313 level-up strip (fun 'rocket' icon)"],
-    wire: 'GG_ART blobLevelup + blobLevelupSm; swap blobMoney in the pass banner, rocket in the level-up strip',
-  },
-  {
-    id: 'blob-empty', batch: 2, kind: 'mascot', target: `${ASSETS}/blob-empty.png`,
-    usedAt: ["app/(app)/level-rewards/page.tsx:1031 'pusto tu' (emoji ghost)", "features/game/GameSummary.tsx:406 (emoji ghost)", 'app/(app)/znajomi/FriendsHub.tsx:344 GGEmptyState (fist-bump)'],
-    wire: 'GG_ART blobEmpty + blobEmptySm; pass <img> of blobEmptySm as GGEmptyState icon on empty lists',
-  },
-  {
-    id: 'blob-loading', batch: 2, kind: 'mascot', target: `${ASSETS}/blob-loading.png`,
-    usedAt: ["app/(app)/loading.tsx:10 GGLoadingScreen blob='blobIdleSm' (and every segment loading.tsx)"],
-    wire: "GG_ART blobLoading + blobLoadingSm; add 'blobLoadingSm' to GGLoadingBlob and use it in app/(app)/loading.tsx",
-  },
-  {
-    id: 'blob-wave', batch: 2, kind: 'mascot', target: `${ASSETS}/blob-wave.png`,
-    usedAt: ["lib/mascot.ts:78 firstVisit -> 'blobIdleSm'"],
-    wire: "GG_ART blobWave + blobWaveSm; BUCKET_ART.firstVisit = 'blobWaveSm' in lib/mascot.ts",
-  },
-  {
-    id: 'blob-fire', batch: 2, kind: 'mascot', target: `${ASSETS}/blob-fire.png`,
-    usedAt: ["lib/mascot.ts:80 streakMilestone -> 'blobCelebrateSm'"],
-    wire: "GG_ART blobFire + blobFireSm; BUCKET_ART.streakMilestone = 'blobFireSm' in lib/mascot.ts",
-  },
-  {
-    id: 'blob-chest', batch: 2, kind: 'mascot', target: `${ASSETS}/blob-chest.png`,
-    usedAt: ["lib/mascot.ts:83 postChest -> 'blobMoneySm'"],
-    wire: "GG_ART blobChest + blobChestSm; BUCKET_ART.postChest = 'blobChestSm' in lib/mascot.ts",
-  },
-
-  // ── Batch 3: icons ────────────────────────────────────────────────────────
-  {
-    id: 'icon-duel', batch: 3, kind: 'icon', target: `${ASSETS}/icon-duel.png`,
-    usedAt: ["features/notifications/NotificationPanel.tsx:33 duel_challenge (fun 'target')", 'components/realtime/ToastStack.tsx:162, 235, 406'],
-    wire: "GG_ART iconDuel; replace ggIcon('fun', 'target') at those four places",
-  },
-  {
-    id: 'icon-party', batch: 3, kind: 'icon', target: `${ASSETS}/icon-party.png`,
-    usedAt: ["features/notifications/NotificationPanel.tsx:34 party_invite (fun 'balloon')", "components/realtime/ToastStack.tsx:203, 406 (fun 'flag')"],
-    wire: "GG_ART iconParty; replace the balloon and flag icons there",
-  },
-  {
-    id: 'icon-badge', batch: 3, kind: 'icon', target: `${ASSETS}/icon-badge.png`,
-    usedAt: ["features/notifications/NotificationPanel.tsx:35 badge_granted (fun 'trophy')"],
-    wire: "GG_ART iconBadge; TYPE_ART.badge_granted = ggArt('iconBadge')",
-  },
-  {
-    id: 'pu-extra-time', batch: 3, kind: 'icon', target: `${ASSETS}/pu-extra-time.png`,
-    usedAt: ["lib/versusPowerUps.ts:69 extra_time (fun 'hourglass')"],
-    wire: "GG_ART puExtraTime; POWER_UPS.extra_time.icon = ggArt('puExtraTime')",
-  },
-  {
-    id: 'pu-floor-hint', batch: 3, kind: 'icon', target: `${ASSETS}/pu-floor-hint.png`,
-    usedAt: ["lib/versusPowerUps.ts:78 floor_hint (ui 'arrow-up')"],
-    wire: "GG_ART puFloorHint; POWER_UPS.floor_hint.icon = ggArt('puFloorHint')",
-  },
-  {
-    id: 'pu-narrow', batch: 3, kind: 'icon', target: `${ASSETS}/pu-narrow.png`,
-    usedAt: ["lib/versusPowerUps.ts:87 narrow (fun 'target')"],
-    wire: "GG_ART puNarrow; POWER_UPS.narrow.icon = ggArt('puNarrow')",
-  },
-  {
-    id: 'pu-shield', batch: 3, kind: 'icon', target: `${ASSETS}/pu-shield.png`,
-    usedAt: ["lib/versusPowerUps.ts:96 shield (ui 'shield')"],
-    wire: "GG_ART puShield; POWER_UPS.shield.icon = ggArt('puShield')",
-  },
-  {
-    id: 'pu-clear-view', batch: 3, kind: 'icon', target: `${ASSETS}/pu-clear-view.png`,
-    usedAt: ["lib/versusPowerUps.ts:105 clear_view (nature 'sun')"],
-    wire: "GG_ART puClearView; POWER_UPS.clear_view.icon = ggArt('puClearView')",
-  },
-  {
-    id: 'mode-blitz', batch: 3, kind: 'icon', target: `${ASSETS}/mode-blitz.png`,
-    usedAt: ["features/versus/versusMeta.tsx:58 blitz (nature 'lightning')"],
-    wire: "GG_ART modeBlitz; MODE_LOOK.blitz.icon = ggArt('modeBlitz')",
-  },
-  {
-    id: 'mode-class-teams', batch: 3, kind: 'icon', target: `${ASSETS}/mode-class-teams.png`,
-    usedAt: ["features/versus/versusMeta.tsx:59 class_teams (fun 'flag')"],
-    wire: "GG_ART modeClassTeams; MODE_LOOK.class_teams.icon = ggArt('modeClassTeams')",
-  },
-  {
-    id: 'mode-coop', batch: 3, kind: 'icon', target: `${ASSETS}/mode-coop.png`,
-    usedAt: ["features/versus/versusMeta.tsx:60 coop (emoji 'fist-bump')"],
-    wire: "GG_ART modeCoop; MODE_LOOK.coop.icon = ggArt('modeCoop')",
-  },
-  {
-    id: 'mode-sudden-death', batch: 3, kind: 'icon', target: `${ASSETS}/mode-sudden-death.png`,
-    usedAt: ["features/versus/versusMeta.tsx:61 sudden_death (emoji 'skull', also the ban notification)"],
-    wire: "GG_ART modeSuddenDeath; MODE_LOOK.sudden_death.icon = ggArt('modeSuddenDeath')",
-  },
-
-  // ── Batch 4: link cards ───────────────────────────────────────────────────
-  {
-    id: 'og-home', batch: 4, kind: 'og', target: 'public/opengraph/og-home.jpg',
+    id: 'og-home', batch: 2, kind: 'og', target: 'public/opengraph/og-home.jpg',
     usedAt: ['app/(app)/home/page.tsx:22 sitePageMetadata (shared gg-og.jpg, components/site/metadata.ts:19)'],
     wire: 'give sitePageMetadata an image option (components/site/metadata.ts) and pass /opengraph/og-home.jpg',
   },
   {
-    id: 'og-lern-map', batch: 4, kind: 'og', target: 'public/opengraph/og-lern-map.jpg',
+    id: 'og-lern-map', batch: 2, kind: 'og', target: 'public/opengraph/og-lern-map.jpg',
     usedAt: ['app/lern-map/layout.tsx:22 sitePageMetadata (shared gg-og.jpg)'],
     wire: 'pass /opengraph/og-lern-map.jpg through the new sitePageMetadata image option',
   },
   {
-    id: 'og-leaderboard', batch: 4, kind: 'og', target: 'public/opengraph/og-leaderboard.jpg',
+    id: 'og-leaderboard', batch: 2, kind: 'og', target: 'public/opengraph/og-leaderboard.jpg',
     usedAt: ['app/(app)/leaderboard/page.tsx:6 sitePageMetadata (shared gg-og.jpg)'],
     wire: 'pass /opengraph/og-leaderboard.jpg through the new sitePageMetadata image option',
   },
   {
-    id: 'og-shop', batch: 4, kind: 'og', target: 'public/opengraph/og-shop.jpg',
+    id: 'og-shop', batch: 2, kind: 'og', target: 'public/opengraph/og-shop.jpg',
     usedAt: ['app/(app)/shop/layout.tsx:6 sitePageMetadata (shared gg-og.jpg)'],
     wire: 'pass /opengraph/og-shop.jpg through the new sitePageMetadata image option',
   },
   {
-    id: 'og-guest-game', batch: 4, kind: 'og', target: 'public/opengraph/og-guest-game.jpg',
+    id: 'og-guest-game', batch: 2, kind: 'og', target: 'public/opengraph/og-guest-game.jpg',
     usedAt: ['app/(public)/guest-game/layout.tsx:6 sitePageMetadata (shared gg-og.jpg)'],
     wire: 'pass /opengraph/og-guest-game.jpg through the new sitePageMetadata image option',
   },
-
-  // ── Batch 5: season key art ───────────────────────────────────────────────
-  {
-    id: 'season-plan-lekcji-emblem', batch: 5, kind: 'emblem', target: `${ASSETS}/season-plan-lekcji-emblem.png`,
-    usedAt: ['app/(app)/level-rewards/page.tsx:782 pass banner (blobMoney)', 'features/shop/ShopFront.tsx:60 season line (text only)'],
-    wire: 'GG_ART seasonPlanLekcjiEmblem; show it in the pass banner and next to the shop season line while season key is plan-lekcji',
-  },
-  {
-    id: 'season-plan-lekcji-banner', batch: 5, kind: 'banner', target: `${ASSETS}/season-plan-lekcji-banner.jpg`,
-    usedAt: ['app/(app)/level-rewards/page.tsx:778 pass banner background (GGGrain shader + chrome video)'],
-    wire: 'GG_ART seasonPlanLekcjiBanner; lay it under the GGGrain in the pass banner (keep the dark scrim for text)',
-  },
-
-  // ── Batch 6: puzzle and bot ladder ────────────────────────────────────────
-  {
-    id: 'puzzle-solved-stamp', batch: 6, kind: 'sticker', target: `${ASSETS}/puzzle-solved-stamp.png`,
-    usedAt: ["app/(app)/puzzle/page.tsx:410 result art (puzzleGrid)"],
-    wire: "GG_ART puzzleSolvedStamp; use it for the solved result at puzzle/page.tsx:410",
-  },
-  {
-    id: 'puzzle-failed-stamp', batch: 6, kind: 'sticker', target: `${ASSETS}/puzzle-failed-stamp.png`,
-    usedAt: ["app/(app)/puzzle/page.tsx:410 result art (blobThinking)"],
-    wire: "GG_ART puzzleFailedStamp; use it for the failed result at puzzle/page.tsx:410",
-  },
-  {
-    id: 'puzzle-perfect', batch: 6, kind: 'item', target: `${ASSETS}/puzzle-perfect.png`,
-    usedAt: ["app/(app)/puzzle/page.tsx:410 (puzzleGrid, also for a perfect solve)"],
-    wire: 'GG_ART puzzlePerfect; show it instead of the solved stamp on a first-try solve',
-  },
-  {
-    id: 'puzzle-attempt-pip', batch: 6, kind: 'item', target: `${ASSETS}/puzzle-attempt-pip.png`, size: 256,
-    usedAt: ['app/(app)/puzzle/page.tsx:339 "Strzały: N" (plain text)'],
-    wire: 'GG_ART puzzleAttemptPip; draw one pip per guess left next to the text',
-  },
-  {
-    id: 'puzzle-attempt-pip-spent', batch: 6, kind: 'item', target: `${ASSETS}/puzzle-attempt-pip-spent.png`, size: 256,
-    usedAt: ['app/(app)/puzzle/page.tsx:339 "Strzały: N" (plain text)'],
-    wire: 'GG_ART puzzleAttemptPipSpent; draw one per guess used',
-  },
-  ...[1, 2, 3, 4, 5].map((n) => ({
-    id: `elo-chevron-${n}`, batch: 6, kind: 'item', target: `${ASSETS}/elo-chevron-${n}.png`, size: 128,
-    usedAt: ["features/versus/BotEloCard.tsx:57 (sparkleStar repeated 1 to 5 times)"],
-    wire: `GG_ART eloChevron${n}; draw the one chevron for eloChevron(botElo) instead of repeated stars`,
-  })),
 ]
 
 /* ── Chat stickers, read from lib/chatStickers.ts ────────────────────────── */
@@ -349,12 +176,9 @@ export function inventory() {
   return { items: [...stickers, ...ITEMS], stickerSrc: src }
 }
 
-/** Every file an item writes: the main target, plus the -sm copy for a pose. */
+/** Every file an item writes. */
 function outputsOf(item) {
-  const kind = KINDS[item.kind]
-  const out = [item.target]
-  if (kind.small) out.push(item.target.replace(/\.png$/, '-sm.png'))
-  return out
+  return [item.target]
 }
 
 /* ── Name matching ─────────────────────────────────────────────────────────── */
@@ -449,7 +273,7 @@ function distanceField(inside, w, h) {
 /**
  * The white die-cut rim: the art's silhouette grown by `frac` of its longer
  * side, painted white under the art. Anti-aliased over one pixel, otherwise a
- * hard edge, like the delivered blob-*.png.
+ * hard edge.
  */
 async function addHalo(png, frac) {
   const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
@@ -581,11 +405,6 @@ async function processOne(job, tmp, stage) {
       ? await sharp(png).resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png({ compressionLevel: 9, effort: 10 }).toBuffer()
       : await sharp(png).resize({ width: size }).png({ compressionLevel: 9, effort: 10 }).toBuffer()
     const written = [{ to: item.target, buf: final }]
-    if (kind.small) {
-      // Same recipe as scripts/blob-sm.mjs: no palette, it drops the alpha.
-      const sm = await sharp(final).resize({ width: kind.small }).png({ compressionLevel: 9 }).toBuffer()
-      written.push({ to: item.target.replace(/\.png$/, '-sm.png'), buf: sm })
-    }
     for (const w of written) {
       const p = path.join(stage, w.to)
       fs.mkdirSync(path.dirname(p), { recursive: true })
@@ -683,16 +502,14 @@ function cmdCheckDoc() {
   const ids = new Set(items.map((i) => i.id))
   const docSet = new Set(inDoc)
   const missing = [...ids].filter((id) => !docSet.has(id))
-  const extra = [...docSet].filter((id) => !ids.has(id))
   const dupes = inDoc.filter((id, i) => inDoc.indexOf(id) !== i)
   if (missing.length) console.log(`No prompt in ${REFERENCE_DOC} for: ${missing.join(', ')}`)
-  if (extra.length) console.log(`Prompts with no inventory id: ${extra.join(', ')}`)
   if (dupes.length) console.log(`Prompted twice: ${[...new Set(dupes)].join(', ')}`)
-  if (missing.length || extra.length || dupes.length) {
+  if (missing.length || dupes.length) {
     process.exitCode = 1
     return
   }
-  console.log(`OK: ${ids.size} inventory ids, ${inDoc.length} prompts, one each.`)
+  console.log(`OK: every one of the ${ids.size} inventory ids has its prompt.`)
 }
 
 async function cmdIntake() {

@@ -1,0 +1,191 @@
+/* Rooms, quick match, lobby, chat: features/versus before a match.
+   Rules here work only inside the screen's root: end every selector with :where(.gg, .gg *) (the admin's with :where(.adm, .adm *)),
+   as the sheets next door do, and start the name of a new keyframe with ggr-. */
+
+/* ---- shared by the sheets */
+.wp7-wide:where(.gg, .gg *){grid-column:1/-1}
+.wp7-flat:where(.gg, .gg *){margin-top:0}
+.wp7-mid:where(.gg, .gg *){text-align:center;justify-content:center}
+.wp7-cut:where(.gg, .gg *){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wp7-range:where(.gg, .gg *){display:flex;align-items:center;gap:5px}
+.wp7-range>.segx:where(.gg, .gg *){flex:1;min-width:0}
+.wp7-end:where(.gg, .gg *){flex:none;display:grid;place-items:center;width:44px;height:44px;padding-top:3px;box-sizing:border-box;background:#141118;color:#fff8ec;font:400 20px/1 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(6% 0,100% 8%,94% 100%,0 92%)}
+.wp7-end:active:where(.gg, .gg *){translate:0 2px}
+.wp7-end[aria-disabled='true']:where(.gg, .gg *){background:#b9aed0;color:var(--qd,#6d5f85);translate:none;cursor:default}
+.wp7-fixed:where(.gg, .gg *){display:flex;align-items:center;justify-content:center;min-height:44px;padding-top:3px;box-sizing:border-box;background:#ffd02e;font:400 14px/1.1 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(0 8%,97% 0,100% 92%,3% 100%)}
+.wp7-newroom:where(.gg, .gg *){display:flex;flex-direction:column;gap:8px}
+.dt .wp7-newroom:where(.gg, .gg *){flex-direction:row;align-items:flex-end;gap:22px}
+.wp7-newroom>*:where(.gg, .gg *){flex:1;min-width:0}
+.wp7-newroom .field:where(.gg, .gg *){min-height:48px;background:#fff;box-shadow:inset 0 0 0 3px #141118;clip-path:none}
+.wp7-newroom .field input:where(.gg, .gg *){height:44px;font-size:16px}
+.wp7-newroom .set:where(.gg, .gg *){padding:6px 10px;background:#e7dcf7}
+.wp7-newroom .set p:where(.gg, .gg *){font-size:13px}
+
+/* ---- /versus */
+.wp7-row:where(.gg, .gg *){margin:0 14px}
+.wp7-under:where(.gg, .gg *){margin:18px 14px 0}
+.wp7-crew:where(.gg, .gg *){margin:10px 14px 0}
+.wp7-crew .btnw:where(.gg, .gg *){flex:none}
+.wp7-aside:where(.gg, .gg *){width:326px;margin:-34px 16px 0 0;rotate:1.4deg}
+.wp7-asidet:where(.gg, .gg *){position:absolute;left:50%;top:-14px;z-index:2;translate:-50% 0;rotate:-3deg;white-space:nowrap}
+.wp7-asidet .tp:where(.gg, .gg *){font-size:14px;padding:6px 14px 3px}
+.wp7-code:where(.gg, .gg *){margin-top:14px}
+.wp7-code label:where(.gg, .gg *){display:block;filter:drop-shadow(3px 4px 0 rgba(20,9,48,.75))}
+.wp7-code input:where(.gg, .gg *){text-transform:uppercase}
+.wp7-code input:where(.gg, .gg *)::placeholder{text-transform:none}
+.p-lobby .slist>.lnk:where(.gg, .gg *){align-self:center}
+.p-lobby .rw .mgi:where(.gg, .gg *){width:44px;height:44px}
+.p-lobby .rw .mgi .ic:where(.gg, .gg *){width:31px;height:31px}
+.p-lobby .sec .stks:where(.gg, .gg *){flex:none;white-space:nowrap}
+.p-lobby .sec small:where(.gg, .gg *){min-width:0;margin-left:auto}
+.p-lobby .sec .lnk:where(.gg, .gg *){flex:none;margin:-10px 0}
+.wp7-bots:where(.gg, .gg *){display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.dt .wp7-bots:where(.gg, .gg *){grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 14px}
+.wp7-bots .rww:where(.gg, .gg *){filter:none}
+.wp7-bots .rw:where(.gg, .gg *){width:100%;min-height:58px;padding:6px 10px;background:#e3d9f3;text-align:left}
+.wp7-bots .rw.mine:where(.gg, .gg *){background:#ffd02e}
+.ph .setsh:has(.wp7-bots) .setshf:where(.gg, .gg *){flex-direction:column;align-items:stretch;gap:8px}
+.ph .setsh:has(.wp7-bots) .setshf .btn:where(.gg, .gg *){width:100%}
+/* a low phone: the offer already says both ratings, and its button has to clear the dock */
+@media (max-height:700px){.ph .qhero.hit .qelo:where(.gg, .gg *){display:none}}
+.p-lobby .optk .lnk:where(.gg, .gg *){margin:-12px 0;color:#141118}
+.wp7-qr:where(.gg, .gg *){display:flex;align-items:center;gap:16px}
+.wp7-qr svg:where(.gg, .gg *){flex:none}
+.wp7-qr p:where(.gg, .gg *){min-width:0;font-size:15px;line-height:1.4;color:var(--qd,#3a2f4d)}
+.wp7-link:where(.gg, .gg *){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:12px;background:#141118;color:#fff8ec;font:700 12px/1.2 var(--font-space-mono),monospace;user-select:all}
+.wp7-hold:where(.gg, .gg *){position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;outline:none}
+.wp7-hold .qradar:where(.gg, .gg *){width:64px;height:64px}
+
+/* ---- lobby */
+.wp7-stick:where(.gg, .gg *){padding:8px 0 10px}
+.p-lobby .pcw>.pc:where(.gg, .gg *){height:100%}
+.wp7-seat:where(.gg, .gg *){position:relative;width:100%}
+.wp7-dots:where(.gg, .gg *){position:absolute;right:12px;bottom:9px;font:700 11px/1 var(--font-space-mono),monospace;letter-spacing:1px;color:var(--qd,#6d5f85)}
+.p-lobby .pc .wp8-worn:where(.gg, .gg *){margin:5px 0}
+.wp7-duo:where(.gg, .gg *),.dt .wp7-duo:where(.gg, .gg *){position:relative;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 34px}
+.wp7-vs:where(.gg, .gg *){position:absolute;left:50%;top:46%;z-index:2;translate:-50% -50%;rotate:-8deg;pointer-events:none}
+.wp7-group:where(.gg, .gg *){padding:12px 18px 9px}
+.seats+.wp7-extra:where(.gg, .gg *){margin-top:14px}
+.wp7-extra:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;gap:7px 9px;margin:14px 16px 0}
+.wp7-extra span:where(.gg, .gg *){padding:5px 9px 3px;background:#8fd41f;color:#141118;font:400 14px/1.1 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(0 8%,97% 0,100% 92%,3% 100%)}
+.wp7-extra small:where(.gg, .gg *){font:700 11px/1.3 var(--font-space-mono),monospace;color:var(--ql,#d9c8f5)}
+.wp7-wish:where(.gg, .gg *){margin:0 14px 10px}
+.wp7-tip:where(.gg, .gg *){margin:10px 14px 0}
+.sethead .wp7-more:where(.gg, .gg *){margin-top:5px;font-size:13px;color:#5a4d74}
+.linkbox>.btnw:has(.wp7-copy):where(.gg, .gg *){flex:none;overflow:visible}
+.wp7-copy:where(.gg, .gg *){min-width:118px}
+.setsb:has(.wp7-range):where(.gg, .gg *){scrollbar-width:thin;scrollbar-color:#b9aed0 transparent}
+.wp7-join:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.wp7-team:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
+.wp7-team .field:where(.gg, .gg *){flex:1;min-width:140px;background:#fff;box-shadow:inset 0 0 0 3px #141118;clip-path:none}
+.wp7-team .field input:where(.gg, .gg *){text-transform:uppercase}
+.wp7-team .field input:where(.gg, .gg *)::placeholder{text-transform:none}
+.wp7-team p:where(.gg, .gg *){flex-basis:100%;font-weight:700;color:#b3005f}
+.wp7-gosub:where(.gg, .gg *){display:block;margin-top:5px;font:700 11px/1 var(--font-space-mono),monospace;letter-spacing:1.5px;color:#141118}
+.dt .wp7-gosub:where(.gg, .gg *){font-size:12px}
+.scr .wp7-cut:where(.gg, .gg *){max-width:78px}
+.wp7-talk:where(.gg, .gg *){display:flex;flex-direction:column;width:340px;margin:-30px 16px 150px 0;rotate:1.2deg}
+.wp7-talk>.card2:where(.gg, .gg *){flex:1;min-height:0;overflow:hidden}
+
+/* the last three seconds */
+.wp7-last:where(.gg, .gg *){z-index:80}
+.wp7-countt:where(.gg, .gg *){margin-top:18px;rotate:-2deg}
+.wp7-last .scrw:where(.gg, .gg *){flex:none;margin-top:16px;rotate:1.5deg;animation:none}
+.wp7-no:where(.gg, .gg *){width:190px;height:50px;justify-content:center;font:400 16px/1 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp7-last .burstw:where(.gg, .gg *){width:600px;height:600px;margin:-300px}
+.dt .wp7-last .burstw:where(.gg, .gg *){width:900px;height:900px;margin:-450px}
+.wp7-start:where(.gg, .gg *){position:relative;display:block;rotate:-5deg}
+.wp7-late:where(.gg, .gg *){animation:ggr-wp7late .01s .45s both}
+@keyframes ggr-wp7late{from{visibility:hidden}to{visibility:visible}}
+
+/* one player, and what can be done about them */
+.wp7-who2:where(.gg, .gg *){display:flex;align-items:center;gap:14px;padding:10px 6px}
+.wp7-who2>.gg-grow:where(.gg, .gg *){display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.wp7-who2 b:where(.gg, .gg *){max-width:100%;font:400 22px/1.1 var(--font-palamecia),var(--font-space-mono),monospace}
+.setsb>.set.wp7-wide:where(.gg, .gg *){background:#e7dcf7}
+.wp7-reason:where(.gg, .gg *){display:block}
+.wp7-reason textarea:where(.gg, .gg *){display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:12px;border:0;background:#fff;box-shadow:inset 0 0 0 3px #141118;color:#141118;font:inherit;font-size:16px;line-height:1.4;resize:none}
+
+/* bringing people in */
+.wp7-note:where(.gg, .gg *){font-size:15px;line-height:1.4;color:var(--qd,#3a2f4d)}
+.wp7-note .lnk:where(.gg, .gg *){color:#141118}
+.wp7-big:where(.gg, .gg *){display:block;margin-bottom:4px;font:400 30px/1 var(--font-palamecia),var(--font-space-mono),monospace;letter-spacing:2px;color:#141118;user-select:all}
+.wp7-people:where(.gg, .gg *){display:flex;flex-direction:column;gap:7px}
+.wp7-people .rw:where(.gg, .gg *){min-height:58px;padding:6px 10px;background:#e3d9f3}
+
+/* ---- chat: on the cream paper of the lobby and on the dark sheet of a match */
+.wp7-chat:where(.gg, .gg *){display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;flex:1;width:100%}
+.wp7-log:where(.gg, .gg *){position:relative;flex:1;min-height:0}
+.wp7-log .chatlog:where(.gg, .gg *){position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;padding:4px 4px 6px 3px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,currentColor 35%,transparent) transparent;user-select:text}
+.wp7-log .chatlog>:first-child:where(.gg, .gg *){margin-top:auto}
+.wp7-sys:where(.gg, .gg *){font:700 11px/1.35 var(--font-space-mono),monospace;color:color-mix(in srgb,currentColor 78%,transparent);text-align:center}
+.wp7-old:where(.gg, .gg *){animation:none}
+.wp7-chat .msg:where(.gg, .gg *){align-items:flex-start}
+.wp7-chat .msg>:first-child:where(.gg, .gg *){margin-top:5px}
+.wp7-gap:where(.gg, .gg *){flex:none;width:32px}
+.wp7-said:where(.gg, .gg *){display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;max-width:calc(100% - 52px)}
+.msg.mine .wp7-said:where(.gg, .gg *){align-items:flex-end}
+.wp7-bubw:where(.gg, .gg *){position:relative;max-width:100%}
+.wp7-bubw .bub:where(.gg, .gg *){max-width:100%;overflow-wrap:anywhere}
+.bub .wp7-who:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px}
+.wp7-who time:where(.gg, .gg *){flex:none;font-weight:400}
+.bub.stk:where(.gg, .gg *){filter:none}
+.bub.stk .wp7-who:where(.gg, .gg *){color:inherit}
+.wp7-hit:where(.gg, .gg *){position:absolute;inset:0;min-height:44px;width:100%;cursor:pointer}
+.wp7-bubw:has([aria-expanded='true']) .bub:not(.stk):where(.gg, .gg *){box-shadow:inset 0 0 0 3px #ff3d9a}
+.wp7-shout:where(.gg, .gg *){display:block;padding:7px 4px 5px;rotate:-5deg}
+.wp7-slap:where(.gg, .gg *){display:block;rotate:var(--tilt,-3deg)}
+.wp7-slap.now:where(.gg, .gg *){animation:ggr-wp7slap .32s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes ggr-wp7slap{from{scale:1.35;rotate:-14deg;opacity:0}to{scale:1;rotate:var(--tilt,-3deg);opacity:1}}
+.wp7-counts:where(.gg, .gg *),.wp7-acts:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.wp7-react:where(.gg, .gg *){position:relative;display:grid;place-items:center;width:44px;height:44px;background:#141118;color:#fff8ec;clip-path:polygon(6% 0,100% 8%,94% 100%,0 92%)}
+.wp7-react .ic:where(.gg, .gg *){width:28px;height:28px;background-position:center;background-size:contain;background-repeat:no-repeat}
+.wp7-react[aria-pressed='true']:where(.gg, .gg *),.wp7-tally[aria-pressed='true'] .wp7-num:where(.gg, .gg *){background:#ff3d9a;color:#141118}
+.wp7-tally:where(.gg, .gg *){display:grid;align-items:center;min-width:44px;height:44px;margin:-7px 0}
+.wp7-num:where(.gg, .gg *){display:flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:2px 9px 0 7px;box-sizing:border-box;background:#141118;color:#fff8ec;font:400 14px/1 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(6% 0,100% 8%,94% 100%,0 92%)}
+.wp7-num .ic:where(.gg, .gg *){width:19px;height:19px;background-position:center;background-size:contain;background-repeat:no-repeat}
+.wp7-acts .lnk:where(.gg, .gg *),.wp7-report .lnk:where(.gg, .gg *){color:inherit}
+.wp7-report:where(.gg, .gg *){display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:#e7dcf7;color:#141118}
+.wp7-report b:where(.gg, .gg *){font-size:14px}
+.wp7-report div:where(.gg, .gg *){display:flex;align-items:center;gap:12px}
+.wp7-missed:where(.gg, .gg *){position:absolute;left:50%;bottom:6px;translate:-50% 0;white-space:nowrap}
+.dt .wp7-chat .stkrow:where(.gg, .gg *){flex-wrap:wrap;overflow:visible;gap:6px;padding:0}
+.dt .wp7-chat .stkb:where(.gg, .gg *){height:40px;padding:0 8px}
+.wp7-own:where(.gg, .gg *){padding:0 6px;background:#ffd02e}
+.wp7-own.on:where(.gg, .gg *){background:#ff3d9a}
+.wp7-say:where(.gg, .gg *){display:flex;align-items:center;gap:8px}
+.wp7-say .field:where(.gg, .gg *){flex:1;min-width:0;min-height:46px;background:#fff;box-shadow:inset 0 0 0 3px #141118;clip-path:none}
+.wp7-say .field input:where(.gg, .gg *){height:42px;font-size:16px}
+.wp7-tray:where(.gg, .gg *){display:flex;flex-direction:column;gap:6px;padding:8px 10px 10px;background:#e7dcf7;color:#141118}
+.wp7-trayh:where(.gg, .gg *){display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wp7-trayh small:where(.gg, .gg *){font:700 11px/1.3 var(--font-space-mono),monospace}
+.wp7-trayh .lnk:where(.gg, .gg *){flex:none;margin:-8px 0;color:#141118}
+.wp7-trayg:where(.gg, .gg *){display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:6px;max-height:138px;overflow:auto;scrollbar-width:thin}
+.wp7-trayg button:where(.gg, .gg *){position:relative;display:grid;place-items:center;min-height:60px}
+.wp7-trayg .lk:where(.gg, .gg *)::after{right:4px;bottom:3px;width:15px;height:19px}
+.wp7-trayg button:hover img:where(.gg, .gg *){scale:1.08}
+.wp7-trayg .lk img:where(.gg, .gg *){filter:grayscale(1);opacity:.4;scale:1}
+
+/* the sheet it lies in on a phone; --kb is the keyboard, chat/useKeyboard.ts */
+.wp7-chatup:where(.gg, .gg *){bottom:var(--kb,0px);display:flex;flex-direction:column;height:560px;max-height:calc(100% - var(--kb,0px) - 24px)}
+.wp7-chatup .xbtn:where(.gg, .gg *){top:26px}
+.wp7-chatup .try:where(.gg, .gg *){flex:1;min-height:0;gap:10px;padding-top:40px;padding-bottom:calc(20px + var(--safe-b,0px))}
+.wp7-chath:where(.gg, .gg *){font:400 24px/1 var(--font-palamecia),var(--font-space-mono),monospace}
+
+/* ---- power-ups */
+.wp7-power:where(.gg, .gg *){display:flex;gap:18px}
+.wp7-power .pwg:where(.gg, .gg *){padding:40px 4px 14px}
+.dt .wp7-power .pwg:where(.gg, .gg *){padding:42px 4px 16px}
+.wp7-power .pwa:where(.gg, .gg *){margin:4px 4px 8px 0}
+.wp7-earn:where(.gg, .gg *){padding:4px 2px 12px}
+.wp7-earn b:where(.gg, .gg *){font:400 16px/1.2 var(--font-palamecia),var(--font-space-mono),monospace}
+.wp7-earn p:where(.gg, .gg *){margin-top:8px;font-size:14px;line-height:1.35;color:var(--qd,#3a2f4d)}
+.wp7-earn .drops:where(.gg, .gg *){list-style:none;padding:0}
+.wp7-earn li:where(.gg, .gg *){padding:5px 8px 3px;background:#ffd02e;font:700 11px/1.2 var(--font-space-mono),monospace}
+.wp7-power .set:where(.gg, .gg *){background:#e7dcf7}
+/* the left edge of the paper leans in by 3% of its width, more than the padding on a wide sheet */
+.dt.p-lobby .setshc:where(.gg, .gg *){padding-left:max(24px,calc(var(--sheet-w,820px)*.03 + 9px))}
+
+/* ---- focus rings of the cut-out controls: outside the paper they would be cut away with it */
+.wp7-end:focus-visible:where(.gg, .gg *),.wp7-react:focus-visible:where(.gg, .gg *){outline:3px solid #ffd02e;outline-offset:-6px}
+.wp7-seat:focus-visible:where(.gg, .gg *){outline:3px solid #141118;outline-offset:-8px}

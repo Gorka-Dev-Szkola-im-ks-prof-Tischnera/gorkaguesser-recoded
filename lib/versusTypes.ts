@@ -1,5 +1,5 @@
 /**
- * The versus wire contract — shared by the Socket.IO server (`lib/socket.ts`)
+ * The versus wire contract, shared by the Socket.IO server (`lib/socket.ts`)
  * and every client that talks to it.
  *
  * These types used to live inside `lib/socket.ts` while the versus page kept a
@@ -9,10 +9,11 @@
  * imported by both ends, is what stops that happening again.
  *
  * NOTE: `PlayerState` stays private to `lib/socket.ts`. It carries the server's
- * secrets — the in-flight guess, the seat token, the disconnect clock — and
+ * secrets (the in-flight guess, the seat token, the disconnect clock) and
  * must never be handed to a client. `VersusPlayer` below is the public shape.
  */
 
+import type { PassStep } from '@/lib/apiTypes'
 import type { ModifierKey } from '@/lib/gameSettings'
 
 /**
@@ -176,6 +177,8 @@ export interface VersusPlayer {
    * learns about another seat's power-ups: not which one, not how many held.
    */
   usedPowerUp?: boolean
+  /** During a round: this seat has put its pin down. Where it put it, nobody hears before the results. */
+  guessed?: boolean
 }
 
 export interface RoomState {
@@ -333,7 +336,7 @@ export interface PlayerFinalResult {
   xpFromBoost: number
   coinsFromBoost: number
   /**
-   * The crowd bonus actually applied to `xpEarned` — `1 + 0.1 * (humans - 1)`.
+   * The crowd bonus actually applied to `xpEarned`: `1 + 0.1 * (humans - 1)`.
    *
    * It is on the wire because the client cannot derive it. The podium used to
    * recompute it from the length of the results array, but the server pays on
@@ -353,6 +356,13 @@ export interface PlayerFinalResult {
   /** `class_teams` / `coop`: the side this seat played for. */
   team?: string | null
   isBot?: boolean
+  /**
+   * What the match did to this player's battle pass. Only ever on your own
+   * row: the server sends every player their own copy of the podium. Missing
+   * when the payout did not make it in time (`sync_state` has it a moment
+   * later) or failed.
+   */
+  pass?: PassStep
 }
 
 /**
@@ -369,7 +379,7 @@ export interface MatchSummary {
 
 export interface GameStartedPayload {
   /**
-   * An opaque, signed reference — not an id and not a file path. Both of those
+   * An opaque, signed reference, not an id and not a file path. Both of those
    * name a pin in Eksploruj, which publishes exact coordinates, so putting
    * either on the wire mid-round handed players the answer. See
    * lib/panoramaToken.ts.
@@ -530,7 +540,7 @@ export interface ServerToClientEvents {
    * to reclaim its seat after a refresh or a network blip.
    *
    * It is a bearer token for a scoring seat, so it goes to that one socket and
-   * is stripped from every room broadcast — see `getRoomState`.
+   * is stripped from every room broadcast (see `getRoomState`).
    */
   seat_token: (data: { roomCode: string; seatToken: string }) => void
   /** A rejoin succeeded and the seat is live again. */
@@ -563,8 +573,10 @@ export interface ServerToClientEvents {
     eloDelta: number
     coinsEarned: number
     xpEarned: number
-    /** False once the daily paid-match cap is reached — rating still moves. */
+    /** False once the daily paid-match cap is reached: the rating still moves. */
     paid: boolean
+    /** The same as `pass` on your own row of `game_finished`; null while the season cannot be read. */
+    pass: PassStep | null
   }) => void
   /**
    * Nobody turned up for quick match inside the timeout. The client offers a

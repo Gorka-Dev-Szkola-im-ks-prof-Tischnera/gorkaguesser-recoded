@@ -29,51 +29,65 @@
  * dash; use a comma, colon or "·".
  */
 
-import { LOW_TIME_FX_KEY, THEME_STORAGE_KEY } from '@/components/settings/storageKeys'
+import { LOW_TIME_FX_KEY } from '@/components/settings/storageKeys'
 import { REFERRAL_STORAGE_KEY, REFERRAL_TTL_DAYS } from '@/features/auth/referralCode'
 import { LINK_BANNER_DISMISS_DAYS, LINK_BANNER_DISMISS_KEY } from '@/features/auth/linkBannerKey'
 import { A11Y_STORAGE_KEY } from '@/lib/accessibility'
 import { GORKAAPI_STORAGE_KEY } from '@/lib/gorkaapi/types'
-import { MASCOT_PREF_KEY, MASCOT_SEEN_KEY } from '@/lib/mascot'
 import { CHAT_HISTORY_MAX } from '@/lib/versusChat'
 
 /* ── Dates and change notes ─────────────────────────────────────────────── */
 
 /** The day the four legal pages were last revised together. */
-export const LEGAL_UPDATED = { iso: '2026-12-12', label: '12 grudnia 2026' } as const
+export const LEGAL_UPDATED = { iso: '2027-01-01', label: '1 stycznia 2027' } as const
+/** The revision before it, which the change notes compare with. */
+export const LEGAL_PREVIOUS = '12 grudnia 2026'
 
 export type LegalPageId = 'cookies' | 'privacy' | 'regulamin' | 'dostepnosc'
 
 /** "Co się zmieniło": what this revision changed, per page, newest first. */
 export const LEGAL_CHANGES: Readonly<Record<LegalPageId, readonly string[]>> = {
   cookies: [
-    'Sekcja o zgodzie opisuje trzy sytuacje: zanim wybierzesz, po „Tylko niezbędne” i po „Akceptuj”, a także gdzie zapisujemy Twój wybór i co się dzieje z plikami Google, gdy zmienisz zdanie.',
-    'Lista powstaje z jednego rejestru, który skrypt porównuje z kodem gry, więc nie ma na niej nic, czego nie zapisujemy, i nie brakuje niczego, co zapisujemy.',
-    'Każdy wpis ma kategorię (niezbędne, bezpieczeństwo, funkcjonalne, reklamowe), informację, czy jest nasz, czy zewnętrzny, i funkcję, która go ustawia.',
-    'Panel zgody na tej stronie ma teraz te same dwa przyciski co baner: „Tylko niezbędne” i „Akceptuj”.',
-    'Usunęliśmy z listy cf_clearance i __cf_bm: serwis ich nie ustawia, a weryfikacja Cloudflare Turnstile działa w osobnej ramce Cloudflare.',
-    'Nowa sekcja o tym, gdzie mogą się pojawić reklamy, a gdzie nie pojawią się nigdy.',
+    'Nowe wpisy gościa: gg_guest_nick, czyli nick wpisany bez konta, i gg_guest_no, czyli liczba w „Gość 4821”.',
+    'Nowe wpisy, dzięki którym odświeżenie strony nie kończy gry: gra solo, gra gościa, Puzzle dnia i rundy trwającego meczu.',
+    'Nowe wpisy dla dźwięków, ostatnio wybranego trybu i ruchomego tła.',
+    'Usunięte wpisy motywu, maskotki i ogłoszeń, bo w nowym wyglądzie ich nie ma.',
   ],
   privacy: [
-    'Nowa sekcja „Reklamy Google (AdSense)”: pliki cookie dostawców reklam, co z tego dzieje się u nas, jak wyłączyć reklamy dopasowane do Ciebie i zasady dla osób poniżej 16 lat.',
-    'Nowe kategorie danych: znajomi i blokady, status online, czat w wersusie, odznaki, polecenia, karnet sezonowy i ustawienia power-upów.',
-    'Lista firm i usług, które przetwarzają dane w naszym imieniu, z informacją, kiedy dostają dane.',
-    'Uczciwie o usuwaniu i eksporcie: w aplikacji nie ma jeszcze przycisku, prośbę wysyłasz przez formularz kontaktowy.',
-    'Okresy przechowywania opisują to, co serwis naprawdę robi, łącznie z tym, czego nie kasuje automatycznie.',
-    'Nowa sekcja „Dlaczego są reklamy?” i zasada: w grze nic nie kupisz za prawdziwe pieniądze.',
+    'Nowa kategoria danych: zamówienie GorkaCoina, z nickiem z Discorda albo Instagrama.',
+    'Punkty, gry i wygrane liczymy też osobno w każdym sezonie, miesiącu i roku.',
+    'Archiwum sezonu obejmuje każdego, kto w nim grał, a nowy sezon zeruje poziom i XP.',
+    'Monety i gemy z reklam mają osobny licznik, bo nie kupisz za nie GorkaCoina.',
+    'Nick gościa zostaje w Twojej przeglądarce.',
+    'Konto pamięta wygląd opisu na profilu oraz okienka i karty powitalne, które już widziałeś.',
+    'Reklama ze strony startowej przeszła na strony do czytania: O grze, Jak grać, Tryby, Pytania i Nowości.',
+    'E-maile od nas nie pobierają już czcionek z Google. Czcionki i obrazki w nich są z naszego serwera.',
   ],
   regulamin: [
-    'Nowe konta zakładasz tylko szkolnym kontem GorkaAPI. Stare konta z hasłem działają dalej.',
-    'Zasady gry online: wersus, pojedynki, zaproszenia do pokoju, czat, blokowanie i zgłaszanie.',
-    'Karnet sezonowy na punkty karnetu, sklep bez przedmiotów na wyłączność i z codzienną rotacją.',
-    'Power-upy i jak je wyłączyć, odznaki przyznawane przez administrację, moderacja i odwołania.',
+    'Nowy sezon to nowy start: poziom konta, XP i karnet wracają do początku.',
+    'Przedmioty sezonu są tylko w swoim sezonie. Potem znikają ze sklepu i ze skrzynek.',
+    'Nowy punkt 10: GorkaCoin i nagrody.',
+    'Monety i gemy z reklam nie liczą się do GorkaCoina.',
   ],
   dostepnosc: [
-    'Tabela klawiszy w grze, w tym M i Tab dla mapy, generowana z tej samej listy, której słucha gra.',
-    'Opis przełączników: mniej ruchu, wysoki kontrast, efekt kończącego się czasu i power-upy, z informacją, gdzie je znaleźć.',
-    'Chodzenie klawiaturą po szkole w Eksploruj.',
-    'Wskazówki dla czytników ekranu (powiadomienia, mapa) i nowa lista znanych ograniczeń.',
+    'Jest jeden wygląd zamiast jasnego i ciemnego motywu.',
+    'Gra ma dźwięki. Nic ważnego nie słychać bez obrazu, a wyłączysz je jednym przełącznikiem.',
+    'Ustawienia mają nowe miejsce: są w Twoim profilu.',
+    'Nowa lista tego, czego nam jeszcze brakuje.',
   ],
+}
+
+/** Which data categories (by id) that revision added or changed: /privacy marks them. Goes with LEGAL_CHANGES, so clear it together with them. */
+export const LEGAL_FRESH: Readonly<Partial<Record<string, 'nowe' | 'zmiana'>>> = {
+  konto: 'zmiana',
+  gorkaapi: 'zmiana',
+  gra: 'zmiana',
+  gosc: 'zmiana',
+  karnet: 'zmiana',
+  sklep: 'zmiana',
+  gorkacoin: 'nowe',
+  odznaki: 'zmiana',
+  'ustawienia-gry': 'zmiana',
 }
 
 /* ── Evidence the checker verifies ──────────────────────────────────────── */
@@ -240,7 +254,40 @@ export const STORAGE_ENTRIES: readonly StorageEntry[] = [
     purpose:
       'Kod pokoju i Twoje miejsce w trwającym meczu online, żeby odświeżenie strony nie wyrzuciło Cię z gry.',
     lifetime: 'do zamknięcia karty',
-    setBy: 'Wersus',
+    setBy: 'Versus',
+    source: CODE,
+  },
+  {
+    names: ['gg-solo-game', 'gg-guest-game'],
+    mechanism: 'sessionStorage',
+    party: 'first',
+    category: 'niezbedne',
+    purpose:
+      'Trwająca gra solo i gra bez konta: numer rundy i to, co już w niej zagrałeś. Dzięki temu odświeżenie strony nie kończy gry.',
+    lifetime: 'do zamknięcia karty, a sama gra przepada po godzinie przerwy',
+    setBy: 'Gra solo i gra gościa',
+    source: CODE,
+    evidence: [{ file: 'features/game/savedGame.ts', includes: 'FRESH_MS = 60 * 60_000' }],
+  },
+  {
+    names: ['gg-puzzle-run'],
+    mechanism: 'sessionStorage',
+    party: 'first',
+    category: 'niezbedne',
+    purpose:
+      'Zaczęte Puzzle dnia: które kawałki leżą już na miejscu i gdzie były wcześniejsze strzały. Zegar i liczbę prób pilnuje serwer.',
+    lifetime: 'do zamknięcia karty',
+    setBy: 'Puzzle dnia',
+    source: CODE,
+  },
+  {
+    names: ['gg-versus-rounds'],
+    mechanism: 'sessionStorage',
+    party: 'first',
+    category: 'niezbedne',
+    purpose: 'Rozegrane rundy trwającego meczu, żeby po ostatniej dało się przejrzeć wszystkie, także po odświeżeniu strony.',
+    lifetime: 'do następnego meczu albo do zamknięcia karty',
+    setBy: 'Versus',
     source: CODE,
   },
 
@@ -286,16 +333,6 @@ export const STORAGE_ENTRIES: readonly StorageEntry[] = [
 
   /* ── Funkcjonalne ── */
   {
-    names: [THEME_STORAGE_KEY],
-    mechanism: 'localStorage',
-    party: 'first',
-    category: 'funkcjonalne',
-    purpose: 'Wybrany motyw: jasny, ciemny albo taki jak w systemie.',
-    lifetime: UNTIL_CLEARED,
-    setBy: 'Ustawienia, Motyw',
-    source: CODE,
-  },
-  {
     names: [A11Y_STORAGE_KEY],
     mechanism: 'localStorage',
     party: 'first',
@@ -314,6 +351,57 @@ export const STORAGE_ENTRIES: readonly StorageEntry[] = [
     purpose: 'Przełącznik „Efekt kończącego się czasu”: czy pokazywać czerwoną winietę i drżenie w ostatnich sekundach rundy.',
     lifetime: UNTIL_CLEARED,
     setBy: 'Ustawienia, Efekt kończącego się czasu',
+    source: CODE,
+  },
+  {
+    names: ['gg-sfx'],
+    mechanism: 'localStorage',
+    party: 'first',
+    category: 'funkcjonalne',
+    purpose: 'Czy dźwięki gry są włączone i jak głośno grają.',
+    lifetime: UNTIL_CLEARED,
+    setBy: 'Ustawienia, Dźwięk',
+    source: CODE,
+  },
+  {
+    names: ['gg_mode'],
+    mechanism: 'cookie',
+    party: 'first',
+    category: 'funkcjonalne',
+    purpose: 'Tryb, który ostatnio wybrałeś na ekranie Graj, żeby następnym razem od niego zacząć.',
+    lifetime: '365 dni',
+    setBy: 'Ekran Graj, zmiana trybu',
+    source: CODE,
+    evidence: [{ file: 'features/play/modes.ts', includes: 'MODE_DAYS = 365' }],
+  },
+  {
+    names: ['gg_guest_nick'],
+    mechanism: 'localStorage',
+    party: 'first',
+    category: 'funkcjonalne',
+    purpose: 'Nick, który wpisujesz jako gość, żeby nie podawać go przy każdej wizycie.',
+    lifetime: UNTIL_CLEARED,
+    setBy: 'Gra bez konta, pole na nick',
+    source: CODE,
+  },
+  {
+    names: ['gg_guest_no'],
+    mechanism: 'localStorage',
+    party: 'first',
+    category: 'funkcjonalne',
+    purpose: 'Losowa liczba w nazwie „Gość 4821”, dopóki nie wpiszesz nicku. Nie wysyłamy jej na serwer, żeby Cię rozpoznać.',
+    lifetime: UNTIL_CLEARED,
+    setBy: 'Gra bez konta',
+    source: CODE,
+  },
+  {
+    names: ['gg-wall'],
+    mechanism: 'sessionStorage',
+    party: 'first',
+    category: 'funkcjonalne',
+    purpose: 'Jak dokładnie rysować ruchome tło, żeby na słabszym telefonie nie zacinało gry.',
+    lifetime: 'do zamknięcia karty',
+    setBy: 'Tło strony',
     source: CODE,
   },
   {
@@ -355,49 +443,19 @@ export const STORAGE_ENTRIES: readonly StorageEntry[] = [
     mechanism: 'localStorage',
     party: 'first',
     category: 'funkcjonalne',
-    purpose: 'Kliknięte „Nie teraz” na banerze „Połącz z GorkaAPI”, żeby nie pokazywał się przy każdym wejściu.',
+    purpose: 'Do kiedy nie pokazywać na ekranie Graj zamkniętej karteczki „Połącz konto szkolne”.',
     lifetime: days(LINK_BANNER_DISMISS_DAYS),
-    setBy: 'Baner „Połącz z GorkaAPI”',
+    setBy: 'Karteczka „Połącz konto szkolne”',
     source: CODE,
   },
   {
-    names: [MASCOT_PREF_KEY],
+    names: ['gg-class-nag'],
     mechanism: 'localStorage',
     party: 'first',
     category: 'funkcjonalne',
-    purpose: 'Czy maskotka Gorek ma się pokazywać: zawsze, po cichu albo wcale.',
-    lifetime: UNTIL_CLEARED,
-    setBy: 'Maskotka Gorek',
-    source: CODE,
-  },
-  {
-    names: [MASCOT_SEEN_KEY],
-    mechanism: 'localStorage',
-    party: 'first',
-    category: 'funkcjonalne',
-    purpose: 'Czy powitanie maskotki było już pokazane.',
-    lifetime: UNTIL_CLEARED,
-    setBy: 'Maskotka Gorek',
-    source: CODE,
-  },
-  {
-    names: ['gg_daily_seen'],
-    mechanism: 'localStorage',
-    party: 'first',
-    category: 'funkcjonalne',
-    purpose: 'Dzień, w którym ostatnio widziałeś karty z ogłoszeniami, żeby pokazywały się raz na dobę.',
-    lifetime: UNTIL_CLEARED,
-    setBy: 'Ogłoszenia na ekranie głównym',
-    source: CODE,
-  },
-  {
-    names: ['gg_daily_muted_for'],
-    mechanism: 'localStorage',
-    party: 'first',
-    category: 'funkcjonalne',
-    purpose: 'Skrót treści ogłoszeń, które wyciszyłeś, żeby wróciły dopiero przy następnej aktualizacji.',
-    lifetime: UNTIL_CLEARED,
-    setBy: 'Ogłoszenia na ekranie głównym',
+    purpose: 'Do kiedy nie pokazywać na ekranie Graj zamkniętej karteczki „Dołącz do swojej klasy”.',
+    lifetime: days(LINK_BANNER_DISMISS_DAYS),
+    setBy: 'Karteczka „Dołącz do swojej klasy”',
     source: CODE,
   },
   {
@@ -407,7 +465,7 @@ export const STORAGE_ENTRIES: readonly StorageEntry[] = [
     category: 'funkcjonalne',
     purpose: 'Potwierdzenie zasad przesyłania zdjęć, żeby nie pokazywać ich przy każdym przesyłaniu.',
     lifetime: UNTIL_CLEARED,
-    setBy: 'Przesyłanie awatara, banera i lokacji',
+    setBy: 'Przesyłanie awatara i banera',
     source: CODE,
   },
   {
@@ -415,9 +473,9 @@ export const STORAGE_ENTRIES: readonly StorageEntry[] = [
     mechanism: 'sessionStorage',
     party: 'first',
     category: 'funkcjonalne',
-    purpose: 'Zamknięty baner z przypomnieniem o potwierdzeniu adresu e-mail.',
+    purpose: 'Zamknięta karteczka z przypomnieniem o potwierdzeniu adresu e-mail.',
     lifetime: 'do zamknięcia karty',
-    setBy: 'Baner potwierdzenia e-maila',
+    setBy: 'Karteczka „Potwierdź e-mail”',
     source: CODE,
   },
 
@@ -491,12 +549,12 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
     id: 'konto',
     title: 'Konto',
     data:
-      'Nazwa użytkownika, nazwa wyświetlana, adres e-mail, data założenia, rola (gracz, moderator, administrator), opcjonalne bio, nicki z Instagrama i Discorda, jeśli je wpiszesz, awatar i baner. Przy starych kontach z hasłem: skrót hasła (bcrypt), nigdy samo hasło. Przez kilka minut lub godzin: kody potwierdzające e-mail i link do zmiany hasła.',
+      'Nazwa użytkownika, nazwa wyświetlana, adres e-mail, data założenia, rola (gracz, moderator, administrator), opis profilu z jego wyglądem i krótkimi faktami, które wybierzesz (piętro, tryb, pora), nicki z Instagrama i Discorda, jeśli je wpiszesz, awatar i baner. Przy starych kontach z hasłem: skrót hasła (bcrypt), nigdy samo hasło. Przez kilka minut lub godzin: kody potwierdzające e-mail i link do zmiany hasła.',
     purpose: 'Prowadzenie konta, logowanie, odzyskiwanie dostępu i pokazywanie profilu.',
     basis: ['umowa'],
     retention: 'Do usunięcia konta. Kody i linki wygasają same.',
     visibleTo:
-      'Wszyscy: nazwa, nazwa wyświetlana, awatar, baner, bio, nicki, data dołączenia i rola. Adres e-mail: tylko Ty i administratorzy.',
+      'Wszyscy: nazwa, nazwa wyświetlana, awatar, baner, opis, nicki, data dołączenia i rola. Adres e-mail: tylko Ty i administratorzy.',
   },
   {
     id: 'gorkaapi',
@@ -505,33 +563,34 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
       'Identyfikator konta szkolnego, login i nazwa z GorkaAPI, szkolny adres e-mail, klasa, rola (uczeń lub nauczyciel), informacja o ukończeniu szkoły, data połączenia i ostatniego logowania. Odświeżane przy każdym logowaniu.',
     purpose: 'Logowanie szkolnym kontem i potwierdzenie, że konto należy do kogoś ze szkoły.',
     basis: ['umowa'],
-    retention: 'Do odłączenia GorkaAPI w profilu albo usunięcia konta.',
-    visibleTo: 'Na profilu widać tylko, że konto jest połączone. Resztę widzą administratorzy.',
+    retention: 'Do odłączenia szkolnego konta w Ustawieniach albo usunięcia konta w grze.',
+    visibleTo: 'Wszyscy widzą na profilu znaczek „GorkaAPI”, czyli tylko to, że konto jest połączone. Resztę widzą administratorzy.',
   },
   {
     id: 'gra',
     title: 'Wyniki gier',
     data:
-      'Każda gra solo (tryb, modyfikatory, wynik, nagrody) i każda runda: panorama, Twój punkt na mapie, piętro, wynik, odległość, czas odpowiedzi podany przez przeglądarkę i zmierzony przez serwer. Do tego łączny wynik, poziom, XP, liczba gier, seria dni, czas gry, zadania, zagadka dnia i mecze z botami.',
-    purpose: 'Liczenie wyników i nagród, ranking, statystyki na profilu.',
+      'Każda gra solo (tryb, modyfikatory, wynik, nagrody) i każda runda: panorama, Twój punkt na mapie, piętro, wynik, odległość, czas odpowiedzi podany przez przeglądarkę i zmierzony przez serwer. Do tego łączny wynik, poziom, XP, liczba gier, seria dni, czas gry, zadania, Puzzle dnia i mecze z botami, a także punkty, gry i wygrane osobno w każdym sezonie, miesiącu i roku.',
+    purpose: 'Liczenie wyników i nagród, rankingi, statystyki na profilu i podsumowanie roku.',
     basis: ['umowa'],
-    retention: 'Do usunięcia konta.',
+    retention:
+      'Do usunięcia konta. Kto wygrał ranking miesiąca, zostaje na liście zwycięzców (nazwa, punkty i liczba gier) także później, ale na Twoją prośbę usuniemy Cię i stamtąd.',
     visibleTo:
-      'Wszyscy: wynik, poziom, liczba gier, seria i statystyki na profilu i w rankingu. Szczegóły rund: Ty i administratorzy.',
+      'Wszyscy: wynik, poziom, liczba gier, seria, statystyki na profilu i miejsca w rankingach. Szczegóły rund i podsumowanie roku: Ty i administratorzy.',
   },
   {
     id: 'gosc',
     title: 'Gra bez konta',
     data:
-      'Losowy klucz sesji, lista panoram w partii i numer rundy. Żadnych danych o Tobie: ani nazwy, ani adresu IP.',
-    purpose: 'Żeby partia gościa działała i nie dało się zgadywać dwa razy w tej samej rundzie.',
+      'Nick, jeśli go wpiszesz: zostaje w Twojej przeglądarce. Do tego losowy klucz sesji, lista panoram w grze i numer rundy. Adresu IP nie zapisujemy.',
+    purpose: 'Żeby gra bez konta działała i nie dało się zgadywać dwa razy w tej samej rundzie.',
     basis: ['interes'],
-    retention: 'Nie kasujemy ich automatycznie, ale nie da się ich z nikim powiązać.',
-    visibleTo: 'Nikt poza administratorami bazy.',
+    retention: 'Kluczy i list panoram nie kasujemy automatycznie, ale nie da się ich z nikim powiązać.',
+    visibleTo: 'Nick: tylko Ty. Resztę widzą tylko administratorzy bazy.',
   },
   {
     id: 'wersus',
-    title: 'Wersus, pojedynki i zaproszenia',
+    title: 'Versus, pojedynki i zaproszenia',
     data:
       'Wygrane, serie i wyniki w każdym trybie online. Pokój meczu (nazwa, ustawienia, gracze) istnieje w bazie tylko na czas gry. Wyzwanie na pojedynek i zaproszenie do pokoju żyją w pamięci serwera przez 30 sekund; jeśli jesteś offline, dostajesz zwykłe powiadomienie.',
     purpose: 'Rozgrywki online, wyzwania i zaproszenia od znajomych.',
@@ -541,24 +600,36 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
   },
   {
     id: 'karnet',
-    title: 'Karnet sezonowy',
+    title: 'Sezon i karnet',
     data:
-      'Punkty karnetu w bieżącym sezonie, odebrane nagrody, punkty zdobyte dla klasy, a na koniec sezonu wpis w archiwum rankingu (nazwa wyświetlana, poziom i wynik z tego dnia).',
-    purpose: 'Nagrody karnetu, ranking sezonu i ranking klas.',
+      'Poziom, XP i punkty karnetu w bieżącym sezonie, odebrane nagrody, punkty zdobyte dla klasy, a na koniec sezonu wpis w archiwum: nazwa wyświetlana, miejsce, punkty, liczba gier, poziom, XP i poziom karnetu z tego dnia.',
+    purpose: 'Nagrody karnetu, ranking sezonu, historia sezonów i ranking klas.',
     basis: ['umowa'],
-    retention: 'Punkty karnetu liczą się od zera w każdym sezonie. Archiwum sezonów i odebrane nagrody zostają do usunięcia konta.',
+    retention: 'Poziom, XP i punkty karnetu liczą się od zera w każdym sezonie. Archiwum sezonów i odebrane nagrody zostają do usunięcia konta.',
     visibleTo: 'Ranking sezonu i jego archiwum: wszyscy.',
   },
   {
     id: 'sklep',
     title: 'Sklep i ekwipunek',
     data:
-      'Monety i gemy, kupione i otrzymane przedmioty z datami, założone kosmetyki, lista życzeń, prezenty (od kogo i dla kogo), otwarte skrzynki, darmowe przedmioty dnia, wykorzystane kody, aktywne boostery i nagrody za obejrzane reklamy (rodzaj, próg, godzina).',
+      'Monety i gemy (osobno te z obejrzanych reklam), kupione i otrzymane przedmioty z datami, założone kosmetyki, lista życzeń, prezenty (od kogo i dla kogo), otwarte skrzynki, darmowe przedmioty dnia, wykorzystane kody, aktywne boostery i nagrody za obejrzane reklamy (rodzaj, próg, godzina).',
     purpose: 'Prowadzenie waluty w grze, ekwipunku, prezentów i limitów nagród.',
     basis: ['umowa'],
     retention: 'Do usunięcia konta.',
     visibleTo:
       'Wszyscy: kosmetyki, które masz na sobie, a na profilu także kolekcja i lista życzeń (żeby znajomi mogli dać prezent). Historię zakupów widzisz Ty i administratorzy.',
+  },
+  {
+    id: 'gorkacoin',
+    title: 'Zamówienie GorkaCoina',
+    data:
+      'Nick z Discorda albo z Instagrama (wystarczy jeden), pora, o której najłatwiej Cię złapać, data i stan zamówienia, ile monet i gemów zapłaciłeś albo za co była nagroda, numer wydanej monety i kto z administracji ją wydał.',
+    purpose: 'Umówienie się i przekazanie monety w szkole, zwrot po rezygnacji i pilnowanie, żeby nikt nie dostał dwóch.',
+    basis: ['umowa'],
+    retention:
+      'Kontakt i pora są potrzebne do wydania monety. Potem zostają przy zamówieniu do usunięcia konta, ale na Twoją prośbę skasujemy je wcześniej.',
+    visibleTo: 'Ty i administratorzy, którzy wydają monety. Widzą też wtedy Twoją nazwę i klasę.',
+    evidence: [{ file: 'prisma/schema.prisma', includes: 'model CoinOrder' }],
   },
   {
     id: 'znajomi',
@@ -585,7 +656,7 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
   },
   {
     id: 'czat',
-    title: 'Czat w wersusie',
+    title: 'Czat w Versus',
     data: `Wiadomości, naklejki i reakcje w pokoju, tylko w pamięci serwera: ostatnie ${CHAT_HISTORY_MAX} linii na pokój, żeby gracz, który wraca do pokoju, widział rozmowę. Zgłoszenie wiadomości zapisuje w bazie zgłoszoną linię i dwie poprzednie, żeby moderator widział kontekst.`,
     purpose: 'Rozmowa w pokoju i moderacja czatu.',
     basis: ['umowa', 'interes'],
@@ -608,7 +679,7 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
     id: 'odznaki',
     title: 'Odznaki',
     data:
-      'Odznaki wyliczane z gry (seria, poziom, wersus, konto szkolne) nie są nigdzie zapisywane. Odznaki przyznane przez administrację (współtwórca, moderator, łowca bugów) zapisują, kto i kiedy je przyznał, oraz krótki powód.',
+      'Odznaki wyliczane z gry (seria, wygrane w Versus, konto szkolne) nie są nigdzie zapisywane. Odznaki za poziom zapisujemy na koniec sezonu, bo poziom się zeruje. Odznaki przyznane przez administrację (współtwórca, moderator, łowca bugów) zapisują, kto i kiedy je przyznał, oraz krótki powód.',
     purpose: 'Wyróżnienia na profilu.',
     basis: ['umowa'],
     retention: 'Do odebrania odznaki przez administrację albo usunięcia konta.',
@@ -664,12 +735,12 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
     id: 'ustawienia-gry',
     title: 'Ustawienia gry na koncie',
     data:
-      'Przełącznik „Power-upy w grach online” oraz to, co masz założone (ramka, motyw, tytuł, czcionka, styl nicku, pinezka) i co przypiąłeś do profilu.',
-    purpose: 'Żeby gra zachowywała się tak, jak ustawiłeś, na każdym urządzeniu.',
+      'Przełącznik „Power-upy w grach online”, to, co masz założone (ramka, motyw, tytuł, czcionka, styl nicku, pinezka), co przypiąłeś do profilu i jak ustawiłeś baner. Do tego dzień, w którym ostatnio zamknąłeś okienka z nowościami, czy je wyciszyłeś i które karty powitalne już widziałeś.',
+    purpose: 'Żeby gra zachowywała się tak, jak ustawiłeś, na każdym urządzeniu, i nie pokazywała Ci dwa razy tego samego.',
     basis: ['umowa'],
     retention: 'Do zmiany ustawienia albo usunięcia konta.',
     visibleTo:
-      'Wygląd: wszyscy. Ustawienie power-upów: tylko Ty; w pokoju inni widzą jedynie, że ktoś użył power-upa.',
+      'Wygląd: wszyscy. Reszta: tylko Ty; w pokoju inni widzą jedynie, że ktoś użył power-upa.',
   },
   {
     id: 'klasy',
@@ -755,7 +826,7 @@ export const PROCESSORS: readonly Processor[] = [
     policy: { href: 'https://www.cloudflare.com/turnstile-privacy-policy/', label: 'polityka prywatności Turnstile' },
     evidence: [
       { file: 'lib/turnstile.ts', includes: 'challenges.cloudflare.com/turnstile' },
-      { file: 'app/(app)/contact/ContactClient.tsx', includes: '@marsidev/react-turnstile' },
+      { file: 'app/(app)/contact/ContactForm.tsx', includes: '@marsidev/react-turnstile' },
     ],
   },
   {
@@ -766,18 +837,6 @@ export const PROCESSORS: readonly Processor[] = [
     when: 'Tylko gdy wysyłamy Ci e-mail.',
     policy: { href: 'https://resend.com/legal/privacy-policy', label: 'polityka prywatności Resend' },
     evidence: [{ file: 'lib/email.ts', includes: 'api.resend.com' }],
-  },
-  {
-    id: 'google-fonts-email',
-    name: 'Google Fonts (tylko w e-mailach)',
-    role: 'Czcionki w szablonie e-maili. Strona gry ładuje wszystkie czcionki z naszego serwera i nie łączy się z Google Fonts.',
-    data: 'Gdy otworzysz nasz e-mail, Twój program pocztowy może pobrać czcionkę z serwerów Google i wtedy Google widzi jego adres IP.',
-    when: 'Tylko przy otwieraniu e-maila od nas, i tylko jeśli program pocztowy pobiera czcionki.',
-    policy: { href: 'https://policies.google.com/privacy', label: 'polityka prywatności Google' },
-    evidence: [
-      { file: 'lib/email.ts', includes: 'fonts.googleapis.com' },
-      { file: 'app/layout.tsx', includes: "from 'next/font/google'" },
-    ],
   },
   {
     id: 'adsense',
@@ -819,15 +878,15 @@ export const PROCESSORS: readonly Processor[] = [
  * (components/ads/AdSlot.tsx). The checker compares the keys with it.
  */
 export const AD_PLACES: Readonly<Record<'landing' | 'leaderboard' | 'shop' | 'gameSummary' | 'publicProfile', string>> = {
-  landing: 'strona startowa gorkaguesser.pl',
+  landing: 'O grze, Jak grać, Tryby, Pytania i Nowości',
   leaderboard: 'ranking',
-  shop: 'sklep',
-  gameSummary: 'podsumowanie gry',
+  shop: 'sklep, pod przedmiotami dnia',
+  gameSummary: 'podsumowanie skończonej gry',
   publicProfile: 'publiczny profil gracza',
 }
 
 /** Where an ad never appears. */
-export const AD_NEVER: readonly string[] = ['w trakcie rundy', 'w lobby', 'na mapie', 'na czacie']
+export const AD_NEVER: readonly string[] = ['na ekranie Graj i przy logowaniu', 'w trakcie rundy', 'na mapie', 'w lobby i na czacie', 'w powiadomieniach']
 
 /** The opt-in ads: nobody sees these without pressing a button for them. */
 export const AD_REWARDED =

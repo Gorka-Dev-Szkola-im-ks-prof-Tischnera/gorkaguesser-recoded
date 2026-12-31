@@ -5,9 +5,9 @@
  * a player's points in it, come from lib/season.ts (server only).
  *
  * Pass points (`User.seasonXp`) are earned next to every XP award, one point
- * per XP, and are reset when a new season goes live. The account level is a
- * different thing: it is lifetime, keeps its own curve (lib/levelUtils.ts) and
- * is never reset.
+ * per XP. The account level is a different number with its own, steeper curve
+ * (lib/levelUtils.ts). Both start again with every season: the roll in
+ * lib/seasonRoll.ts puts the level back to 1 and the points back to 0.
  *
  * The curve: tier L to L + 1 costs PASS_XP_BASE + PASS_XP_STEP * (L - 1)
  * points, so tier 2 costs 600 (four good solo games) and tier 100 costs 2364.
@@ -86,6 +86,16 @@ export function seasonLabel(name: string): string {
   const n = name.trim()
   if (!n) return 'Sezon'
   return /^\d/.test(n) ? `Sezon ${n}` : `Sezon „${n}”`
+}
+
+/**
+ * The season key a payout books its pass points and its season numbers under,
+ * or undefined when it must not: under SEASON_PREVIEW (a test server previewing
+ * another season never touches the live numbers) and when the season could not
+ * be read (currentSeasonSafe() returned null).
+ */
+export function passPointsKey(season: { key: string; preview: boolean } | null | undefined): string | undefined {
+  return season && !season.preview ? season.key : undefined
 }
 
 /** Whole days until `endsAt`, rounded up (1 on the last day, 0 once it is over); null without an end. */

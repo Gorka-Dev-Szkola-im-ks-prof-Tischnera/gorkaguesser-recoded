@@ -1,26 +1,22 @@
 'use client'
 
-import Image from 'next/image'
-import { getFontFamily } from '@/lib/shopFonts'
-import { ggArt } from '@/lib/ggAssets'
-import { UserAvatar } from '@/components/UserAvatar'
-import TitleBadge from '@/components/TitleBadge'
+/* eslint-disable @next/next/no-img-element -- small art at fixed sizes, some of it data: URIs, dozens of them in one list */
+
+import type { CSSProperties } from 'react'
 import { GuessPinDecor } from '@/components/guessPins'
-import { ThemePreviewMini } from '@/components/ThemePreviewCard'
 import { StyledName } from '@/components/names/StyledName'
+import { ThemeSwatch } from '@/components/redesign/ProfileCover'
+import TitleBadge from '@/components/TitleBadge'
+import { UserAvatar } from '@/components/UserAvatar'
 import { chatStickerSrc } from '@/lib/chatStickers'
+import { getFontFamily } from '@/lib/shopFonts'
 
 /**
- * The real cosmetic, drawn wherever an item is shown.
+ * The thing itself, drawn wherever an item is shown: a frame round a portrait, a title as its tag, a nick style and a font on a nick,
+ * a theme as its cover. The same drawing on the shelf, in the backpack, on the pass and in a present.
  *
- * A frame is drawn as a ring around a portrait, a title as its badge, a font as
- * its own letterforms, a theme as its swatch — the same preview the shop shelf
- * gives, so an item looks identical in the catalogue, the backpack, a wishlist
- * and a gift box. `icon` is a placeholder emoji on most rows and is only ever
- * the last-resort fallback.
- *
- * Lives in `components/` rather than `features/profile/` because the wishlist,
- * the shop's gift flow and the public profile all need it now.
+ *   <ThingArt item me />           at the size of the boards, for a well that has its own (`.art`, `.well`, `.peek`, `.sv`: pages.css scales it)
+ *   <ItemArt item size={64} me />  in a square of dotted paper; the colour behind it is the rarity when something above has `r-<rarity>`
  */
 
 /** The fields the art needs. Every item payload in the app is a superset. */
@@ -38,162 +34,112 @@ export interface ItemArtItem {
   stickerId?: string | null
 }
 
-/* The design's die-cut inventory card. */
-export const ITEM_CARD =
-  'flex flex-col items-center gap-2 border-[3px] border-[var(--gg-edge)] bg-[var(--gg-paper)] px-2.5 py-3.5 text-center shadow-[3px_4px_0_var(--gg-shadow)]'
+/** Whose avatar and nick it is drawn on: `usePlayer()` fits. A stand-in when left out. */
+export interface ItemArtMe {
+  username: string
+  displayName?: string | null
+  avatarUrl?: string | null
+}
 
-/* The art well from the shop card, reused so an owned cosmetic looks in the
-   backpack exactly like it looked on the shelf — a real preview, never the
-   raw emoji, which is now only the last-resort fallback. */
-const ART_WELL =
-  'gg-graph flex flex-none items-center justify-center border-[3px] border-[var(--gg-edge)] shadow-[3px_4px_0_var(--gg-shadow)]'
+/** Rows made for the old look point at pictures that are gone. What they are is known from the picture or the name. */
+const THINGS: readonly [RegExp, string][] = [
+  [/chest-wood|drewnian/i, 'a-chw'],
+  [/chest-silver|srebrna skrzyn/i, 'a-chs'],
+  [/chest-gold|złota skrzyn/i, 'a-chg'],
+  [/potion-coins|coins? boost/i, 'a-pco'],
+  [/boost-orb|boost-potion|xp boost/i, 'a-pxp'],
+]
 
-/**
- * Below this the well is too narrow for a title's text badge, so a compact
- * well falls back to the title's own icon instead of a squashed, unreadable
- * chip. Everything else scales fine at any size.
- */
-const WIDE_ENOUGH_FOR_A_TITLE = 64
+function thingClass(item: ItemArtItem): string | null {
+  if (item.category !== 'consumable' && item.category !== 'boost') return null
+  return THINGS.find(([known]) => known.test(item.imageUrl ?? '') || known.test(item.name))?.[1] ?? null
+}
+
+/** A sample of a nick: ten letters are enough to see what a style does to it. */
+const sample = (me?: ItemArtMe | null) => {
+  const nick = Array.from(me?.displayName || me?.username || 'Twój nick')
+  return nick.length > 11 ? `${nick.slice(0, 10).join('')}…` : nick.join('')
+}
+
+/** The player's pin as big as on the map (features/game/FloorPlanMap.tsx), its tip at the middle of the bottom edge. */
+const PIN = { w: 40, h: 38 }
+
+export function ThingArt({ item, me }: { item: ItemArtItem; me?: ItemArtMe | null }) {
+  const thing = thingClass(item)
+  if (thing) return <span className={`ic thing ${thing}`} />
+
+  const face = (frame?: string | null) => (
+    <span className="fav"><UserAvatar avatarUrl={me?.avatarUrl} username={me?.username ?? item.name} size={62} frameEffect={frame} /></span>
+  )
+
+  switch (item.category) {
+    case 'title':
+      return <span className="slip"><TitleBadge name={item.name} icon={item.icon} effect={item.titleEffect} size="md" /></span>
+    case 'name_style':
+      return <span className="plate"><StyledName styleId={item.nameEffect} className="nk">{sample(me)}</StyledName></span>
+    case 'unlock':
+      return (
+        <span className="wp4-unl">
+          {/awatar|avatar/i.test(item.name) ? face() : <ThemeSwatch theme={/anim/i.test(item.name) ? 'Kosmos Motyw' : ''} />}
+          <i className="ic a-key" />
+        </span>
+      )
+    case 'sticker': {
+      const src = item.stickerId ? chatStickerSrc(item.stickerId) : null
+      if (src) return <img className="stl wp4-img" src={src} alt="" width={86} height={86} draggable={false} />
+      break
+    }
+  }
+
+  if (item.imageUrl) return <img className="wp4-img" src={item.imageUrl} alt="" width={86} height={86} loading="lazy" draggable={false} />
+
+  switch (item.category) {
+    case 'avatar_frame':
+      return face(item.frameEffect)
+    case 'font':
+      return <span className="fa" style={{ fontFamily: getFontFamily(item.name) }}><b>Aa</b><span>{sample(me)}</span></span>
+    case 'profile_theme':
+      return <ThemeSwatch theme={item.name} />
+    case 'guess_pin':
+      return (
+        <span className="pinw">
+          <span className="wp4-pin">
+            <GuessPinDecor effect={item.pinEffect} width={PIN.w} height={PIN.h} />
+            <span className="ic ic-pin mpin" style={{ left: PIN.w / 2, top: PIN.h }} />
+          </span>
+        </span>
+      )
+    case 'consumable':
+      return <span className="ic thing a-gift" />
+    default:
+      return <span className="wp4-emo">{item.icon}</span>
+  }
+}
+
+/** The art is drawn for a field about this high. */
+const NATURAL = 108
+/** The longest title tag (TITLE_MAX_CHARS letters) with its slip of paper. */
+const TAG_WIDTH = 170
 
 export function ItemArt({
   item,
   size = 84,
   className = '',
-  wide = size >= WIDE_ENOUGH_FOR_A_TITLE,
+  wide = size >= 64,
+  me,
 }: {
   item: ItemArtItem
   size?: number
   className?: string
-  /**
-   * The well may stretch to its container's width. True by default at usable
-   * sizes; pass false in a dense row where a full-width well would blow the
-   * layout out.
-   */
+  /** A title may stretch the field to the width of its container. False in a dense row. */
   wide?: boolean
+  me?: ItemArtMe | null
 }) {
-  const box: React.CSSProperties = { width: size, height: size }
-  const well = `${ART_WELL} ${className}`.trim()
-
-  if (item.category === 'avatar_frame' && !item.imageUrl) {
-    return (
-      <span className={well} style={box}>
-        <UserAvatar username="A" size={Math.round(size * 0.6)} frameEffect={item.frameEffect} />
-      </span>
-    )
-  }
-
-  if (item.category === 'title' && wide) {
-    return (
-      <span className={`${well} w-full overflow-hidden px-2`} style={{ height: size }}>
-        <TitleBadge name={item.name} icon={item.icon} effect={item.titleEffect} size={size >= 72 ? 'md' : 'sm'} />
-      </span>
-    )
-  }
-
-  if (item.category === 'font' && !item.imageUrl) {
-    return (
-      <span className={well} style={box}>
-        <span
-          style={{
-            fontFamily: getFontFamily(item.name),
-            fontSize: Math.round(size * 0.45),
-            lineHeight: 1,
-            fontWeight: 700,
-            color: 'var(--gg-ink)',
-          }}
-        >
-          Aa
-        </span>
-      </span>
-    )
-  }
-
-  /* A nickname style paints a sample nick; a sticker is its own die-cut art. */
-  if (item.category === 'name_style' && item.nameEffect) {
-    return (
-      <span className={`${well} overflow-hidden px-1`} style={box}>
-        <StyledName
-          styleId={item.nameEffect}
-          className="font-display uppercase leading-none"
-          style={{ fontSize: Math.max(11, Math.round(size * 0.26)) }}
-        >
-          Nick
-        </StyledName>
-      </span>
-    )
-  }
-
-  const stickerSrc = item.category === 'sticker' && item.stickerId ? chatStickerSrc(item.stickerId) : null
-  if (stickerSrc) {
-    return (
-      <span className={well} style={box}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- data: URI placeholder art */}
-        <img
-          src={stickerSrc}
-          alt=""
-          aria-hidden
-          draggable={false}
-          width={Math.round(size * 0.78)}
-          height={Math.round(size * 0.78)}
-          className="select-none object-contain"
-        />
-      </span>
-    )
-  }
-
-  if (item.category === 'guess_pin' && !item.imageUrl) {
-    /* The pin standing on its own effect, which is the only honest preview: a
-       guess pin is the pair, not the cut-out. Sized so the effect's box
-       (2.6× the pin's width) still fits inside the well, with `overflow-hidden`
-       as the backstop for a caller that asks for a very small one. */
-    const w = Math.round(size * 0.34)
-    const h = Math.round((w * 46) / 36)
-    return (
-      <span className={`${well} overflow-hidden`} style={box}>
-        <span className="relative block" style={{ width: w, height: h }}>
-          <GuessPinDecor effect={item.pinEffect} width={w} height={h} />
-          <Image
-            src={ggArt('pinYou')}
-            alt=""
-            aria-hidden
-            width={w}
-            height={h}
-            className="relative block object-contain drop-shadow-[2px_3px_0_var(--gg-shadow)]"
-            unoptimized
-          />
-        </span>
-      </span>
-    )
-  }
-
-  if (item.category === 'profile_theme' && !item.imageUrl) {
-    return (
-      <span className={`flex flex-none shadow-[3px_4px_0_var(--gg-shadow)] ${className}`.trim()} style={box}>
-        <ThemePreviewMini name={item.name} />
-      </span>
-    )
-  }
-
-  if (item.imageUrl) {
-    return (
-      <span className={well} style={box}>
-        <Image
-          src={item.imageUrl}
-          alt=""
-          width={size - 16}
-          height={size - 16}
-          className="object-contain drop-shadow-[2px_3px_0_var(--gg-shadow)]"
-          unoptimized
-        />
-      </span>
-    )
-  }
-
+  const stretch = wide && item.category === 'title'
+  const zoom = item.category === 'title' && !stretch ? size / TAG_WIDTH : size / NATURAL
   return (
-    <span className={well} style={box}>
-      <span aria-hidden className="leading-none" style={{ fontSize: Math.round(size * 0.5) }}>
-        {item.icon}
-      </span>
+    <span aria-hidden className={`wp4-well ${className}`} style={{ width: stretch ? '100%' : size, height: size }}>
+      <span className="wp4-fit" style={{ zoom } as CSSProperties}><ThingArt item={item} me={me} /></span>
     </span>
   )
 }

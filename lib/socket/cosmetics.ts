@@ -10,7 +10,7 @@ import { loadPlayerCardsByUsername, seatCosmetics } from '@/lib/cosmetics'
  * The fields are flat because they are spread straight onto PlayerState
  * (lib/socket/types.ts) and from there onto VersusPlayer, the chat payload
  * and the final results. cosmeticsFromSeat() in lib/playerCosmetics.ts folds
- * them back into the shape <PlayerChip> takes.
+ * them back into the shape PlayerName and PlayerTag take.
  */
 export interface SeatProfile {
   displayName: string
