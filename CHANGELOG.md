@@ -27,6 +27,7 @@ The redesign: every screen drawn again, and the server features it needed. It go
 
 - **Mails** (new password, confirmation codes, messages from the team) wear the new look, with our own fonts instead of ones from another server.
 - **`npm start` brings the season itself.** `prisma/launchSeason.ts` runs the shop and season seeds when "Plan lekcji" is missing from the database (`SEASON_SEED=off` stops it), so nobody has to do it by hand before midnight.
+- **The game can wait behind the countdown.** With `LAUNCH_AT` its server shows the pages of `countdown/` until that moment and then opens by itself (`lib/curtain.ts`), so a launch at midnight needs no deploy at midnight.
 - **The brand kit** on `/branding` is packed from the page's own data (`npm run brand:kit`): the crowned logo, the palette and our fonts with their licences. 0.6 MB instead of 10.
 
 ### Removed

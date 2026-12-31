@@ -175,6 +175,12 @@ Zostaje dla Ciebie:
 
 ### Przełączenie
 
+Gra może też stać na serwerze już przed startem. Ze zmienną
+`LAUNCH_AT=2027-01-01T00:00:00+01:00` jej serwer sam pokazuje ten folder do
+podanej godziny, a potem grę, bez wdrożenia i restartu (`lib/curtain.ts`).
+Przekierowania i nagłówki są tam przepisane z `Caddyfile`, więc zmieniaj je w
+obu miejscach. Po starcie zmienną można usunąć.
+
 1. **Root Directory:** wyczyść pole.
 2. **Railway Config File:** ustaw z powrotem `/railway.json` albo wyczyść pole.
 3. **Deploy.**

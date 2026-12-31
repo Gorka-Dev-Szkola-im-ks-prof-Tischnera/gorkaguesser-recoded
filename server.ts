@@ -1,6 +1,7 @@
 import { createServer } from 'http'
 import next from 'next'
 import sharp from 'sharp'
+import { hangCurtain } from './lib/curtain'
 import { getSocketIO, drainSockets } from './lib/socket'
 import { closeFinishedMonths } from './lib/monthly'
 import { startPuzzleScheduler } from './lib/puzzleScheduler'
@@ -42,8 +43,10 @@ const app = next({ dev, port })
 const handle = app.getRequestHandler()
 
 app.prepare().then(() => {
+  // Before LAUNCH_AT everybody gets the countdown, after it the game.
+  const curtain = hangCurtain()
   const httpServer = createServer((req, res) => {
-    handle(req, res)
+    if (!curtain(req, res)) handle(req, res)
   })
 
   getSocketIO(httpServer)
