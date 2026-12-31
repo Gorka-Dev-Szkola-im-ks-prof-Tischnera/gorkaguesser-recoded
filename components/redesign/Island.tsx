@@ -52,7 +52,7 @@ const jingle = {
 function Purse({ kind, amount, size, bump, style }: { kind: 'coin' | 'gem'; amount: number; size: number; bump?: boolean; style?: CSSProperties }) {
   const { shown, moving } = useCountUp(amount, jingle[kind])
   return (
-    <Link className={`wal ${bump || moving ? 'bump' : ''}`} href="/earn" aria-label={`${kind === 'coin' ? 'Monety' : 'Gemy'}: ${amount}. Zdobądź więcej`} style={style} data-gg-fly-target={kind === 'coin' ? 'coins' : 'gems'}>
+    <Link className={`wal ${bump || moving ? 'bump' : ''}`} href="/earn" aria-label={`${kind === 'coin' ? 'Monety' : 'Gemy'}: ${money(amount)}. Zdobądź więcej`} style={style} data-gg-fly-target={kind === 'coin' ? 'coins' : 'gems'}>
       <span>
         <span className={`ic ic-${kind}`} style={{ width: size, height: size, marginLeft: size > 34 ? -18 : -14 }} />
         <b>{money(shown)}</b>

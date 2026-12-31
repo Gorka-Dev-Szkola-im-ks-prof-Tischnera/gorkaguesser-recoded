@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero-guess.webp" width="800" alt="A round: a 360° photo of a school corridor with the round timer on top and the floor plan open beside it, a pink pin placed and the Zgadnij button below">
+  <img src="docs/images/hero-guess.webp" width="800" alt="A round: a 360° photo of a classroom with the round counter, the clock and the points on top, and the floor plan open beside it with a pin on a corridor and the pink Zgadnij button">
 </p>
 
 The game UI is in Polish, because the players are students of one school in
@@ -45,24 +45,34 @@ Online there are eight modes, power-ups, duels with friends and a daily puzzle; 
 
 <table>
   <tr>
-    <td><img src="docs/images/screen-home.webp" width="400" alt="The main menu: the HUD with avatar, level ring, coins and gems on top, tilted mode tiles on school art, the Dziś strip and the dock with the big GRAJ button"></td>
-    <td><img src="docs/images/screen-battle-pass.webp" width="400" alt="Karnet page: the season banner with a 100-level progress bar and a horizontal track of reward cards"></td>
+    <td><img src="docs/images/screen-home.webp" width="400" alt="The main menu: a sticker wall with the big SOLO lettering in the middle, Eksploruj and Versus at the sides, coins, gems and the profile on top, and the dock with the pink GRAJ button"></td>
+    <td><img src="docs/images/screen-battle-pass.webp" width="400" alt="Karnet page: a ruler with the levels of the season, a strip of paper for every reward with an Odbierz button on the ones that are ready, and a notebook page with the tasks of the day"></td>
   </tr>
   <tr>
     <td align="center">Home (<code>/home</code>)</td>
     <td align="center">Season pass (<code>/level-rewards</code>)</td>
   </tr>
   <tr>
-    <td><img src="docs/images/screen-shop.webp" width="400" alt="Shop page: today's rotation with a countdown, category tabs and item cards for avatar frames and other cosmetics"></td>
-    <td><img src="docs/images/screen-leaderboard.webp" width="400" alt="Ranking page sorted by level: a podium for places 1 to 3 and a list of demo players below it"></td>
+    <td><img src="docs/images/screen-shop.webp" width="400" alt="Shop page: categories as torn labels, the GorkaCoin offer, today's rotation below it, and the fitting room at the side that shows a nickname font being tried on"></td>
+    <td><img src="docs/images/screen-leaderboard.webp" width="400" alt="Ranking page: a podium for places 1 to 3, your own place under it, and the list of demo players with level, score, coins and games"></td>
   </tr>
   <tr>
     <td align="center">Daily shop (<code>/shop</code>)</td>
     <td align="center">Leaderboard (<code>/leaderboard</code>)</td>
   </tr>
   <tr>
-    <td><img src="docs/images/screen-friends.webp" width="400" alt="Znajomi page: the crew list with level, class and last-seen lines, a Wyzwij button on each friend, and tabs for invitations, search, suggestions and invite links"></td>
-    <td><img src="docs/images/screen-walk.webp" width="400" alt="Eksploruj walk: the school plan with a dashed route to Sala 21 next to the 360 view, a Krok 1 z 3 banner on top and a pink arrow on the floor pointing the way"></td>
+    <td><img src="docs/images/screen-friends.webp" width="400" alt="Znajomi page: the crew as cards with frame, title, class and level, tabs for invitations and search, and a note with a QR code and a link that invites a friend"></td>
+    <td><img src="docs/images/screen-walk.webp" width="400" alt="Eksploruj: a 360° photo of a corridor with arrows to the next places, a pink arrow that shows the way to the library, the step counter on top and the plan with the route in the corner"></td>
+  </tr>
+  <tr>
+    <td align="center">Friends (<code>/znajomi</code>)</td>
+    <td align="center">A walk through the school (<code>/lern-map</code>)</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/screen-phones.webp" width="800" alt="Four phone screens: the main menu with the dock at the bottom, a round with the floor plan open, the shop with the GorkaCoin offer, and the season pass with its ruler of levels"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">The same game on a phone, with a layout of its own</td>
   </tr>
 </table>
 

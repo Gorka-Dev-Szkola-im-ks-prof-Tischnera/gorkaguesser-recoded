@@ -176,6 +176,6 @@
 .wp8-all .vrr:where(.gg, .gg *){grid-template-columns:24px 34px minmax(0,1fr) auto}
 /* A ring outside a cut-out button is cut off with the rest, so it goes inside; on a dark one it has to be yellow. */
 .m-versus .pu:focus-visible:where(.gg, .gg *){outline:3px solid var(--fr,#141118);outline-offset:-6px;box-shadow:none}
-.m-versus :is(.mchb,.pu.used,.flr.k):where(.gg, .gg *){--fr:#ffd02e}
+.m-versus .pu.used:where(.gg, .gg *){--fr:#ffd02e}
 /* The result's plan starts zoomed in and lies over its own outline. */
 .wp8-plan .fp-view:focus-visible:where(.gg, .gg *)::after{content:"";position:absolute;inset:3px;z-index:7;border:3px solid #ffd02e;pointer-events:none}

@@ -1,5 +1,5 @@
 /* The accessibility switches (lib/accessibility.ts) inside the new look. Less motion, straight layout and underlined links are global rules in
-   app/globals.css; this file is "Mocniejszy kontrast". It is not in a layer, so it wins over every sheet of the look. */
+   app/globals.css; this file is "Wysoki kontrast". It is not in a layer, so it wins over every sheet of the look. */
 
 /* a thicker ring; the colours stay the ones of shared.css, because those are chosen for the thing they sit on */
 :root[data-a11y-contrast] :where(.gg) :focus-visible {

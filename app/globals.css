@@ -328,7 +328,7 @@
    They write data attributes onto <html>: a script in app/layout.tsx does it
    before React starts, so nothing jumps. Each block can only calm the design
    down, and `prefers-reduced-motion` above works without any of them.
-   "Mocniejszy kontrast" is in styles/redesign/a11y.css.
+   "Wysoki kontrast" is in styles/redesign/a11y.css.
    ───────────────────────────────────────────────────────────────────────── */
 
 /* Mniej ruchu. Same rules as the media query above, on demand. The JS-driven

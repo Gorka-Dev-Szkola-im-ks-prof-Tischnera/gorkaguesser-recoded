@@ -7,6 +7,11 @@
 .plstage:where(.gg, .gg *){position:absolute;left:0;right:0;touch-action:pan-y}
 .plname:where(.gg, .gg *){position:relative;flex:none;rotate:-5deg;display:flex;flex-direction:column;align-items:center}
 .pltape:where(.gg, .gg *){position:relative;flex:none;margin-top:14px;rotate:2deg}
+/* the tape of a solo game is a button, with 7px more to hit above and below than it shows */
+.plset:where(.gg, .gg *){display:flex;align-items:center;margin:7px 0 -7px 26px;padding:7px 0}
+.plset .stks:where(.gg, .gg *){display:block}
+.plset .ic:where(.gg, .gg *){position:relative;z-index:1;width:40px;height:40px;margin:-6px 0 -4px -14px;filter:drop-shadow(2px 3px 0 #141118);transition:rotate .3s}
+.plset:hover .ic:where(.gg, .gg *),.plset:focus-visible .ic:where(.gg, .gg *){rotate:60deg}
 .plpicks:where(.gg, .gg *){display:flex;justify-content:center}
 .pltoday:where(.gg, .gg *){position:absolute;display:flex}
 .plstar:where(.gg, .gg *){position:absolute;left:0;right:0;top:-60px;overflow:hidden;pointer-events:none}
@@ -115,6 +120,9 @@ body:has(.s-play-dt) .inroom:where(.gg, .gg *){inset:26px auto auto calc(max(34p
 
 /* ---------------------------------------------------------------- without an account */
 .s-play-ph.pl-guest:where(.gg, .gg *){--pl-under:380px;--pl-picks:342px;--pl-eat:490;--pl-of:296}
+/* here the modes stand on the checked floor, so their names need an ink edge */
+.s-play-ph.pl-guest .pk:where(.gg, .gg *){opacity:1}
+.s-play-ph.pl-guest .pk small:where(.gg, .gg *){opacity:1;-webkit-text-stroke:4px #1a0638;paint-order:stroke fill}
 .s-play-ph .plcard:where(.gg, .gg *){position:absolute;left:max(14px,calc(50% - 208px));right:max(14px,calc(50% - 208px));bottom:184px;z-index:6}
 .s-play-ph.m-versus .plcard:where(.gg, .gg *){bottom:162px}
 .s-play-ph .pllinks:where(.gg, .gg *){position:absolute;left:max(14px,calc(50% - 208px));right:max(14px,calc(50% - 208px));bottom:106px;z-index:6}

@@ -113,7 +113,7 @@ export function RoomForm({ draft: s, role, bot = false, put, pickMode, onPowerUp
         </Group>
       )}
       {host && (
-        <Group name="Utrudnienie" hint={gems ? `+${gems}% diamentów` : undefined}>
+        <Group name="Utrudnienie" hint={gems ? `+${gems}% gemów` : undefined}>
           <Choice label="Utrudnienie" options={RESTRICTIONS.map((r) => ({ value: r.id, name: r.name }))} value={s.restriction} onPick={(restriction) => put({ restriction })} />
           <small className="gnote">{RESTRICTIONS.find((r) => r.id === s.restriction)?.hint}</small>
         </Group>

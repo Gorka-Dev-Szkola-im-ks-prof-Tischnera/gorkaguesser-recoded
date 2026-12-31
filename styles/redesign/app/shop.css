@@ -6,8 +6,11 @@
 .wp4-well:where(.gg, .gg *){position:relative;display:inline-grid;flex:none;place-items:center;overflow:hidden;background:radial-gradient(circle,rgba(20,17,24,.17) 1.4px,transparent 1.8px) 0 0/8px 8px,var(--rc,#e7dcf7);clip-path:polygon(0 4%,100% 0,98% 96%,2% 100%)}
 .wp4-fit:where(.gg, .gg *){display:grid;place-items:center}
 .wp4-img:where(.gg, .gg *){display:block;width:86px;height:86px;object-fit:contain;filter:drop-shadow(3px 4px 0 rgba(20,17,24,.5))}
-.wp4-pin:where(.gg, .gg *){position:relative;display:block;zoom:1.35;width:40px;height:38px}
+/* moved up by what the effect needs under the tip, so the two together stand in the middle */
+.wp4-pin:where(.gg, .gg *){position:relative;top:-15px;display:block;zoom:1.2;width:40px;height:38px}
 .wp4-pin .mpin:where(.gg, .gg *){width:40px;height:40px;animation:none}
+/* the effect keeps the size GuessPinDecor gives it (2.6 times the pin), or it slides off the tip */
+.pinw .wp4-pin svg:where(.gg, .gg *){inset:auto;width:104px;height:104px;animation:none}
 .wp4-unl:where(.gg, .gg *){position:relative;display:grid;place-items:center}
 .wp4-unl>.ic:where(.gg, .gg *){position:absolute;right:-14px;bottom:-12px;width:46px;height:46px;filter:drop-shadow(2px 3px 0 rgba(20,17,24,.5))}
 .wp4-emo:where(.gg, .gg *){font-size:46px;line-height:1}

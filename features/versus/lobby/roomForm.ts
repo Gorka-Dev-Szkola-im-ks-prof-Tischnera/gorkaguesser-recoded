@@ -125,7 +125,7 @@ export function settingText(key: SettingKey, s: RoomDraft): string {
 /** What a mode pays on top. */
 export function modeHint(gamemode: Gamemode): string | undefined {
   const { gemBonus, gemBonusWinnersOnly } = MODE_RULES[gamemode]
-  return gemBonus ? `+${gemBonus}% diamentów${gemBonusWinnersOnly ? ' dla wygranych' : ''}` : undefined
+  return gemBonus ? `+${gemBonus}% gemów${gemBonusWinnersOnly ? ' dla wygranych' : ''}` : undefined
 }
 
 /** When the match ends, and who has won then. */

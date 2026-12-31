@@ -71,8 +71,8 @@ function Extra({ room, more }: { room: RoomState; /** somebody can still come */
     <p className="wp7-extra">
       {xp > 0 && <span>+{xp}% XP</span>}
       {coins > 0 && <span>+{coins}% monet</span>}
-      {gems > 0 && <span>+{gems}% diamentów</span>}
-      {winners > 0 && <span>+{winners}% diamentów dla zwycięzców</span>}
+      {gems > 0 && <span>+{gems}% gemów</span>}
+      {winners > 0 && <span>+{winners}% gemów dla zwycięzców</span>}
       {more && <small>Każda kolejna osoba to +10% XP dla wszystkich.</small>}
     </p>
   )

@@ -11,6 +11,8 @@
 /* pass: progress and the season's end */
 .lvb .wp5-hundred:where(.gg, .gg *){font-size:30px}
 .wp5-when:where(.gg, .gg *){display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin:-10px 0 -8px;padding:0 16px;font:700 11px/1.4 var(--font-space-mono),monospace;letter-spacing:.3px;text-transform:uppercase;color:var(--ql,#d9c8f5)}
+/* on a phone these words fill a line of their own: they stay clear of the star above */
+.ph .wp5-when:where(.gg, .gg *){margin-top:2px}
 .wp5-when b:where(.gg, .gg *){padding:4px 7px 2px;background:#ffd02e;color:#141118}
 .wp5-when a:where(.gg, .gg *){display:inline-flex;align-items:center;min-height:44px;margin-left:auto;color:#ffd02e;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
 

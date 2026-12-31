@@ -150,7 +150,7 @@ The five switches in `lib/accessibility.ts` are attributes on `<html>`:
 | Switch | Attribute | What a new part has to do |
 |---|---|---|
 | Mniej ruchu | `data-a11y-motion` (and `prefers-reduced-motion`) | animate with CSS classes: the global rules switch them off. Anything driven from JavaScript asks `prefersReducedMotion()` and shows the result in place |
-| Mocniejszy kontrast | `data-a11y-contrast` | use the variables; `styles/redesign/a11y.css` has the overrides |
+| Wysoki kontrast | `data-a11y-contrast` | use the variables; `styles/redesign/a11y.css` has the overrides |
 | Wyprostowany układ | `data-a11y-flat` | sets `rotate: none` on everything, so a turn that means something (an arrow, a hand of a clock) uses `transform: rotate()` |
 | Podkreślone linki | `data-a11y-links` | nothing |
 | Powiększenie interfejsu | `data-a11y-zoom` | `GamePage` lets the enlarged page be moved about; a full screen of your own must allow it too (`big` in `useLayout()`) |

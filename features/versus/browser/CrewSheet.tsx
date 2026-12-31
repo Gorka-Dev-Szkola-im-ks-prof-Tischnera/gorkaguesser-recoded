@@ -36,7 +36,7 @@ export function CrewSheet({ onClose }: { onClose: () => void }) {
     <Sheet name="Zawołaj ekipę" note="Twój link polecający" onClose={onClose} width={560} footer={<><BtnLink tone="c" small href="/znajomi?tab=zapros">Program poleceń</BtnLink><Btn tone="y" data-sfx="none" onClick={() => copyText(link, 'Link skopiowany, wrzuć go ekipie')}>Skopiuj link</Btn></>}>
       <div className="wp7-wide wp7-qr">
         <QrCode value={link} size={160} label="Kod QR z Twoim linkiem polecającym" />
-        <p>Wyślij link albo pokaż kod.{program && ` Gdy ktoś założy z niego konto i zagra ${program.qualifyRequirements.games} ${plural(program.qualifyRequirements.games, 'grę', 'gry', 'gier')} albo ${Math.round(program.qualifyRequirements.playtimeMs / 60_000)} minut, dostajecie po ${program.rewardPerReferral.coins} monet i ${program.rewardPerReferral.gems} diamentów.`}</p>
+        <p>Wyślij link albo pokaż kod.{program && ` Gdy ktoś założy z niego konto i zagra ${program.qualifyRequirements.games} ${plural(program.qualifyRequirements.games, 'grę', 'gry', 'gier')} albo ${Math.round(program.qualifyRequirements.playtimeMs / 60_000)} minut, dostajecie po ${program.rewardPerReferral.coins} monet i ${program.rewardPerReferral.gems} gemów.`}</p>
       </div>
       <span className="wp7-link wp7-wide">{link}</span>
     </Sheet>

@@ -161,6 +161,7 @@ details.grp summary:where(.adm, .adm *){font-weight:700;font-size:13px;cursor:po
 .wp13-photo .b:where(.adm, .adm *){position:absolute;right:8px;bottom:8px;display:inline-flex;align-items:center}
 .wp13-sphere:where(.adm, .adm *){position:relative;display:grid;height:min(60vh,430px);border-radius:6px;overflow:hidden;background:#17131f}
 .wp13-plan.bare:where(.gg, .gg *, .adm, .adm *){aspect-ratio:1961/1133;border:1px solid var(--line,#dcd6e6);border-radius:6px;overflow:hidden;background:#24094a}
+.wp13-plan.bare .zhint:where(.gg, .gg *, .adm, .adm *){display:none}
 .wp13-plan-in:where(.gg, .gg *, .adm, .adm *){height:100%}
 .wp13-dot:where(.gg, .gg *, .adm, .adm *){display:block;width:18px;height:18px;border-radius:50%;background:#ff3d9a;box-shadow:0 0 0 3px #fff,0 0 0 5px #17131f;translate:0 50%}
 

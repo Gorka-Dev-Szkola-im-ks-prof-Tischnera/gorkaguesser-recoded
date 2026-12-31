@@ -12,6 +12,8 @@ interface StageProps {
   tape: string
   /** the yellow NOWE next to the icon */
   fresh?: boolean
+  /** the game has settings of its own: the tape opens them */
+  onSettings?: () => void
 }
 
 /** A padlock for the modes that need an account, only on a guest's screen. */
@@ -38,9 +40,11 @@ const Name = ({ play, one, two, width }: { play: Play; one: number; two: number;
   )
 }
 
-const Tape = ({ text, className = '' }: { text: string; className?: string }) => <div className={`stks pltape ${className}`}><span className="tp">{text}</span></div>
+const Tape = ({ text, onSettings }: { text: string; onSettings?: () => void }) => onSettings
+  ? <button type="button" className="pltape plset" aria-label={`${text}. Zmień ustawienia`} aria-haspopup="dialog" onClick={(e) => { letGo(e); onSettings() }}><span className="stks"><span className="tp">{text}</span></span><span aria-hidden className="ic i-gear" /></button>
+  : <div className="stks pltape"><span className="tp">{text}</span></div>
 
-export function PhoneStage({ play, guest, tape, fresh, hint }: StageProps & { /** that there are more modes to the sides, until somebody has been there */ hint?: boolean }) {
+export function PhoneStage({ play, guest, tape, fresh, onSettings, hint }: StageProps & { /** that there are more modes to the sides, until somebody has been there */ hint?: boolean }) {
   const { mode, modes, n, prev, next } = play
   return (
     <>
@@ -53,7 +57,7 @@ export function PhoneStage({ play, guest, tape, fresh, hint }: StageProps & { /*
             {fresh && <span className="nw" style={{ right: -34, top: -4, width: 78, height: 78 }}><b>NOWE</b></span>}
           </div>
           <Name play={play} one={guest ? 104 : 112} two={80} width={300} />
-          <Tape text={tape} />
+          <Tape text={tape} onSettings={onSettings} />
         </div>
         <button type="button" className={`peek l ${look(prev, guest)}`} aria-label={`Poprzedni tryb: ${named(prev, guest)}`} onClick={() => play.step(-1)}><span className={`ic ${prev.icon}`} /></button>
         <button type="button" className={`peek r ${look(next, guest)}`} aria-label={`Następny tryb: ${named(next, guest)}`} onClick={() => play.step(1)}><span className={`ic ${next.icon}`} /></button>
@@ -72,7 +76,7 @@ export function PhoneStage({ play, guest, tape, fresh, hint }: StageProps & { /*
 }
 
 /** On a computer the stage is a column in the middle of the window, with the modes to the left and to the right written out and everything else under it: `children` is the dock with GRAJ. */
-export function DeskStage({ play, guest, tape, fresh, children }: StageProps & { children: ReactNode }) {
+export function DeskStage({ play, guest, tape, fresh, onSettings, children }: StageProps & { children: ReactNode }) {
   const { mode, modes, n, cap, prev, next } = play
   const side = (m: Mode, by: 1 | -1) => (
     <button type="button" className={`side ${by < 0 ? 'nl' : 'nr'} ${look(m, guest)}`} aria-label={`${by < 0 ? 'Poprzedni' : 'Następny'} tryb: ${named(m, guest)}`} onClick={(e) => { letGo(e); play.step(by) }} style={{ [by < 0 ? 'left' : 'right']: 'calc(50% - 480px)', top: '7%', rotate: `${by * 8}deg` }}>
@@ -95,7 +99,7 @@ export function DeskStage({ play, guest, tape, fresh, children }: StageProps & {
         </div>
       </div>
       <Name play={play} one={150} two={96} width={540} />
-      <Tape text={tape} />
+      <Tape text={tape} onSettings={onSettings} />
       <div role="group" aria-label="Wybór trybu" className="plpicks">
         {modes.map((m, k) => (
           <div key={m.id}>

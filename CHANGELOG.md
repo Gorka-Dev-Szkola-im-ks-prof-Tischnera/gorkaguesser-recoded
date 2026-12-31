@@ -31,7 +31,7 @@ The redesign: every screen drawn again, and the server features it needed. It go
 
 ### Removed
 - Gorek, the mascot. The logo is the pink one with the crown.
-- The light and dark theme: there is one look. "Mocniejszy kontrast", "Mniej ruchu" and the other accessibility switches stay.
+- The light and dark theme: there is one look. "Wysoki kontrast", "Mniej ruchu" and the other accessibility switches stay.
 - The old component kits `components/gg` and `components/shell`, and the pictures only they used.
 
 ### Fixed

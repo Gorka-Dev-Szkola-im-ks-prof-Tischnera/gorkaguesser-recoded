@@ -1,13 +1,15 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import { useEffect, type CSSProperties } from 'react'
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { useConsent } from '@/components/CookieConsent'
 import { useOnlineCount } from '@/components/realtime/usePresence'
 import { AppIsland } from '@/components/redesign/app/AppIsland'
 import { Screen } from '@/components/redesign/Screen'
 import { useLayout } from '@/components/redesign/useLayout'
 import { useChestStore } from '@/features/chests/chestStore'
+import { settingsLine } from '@/features/game/settings/soloSettings'
 import { useVersusSession } from '@/features/versus/versusSocket'
 import { DeskDock, DeskRail, Go, PhoneDock } from './Bar'
 import { useDayPopups } from './dayPopups'
@@ -22,6 +24,8 @@ import { ClassStrip, StatsRail, Today } from './Today'
 import { useFirst } from './useFirst'
 import { usePlay } from './usePlay'
 import { useWelcome, WelcomeCards } from './WelcomeCards'
+
+const SoloSettingsSheet = dynamic(() => import('@/features/game/settings/SoloSettingsSheet').then((m) => m.SoloSettingsSheet))
 
 /** The copy of the page this tab showed last, and when it was left. */
 let left: { at: number; when: number } | null = null
@@ -46,9 +50,14 @@ function useFresh(at: number) {
   }, [at, router])
 }
 
+const never = () => () => {}
+
 /** The strip of tape says what is true today, not only what the mode is about. */
 function useTape(mode: Mode, data: PlayData): string {
   const online = useOnlineCount()
+  // Read again with every render, so it is right as soon as the settings close. The server does not know them.
+  const solo = useSyncExternalStore(never, settingsLine, () => null)
+  if (mode.id === 'solo') return solo ?? mode.blurb
   if (mode.id === 'versus' && online !== null && online > 1) return `Na żywo · online: ${online}`
   if (mode.id === 'puzzle') {
     if (data.puzzle === 'none') return 'Dzisiejsze jeszcze się układa'
@@ -74,6 +83,8 @@ export function PlayScreen({ data, start, hint, linked }: {
   const { phone, scale, height } = useLayout()
   const play = usePlay({ modes: MODES, start })
   const tape = useTape(play.mode, data)
+  const [setting, setSetting] = useState(false)
+  const onSettings = play.mode.id === 'solo' ? () => setSetting(true) : undefined
   const first = useFirst()
   const inRoom = useVersusSession((s) => s.inRoom)
   const chest = useChestStore((s) => s.busy || s.phase !== 'idle')
@@ -84,7 +95,7 @@ export function PlayScreen({ data, start, hint, linked }: {
   useFresh(data.at)
 
   const busy = play.phase !== 'idle'
-  const { popups, close: closePopups } = useDayPopups(asked && over && !busy && !inRoom && !chest && !notice.id && !notice.linked)
+  const { popups, close: closePopups } = useDayPopups(asked && over && !busy && !setting && !inRoom && !chest && !notice.id && !notice.linked)
   const fresh = play.mode.id === 'puzzle' && data.puzzle === 'fresh'
   const go = <Go phone={phone} word="GRAJ" short={play.mode.short} label={`Graj: ${play.mode.name}`} onPlay={play.play} />
   return (
@@ -99,6 +110,7 @@ export function PlayScreen({ data, start, hint, linked }: {
             <Moment play={play} phone={phone} tape={tape} />
             {welcome && <WelcomeCards year={welcome.year} onClose={closeWelcome} />}
             {popups.length > 0 && !busy && <DayPopups popups={popups} onClose={closePopups} />}
+            {setting && <SoloSettingsSheet open onClose={() => setSetting(false)} />}
           </>
         }
       >
@@ -108,7 +120,7 @@ export function PlayScreen({ data, start, hint, linked }: {
           {over && !inRoom && <Notice notice={notice} back={linked} />}
           {phone ? (
             <>
-              <PhoneStage play={play} guest={false} tape={tape} fresh={fresh} hint={hint} />
+              <PhoneStage play={play} guest={false} tape={tape} fresh={fresh} onSettings={onSettings} hint={hint} />
               {!inRoom && <ClassStrip data={data} phone />}
               <Today data={data} phone />
               <PhoneDock guest={false} reward={data.pass.reward}>{go}</PhoneDock>
@@ -116,7 +128,7 @@ export function PlayScreen({ data, start, hint, linked }: {
           ) : (
             <>
               <DeskRail guest={false} reward={data.pass.reward} />
-              <DeskStage play={play} guest={false} tape={tape} fresh={fresh}>
+              <DeskStage play={play} guest={false} tape={tape} fresh={fresh} onSettings={onSettings}>
                 <DeskDock space={play.cap === 'space'}><Today data={data} phone={false} />{go}</DeskDock>
               </DeskStage>
               <StatsRail data={data} />

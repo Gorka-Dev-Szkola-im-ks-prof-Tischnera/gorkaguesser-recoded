@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, MODIFIERS, type GameSettings, type ModifierKey } from '@/lib/gameSettings'
+import { plural } from '@/lib/mapCoverage'
 
 /** What a solo game can be set to, and the choice this browser remembers. The server checks it all again (app/api/game/start). */
 
@@ -36,6 +37,13 @@ export function savedSettings(): GameSettings {
   } catch {
     return DEFAULT_SETTINGS
   }
+}
+
+/** What GRAJ starts, for the strip of tape on the play screen: "5 rund · XP i monety", "10 rund · własne ustawienia". */
+export function settingsLine(): string {
+  const s = savedSettings()
+  const own = s.timePerRound !== DEFAULT_SETTINGS.timePerRound || s.gamemode !== DEFAULT_SETTINGS.gamemode || s.modifiers.length > 0
+  return `${s.rounds} ${plural(s.rounds, 'runda', 'rundy', 'rund')} · ${own ? 'własne ustawienia' : 'XP i monety'}`
 }
 
 export function keepSettings(settings: GameSettings) {

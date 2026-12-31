@@ -314,7 +314,7 @@
 .mebar b:where(.gg, .gg *){font:400 24px/1 var(--font-palamecia),var(--font-space-mono),monospace}
 .mebar .gg-grow:where(.gg, .gg *){font-size:16px;line-height:1.2}
 .mebar small:where(.gg, .gg *){display:block;font:700 11px/1.3 var(--font-space-mono),monospace;letter-spacing:.2px;text-transform:uppercase;color:var(--qd,#3a2a55)}
-.thead:where(.gg, .gg *),.dt .rlist .rw:where(.gg, .gg *){display:grid;grid-template-columns:46px 48px minmax(0,1fr) 86px 124px 110px 78px;align-items:center;column-gap:10px}
+.thead:where(.gg, .gg *),.dt .rlist .rw:where(.gg, .gg *){display:grid;grid-template-columns:38px 48px minmax(0,1fr) 78px 98px 90px 58px;align-items:center;column-gap:10px}
 .thead:where(.gg, .gg *){padding:0 30px 8px 30px}
 .thead button:where(.gg, .gg *){min-height:40px;padding:3px 6px 0;font:400 14px/1 var(--font-palamecia),var(--font-space-mono),monospace;color:#fff8ec;text-align:right;white-space:nowrap}
 .thead button.on:where(.gg, .gg *){background:var(--pop);color:#141118;clip-path:polygon(0 10%,96% 0,100% 90%,4% 100%);text-align:center}

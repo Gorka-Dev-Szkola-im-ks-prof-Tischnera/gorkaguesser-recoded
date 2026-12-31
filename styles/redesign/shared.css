@@ -5,7 +5,7 @@
    A new part that is cut out gets the same two properties in its own sheet. */
 :where(.gg) :where(button,a,summary,[tabindex="0"]):focus-visible:where(.gg, .gg *){outline:3px solid #ffd02e;outline-offset:3px;box-shadow:0 0 0 3px #141118}
 :where(.gg) :is(.btn,.chip,.xbtn,.flr,.it,.cat,.md,.qcard,.scr,.lan,.pzrr,.pzb,.pzrow,.xrow,.xrb,.xrbx,.xmini,.rprize,.mg,.pzoom,.gp,.rgo,.mchb,.nagb,.gnote2,.klchip,.stkb,.hx,.rw,.fcard,.acc,.gct,.seg button,.segx button,.step button,.srt button,.thead button,.mstks button,.vrnav button,.gkat button,.jump button,.gde summary):focus-visible:where(.gg, .gg *){outline:3px solid var(--fr,#141118);outline-offset:-6px}
-.btn.k:where(.gg, .gg *),.klchip:where(.gg, .gg *),.nagb:where(.gg, .gg *),.gnote2:where(.gg, .gg *),.hx:where(.gg, .gg *),.stkb:where(.gg, .gg *),.mg.on:where(.gg, .gg *){--fr:#ffd02e}
+.btn.k:where(.gg, .gg *),.flr.k:where(.gg, .gg *),.mchb:where(.gg, .gg *),.klchip:where(.gg, .gg *),.nagb:where(.gg, .gg *),.gnote2:where(.gg, .gg *),.hx:where(.gg, .gg *),.stkb:where(.gg, .gg *),.mg.on:where(.gg, .gg *){--fr:#ffd02e}
 .klchip.join:where(.gg, .gg *){--fr:#141118}
 .gg:focus:where(.gg, .gg *){outline:none}
 :where(.gg) a:where(.gg, .gg *){color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
@@ -55,7 +55,8 @@
 .fstar i:where(.gg, .gg *),.fstar b:where(.gg, .gg *){position:absolute;inset:0;-webkit-mask:url(/gg/r/tex/star-mask.svg) center/contain no-repeat;mask:url(/gg/r/tex/star-mask.svg) center/contain no-repeat}
 .fstar i:where(.gg, .gg *){background:#fff}
 .fstar b:where(.gg, .gg *){inset:9%;background:linear-gradient(135deg,#ffb3ec,#b9f3ff 35%,#fff6b0 65%,#d6b8ff)}
-.fstar b:where(.gg, .gg *)::after{content:"";position:absolute;inset:0;background:url(/gg/r/tex/foil.webp) center/cover;mix-blend-mode:overlay}
+.fstar b:where(.gg, .gg *)::after{content:"";position:absolute;inset:0;background:url(/gg/r/tex/foil.webp) 0 50%/300% 170%;mix-blend-mode:overlay;animation:ggr-foil 4.5s ease-in-out infinite alternate}
+@keyframes ggr-foil{to{background-position:100% 50%}}
 .kc:where(.gg, .gg *){display:inline-grid;place-items:center;min-width:26px;height:26px;box-sizing:border-box;padding:3px 7px 0;background:#fff8ec;color:#141118;font:400 13px/1 var(--font-palamecia),var(--font-space-mono),monospace;clip-path:polygon(0 6%,96% 0,100% 94%,5% 100%);box-shadow:inset 0 -4px 0 #cbbfe0;transition:translate .06s,box-shadow .06s}
 .kc.dn:where(.gg, .gg *){translate:0 3px;box-shadow:inset 0 -1px 0 #cbbfe0;background:#ffd02e}
 .w-ht:where(.gg, .gg *){position:absolute;-webkit-mask:url(/gg/r/tex/halftone-round.png) center/contain no-repeat;mask:url(/gg/r/tex/halftone-round.png) center/contain no-repeat;animation:ggr-pulse 3.2s ease-in-out infinite}

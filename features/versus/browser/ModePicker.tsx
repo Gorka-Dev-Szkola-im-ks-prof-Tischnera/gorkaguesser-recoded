@@ -36,7 +36,7 @@ function facts(mode: Gamemode): string[] {
     hp ? `${defaults.startHp} HP` : null,
     roundsAreCap ? (defaults.rounds > 0 ? `Limit ${defaults.rounds} rund` : 'Do ostatniego') : roundsText(defaults.rounds),
     `${defaults.timePerRound} s na rundę`,
-    gemBonus ? `+${gemBonus}% diamentów${gemBonusWinnersOnly ? ' dla wygranych' : ''}` : null,
+    gemBonus ? `+${gemBonus}% gemów${gemBonusWinnersOnly ? ' dla wygranych' : ''}` : null,
   ].filter((f) => f !== null)
 }
 

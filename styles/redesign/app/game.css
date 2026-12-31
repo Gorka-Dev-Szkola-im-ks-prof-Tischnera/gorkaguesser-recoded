@@ -145,6 +145,8 @@
 /* the picture for a chat */
 .wp2-shareh:where(.gg, .gg *){display:flex;align-items:center;justify-content:space-between;gap:10px}
 .wp2-sharel:where(.gg, .gg *){display:flex;flex-wrap:wrap;gap:0 18px;margin-top:-6px}
+/* the torn edge of the paper leans in at the bottom: the words keep away from it */
+.sharein .sharebtns:where(.gg, .gg *),.sharein .sharenote:where(.gg, .gg *),.sharein .wp2-sharel:where(.gg, .gg *){padding-inline:8px}
 
 /* ---- focus: rings for what is cut out with clip-path */
 :is(.wp2-keys,.wp2-lvl a,.wp2-lvl button,.wp2-frame):focus-visible:where(.gg, .gg *){outline:3px solid #ffd02e;outline-offset:-5px}
