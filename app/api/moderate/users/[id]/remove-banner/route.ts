@@ -3,6 +3,7 @@ import { requireAdminOrMod, canModerateTarget } from '@/lib/adminAuth'
 import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/notifications'
 import { deleteFile } from '@/lib/s3'
+import { forgetCover } from '@/app/api/profile/cover'
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const staff = await requireAdminOrMod()
@@ -19,8 +20,9 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
   const before = await prisma.user.findUnique({ where: { id: userId }, select: { bannerUrl: true } })
   await prisma.user.update({ where: { id: userId }, data: { bannerUrl: null } })
+  forgetCover(userId)
 
-  // The picture itself goes too, or its owner could put it back by its address. Only what this app stored under banners/.
+  // The picture itself goes too: its address would still show it. Only what this app stored under banners/.
   const publicBase = (process.env.R2_PUBLIC_URL ?? '').replace(/\/$/, '')
   if (publicBase && before?.bannerUrl?.startsWith(`${publicBase}/banners/`)) {
     await deleteFile(before.bannerUrl.slice(publicBase.length + 1)).catch((e) => console.error('Banner file could not be deleted', e))

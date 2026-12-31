@@ -86,7 +86,7 @@ async function loadPlayer(userId: number) {
     }),
   ])
   if (!user) return null
-  const { level } = passProgress(season ? (season.preview ? user.seasonXp : effectiveSeasonXp(user, season.key)) : 0)
+  const { level } = passProgress(season ? (season.preview ? user.seasonXp : effectiveSeasonXp(user, season)) : 0)
   const reward = season && await prisma.levelReward.findFirst({ where: { season: season.key, isActive: true, requiredLevel: { lte: level }, claimed: { none: { userId } } }, select: { id: true } })
   return { user, pass: { level, reward: !!reward } }
 }

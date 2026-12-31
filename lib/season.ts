@@ -47,6 +47,11 @@ export interface SeasonInfo {
   endedAt: Date | null
   /** True when SEASON_PREVIEW picked it. */
   preview: boolean
+  /**
+   * It has started, but the levels and the pass points have not been put back yet: the first minutes of a deploy, or a roll
+   * that failed. Accounts without a `seasonKey` then still hold points of the season before (lib/seasonRoll.ts).
+   */
+  unrolled: boolean
 }
 
 /** Same JSON shape for API responses (dates as ISO strings). */
@@ -69,10 +74,11 @@ type SeasonRow = {
   endsAt: Date | null
   endedAt: Date | null
   levelResetAt: Date | null
+  rolledAt: Date | null
 }
 
 const SEASON_SELECT = {
-  id: true, number: true, key: true, name: true, startsAt: true, endsAt: true, endedAt: true, levelResetAt: true,
+  id: true, number: true, key: true, name: true, startsAt: true, endsAt: true, endedAt: true, levelResetAt: true, rolledAt: true,
 } as const
 
 const CACHE_MS = 60_000
@@ -85,7 +91,7 @@ const store = globalThis as unknown as {
   __ggSeasonPreviewWarned?: boolean
 }
 
-function toInfo(row: SeasonRow, preview: boolean): SeasonInfo {
+function toInfo(row: SeasonRow, preview: boolean, unrolled = false): SeasonInfo {
   return {
     id: row.id,
     number: row.number,
@@ -96,6 +102,7 @@ function toInfo(row: SeasonRow, preview: boolean): SeasonInfo {
     endsAt: row.endsAt,
     endedAt: row.endedAt,
     preview,
+    unrolled,
   }
 }
 
@@ -146,11 +153,12 @@ async function loadCurrentSeason(now: Date): Promise<SeasonInfo> {
     // leaves a row, so this is a database nobody migrated.
     return {
       id: 0, number: 1, key: 'sezon', name: '', label: 'Sezon',
-      startsAt: new Date(0), endsAt: null, endedAt: null, preview: false,
+      startsAt: new Date(0), endsAt: null, endedAt: null, preview: false, unrolled: false,
     }
   }
-  await rollIfDue(row, now)
-  return toInfo(row, false)
+  const rolled = await rollIfDue(row, now)
+  // `rolledAt` alone: an older version has already stamped every account for this season.
+  return toInfo(row, false, !rolled && !row.rolledAt)
 }
 
 /**
@@ -203,17 +211,17 @@ export async function nextSeasonAfter(season: Pick<SeasonInfo, 'startsAt' | 'id'
 
 /* ── Pass points ───────────────────────────────────────────────────────────── */
 
-/** A player's pass points in `seasonKey`: a stale key reads as 0. */
+/** A player's pass points in `season`: a stale key reads as 0, and so does no key while the season still waits for its roll. */
 export function effectiveSeasonXp(
   user: { seasonXp: number; seasonKey: string | null },
-  seasonKey: string,
+  season: Pick<SeasonInfo, 'key'> & { unrolled?: boolean },
 ): number {
-  return user.seasonKey === null || user.seasonKey === seasonKey ? user.seasonXp : 0
+  return (user.seasonKey === null ? !season.unrolled : user.seasonKey === season.key) ? user.seasonXp : 0
 }
 
 /** A player's pass points in the season on show. Under SEASON_PREVIEW the pile as it stands. */
-export async function readSeasonXp(userId: number, season: Pick<SeasonInfo, 'key' | 'preview'>): Promise<number> {
+export async function readSeasonXp(userId: number, season: Pick<SeasonInfo, 'key' | 'preview' | 'unrolled'>): Promise<number> {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { seasonXp: true, seasonKey: true } })
   if (!user) return 0
-  return season.preview ? user.seasonXp : effectiveSeasonXp(user, season.key)
+  return season.preview ? user.seasonXp : effectiveSeasonXp(user, season)
 }

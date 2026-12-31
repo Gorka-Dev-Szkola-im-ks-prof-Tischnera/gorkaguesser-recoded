@@ -173,6 +173,8 @@ const lostRound = (roundNumber: number, imageUrl?: string): RoundResult => ({
 async function post(path: string, body: object): Promise<{ status: number | null; data: Record<string, unknown> | null }> {
   try {
     const res = await fetch(`/api/game/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    // A session that has ended is sent on to /login by the proxy, and that page answers 200.
+    if (res.ok && res.redirected) return { status: 401, data: null }
     const data = (await res.json()) as Record<string, unknown>
     return { status: res.status, data: res.ok ? data : null }
   } catch {
@@ -228,8 +230,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       // The server hands out the round that has no answer yet, the same one as often as it is asked, and its clock has not stopped.
       const { status, data } = await post('round', { sessionId: saved.sessionId })
       if (get().phase !== 'loading') return true
-      if (status === 401 || status === null) {
-        // Not a lost game: the copy stays for the next try.
+      if (status === null || status === 401 || status === 429 || status >= 500) {
+        // Not a lost game, only a server that cannot answer now: the copy stays for the next try.
         set({ ...START, loadError: loadErrorFor(status) })
         return true
       }

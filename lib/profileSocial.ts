@@ -312,7 +312,7 @@ async function loadProfileSocial(userId: number, viewerId: number | null): Promi
   const seasonMatches = Math.max(stat.wins, Math.min(matches, stat.games - soloInSeason))
 
   // Under SEASON_PREVIEW the points as they are, like the pass itself (readSeasonXp in lib/season.ts).
-  const pass = season ? passProgress(season.preview ? user.seasonXp : effectiveSeasonXp(user, season.key)) : null
+  const pass = season ? passProgress(season.preview ? user.seasonXp : effectiveSeasonXp(user, season)) : null
 
   const badgeIds = new Set(badges.map((b) => b.id))
   const itemById = new Map(owned.map((o) => [o.item.id, toProfileItem(o.item, seasons)]))

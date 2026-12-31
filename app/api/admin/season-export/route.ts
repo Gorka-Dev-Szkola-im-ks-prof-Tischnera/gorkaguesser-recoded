@@ -69,6 +69,8 @@ export async function GET() {
         totalPlayers: users.length,
         players: users.map(({ periodStats: [season], ...user }) => ({
           ...user,
+          // No key means the running season (lib/season.ts); on its own the file could not say so.
+          seasonKey: user.seasonKey ?? (running?.levelResetAt || running?.rolledAt ? running.key : null),
           seasonPoints: season?.points ?? 0,
           seasonGames: season?.games ?? 0,
           seasonWins: season?.wins ?? 0,

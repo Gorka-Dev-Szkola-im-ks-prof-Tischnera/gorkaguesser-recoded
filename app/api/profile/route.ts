@@ -22,7 +22,7 @@ import type { OwnProfileAnswer, SavedProfile } from '@/lib/profileSocialTypes'
 import { currentSeasonSafe } from '@/lib/season'
 import { loadSeasonIndex } from '@/lib/seasonItems'
 import { grantsBannerUnlock, hasBannerUnlock } from '@/lib/unlocks'
-import { isOwnCover } from './cover'
+import { canBringBack, rememberCover } from './cover'
 
 export const dynamic = 'force-dynamic'
 
@@ -157,7 +157,7 @@ export async function PATCH(request: Request) {
     }
     // The editors send the text and the cover along when only their look changes. What is stored already is no news and passes:
     // a description can be older than the filter, a cover can have an address from before the pictures moved.
-    const stored = change.bio || change.bannerUrl ? await prisma.user.findUnique({ where: { id: userId }, select: { bio: true, bannerUrl: true } }) : null
+    const stored = change.bio || change.bannerUrl !== undefined ? await prisma.user.findUnique({ where: { id: userId }, select: { bio: true, bannerUrl: true } }) : null
     if (change.bio && change.bio !== clean(stored?.bio ?? '')) {
       // Word by word, and saying which one: the filter also finds its words inside harmless ones.
       const badWord = change.bio.split(/\s+/).find(containsProfanity)
@@ -165,7 +165,7 @@ export async function PATCH(request: Request) {
     }
 
     if (typeof change.bannerUrl === 'string' && change.bannerUrl !== stored?.bannerUrl) {
-      if (!isOwnCover(change.bannerUrl, userId)) return NextResponse.json({ error: 'Nie znamy tego obrazka' }, { status: 400 })
+      if (!canBringBack(userId, change.bannerUrl)) return NextResponse.json({ error: 'Nie znamy tego obrazka' }, { status: 400 })
       if (!(await hasBannerUnlock(userId))) {
         return NextResponse.json({ error: 'Najpierw odblokuj baner: przedmiot "Odblokowanie banera" w sklepie' }, { status: 403 })
       }
@@ -179,6 +179,7 @@ export async function PATCH(request: Request) {
         bannerUrl: true, bannerY: true, bannerBlurBg: true,
       },
     })
+    if (change.bannerUrl !== undefined && change.bannerUrl !== stored?.bannerUrl) rememberCover(userId, stored?.bannerUrl)
     // Chips everywhere read the display name through lib/cosmetics.ts.
     invalidateCosmetics(user.id)
     return NextResponse.json({ ...user, bioStyle: readBioStyle(user.bioStyle), bioFacts: readBioFacts(user.bioFacts) } satisfies SavedProfile)

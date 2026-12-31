@@ -87,6 +87,8 @@ export function useShop(listing: ShopData | null, wishes: readonly number[]) {
   // A chest from the backpack is opened over the page; what it leaves behind is one chest less.
   const chestOpen = useChestStore((s) => s.phase !== 'idle')
   const wasOpen = useRef(false)
+  /** The last "take it off" on its way: "Cofnij" waits for it, or the two could arrive the other way round. */
+  const takingOff = useRef<Promise<unknown> | null>(null)
   useEffect(() => {
     if (wasOpen.current && !chestOpen) refresh()
     wasOpen.current = chestOpen
@@ -152,6 +154,7 @@ export function useShop(listing: ShopData | null, wishes: readonly number[]) {
   async function putBack(item: ShopItem) {
     nowOn(item.category, item)
     sfx.play('stick')
+    await takingOff.current
     const answer = await send('POST', '/api/shop/equip', { itemId: item.id })
     if (!answer.ok) say(answer.error, { bad: true })
     refresh()
@@ -160,7 +163,9 @@ export function useShop(listing: ShopData | null, wishes: readonly number[]) {
   const takeOff = (item: ShopItem) => change(async () => {
     nowOn(item.category, null)
     say(`Zdjęte: ${item.name}`, { undo: () => void putBack(item), sound: 'close' })
-    const answer = await send('POST', '/api/shop/unequip', { category: item.category })
+    const sent = send('POST', '/api/shop/unequip', { category: item.category })
+    takingOff.current = sent
+    const answer = await sent
     if (answer.ok) return refresh()
     nowOn(item.category, item)
     say(answer.error, { bad: true })

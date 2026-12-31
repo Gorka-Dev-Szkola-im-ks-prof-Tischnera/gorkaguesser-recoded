@@ -41,9 +41,12 @@ The redesign: every screen drawn again, and the server features it needed. It go
 - An API path with a dot in it skipped the check for banned accounts, and a player banned in the middle of a match was still paid.
 - Several games of one player that ended together overwrote each other's quest progress.
 - Broken request bodies answer 400 instead of 500 in the shop, the pass, the ads and the end of a game.
+- A quick match keeps searching after the connection drops for a moment, and a shot given into a dead connection is sent again when it is back.
+- A reload in the middle of a solo game keeps the game when the server cannot answer for a moment; it used to start over.
+- The "×1,5" ad button on the podium of an online match is gone: it could never pay.
 
 ### Database
-Seven migrations, `20261230100000` to `20261230100600`: counters per season, month and year, the GorkaCoin, the season of every shop item, the archive of a season, pop-ups, profile descriptions and an index. They only add.
+Eight migrations, `20261230100000` to `20261231190000`: counters per season, month and year, the GorkaCoin, the season of every shop item, the archive of a season, pop-ups, profile descriptions, an index and an empty December, because the monthly ranking begins in January. They only add.
 
 ## [3.0.0] - 2026-12-12 (wersja testowa)
 

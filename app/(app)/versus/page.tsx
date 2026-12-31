@@ -191,6 +191,10 @@ export default function VersusPage() {
   const [settingsSuggestion, setSettingsSuggestion] = useState<SettingsSuggestion | null>(null)
   const [socketDisconnected, setSocketDisconnected] = useState(false)
   const phaseRef = useRef<Phase>(phase)
+  /** The queue this tab waits in, for the socket handlers. */
+  const quickModeRef = useRef<QuickMatchMode>(quickMode)
+  /** The last shot of the round on screen. The connection can be dead for a while before the browser notices, and then it never arrived. */
+  const shotRef = useRef<{ guessedX: number; guessedY: number; guessedFloor: Floor } | null>(null)
 
   /** A stored seat is being reclaimed: show "Wracam do pokoju…", not the browser. */
   const restoring = useVersusSession((s) => s.restoring)
@@ -213,6 +217,7 @@ export default function VersusPage() {
 
   // Keep phaseRef in sync so socket handlers can read the current phase without a stale closure
   useEffect(() => { phaseRef.current = phase }, [phase])
+  useEffect(() => { quickModeRef.current = quickMode }, [quickMode])
   // The round on screen, for `applySync` to tell "same round" from "new round".
   const roundNumberRef = useRef(roundNumber)
   useEffect(() => { roundNumberRef.current = roundNumber }, [roundNumber])
@@ -342,6 +347,7 @@ export default function VersusPage() {
 
     function enterRound(data: Parameters<ServerToClientEvents['game_started']>[0], guessed: boolean) {
       noteServerNow(data.serverNow)
+      shotRef.current = null
       const ends = data.timePerRound > 0 && data.roundEndsAt > 0 ? data.roundEndsAt : null
       roundEndsAtRef.current = ends
       setTimeLeft(data.timePerRound > 0 ? secondsUntil(ends) : null)
@@ -407,6 +413,8 @@ export default function VersusPage() {
         if (sameRound) {
           // Same round still on screen: keep the map and chat where they are.
           setHasGuessed((g) => g || state.round!.hasGuessed)
+          // Shot into a dead connection: once more. The server takes one guess per round, so a second copy changes nothing.
+          if (!state.round.hasGuessed && shotRef.current) socket.emit('submit_guess', shotRef.current)
           roundEndsAtRef.current = state.round.timePerRound > 0 && state.round.roundEndsAt > 0 ? state.round.roundEndsAt : null
         } else {
           enterRound(state.round, state.round.hasGuessed)
@@ -604,13 +612,21 @@ export default function VersusPage() {
     /* A drop no longer costs the seat. The server holds it for 45 s (3 min
        for a player alone in a lobby) and the socket reclaims it on its own
        when it is back; the overlay only offers a way out. */
+    let dropped = false
     onReserved('disconnect', (reason: string) => {
       if (reason === 'io client disconnect') return
+      dropped = true
       setSocketDisconnected(true)
     })
 
     onReserved('connect', () => {
       setSocketDisconnected(false)
+      // A drop takes a player out of the queue at once, so whoever is still waiting gets back in line.
+      if (dropped && phaseRef.current === 'quick-match') {
+        setBotOffer(null)
+        socket.emit('quickMatch:join', { mode: quickModeRef.current })
+      }
+      dropped = false
     })
 
     /* The seat went away under us: the rejoin was refused, the account
@@ -730,7 +746,8 @@ export default function VersusPage() {
   }
 
   function handleGuess(x: number, y: number, floor: Floor) {
-    socketRef.current?.emit('submit_guess', { guessedX: x, guessedY: y, guessedFloor: floor })
+    shotRef.current = { guessedX: x, guessedY: y, guessedFloor: floor }
+    socketRef.current?.emit('submit_guess', shotRef.current)
     setHasGuessed(true)
   }
 

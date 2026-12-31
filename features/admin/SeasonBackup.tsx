@@ -9,6 +9,8 @@ import { count, many } from './words'
 interface Imported {
   updated: number
   skipped: number
+  /** Updated without level, pass and season ranking: the copy is from another season. */
+  otherSeason: number
   total: number
   errors: string[]
 }
@@ -86,7 +88,7 @@ function Import() {
   const put = async () => {
     if (!file) return
     const done = await run('import', () => send<Imported>('/api/admin/import-players', 'POST', { players: file.players, ...restore }), (r) =>
-      `Przywrócono ${count(r.updated)} z ${count(r.total)}. Pominięto, bo nie ma takiego konta: ${count(r.skipped)}.`)
+      `Przywrócono ${count(r.updated)} z ${count(r.total)}. Pominięto, bo nie ma takiego konta: ${count(r.skipped)}.${r.otherSeason ? ` Bez poziomu, karnetu i rankingu, bo kopia jest z innego sezonu: ${count(r.otherSeason)}.` : ''}`)
     setAsking(false)
     if (!done) return
     setFailed(done.errors)
@@ -96,7 +98,7 @@ function Import() {
   return (
     <div className="panel">
       <div className="h2">Import graczy</div>
-      <p>Przywraca z players.json poziom, XP, wyniki, gry, wygrane i trofea z dnia kopii. Szuka po nicku. Po starcie nowego sezonu cofnie też reset poziomów.</p>
+      <p>Przywraca z players.json wyniki, gry, wygrane i trofea z dnia kopii. Szuka po nicku. Poziom, karnet i ranking sezonu wracają tylko z kopii zrobionej w tym samym sezonie.</p>
       <label className={`drop wp13-gap ${file ? 'got' : ''}`}>
         <input type="file" className="sr-only" accept=".json,application/json" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = '' }} />
         <span>{file ? file.name : 'Wybierz players.json'}<small>{file ? many(file.players.length, 'gracz w pliku', 'graczy w pliku', 'graczy w pliku') : 'z rozpakowanej kopii'}</small></span>

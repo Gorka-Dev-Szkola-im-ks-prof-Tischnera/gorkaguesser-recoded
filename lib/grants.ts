@@ -76,10 +76,15 @@ while (xpForLevel(LEVEL_TOTALS.length) < 2 ** 31) {
  */
 export const LEVEL_CURVE = Prisma.raw(`(SELECT ARRAY[${LEVEL_TOTALS.join(',')}]::bigint[] AS xp) curve`)
 
-/** SQL over `"User" u`: do the player's pass points come from a season older than `key`? */
-const stalePoints = (key: string) => Prisma.sql`(u."seasonKey" <> ${key} AND NOT EXISTS (
+/**
+ * SQL over `"User" u`: do the player's pass points come from a season older than `key`? No key means the running season,
+ * or the one before it as long as `key` waits for its roll (lib/seasonRoll.ts).
+ */
+const stalePoints = (key: string) => Prisma.sql`(CASE WHEN u."seasonKey" IS NULL THEN EXISTS (
+  SELECT 1 FROM "Season" ours WHERE ours.key = ${key} AND ours."levelResetAt" IS NULL AND ours."rolledAt" IS NULL
+) ELSE u."seasonKey" <> ${key} AND NOT EXISTS (
   SELECT 1 FROM "Season" theirs JOIN "Season" ours ON ours.key = ${key}
-   WHERE theirs.key = u."seasonKey" AND theirs."startsAt" > ours."startsAt"))`
+   WHERE theirs.key = u."seasonKey" AND theirs."startsAt" > ours."startsAt") END)`
 
 /**
  * SQL over `"User" u`: the season a payout counts for when its caller read

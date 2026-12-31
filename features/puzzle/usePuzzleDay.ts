@@ -35,6 +35,8 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
 async function call<T>(path: string, body?: object): Promise<{ status: number; data: Partial<T> & { error?: string } }> {
   try {
     const res = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' })
+    // A session that has ended is sent on to /login by the proxy, and that page answers 200.
+    if (res.ok && res.redirected) return { status: 401, data: {} }
     return { status: res.status, data: await res.json() }
   } catch {
     return { status: 0, data: {} }

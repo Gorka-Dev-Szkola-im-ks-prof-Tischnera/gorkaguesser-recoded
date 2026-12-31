@@ -79,7 +79,7 @@ async function openBoard(key: string, userId: number | null, live: SeasonInfo): 
 
   const isLive = key === live.key
   const [stat] = user.periodStats
-  const pass = isLive && live.preview ? user.seasonXp : effectiveSeasonXp(user, key)
+  const pass = isLive && live.preview ? user.seasonXp : effectiveSeasonXp(user, isLive ? live : { key })
   // Quests and the puzzle move the pass without a match: in the running season that counts as playing, just not for a place.
   if (!stat?.games && !(isLive && pass > 0)) return { players, mine: null }
   return {

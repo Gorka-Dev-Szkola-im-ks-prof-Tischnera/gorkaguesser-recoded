@@ -25,6 +25,8 @@
     drop-shadow(0 calc(-1 * var(--gg-name-o)) 0 var(--gg-name-edge));
   text-shadow: none !important;
 }
+/* A bought font can be thin, and the ring eats thin letters in a list. The font sits inline (components/player/PlayerName.tsx). */
+.gg-name[style*='font-family'] { font-weight: 700; }
 
 /* ── Solid colours ── */
 .gg-name-rozowy { color: #ff3d9a; }

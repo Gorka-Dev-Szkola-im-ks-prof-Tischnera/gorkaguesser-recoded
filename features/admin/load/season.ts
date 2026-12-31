@@ -27,8 +27,8 @@ export async function loadSeason(): Promise<SeasonData> {
     nextSeasonAfter(season),
     periodBoard(period, { sort: 'points', page: 1, pageSize: 1, callerId: null }),
     prisma.playerPeriodStat.count({ where: { period, games: { gt: 0 }, updatedAt: { gte: new Date(now.getTime() - WEEK_MS) }, user: { isBanned: false } } }),
-    // A null key is an account from this season (lib/season.ts effectiveSeasonXp).
-    prisma.user.findMany({ where: { isBanned: false, seasonXp: { gt: 0 }, OR: [{ seasonKey: season.key }, { seasonKey: null }] }, select: { seasonXp: true } }),
+    // A null key is an account from this season, once it has been rolled (lib/season.ts effectiveSeasonXp).
+    prisma.user.findMany({ where: { isBanned: false, seasonXp: { gt: 0 }, OR: [{ seasonKey: season.key }, ...(season.unrolled ? [] : [{ seasonKey: null }])] }, select: { seasonXp: true } }),
   ])
   const levels = points.map((p) => passProgress(p.seasonXp).level)
   return {

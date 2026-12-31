@@ -246,7 +246,8 @@ export function RoundScreen({ game, rules = NO_RULES, endsAt = null, onSeen, onG
               modifiers={moment.plain ? [] : mods}
               gamemode={answered ? 'standard' : rules.gamemode}
               onReady={() => change({ photo: answered ? 'seen' : 'there' })}
-              onError={() => change({ photo: 'lost' })}
+              // The server's clock runs without the photo, so the player's does too.
+              onError={() => { change({ photo: 'lost' }); onSeen?.() }}
               onZoomed={(times) => change({ times })}
               loader={!covered}
               keysEnabled={!covered && !over && !helpOpen && (answered || !mapOpen)}

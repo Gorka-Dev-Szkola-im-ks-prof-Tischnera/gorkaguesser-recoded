@@ -26,7 +26,8 @@ async function whatIsMissing(): Promise<string | null> {
   try {
     const season = await prisma.season.findUnique({ where: { key: SEASON }, select: { id: true } })
     if (!season) return 'the season is not in the database'
-    const levels = await prisma.levelReward.count({ where: { season: SEASON, isActive: true } })
+    // Switched off counts too: an admin's choice is not a missing level, and the seeds would undo it.
+    const levels = await prisma.levelReward.count({ where: { season: SEASON } })
     return levels < SEASON_TRACK_LENGTH ? `its pass has ${levels} of ${SEASON_TRACK_LENGTH} levels` : null
   } finally {
     await prisma.$disconnect()

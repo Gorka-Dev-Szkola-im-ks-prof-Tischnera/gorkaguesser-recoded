@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Btn } from '@/components/redesign/ui'
 import { passXpToReach, SEASON_TRACK_LENGTH, type PassProgress } from '@/lib/seasonPass'
@@ -11,14 +11,9 @@ import type { PassReward } from './types'
 const GROUP = 20
 /** From this many taken in a row they fold into one line. */
 const FOLD = 3
-/** Free space kept under the current level: the dock of a phone covers the bottom of the list. */
-const ROOM = 150
-
-/** How far down something lies, by offsets: a box would tell where it is while the page still flies in. */
-const topOf = (el: Element | null): number => (el instanceof HTMLElement ? el.offsetTop + topOf(el.offsetParent) : 0)
 
 /**
- * The hundred levels on a school ruler, twenty at a time, opened on the player's own. The levels that were taken before this visit are
+ * The hundred levels on a school ruler, twenty at a time, opened on the twenty the player is in. The levels that were taken before this visit are
  * folded into one line; those taken now stay where they are, so nothing moves under the finger.
  */
 export function Track({ phone, rewards, pass, fresh, onClaim, onClaimAll, onOpen }: {
@@ -34,14 +29,6 @@ export function Track({ phone, rewards, pass, fresh, onClaim, onClaimAll, onOpen
   const [unfolded, setUnfolded] = useState(false)
   const [before] = useState(() => new Set(rewards.filter((r) => r.claimed).map((r) => r.level)))
   const track = useRef<HTMLDivElement>(null)
-  const opened = useRef(pass.level)
-
-  // The current level is in view when the page opens.
-  useLayoutEffect(() => {
-    const page = document.getElementById('tresc')
-    const row = track.current?.querySelector<HTMLElement>(`[data-level="${opened.current}"]`)
-    if (page && row) page.scrollTop = topOf(row) - topOf(page) + row.offsetHeight + ROOM - page.clientHeight
-  }, [])
 
   // The line that was pressed is gone after this: the focus goes to the first level it held.
   const unfold = () => {

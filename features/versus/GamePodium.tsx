@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import RewardMultiplierButton from '@/components/ads/RewardMultiplierButton'
 import { Screen } from '@/components/redesign/Screen'
 import { Btn } from '@/components/redesign/ui'
 import { useLayout } from '@/components/redesign/useLayout'
@@ -76,9 +75,6 @@ export function GamePodium({ results, showHp = false, gamemode = 'standard', sum
   const page = useRef<HTMLElement>(null)
   const [looking, setLooking] = useState<number | null>(null)
   const [table, setTable] = useState(false)
-  const [bonus, setBonus] = useState<{ coins: number; gems: number } | null>(null)
-  /** Today's multipliers that are gone; null until the server says so. */
-  const [used, setUsed] = useState<number | null>(null)
 
   const rules = modeRules(gamemode)
   const order = useMemo(() => [...results].sort((a, b) => a.rank - b.rank || b.totalScore - a.totalScore), [results])
@@ -98,11 +94,11 @@ export function GamePodium({ results, showHp = false, gamemode = 'standard', sum
   const crowd = me?.crowdMultiplier ?? 1
   const people = order.filter((p) => !p.isBot).length
   const things: Earned[] = [
-    { name: 'Monety', icon: 'ic-coin', amount: got.coins + (bonus?.coins ?? 0), note: boosted(me?.coinsFromBoost) ?? undefined },
+    { name: 'Monety', icon: 'ic-coin', amount: got.coins, note: boosted(me?.coinsFromBoost) ?? undefined },
     { name: 'XP', icon: 'a-xp', amount: got.xp, colour: '#8fd41f', note: [people > 1 && crowd > 1 && `×${crowd.toLocaleString('pl-PL')} za ${people} graczy`, boosted(me?.xpFromBoost)].filter(Boolean).join(', ') || undefined },
     // Every point of XP is a point of the pass (lib/grants.ts).
     { name: 'Karnet', icon: 'ic-star', amount: got.xp, colour: '#ff7ac0' },
-    { name: 'Gemy', icon: 'ic-gem', amount: got.gems + (bonus?.gems ?? 0), colour: '#8fe6f5' },
+    { name: 'Gemy', icon: 'ic-gem', amount: got.gems, colour: '#8fe6f5' },
   ]
   const paid = !guest && Boolean(me) && (!againstBot || settled?.paid)
 
@@ -124,18 +120,6 @@ export function GamePodium({ results, showHp = false, gamemode = 'standard', sum
     if (got.coins) sfx.coins(Math.min(6, Math.ceil(got.coins / 15)))
   }, [got.coins])
 
-  useEffect(() => {
-    if (guest) return
-    let on = true
-    fetch('/api/ads/status')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => on && setUsed(d?.multiplier?.usedToday ?? null))
-      .catch(() => {})
-    return () => {
-      on = false
-    }
-  }, [guest])
-
   function again() {
     onPlayAgain()
     readyAgain()
@@ -143,7 +127,6 @@ export function GamePodium({ results, showHp = false, gamemode = 'standard', sum
 
   const lose = end.mood === 'lose'
   const low = phone && height < LOW_PHONE
-  const multiplier = paid && !againstBot && !bonus && used !== null && got.coins + got.gems > 0 && <RewardMultiplierButton baseCoins={got.coins} baseGems={got.gems} gameId={gameId} gameType="versus" multiplierUsedToday={used} onMultiplied={(coins, gems) => setBonus({ coins, gems })} />
   return (
     <Screen
       cls="gm stg m-versus"
@@ -174,12 +157,9 @@ export function GamePodium({ results, showHp = false, gamemode = 'standard', sum
         <div className="wp8-pay">
           {againstBot && <Rating match={settled} />}
           {paid && <Loot things={things.filter((t) => t.amount > 0 || t.name !== 'Gemy')} />}
-          {bonus && <p className="wp2-said">Bonus ×1,5 już doliczony</p>}
           {paid && got.pass && got.pass.to > got.pass.from && <NewLevel pass={got.pass} />}
-          {!phone && multiplier}
         </div>
         {rounds.length > 0 && <RoundsStrip rounds={rounds} photos={log.photos} me={username} onOpen={setLooking} />}
-        {phone && multiplier}
 
         <div className="endbtns wp8-btns">
           <Btn onClick={again}>Rewanż</Btn>

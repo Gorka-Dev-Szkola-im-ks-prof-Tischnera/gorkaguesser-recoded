@@ -189,18 +189,20 @@ export async function rollSeason(
  * Rolls to `season` when it has started and nobody has done it yet. Never
  * throws: after a failure, and in the first minutes of a deploy, the old levels
  * stay for a while, stale pass points read as 0 (`effectiveSeasonXp`), and the
- * next refresh of the season tries again.
+ * next refresh of the season tries again. Resolves with false while that is still to be done.
  */
 export async function rollIfDue(
   season: { id: number; key: string; startsAt: Date; endedAt: Date | null; levelResetAt: Date | null },
   now: Date,
-): Promise<void> {
-  if (season.levelResetAt || season.endedAt || season.startsAt > now) return
-  if (process.env.NODE_ENV === 'production' && process.uptime() < DEPLOY_OVERLAP_S) return
+): Promise<boolean> {
+  if (season.levelResetAt || season.endedAt || season.startsAt > now) return true
+  if (process.env.NODE_ENV === 'production' && process.uptime() < DEPLOY_OVERLAP_S) return false
   try {
     const done = await prisma.$transaction((tx) => rollSeason(tx, season, now), ROLL_TRANSACTION)
     if (done) console.log(`[season roll] ${season.key} has started, ${done.archived} players in the archive of the last one`)
+    return true
   } catch (err) {
     console.error('[season roll]', err instanceof Error ? err.message : err)
+    return false
   }
 }

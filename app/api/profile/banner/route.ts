@@ -5,7 +5,7 @@ import { MAX_AVATAR_SIZE_BYTES, ALLOWED_IMAGE_TYPES } from '@/lib/constants'
 import sharp from 'sharp'
 import { uploadFile } from '@/lib/s3'
 import { hasBannerUnlock } from '@/lib/unlocks'
-import { coverKey } from '../cover'
+import { coverKey, rememberCover } from '../cover'
 
 export async function POST(request: Request) {
   const session = await auth()
@@ -99,11 +99,13 @@ export async function POST(request: Request) {
     }
     const ext = MIME_TO_EXT[detectedType] ?? 'jpg'
     const userId = parseInt(session.user.id)
+    const before = await prisma.user.findUnique({ where: { id: userId }, select: { bannerUrl: true } })
     const bannerUrl = await uploadFile(coverKey(userId, ext), buffer, detectedType)
     await prisma.user.update({
       where: { id: userId },
       data: { bannerUrl, bannerBlurBg: blurBg, bannerY },
     })
+    rememberCover(userId, before?.bannerUrl)
 
     return NextResponse.json({ bannerUrl, bannerBlurBg: blurBg, bannerY })
   } catch (err) {
