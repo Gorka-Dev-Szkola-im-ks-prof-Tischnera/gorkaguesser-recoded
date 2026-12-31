@@ -27,7 +27,7 @@ function Strip({ src, turn }: { src: string | null; turn: number }) {
 function Logo({ phone }: { phone: boolean }) {
   return (
     <Link href="/home" className={`wp11-logo ${phone ? '' : 'big'}`} aria-label="GórkaGuesser, do gry">
-      <img src="/gg/r/brand/logo.png" alt="" />
+      <img src="/gg/r/brand/logo.webp" alt="" />
     </Link>
   )
 }

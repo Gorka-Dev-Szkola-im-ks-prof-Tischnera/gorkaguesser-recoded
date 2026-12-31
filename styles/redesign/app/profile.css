@@ -21,7 +21,7 @@
 /* ---------------------------------------------------------------- the description */
 .wp6-bio p:where(.gg, .gg *){white-space:pre-line;overflow-wrap:anywhere}
 .wp6-bio.b-tape.none p:where(.gg, .gg *){color:#ffd02e}
-.wp6-no-text:where(.gg, .gg *){margin:0;font-size:14px;line-height:1.35;color:#b3123f}
+.wp6-no-text:where(.gg, .gg *),.set .wp6-no-text:where(.gg, .gg *){margin:0;font-size:14px;line-height:1.35;color:#b3123f}
 
 /* ---------------------------------------------------------------- the numbers */
 .wp6-huge:where(.gg, .gg *){font-size:38px}
@@ -40,6 +40,8 @@
 
 /* ---------------------------------------------------------------- the shelf */
 .wp6-shelf:where(.gg, .gg *){list-style:none}
+/* the plank of the design is ink: right on the cream card, lost on the dark sheet of a phone */
+.wp6-shelf:not(.wp6-onpaper):where(.gg, .gg *)::after{background:var(--pi)}
 .wp6-onpaper:where(.gg, .gg *){margin:0 0 6px;--pane:#fff8ec}
 .wp6-shelfno:where(.gg, .gg *){display:block;width:calc(100% - 32px);margin:8px 16px 6px;padding:20px 18px;border:3px dashed var(--dot);color:var(--pi);font-size:15px;line-height:1.4;text-align:center}
 .aside .wp6-shelfno:where(.gg, .gg *){width:100%;margin:0 0 6px;border-color:#b9aed0;color:#141118}

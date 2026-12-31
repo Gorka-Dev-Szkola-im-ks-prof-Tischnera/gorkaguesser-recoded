@@ -119,7 +119,7 @@ function Strip() {
     <footer className="gft">
       <div className="gftc">
         {/* eslint-disable-next-line @next/next/no-img-element -- one small file, already the right size */}
-        <img src="/gg/r/brand/logo.png" alt="GórkaGuesser" />
+        <img src="/gg/r/brand/logo.webp" alt="GórkaGuesser" />
         {STRIP.map((c) => (
           <div key={c.name}>
             <b>{c.name}</b>

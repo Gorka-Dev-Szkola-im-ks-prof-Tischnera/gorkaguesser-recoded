@@ -106,7 +106,8 @@ export async function POST(request: Request) {
     // Not the whole row: the uploader does not need the public object URL of
     // an unmoderated file handed back to them.
     return NextResponse.json(panorama, { status: 201 })
-  } catch {
+  } catch (err) {
+    console.error('[location upload]', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: 'Błąd serwera' }, { status: 500 })
   }
 }

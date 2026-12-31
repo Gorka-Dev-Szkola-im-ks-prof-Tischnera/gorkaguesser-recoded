@@ -37,7 +37,7 @@ function useDrop(): CSSProperties | undefined {
 
 const Logo = ({ phone }: { phone: boolean }) => (
   <Link href="/home" aria-label="GórkaGuesser: wróć do gry" style={{ position: 'absolute', left: phone ? 2 : 8, top: phone ? -14 : -22, display: 'block', rotate: '-6deg' }}>
-    <img src="/gg/r/brand/logo.png" alt="" style={{ display: 'block', height: phone ? 78 : 110, width: 'auto' }} />
+    <img src="/gg/r/brand/logo.webp" alt="" style={{ display: 'block', height: phone ? 78 : 110, width: 'auto' }} />
   </Link>
 )
 

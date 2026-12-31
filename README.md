@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero-guess.webp" width="800" alt="A round: a 360° photo of a classroom with the round counter, the clock and the points on top, and the floor plan open beside it with a pin on a corridor and the pink Zgadnij button">
+  <img src="docs/images/hero-guess.webp" width="800" alt="A round: a 360° photo of a staircase with blue lockers, the round counter, the clock and the points on top, and the floor plan open beside it with a pin on a corridor and the pink Zgadnij button">
 </p>
 
 The game UI is in Polish, because the players are students of one school in

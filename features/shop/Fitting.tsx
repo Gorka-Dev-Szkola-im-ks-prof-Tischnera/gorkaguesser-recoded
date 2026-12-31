@@ -26,9 +26,14 @@ const PLACES = [
   { value: 'czat', name: 'Czat', seen: 'na czacie' },
 ] as const
 
+/** Fonts whose letters take more room than the usual ones, and how many times as much. */
+const WIDE: Record<string, number> = {
+  'Press Start 2P': 1.7, 'Rubik Mono One': 1.45, Monoton: 1.35, Orbitron: 1.35, Silkscreen: 1.3, Bungee: 1.25, Nunito: 1.12, 'Permanent Marker': 1.12, Cinzel: 1.1,
+}
+
 const Nick = ({ me, look, small }: { me: Me; look: PlayerCosmetics; small?: boolean }) => (
-  // how many characters: a long nick is drawn smaller, so that all of it can be seen
-  <span className={`plate wp4-nick ${small ? 'sm' : ''}`} style={{ '--n': me.displayName.length } as CSSProperties}><PlayerName name={me.displayName} nameEffect={look.nameEffect} fontName={look.fontName} className="nk" /></span>
+  // how many characters of the usual width: a long nick is drawn smaller, so that all of it can be seen
+  <span className={`plate wp4-nick ${small ? 'sm' : ''}`} style={{ '--n': me.displayName.length * (WIDE[look.fontName ?? ''] ?? 1) } as CSSProperties}><PlayerName name={me.displayName} nameEffect={look.nameEffect} fontName={look.fontName} className="nk" /></span>
 )
 
 const Face = ({ me, look, size, small }: { me: Me; look: PlayerCosmetics; size: number; small?: boolean }) => (

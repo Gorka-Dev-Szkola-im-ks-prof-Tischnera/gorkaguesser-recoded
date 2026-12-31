@@ -118,7 +118,10 @@ only and hidden from screen readers: the heading around it carries the words in
 ## Art
 
 - No mascot, and no new one. The only logo is the pink one with the crown
-  (`brand/logo.png`, `brand/logo-mark.png` for small places).
+  (`brand/logo.webp` on a page, `brand/logo.png` for people who download it,
+  `brand/logo-mark.png` for small places). PNG art gets a palette before it goes
+  in: `sharp(file).png({ palette: true, quality: 92 })` makes it three times
+  lighter and looks the same.
 - White icons with a black outline are the original pictures from
   `public/gg/icons`. The screens use copies at the size they are shown, in
   `public/gg/r/icons`: need another one, make its copy there. Do not redraw them

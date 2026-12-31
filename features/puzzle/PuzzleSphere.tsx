@@ -47,7 +47,7 @@ export default function PuzzleSphere({ reveal, onClose }: { reveal: PuzzleReveal
   return (
     <div ref={dialog} className="xw wp10-xw" role="dialog" aria-modal="true" aria-label={`Widok 360: ${reveal.name}`}>
       {/* the viewer counts in the pixels of the window: the zoom of the layout is taken off it */}
-      <div className="wp10-fill" style={{ zoom: 1 / zoom }}><PanoramaViewer panoramaPath={viewerPanoramaUrl(reveal.panoramaUrl)} plugins={plugins} initialYaw={crop?.yaw ?? 0} onReady={ready} /></div>
+      <div className="wp10-fill" style={{ zoom: 1 / zoom, isolation: 'isolate' }}><PanoramaViewer panoramaPath={viewerPanoramaUrl(reveal.panoramaUrl)} plugins={plugins} initialYaw={crop?.yaw ?? 0} onReady={ready} /></div>
       <div className="xwin wp10-win">
         <button type="button" className="hx" aria-label="Zamknij widok 360" onClick={onClose}><span aria-hidden className="ic i-cross" /></button>
         <div className="stks xfree"><span className="tp">{crop ? 'Różowa ramka to Twoje kawałki' : reveal.name}</span></div>

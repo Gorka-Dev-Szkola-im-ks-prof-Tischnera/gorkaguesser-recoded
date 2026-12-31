@@ -176,3 +176,5 @@
 .wp10-handle.ne:where(.gg, .gg *),.wp10-handle.sw:where(.gg, .gg *){cursor:nesw-resize}
 .wp10-handle.r:where(.gg, .gg *){cursor:ew-resize}
 .wp10-draw:where(.gg, .gg *){position:absolute;z-index:7;box-sizing:border-box;border:3px dashed #ff3d9a;background:rgba(255,61,154,.2);pointer-events:none}
+/* the small words of the result lie on the chessboard and the dots: the same dark strip as under .pzhint */
+.pzdone .lt small:where(.gg, .gg *),.pzbig small:where(.gg, .gg *){padding:3px 7px 2px;background:rgba(20,9,48,.8)}

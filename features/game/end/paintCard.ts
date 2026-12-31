@@ -61,7 +61,7 @@ export async function paintCard(card: CardData): Promise<Blob> {
   const [font, face, logo, splat] = await Promise.all([
     loadFonts(`${card.nick} ${card.nick.toUpperCase()} ${card.tape.toUpperCase()} ${card.line} ${card.mode.toUpperCase()} 0123456789 PUNKTÓW GORKAGUESSER.PL SABC`),
     loadPicture(card.face).then((own) => own ?? loadPicture(DEFAULT_FACES[0])),
-    loadPicture('/gg/r/brand/logo.png'),
+    loadPicture('/gg/r/brand/logo.webp'),
     loadPicture(card.grade.splat),
   ])
 

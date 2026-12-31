@@ -90,11 +90,12 @@
 .slip.wp4-slip:where(.gg, .gg *){padding:6px 8px 5px}
 .look .wp4-slip:where(.gg, .gg *),.look .col:where(.gg, .gg *),.look>.fav:where(.gg, .gg *){position:relative}
 /* a nick may have 32 characters: a long one is drawn smaller first, and cut only when that is not enough */
-.wp4-nick:where(.gg, .gg *){--fit:18;box-sizing:border-box;max-width:100%;zoom:clamp(.55,calc(var(--fit)/var(--n)),1)}
+.wp4-nick:where(.gg, .gg *){--fit:14;box-sizing:border-box;max-width:100%;zoom:clamp(.45,calc(var(--fit)/var(--n)),1)}
 .wp4-nick .nk:where(.gg, .gg *){margin-top:-.2em;padding-top:.2em;overflow:hidden;text-overflow:ellipsis}
-.dt .wp4-nick:where(.gg, .gg *){--fit:12}
-.look .wp4-nick.sm:where(.gg, .gg *){--fit:21}
-.look .pvlob .wp4-nick:where(.gg, .gg *){--fit:16}
+.dt .wp4-nick:where(.gg, .gg *){--fit:8.6}
+.look .wp4-nick.sm:where(.gg, .gg *){--fit:17.5}
+.dt .look .pvn .wp4-nick:where(.gg, .gg *){--fit:8.6}
+.look .pvlob .wp4-nick:where(.gg, .gg *){--fit:14}
 .look.lkt .wp4-nick:where(.gg, .gg *){zoom:clamp(.5,calc(20/var(--n)),.8)}
 .look .fav:where(.gg, .gg *){flex:none}
 .look .col:where(.gg, .gg *){min-width:0;max-width:calc(100% - 146px)}
