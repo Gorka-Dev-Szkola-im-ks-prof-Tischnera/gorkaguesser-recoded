@@ -50,8 +50,19 @@ export const MAP_PIXELS_PER_METER = 25
 /** Every building, in map tab order. */
 export const BUILDINGS: Building[] = ['WF-1', 'WF-2']
 
-/** Temporarily disabled buildings (remove from this array when ready). */
-export const DISABLED_BUILDINGS: Building[] = ['WF-2']
+/** Buildings kept off the map for now. Put one here and its tab, its floors and the copy about it go away together. */
+export const DISABLED_BUILDINGS: Building[] = []
 
 /** Buildings that are actually playable right now. */
 export const AVAILABLE_BUILDINGS: Building[] = BUILDINGS.filter(b => !DISABLED_BUILDINGS.includes(b))
+
+/** A stored or sent building. Anything unknown is the school: that is where every panorama from before the gym stands. */
+export const buildingOf = (value: unknown): Building => (value === 'WF-2' ? 'WF-2' : 'WF-1')
+
+/** A point on one of the sheets. Both buildings use the same pixels, so x and y say nothing without the other two. */
+export interface PlanSpot {
+  building: Building
+  floor: number
+  x: number
+  y: number
+}

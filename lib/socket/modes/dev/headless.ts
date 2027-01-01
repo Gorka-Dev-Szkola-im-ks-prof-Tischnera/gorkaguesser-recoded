@@ -128,7 +128,7 @@ async function playMatch(
       if (!shot) return
       if (shot.delayMs) await sleep(shot.delayMs)
       const floor = shot.wrongFloor ? (pano.floor === 1 ? 2 : 1) : pano.floor
-      c.socket.emit('submit_guess', { guessedX: pano.x + shot.dx, guessedY: pano.y, guessedFloor: floor })
+      c.socket.emit('submit_guess', { guessedX: pano.x + shot.dx, guessedY: pano.y, guessedFloor: floor, guessedBuilding: pano.building })
     }))
     const res = await watcher.waitFor<[RoundResultsPayload]>('round_results', since)
     since = res.index + 1

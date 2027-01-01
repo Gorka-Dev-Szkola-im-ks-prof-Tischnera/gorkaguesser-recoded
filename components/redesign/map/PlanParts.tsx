@@ -61,7 +61,8 @@ export function FloorTabs({
 }: {
   building: Building
   floors: readonly Floor[]
-  floor: Floor
+  /** null while the plan shows another building */
+  floor: Floor | null
   /** floors with a pink dot */
   marks?: readonly Floor[]
   markLabel?: string

@@ -1,4 +1,5 @@
 import type { PassStep } from '@/lib/apiTypes'
+import type { PlanSpot } from '@/lib/constants'
 import type { VersusPreload } from '@/lib/versusPreload'
 import type { BotDefinition } from '@/lib/bots/roster'
 import type { FinishedReplay, PlayerRoundResult, PowerUpHint, PowerUpKey, RoomKind, RoomSettings, RoomStatus, RoundModeInfo } from '@/lib/versusTypes'
@@ -57,7 +58,7 @@ export interface PlayerState {
   nameEffect?: string | null
   fontName?: string | null
   ready: boolean
-  guess?: { x: number; y: number; floor: number; submittedAt: number }
+  guess?: PlanSpot & { submittedAt: number }
   score: number
   hp: number
   eliminated: boolean
@@ -209,7 +210,7 @@ export interface RoomData {
   lastResults?: {
     roundNumber: number
     results: PlayerRoundResult[]
-    panorama: { floor: number; x: number; y: number }
+    panorama: PlanSpot
     nextInMs: number
     nextAt: number
     final: boolean

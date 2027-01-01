@@ -1,8 +1,9 @@
 # Changelog
 
-## [3.1.1] - 2027-01-01
+## [3.2.0] - 2027-01-01
 
 ### Added
+- **The gym is a building of its own.** The map has the tabs "Szkoła" and "WF" in solo, Versus, the puzzle of the day, Eksploruj, "Dodaj miejsce" and the admin panel. The gym has two floors (WF-1 downstairs, WF-2 the hall), and a panorama goes there like anywhere else: pick "WF", the floor, and drop the pin. A guess in the other building is a wrong floor: no points, however close the pin. The server checks that a floor exists in its building, and an old client that names no building means the school.
 - **New link previews.** A link to the site, a room, a player or the puzzle shows the new look on Discord and everywhere else. The picture is named in one place (`SHARE_IMAGE`), and the old address leads to the new file.
 
 ### Changed

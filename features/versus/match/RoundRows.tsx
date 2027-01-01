@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { PlayerName, PlayerTag } from '@/components/player'
 import { cosmeticsFromSeat } from '@/lib/playerCosmetics'
+import { buildingOf, floorLabel, type Building, type Floor } from '@/lib/constants'
 import { formatDistance } from '@/lib/scoreUtils'
 import { formatFactor, modeRules } from '@/lib/versusModes'
 import type { Gamemode, PlayerRoundResult } from '@/lib/versusTypes'
@@ -9,14 +10,15 @@ import { Face } from './Face'
 import { MY_COLOR, pinColor, points, sortRows, wasOut } from './seats'
 
 /** Where the shot landed, in a few words. */
-function landed(r: PlayerRoundResult) {
+function landed(r: PlayerRoundResult, building: Building | undefined) {
   if (wasOut(r)) return r.eliminatedAtRound ? `poza grą od rundy ${r.eliminatedAtRound}` : 'poza grą'
   if (r.guessFloor === undefined) return 'brak strzału'
-  return r.wrongFloor ? `złe piętro, P${r.guessFloor}` : r.distance === null ? '' : `${formatDistance(r.distance)} od celu`
+  const where = buildingOf(r.guessBuilding)
+  return r.wrongFloor ? `${building && where !== building ? 'zły budynek' : 'złe piętro'}, ${floorLabel(where, r.guessFloor as Floor)}` : r.distance === null ? '' : `${formatDistance(r.distance)} od celu`
 }
 
 /** The table of a round: place, who, where they shot, the points and what the round cost. Every row carries the colour of its pin on the plan. */
-export function RoundRows({ rows, me, gamemode, startHp }: { rows: readonly PlayerRoundResult[]; me: string; gamemode: Gamemode; startHp: number }) {
+export function RoundRows({ building, rows, me, gamemode, startHp }: { /** where the photo was taken */ building?: Building; rows: readonly PlayerRoundResult[]; me: string; gamemode: Gamemode; startHp: number }) {
   const rules = modeRules(gamemode)
   let k = 0
   return sortRows(rows).map((r, i) => {
@@ -24,7 +26,7 @@ export function RoundRows({ rows, me, gamemode, startHp }: { rows: readonly Play
     const color = mine ? MY_COLOR : pinColor(k++)
     const out = wasOut(r)
     const facts = [
-      landed(r),
+      landed(r, building),
       r.timeFactor !== undefined && r.score > 0 && `${r.baseScore ?? 0} × ${formatFactor(r.timeFactor)}`,
       !out && (rules.hp ? `${points(r.hp)} HP` : `razem ${points(r.totalScore)}`),
       rules.teams && r.team && `klasa ${r.team}`,

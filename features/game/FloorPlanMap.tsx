@@ -9,6 +9,7 @@ import { Btn } from '@/components/redesign/ui'
 import { useLayout } from '@/components/redesign/useLayout'
 import { useAppStateOptional } from '@/features/app-state/AppStateProvider'
 import { AVAILABLE_BUILDINGS, floorLabel, type Building, type Floor } from '@/lib/constants'
+import { mappedFloors } from '@/lib/mapCoverage'
 import { sfx } from '@/lib/redesign/sfx'
 import { readMapView, writeMapView, type PlacedPin } from './mapViewMemory'
 import type { RoundResult } from './useGameStore'
@@ -26,6 +27,9 @@ interface Props {
   /** The floor on screen, for a screen that drives it (1 to 5 hotkeys). Leave it out and the map keeps its own. `onFloorChange` fires either way. */
   floor?: Floor
   onFloorChange?: (floor: Floor) => void
+  /** The building on screen, the same way. */
+  building?: Building
+  onBuildingChange?: (building: Building) => void
   /** `sheet`: the paper over the photo, opened by the parent. */
   presentation?: 'inline' | 'sheet'
   /** Sheet only: whether it is showing. The map stays mounted while closed. */
@@ -88,6 +92,8 @@ export default function FloorPlanMap({
   persistKey,
   floor: floorProp,
   onFloorChange,
+  building: buildingProp,
+  onBuildingChange,
   presentation = 'inline',
   open = true,
   onOpenChange,
@@ -107,9 +113,10 @@ export default function FloorPlanMap({
   const [initialView] = useState<PlanView | null>(() => (restored?.fitted ? { zoom: restored.zoom, cx: restored.pan.x, cy: restored.pan.y } : null))
   const [view, setView] = useState<PlanView | null>(initialView)
   const [ownFloor, setOwnFloor] = useState<Floor>(restored?.floor ?? 1)
-  const [building, setBuilding] = useState<Building>(restored?.building ?? 'WF-1')
+  const [ownBuilding, setOwnBuilding] = useState<Building>(restored?.building ?? 'WF-1')
   const [pin, setPin] = useState<PlacedPin | null>(restored?.pin ?? null)
   const floor = floorProp ?? ownFloor
+  const building = buildingProp ?? ownBuilding
 
   function changeFloor(next: Floor) {
     setOwnFloor(next)
@@ -117,8 +124,10 @@ export default function FloorPlanMap({
   }
 
   function changeBuilding(next: Building) {
-    setBuilding(next)
-    if (next === 'WF-2' && floor > 2) changeFloor(2)
+    setOwnBuilding(next)
+    onBuildingChange?.(next)
+    const floors = mappedFloors(next)
+    if (!floors.includes(floor)) changeFloor(floors[floors.length - 1])
   }
 
   /* The answer turns the map to its own floor. State derived while rendering for the map's own floor; a parent that drives the floor hears
@@ -127,7 +136,7 @@ export default function FloorPlanMap({
   if (result !== resultSeen) {
     setResultSeen(result)
     if (result) {
-      setBuilding(result.correctBuilding)
+      setOwnBuilding(result.correctBuilding)
       setOwnFloor(result.correctFloor as Floor)
     }
   }
@@ -145,6 +154,7 @@ export default function FloorPlanMap({
   const guess = result && result.guessedFloor === floor && result.guessedBuilding === building ? { x: result.guessedX, y: result.guessedY } : null
 
   const turnTo = useEffectEvent((r: RoundResult) => {
+    if (buildingProp !== undefined && buildingProp !== r.correctBuilding) onBuildingChange?.(r.correctBuilding)
     if (floorProp !== undefined && floorProp !== r.correctFloor) onFloorChange?.(r.correctFloor as Floor)
   })
   const closeIn = useEffectEvent((r: RoundResult) => {
@@ -205,7 +215,7 @@ export default function FloorPlanMap({
       ? `Pinezka stoi na ${floorLabel(pin.building, pin.floor)}.`
       : building === 'WF-2'
         ? 'WF-1 to parter z szatniami, WF-2 to sala. Kliknij, gdzie zrobiono zdjęcie.'
-        : 'Wybierz piętro i kliknij na planie, gdzie zrobiono zdjęcie.'
+        : `Wybierz ${AVAILABLE_BUILDINGS.length > 1 ? 'budynek, ' : ''}piętro i kliknij na planie, gdzie zrobiono zdjęcie.`
 
   return (
     <FloorPlanCanvas

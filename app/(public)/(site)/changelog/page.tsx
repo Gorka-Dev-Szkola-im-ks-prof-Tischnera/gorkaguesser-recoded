@@ -35,10 +35,15 @@ interface Release {
 /** The newest first. */
 const CHANGELOG_ENTRIES: Release[] = [
   {
-    version: '3.1.1',
+    version: '3.2.0',
     date: '1 stycznia 2027',
-    name: 'Pierwsze poprawki',
+    name: 'WF i pierwsze poprawki',
     sections: [
+      {
+        title: 'Mapa',
+        tag: 'NOWE',
+        items: ['Na planie jest drugi budynek: WF z dwoma piętrami. Strzał w złym budynku to zero punktów'],
+      },
       {
         title: 'Solo',
         tag: 'ZMIANA',

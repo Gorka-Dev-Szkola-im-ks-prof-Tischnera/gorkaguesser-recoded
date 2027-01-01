@@ -14,7 +14,7 @@ import { lowFrom, useTicking } from '@/features/game/screen/lowTime'
 import { HudTape, MapButton, PhotoZoom } from '@/features/game/screen/RoundHud'
 import { roundHotkeys, useRoundMap } from '@/features/game/screen/useRoundMap'
 import { useGameHotkeys } from '@/features/game/useGameHotkeys'
-import type { Building, Floor } from '@/lib/constants'
+import { floorLabel, type Building, type Floor } from '@/lib/constants'
 import { MODIFIERS, type ModifierKey } from '@/lib/gameSettings'
 import { sfx } from '@/lib/redesign/sfx'
 import { SFX_GROUPS } from '@/lib/redesign/sfxList'
@@ -166,12 +166,13 @@ export function VersusPlayingScreen({
       if (key === 'shield') feed.say('Tarcza czeka na następny cios')
       if (key === 'clear_view') feed.say('Czysty obraz do końca rundy')
       if (key === 'floor_hint' && hint?.kind === 'floor') {
-        feed.say(`Cel jest na P${hint.floor}`)
-        map.setFloor(hint.floor as Floor)
+        feed.say(`Cel jest na ${floorLabel(hint.building, hint.floor as Floor)}`)
+        map.show(hint.building, hint.floor as Floor)
         openMap()
       }
       if (key === 'narrow' && hint?.kind === 'circle') {
         feed.say('Zawężenie: cel jest w kole na mapie')
+        map.show(hint.building)
         const pad = hint.r * 1.15
         setHintFrame({ cmd: { type: 'frame', box: [hint.x - pad, hint.y - pad, hint.x + pad, hint.y + pad], seq: 1_000_000 + round, glide: true }, afterSeq, round })
         openMap()
@@ -289,11 +290,13 @@ export function VersusPlayingScreen({
           persistKey={roundKey}
           floor={map.floor}
           onFloorChange={map.setFloor}
+          building={map.building}
+          onBuildingChange={map.show}
           viewCommand={hintFrame && hintFrame.round === roundNumber && hintFrame.afterSeq === (map.viewCommand?.seq ?? 0) ? hintFrame.cmd : map.viewCommand}
           onPinChange={map.setPin}
           hotkeys={false}
-          planOverlay={hint?.kind === 'circle' ? (api) => <NarrowCircle api={api} x={hint.x} y={hint.y} r={hint.r} /> : undefined}
-          cornerExtra={hint && <span className="wp2-chip" style={{ background: POWER_UP_LOOK[hint.kind === 'circle' ? 'narrow' : 'floor_hint'].color, color: '#141118' }}>{hint.kind === 'circle' ? 'Zawężenie: cel jest w kole' : `Podpowiedź: cel na piętrze ${hint.floor}`}</span>}
+          planOverlay={hint?.kind === 'circle' && hint.building === map.building ? (api) => <NarrowCircle api={api} x={hint.x} y={hint.y} r={hint.r} /> : undefined}
+          cornerExtra={hint && <span className="wp2-chip" style={{ background: POWER_UP_LOOK[hint.kind === 'circle' ? 'narrow' : 'floor_hint'].color, color: '#141118' }}>{hint.kind === 'circle' ? 'Zawężenie: cel jest w kole' : `Podpowiedź: cel na ${floorLabel(hint.building, hint.floor as Floor)}`}</span>}
         />
 
         <MatchChat

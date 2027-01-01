@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { calculateRoundScore } from '@/lib/scoreUtils'
+import { buildingOf } from '@/lib/constants'
 import { soloRoundDeadlineMs } from '@/lib/gameSettings'
 
 const schema = z.object({
@@ -11,6 +12,7 @@ const schema = z.object({
   guessedX: z.number().finite(),
   guessedY: z.number().finite(),
   guessedFloor: z.number().int().min(1).max(5),
+  guessedBuilding: z.enum(['WF-1', 'WF-2']).default('WF-1'),
   timeTakenMs: z.number().int().nonnegative().optional(),
   skipped: z.boolean().optional(),
 })
@@ -24,7 +26,7 @@ export async function POST(request: Request) {
     const parsed = schema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
-    const { sessionId, roundNumber, guessedX, guessedY, guessedFloor, timeTakenMs, skipped } = parsed.data
+    const { sessionId, roundNumber, guessedX, guessedY, guessedFloor, guessedBuilding, timeTakenMs, skipped } = parsed.data
 
     // Load game session and verify ownership
     const gameSession = await prisma.gameSession.findUnique({
@@ -91,7 +93,12 @@ export async function POST(request: Request) {
       const validFloors: number[] = JSON.parse(panorama.validFloors || '[]')
       const modifiers: string[] = JSON.parse(gameSession.modifiers || '[]')
       const tighterGuess = modifiers.includes('tighter_guess')
-      const result = calculateRoundScore(guessedFloor, guessedX, guessedY, panorama.floor, panorama.x, panorama.y, validFloors, tighterGuess)
+      const result = calculateRoundScore(
+        { building: guessedBuilding, floor: guessedFloor, x: guessedX, y: guessedY },
+        { building: buildingOf(panorama.building), floor: panorama.floor, x: panorama.x, y: panorama.y },
+        validFloors,
+        tighterGuess,
+      )
       // A late guess still learns how far off it was; it just earns nothing.
       score = timedOut ? 0 : result.score
       distance = result.distance === Infinity ? null : result.distance

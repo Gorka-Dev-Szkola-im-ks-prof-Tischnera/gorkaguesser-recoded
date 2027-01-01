@@ -53,7 +53,7 @@ export function LocationsTab({ data, query, isAdmin }: { data: LocationsData; qu
             <button key={l.id} type="button" className={`tr wp13-tall ${l.id === place?.id ? 'sel' : ''} ${l.state === 'hidden' || l.state === 'rejected' ? 'off' : ''}`} aria-pressed={l.id === place?.id} onClick={() => { setAdding(null); pick(l) }}>
               <LocationThumb id={l.id} />
               <span><b>{l.name}</b><small className="by">{origin(l, data.now)}</small></span>
-              <span data-l="Pozycja">{floorLabel('WF-1', l.floor)}{l.also.length > 0 && ` +${l.also.length}`}</span>
+              <span data-l="Pozycja">{floorLabel(l.building, l.floor)}{l.also.length > 0 && ` +${l.also.length}`}</span>
               <span className="num" data-l="Gry">{l.plays ? count(l.plays) : ''}</span>
               <span className="num" data-l="Śr. wynik">{l.average === null ? '' : count(Math.round(l.average))}</span>
               <span><Pill tone={STATE[l.state].tone}>{STATE[l.state].name}</Pill></span>

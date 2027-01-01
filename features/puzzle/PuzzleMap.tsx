@@ -6,7 +6,8 @@ import { GuessPinDecor } from '@/components/guessPins'
 import { useKeys } from '@/components/redesign/app/useKeys'
 import { Btn } from '@/components/redesign/ui'
 import { useAppState } from '@/features/app-state/AppStateProvider'
-import { AVAILABLE_BUILDINGS, type Floor } from '@/lib/constants'
+import { AVAILABLE_BUILDINGS, buildingOf, floorLabel, type Building, type Floor } from '@/lib/constants'
+import { mappedFloors } from '@/lib/mapCoverage'
 import { PUZZLE_SOLVE_THRESHOLD } from '@/lib/puzzle'
 import { sfx } from '@/lib/redesign/sfx'
 import type { PuzzlePin, PuzzleShot } from './puzzleTypes'
@@ -22,20 +23,28 @@ export function OwnPin() {
   )
 }
 
-const scored = (s: PuzzleShot) => (s.wrongFloor ? 'Złe piętro!' : s.score >= PUZZLE_SOLVE_THRESHOLD ? `${s.score} pkt!` : `${s.score} pkt, spróbuj bliżej`)
+const scored = (s: PuzzleShot) => (s.wrongBuilding ? 'Zły budynek!' : s.wrongFloor ? 'Złe piętro!' : s.score >= PUZZLE_SOLVE_THRESHOLD ? `${s.score} pkt!` : `${s.score} pkt, spróbuj bliżej`)
 
-/** The plan of the school with the shots so far, a pin, and "Strzelam". Only the school is played: the gym has no puzzles. */
+/** The plan with the shots so far, a pin, and "Strzelam". */
 export function PuzzleMap({ shots, over, busy, shoot, active, phone }: { shots: PuzzleShot[]; over: boolean; busy: boolean; shoot: (pin: PuzzlePin) => void; /** the plan is on the screen and may have the keys */ active: boolean; phone: boolean }) {
   const last = shots.at(-1)
   const [floor, setFloor] = useState<Floor>(last?.floor ?? 1)
+  const [building, setBuilding] = useState<Building>(last?.building ?? 'WF-1')
+  const floors = mappedFloors(building)
   const [placed, setPlaced] = useState<{ pin: PuzzlePin; /** the shot it is for */ shot: number } | null>(null)
   const [command, setCommand] = useState<ViewCommand | null>(null)
 
   const pin = placed?.shot === shots.length && !over ? placed.pin : null
-  const here = pin?.floor === floor
+  const on = (at: { building?: Building; floor: Floor }) => at.floor === floor && buildingOf(at.building) === building
+  const here = pin !== null && on(pin)
   const ready = pin !== null && !busy
   const place = (at: { x: number; y: number }) => {
-    if (!over) setPlaced({ pin: { x: Math.round(at.x), y: Math.round(at.y), floor }, shot: shots.length })
+    if (!over) setPlaced({ pin: { x: Math.round(at.x), y: Math.round(at.y), floor, building }, shot: shots.length })
+  }
+  const enter = (next: Building) => {
+    setBuilding(next)
+    const has = mappedFloors(next)
+    if (!has.includes(floor)) setFloor(has[has.length - 1])
   }
   const zoom = (type: 'zoomIn' | 'zoomOut' | 'reset') => () => setCommand((c) => ({ seq: (c?.seq ?? 0) + 1, type }))
 
@@ -46,25 +55,26 @@ export function PuzzleMap({ shots, over, busy, shoot, active, phone }: { shots: 
       '=': zoom('zoomIn'),
       '-': zoom('zoomOut'),
       '0': zoom('reset'),
-      ...Object.fromEntries(([1, 2, 3, 4, 5] as const).map((f) => [String(f), () => setFloor(f)])),
+      ...Object.fromEntries(floors.map((f) => [String(f), () => setFloor(f)])),
     },
     active,
   )
 
-  let says = 'Wybierz piętro i kliknij miejsce na planie.'
-  if (pin) says = here ? 'Pinezka stoi. Strzelasz?' : 'Pinezka stoi na innym piętrze.'
+  let says = `Wybierz ${AVAILABLE_BUILDINGS.length > 1 ? 'budynek, ' : ''}piętro i kliknij miejsce na planie.`
+  if (pin) says = here ? 'Pinezka stoi. Strzelasz?' : `Pinezka stoi na ${floorLabel(pin.building, pin.floor)}.`
   else if (last) says = scored(last)
 
   return (
     <div className="rww">
       <div className="pzm">
         <FloorPlanCanvas
-          building="WF-1"
+          building={building}
           buildings={AVAILABLE_BUILDINGS}
-          onBuildingChange={() => {}}
+          buildingMark={pin?.building ?? null}
+          onBuildingChange={enter}
           floor={floor}
           onFloorChange={setFloor}
-          floorMarks={pin ? [pin.floor] : []}
+          floorMarks={pin?.building === building ? [pin.floor] : []}
           viewCommand={command}
           cursor={over ? undefined : 'crosshair'}
           onTap={(at) => {
@@ -77,7 +87,7 @@ export function PuzzleMap({ shots, over, busy, shoot, active, phone }: { shots: 
             place(at)
             if (phase === 'end') sfx.play('pin')
           }}
-          overlay={({ toScreen }) => shots.filter((s) => s.floor === floor).map((s, k) => <span key={k} className="pzgh" style={toScreen(s.x, s.y)}><b>{s.score}</b></span>)}
+          overlay={({ toScreen }) => shots.filter(on).map((s, k) => <span key={k} className="pzgh" style={toScreen(s.x, s.y)}><b>{s.score}</b></span>)}
           legend={false}
           scaleBar={false}
           footer={

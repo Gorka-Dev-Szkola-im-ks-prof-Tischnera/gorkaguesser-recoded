@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { calculateRoundScore } from '@/lib/scoreUtils'
+import { buildingOf } from '@/lib/constants'
+import { parseValidFloors } from '@/lib/validFloors'
 import { panoramaImageUrl } from '@/lib/panoramaToken'
 
 const schema = z.object({
@@ -11,6 +13,7 @@ const schema = z.object({
   guessedX: z.number().finite(),
   guessedY: z.number().finite(),
   guessedFloor: z.number().int().min(1).max(5),
+  guessedBuilding: z.enum(['WF-1', 'WF-2']).default('WF-1'),
   skipped: z.boolean().optional(),
 })
 
@@ -20,7 +23,7 @@ export async function POST(request: Request) {
     const parsed = schema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
-    const { sessionId, sessionToken, roundNumber, guessedX, guessedY, guessedFloor, skipped } = parsed.data
+    const { sessionId, sessionToken, roundNumber, guessedX, guessedY, guessedFloor, guessedBuilding, skipped } = parsed.data
 
     const guestSession = await prisma.guestSession.findUnique({ where: { id: sessionId } })
     // The token, not the sequential id, is what grants access to a session.
@@ -58,7 +61,11 @@ export async function POST(request: Request) {
     let score = 0, wrongFloor = false
     let distance: number | null = null
     if (!skipped) {
-      const r = calculateRoundScore(guessedFloor, guessedX, guessedY, panorama.floor, panorama.x, panorama.y)
+      const r = calculateRoundScore(
+        { building: guessedBuilding, floor: guessedFloor, x: guessedX, y: guessedY },
+        { building: buildingOf(panorama.building), floor: panorama.floor, x: panorama.x, y: panorama.y },
+        parseValidFloors(panorama.validFloors),
+      )
       score = r.score; wrongFloor = r.wrongFloor
       distance = r.distance === Infinity ? null : r.distance
     }

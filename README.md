@@ -82,7 +82,7 @@ Screenshots come from a local copy with seeded demo accounts, not from the live 
 
 Gameplay
 
-- Solo games of 5 rounds over 360° panoramas (Photo Sphere Viewer), 5 floors of the main building, drawn as SVG floor plans.
+- Solo games of 5 rounds over 360° panoramas (Photo Sphere Viewer), 5 floors of the main building and 2 of the gym, drawn as SVG floor plans.
 - Guest games at `/guest-game`, no account needed.
 - Two layouts, not one stretched: a phone gets big buttons and a dock at the bottom, a computer gets keys (space plays, arrows change the mode, Escape goes back) and a page that never scrolls.
 - Keyboard shortcuts from one table (`lib/gameHotkeys.ts`, press **?** in a round), a red low-time effect, a 3-2-1 countdown and a graded summary.
@@ -328,12 +328,14 @@ out at 2,500 points.
 Floor plans are `public/maps/clean/gg_floor_1.svg` to `gg_floor_5.svg`, drawn
 in one 2000×2000 px space at 25 px per metre, and panorama coordinates are
 stored in those pixels ([docs/design/maps.md](docs/design/maps.md)). Room ids in the SVG are positional and change on a re-trace,
-so store coordinates, never room ids. A second building (`WF-2`) is defined but
-disabled in `DISABLED_BUILDINGS` until its plans exist.
+so store coordinates, never room ids. The gym is a second building (`WF-2` in the
+code, `wf2_floor_1.svg` and `wf2_floor_2.svg`) in the same pixels: a guess in the
+wrong building scores 0. `DISABLED_BUILDINGS` in `lib/constants.ts` switches a
+building off everywhere.
 
 To add a panorama, set the `R2_*` variables, open `/admin` as an admin or
 moderator, use the **Dodaj panoramę** tab, upload an equirectangular image,
-click its place on the plan, choose the floor and save.
+choose the building and the floor, click its place on the plan and save.
 
 To add a cosmetic (frame, theme, title, tag style, font, nickname style, pin
 or sticker), read the cosmetics section of [AGENTS.md](AGENTS.md) first: every

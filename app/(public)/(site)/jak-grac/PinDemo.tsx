@@ -27,7 +27,7 @@ export function PinDemo() {
   const [pin, setPin] = useState(FIRST_PIN)
   const [wrong, setWrong] = useState(false)
   const held = useRef(false)
-  const { score } = calculateRoundScore(wrong ? 2 : 1, pin.x, pin.y, 1, SPOT.x, SPOT.y)
+  const { score } = calculateRoundScore({ building: 'WF-1', floor: wrong ? 2 : 1, ...pin }, { building: 'WF-1', floor: 1, ...SPOT })
   const miss = Math.hypot(pin.x - SPOT.x, pin.y - SPOT.y)
   const perfect = miss <= PERFECT_RADIUS_PX
   const metres = `${plNumber(miss / MAP_PIXELS_PER_METER)} m od celu.`

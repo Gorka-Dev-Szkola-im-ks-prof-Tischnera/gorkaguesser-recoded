@@ -1,21 +1,25 @@
 'use client'
 
 import { useState } from 'react'
-import type { Floor } from '@/lib/constants'
+import type { Building, Floor } from '@/lib/constants'
+import { mappedFloors } from '@/lib/mapCoverage'
 import type { ViewCommand } from '@/components/map/FloorPlanCanvas'
-import type { PlacedPin } from '@/features/game/mapViewMemory'
+import { readMapView, type PlacedPin } from '@/features/game/mapViewMemory'
 import type { PanoramaViewerHandle } from '@/features/game/PanoramaViewer'
 import type { GameHotkeyHandlers } from '@/features/game/useGameHotkeys'
 
 /**
- * What a round screen keeps about its map sheet: the floor on screen, the pin
- * the player has dropped (so Space can submit it from anywhere) and the last
- * zoom command. Everything resets when `roundKey` changes; key the
+ * What a round screen keeps about its map sheet: the building and the floor on
+ * screen, the pin the player has dropped (so Space can submit it from anywhere)
+ * and the last zoom command. Everything resets when `roundKey` changes; key the
  * FloorPlanMap by the same value so the plan itself starts clean too.
  */
 export interface RoundMap {
+  building: Building
   floor: Floor
   setFloor: (f: Floor) => void
+  /** Turns the map to a building, on the given floor or the nearest one it has to the floor on screen. */
+  show: (b: Building, f?: Floor) => void
   pin: PlacedPin | null
   setPin: (p: PlacedPin | null) => void
   viewCommand: ViewCommand | null
@@ -24,19 +28,31 @@ export interface RoundMap {
 
 interface MapState {
   key: string
+  building: Building
   floor: Floor
   pin: PlacedPin | null
   cmd: ViewCommand | null
 }
 
+/** A new round starts on the ground floor of the school with no pin, one come back to where it was left. */
+const opening = (key: string): MapState => {
+  const kept = readMapView(key)
+  return { key, building: kept?.building ?? 'WF-1', floor: kept?.floor ?? 1, pin: kept?.pin ?? null, cmd: null }
+}
+
 export function useRoundMap(roundKey: string): RoundMap {
-  const [state, setState] = useState<MapState>({ key: roundKey, floor: 1, pin: null, cmd: null })
-  // A new round starts on the ground floor with no pin. Adjusting state while
-  // rendering (React's documented pattern), not in an effect.
-  if (state.key !== roundKey) setState({ key: roundKey, floor: 1, pin: null, cmd: null })
+  const [state, setState] = useState<MapState>(() => opening(roundKey))
+  // Adjusting state while rendering (React's documented pattern), not in an effect.
+  if (state.key !== roundKey) setState(opening(roundKey))
 
   return {
+    building: state.building,
     floor: state.floor,
+    show: (building, floor) => setState((s) => {
+      const floors = mappedFloors(building)
+      const want = floor ?? s.floor
+      return { ...s, building, floor: floors.includes(want) ? want : (floors.at(-1) ?? 1) }
+    }),
     setFloor: (floor) => setState((s) => ({ ...s, floor })),
     pin: state.pin,
     setPin: (pin) => setState((s) => (s.pin === pin ? s : { ...s, pin })),
@@ -83,7 +99,8 @@ export function roundHotkeys(o: RoundHotkeyOptions): GameHotkeyHandlers {
       o.setMapOpen(!o.mapOpen)
     },
     floor: (m) => {
-      if (!o.mapAvailable || !m.floor) return false
+      // The gym has two floors, so there the keys from 3 up do nothing.
+      if (!o.mapAvailable || !m.floor || !mappedFloors(o.map.building).includes(m.floor as Floor)) return false
       o.map.setFloor(m.floor as Floor)
       if (!o.mapOpen) o.setMapOpen(true)
     },

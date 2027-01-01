@@ -24,19 +24,15 @@
  * wherever the viewer likes.
  */
 
+import { buildingOf, type PlanSpot } from '@/lib/constants'
 import { signPanoramaToken } from '@/lib/panoramaToken'
 
 /**
- * One stored guess, as `PuzzleAttempt.guesses` holds it.
- *
- * No building: only WF-1 is playable (`DISABLED_BUILDINGS`), and a column that
- * records a constant is a column that goes stale the day it stops being one.
- * The reveal reads the building off the panorama instead.
+ * One stored guess, as `PuzzleAttempt.guesses` holds it. Guesses from before
+ * the gym was on the map were stored without a building; `parseGuesses` reads
+ * those as the school.
  */
-export interface StoredGuess {
-  x: number
-  y: number
-  floor: number
+export interface StoredGuess extends PlanSpot {
   score: number
 }
 
@@ -45,11 +41,13 @@ export function parseGuesses(json: string): StoredGuess[] {
   try {
     const parsed: unknown = JSON.parse(json || '[]')
     if (!Array.isArray(parsed)) return []
-    return parsed.filter((g): g is StoredGuess =>
-      typeof g === 'object' && g !== null &&
-      typeof (g as StoredGuess).x === 'number' &&
-      typeof (g as StoredGuess).y === 'number' &&
-      typeof (g as StoredGuess).floor === 'number')
+    return parsed
+      .filter((g): g is StoredGuess =>
+        typeof g === 'object' && g !== null &&
+        typeof (g as StoredGuess).x === 'number' &&
+        typeof (g as StoredGuess).y === 'number' &&
+        typeof (g as StoredGuess).floor === 'number')
+      .map((g) => ({ ...g, building: buildingOf(g.building) }))
   } catch {
     return []
   }

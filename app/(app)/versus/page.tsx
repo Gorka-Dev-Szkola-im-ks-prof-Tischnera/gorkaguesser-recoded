@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useSearchParams, useRouter } from 'next/navigation'
-import type { Floor } from '@/lib/constants'
+import type { Building, Floor, PlanSpot } from '@/lib/constants'
 import { hush, say } from '@/components/redesign/app/say'
 import { type ModifierKey } from '@/lib/gameSettings'
 import {
@@ -148,7 +148,7 @@ export default function VersusPage() {
   const [nextRoundIn, setNextRoundIn] = useState<number | null>(null)
   const nextAtRef = useRef<number | null>(null)
   const [roundResults, setRoundResults] = useState<PlayerRoundResult[]>([])
-  const [roundPanorama, setRoundPanorama] = useState<{ floor: number; x: number; y: number } | null>(null)
+  const [roundPanorama, setRoundPanorama] = useState<PlanSpot | null>(null)
   const [roundThreshold, setRoundThreshold] = useState<number | null>(null)
   /** The last round in the mode's terms (HP lost, who went out, team scores). */
   const [roundMode, setRoundMode] = useState<RoundModeInfo | null>(null)
@@ -194,7 +194,7 @@ export default function VersusPage() {
   /** The queue this tab waits in, for the socket handlers. */
   const quickModeRef = useRef<QuickMatchMode>(quickMode)
   /** The last shot of the round on screen. The connection can be dead for a while before the browser notices, and then it never arrived. */
-  const shotRef = useRef<{ guessedX: number; guessedY: number; guessedFloor: Floor } | null>(null)
+  const shotRef = useRef<{ guessedX: number; guessedY: number; guessedFloor: Floor; guessedBuilding: Building } | null>(null)
 
   /** A stored seat is being reclaimed: show "Wracam do pokoju…", not the browser. */
   const restoring = useVersusSession((s) => s.restoring)
@@ -365,7 +365,7 @@ export default function VersusPage() {
 
     function showResults(
       results: PlayerRoundResult[],
-      panorama: { floor: number; x: number; y: number },
+      panorama: PlanSpot,
       nextAt: number,
       threshold: number | null,
       mode: RoundModeInfo | null,
@@ -745,8 +745,8 @@ export default function VersusPage() {
     socketRef.current?.emit('set_ready', ready)
   }
 
-  function handleGuess(x: number, y: number, floor: Floor) {
-    shotRef.current = { guessedX: x, guessedY: y, guessedFloor: floor }
+  function handleGuess(x: number, y: number, floor: Floor, building: Building) {
+    shotRef.current = { guessedX: x, guessedY: y, guessedFloor: floor, guessedBuilding: building }
     socketRef.current?.emit('submit_guess', shotRef.current)
     setHasGuessed(true)
   }

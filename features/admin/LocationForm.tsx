@@ -24,7 +24,7 @@ const ABOUT: Record<LocationState, string> = {
 /** One panorama: its photo, name and pin, and whether the game draws it. A player's submission is approved or rejected here. */
 export function LocationForm({ place, isAdmin, onChange }: { place: PanelLocation; isAdmin: boolean; onChange: (change: Partial<PanelLocation>) => void }) {
   const { busy, note, setNote, run } = useDo<'save' | 'state' | 'reject'>()
-  const [form, setForm] = useState<PlaceForm>({ name: place.name, floor: place.floor, at: { x: place.x, y: place.y }, multi: place.also.length > 0, also: place.also })
+  const [form, setForm] = useState<PlaceForm>({ name: place.name, building: place.building, floor: place.floor, at: { x: place.x, y: place.y }, multi: place.also.length > 0, also: place.also })
   const [looking, setLooking] = useState(false)
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
@@ -39,7 +39,7 @@ export function LocationForm({ place, isAdmin, onChange }: { place: PanelLocatio
   }
 
   const store = () => send<{ brokenLinks?: BrokenLinkDTO[] }>(url, 'PUT', placeInput(form))
-  const saved = (): Partial<PanelLocation> => ({ name: form.name.trim(), floor: form.floor, ...form.at, also: form.multi ? form.also : [] })
+  const saved = (): Partial<PanelLocation> => ({ name: form.name.trim(), building: form.building, floor: form.floor, ...form.at, also: form.multi ? form.also : [] })
   const save = async () => {
     const done = await run('save', store, 'Zapisano.')
     if (!done) return

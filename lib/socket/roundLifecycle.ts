@@ -1,3 +1,5 @@
+import { buildingOf } from '@/lib/constants'
+import { mappedFloors } from '@/lib/mapCoverage'
 import { prisma } from '@/lib/prisma'
 import { computeBotGuess, botThinkDelay, pickTaunt, tauntBucketForScore } from '@/lib/bots/botGuess'
 import { ROUND_GAP_MS, FINISH_GAP_MS } from '@/lib/versusTypes'
@@ -13,12 +15,13 @@ import {
   DRAINING_MESSAGE,
   connectedHumanCount,
 } from './roomState'
-import { pickRandomPanoramaIds, loadRoundPanorama } from './panoramaPool'
+import { pickRandomPanoramaIds, loadRoundPanorama, type RoundPanorama } from './panoramaPool'
 import { isValidCoord } from './sanitize'
 import { getRoomState, roundCap } from './roomView'
 import { finishGame } from './matchFinish'
 import { getMode } from './modes'
-import { parseValidFloors, scoreRoundCore } from './modes/engine'
+import { parseValidFloors } from '@/lib/validFloors'
+import { scoreRoundCore } from './modes/engine'
 import {
   announceRoundPowerUps,
   awardPowerUps,
@@ -58,6 +61,7 @@ export async function applyGuess(
   guessedX: unknown,
   guessedY: unknown,
   guessedFloor: unknown,
+  guessedBuilding: unknown,
 ): Promise<boolean> {
   if (room.status !== 'playing') return false
   if (player.guess || player.eliminated) return false
@@ -73,7 +77,7 @@ export async function applyGuess(
     guessedFloor > 5
   ) return false
 
-  player.guess = { x: guessedX, y: guessedY, floor: guessedFloor, submittedAt: Date.now() }
+  player.guess = { x: guessedX, y: guessedY, floor: guessedFloor, building: buildingOf(guessedBuilding), submittedAt: Date.now() }
 
   // A seat inside its reconnect grace still owes a guess, so it must not hold
   // the round open: it simply times out with everyone else. With every human
@@ -287,7 +291,7 @@ export async function startRound(room: RoomData, code: string) {
 function scheduleBotGuess(
   room: RoomData,
   code: string,
-  panorama: { x: number; y: number; floor: number; validFloors: string },
+  panorama: RoundPanorama,
 ): void {
   // A rated bot match, or the co-op Węglarz: both seed from a matchRef and
   // keep their pending timer on the same kind of holder.
@@ -317,11 +321,12 @@ function scheduleBotGuess(
       correctX: panorama.x,
       correctY: panorama.y,
       correctFloor: panorama.floor,
+      floors: mappedFloors(panorama.building),
       validFloors,
       tighterGuess: live.settings.modifiers.includes('tighter_guess'),
     })
 
-    void applyGuess(live, code, seat, guess.x, guess.y, guess.floor)
+    void applyGuess(live, code, seat, guess.x, guess.y, guess.floor, panorama.building)
   }, botThinkDelay(seat.bot, match.matchRef, round))
 }
 
@@ -376,7 +381,7 @@ export async function resolveRound(room: RoomData, code: string) {
   const { results, info, gameOver, eliminated, shielded } = scoreRoundCore(
     room,
     round,
-    { floor: panorama.floor, x: panorama.x, y: panorama.y },
+    panorama,
     parseValidFloors(panorama.validFloors),
   )
   // Power-ups: the "użył power-upa" marker on the rows (never which one),
@@ -386,7 +391,7 @@ export async function resolveRound(room: RoomData, code: string) {
   for (const player of eliminated) io!.to(code).emit('player_eliminated', player.username)
 
   const nextInMs = gameOver ? FINISH_GAP_MS : ROUND_GAP_MS
-  const panoramaPoint = { floor: panorama.floor, x: panorama.x, y: panorama.y }
+  const panoramaPoint = { building: panorama.building, floor: panorama.floor, x: panorama.x, y: panorama.y }
   const hpInfo = info.hpThreshold
 
   // The next round's panorama is already picked (unless an elimination game

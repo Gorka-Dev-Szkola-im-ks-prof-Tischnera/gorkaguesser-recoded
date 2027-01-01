@@ -55,7 +55,7 @@ export function PowerUpTray({ self, phone, hasGuessed, timeUp, pending, onUse, o
 export function PowerUpStatus({ self }: { self: PowerUpSelfState }) {
   const on: [PowerUpKey, string][] = []
   if (self.deadlineAt) on.push(['extra_time', '+15 s na twoim zegarze'])
-  if (self.hint?.kind === 'floor') on.push(['floor_hint', `Cel: ${floorLabel('WF-1', self.hint.floor as Floor)}`])
+  if (self.hint?.kind === 'floor') on.push(['floor_hint', `Cel: ${floorLabel(self.hint.building, self.hint.floor as Floor)}`])
   if (self.hint?.kind === 'circle') on.push(['narrow', 'Cel w kole na mapie'])
   if (self.clearView) on.push(['clear_view', 'Czysty obraz'])
   if (self.shieldArmed) on.push(['shield', 'Tarcza czeka'])

@@ -11,14 +11,14 @@ export function registerGameplayHandlers(socket: VersusSocket): void {
 
   socket.on('submit_guess', async (data) => {
     if (!data || typeof data !== 'object') return
-    const { guessedX, guessedY, guessedFloor } = data
+    const { guessedX, guessedY, guessedFloor, guessedBuilding } = data
     const code = socket.data.roomCode
     if (!code) return
     const room = rooms.get(code)
     if (!room) return
     const player = room.players.get(socket.id)
     if (!player) return
-    await applyGuess(room, code, player, guessedX, guessedY, guessedFloor)
+    await applyGuess(room, code, player, guessedX, guessedY, guessedFloor, guessedBuilding)
   })
 
   // ── Use a power-up (lib/socket/powerUps.ts checks everything) ─────────────

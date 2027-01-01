@@ -217,7 +217,7 @@ export function usePuzzleDay() {
         return
       }
       const answer = data as GuessAnswer
-      const shot: PuzzleShot = { ...pin, score: answer.score, wrongFloor: answer.wrongFloor }
+      const shot: PuzzleShot = { ...pin, score: answer.score, wrongFloor: answer.wrongFloor, wrongBuilding: answer.wrongBuilding }
       sfx.play(shot.score >= PUZZLE_SOLVE_THRESHOLD ? 'good' : 'bad', { at: 0.5 })
       remember(({ shots }) => ({ shots: [...shots, shot] }))
       setState((s) => ({ ...s, left: answer.guessesLeft, over: answer.settled }))

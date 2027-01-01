@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { uploadPanorama } from '@/lib/s3'
 import { requireAdmin, requireAdminOrMod } from '@/lib/adminAuth'
+import { hasFloor } from '@/lib/mapCoverage'
 
 export async function GET() {
   if (!(await requireAdminOrMod())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -17,10 +18,11 @@ export async function GET() {
 
 const createSchema = z.object({
   name: z.string().min(1).max(100),
+  building: z.enum(['WF-1', 'WF-2']).default('WF-1'),
   floor: z.number().int().min(1).max(5),
   x: z.number().finite(),
   y: z.number().finite(),
-})
+}).refine((p) => hasFloor(p.building, p.floor), { message: 'Ten budynek nie ma takiego piętra' })
 
 export async function POST(request: Request) {
   const session = await requireAdmin()
