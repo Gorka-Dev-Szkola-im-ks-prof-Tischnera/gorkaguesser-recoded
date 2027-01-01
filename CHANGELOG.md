@@ -9,6 +9,7 @@
 - **New link previews.** A link to the site, a room, a player or the puzzle shows the new look on Discord and everywhere else. The picture is named in one place (`SHARE_IMAGE`), and the old address leads to the new file.
 
 ### Changed
+- **More of a page on a short phone.** An iPhone under Safari's bars leaves 664 of the 844 px the screens were drawn for. There the title, the gap under it and the sun behind GRAJ are smaller, so the podium of the ranking or the first thing in the shop is on the screen without scrolling. On a taller phone nothing changes. The smallest lettering went up from 8 and 9 px to 10.
 - **GRAJ in Solo shows the settings first.** With "Zapamiętaj mój wybór" ticked it starts at once with the remembered ones, which are changed under the strip of tape as before. A game left in the middle is gone back to without asking.
 - **A profile scrolls as one page.** The cover, the name and the paper slide up together under the bar on top, and the wheel works anywhere over them. Before, the computer's header folded away in a jump and only the middle column scrolled.
 - **Your own cover is a photo taped to the wall.** It always hangs in the shape it is cut to (4 : 1, the middle 3 : 1 of it on a phone), whole, instead of being stretched behind the bar and cut at the sides. The cutter shows what a phone leaves out, and "Cały obrazek" keeps a picture of any shape on a blurred copy of itself. New covers are saved up to 2000 px wide.
@@ -17,6 +18,7 @@
 - After signing in from the sheet "Tylko na koncie" the page stayed a guest's until the green button was pressed, so closing the sheet looked like being signed out. Every page of a guest now comes back as the player's own by itself, also when the sheet or the tab that asked was left before the sign-in was done.
 - The GorkaAPI sign-in window closed at once when something went wrong. It now stays open and says why.
 - GorkaAPI's own sign-in page shows our logo again (`/gg/assets/logo.png`).
+- The library's grey "Loading..." no longer shows over "Runda 1" in Solo.
 - The nightly puzzle job ran again every 30 seconds until midnight instead of once.
 
 ## [3.1.0] - 2027-01-01

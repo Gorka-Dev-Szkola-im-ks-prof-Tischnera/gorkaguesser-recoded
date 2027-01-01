@@ -68,6 +68,11 @@ const CHANGELOG_ENTRIES: Release[] = [
         ],
       },
       {
+        title: 'Telefon',
+        tag: 'ZMIANA',
+        items: ['Na niskim ekranie nagłówek zajmuje mniej, więc od razu widać podium, sklep i karnet', 'Najmniejsze napisy są większe'],
+      },
+      {
         title: 'Linki',
         tag: 'NOWE',
         items: ['Nowy podgląd na Discordzie dla strony, pokoju, profilu i puzzli'],

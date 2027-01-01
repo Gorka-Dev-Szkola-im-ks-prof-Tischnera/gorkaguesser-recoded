@@ -52,7 +52,7 @@ function PhoneDock({ room, ready, free, unread, onReady, onLeave, onInvite, onCh
     <button type="button" className={`tab ${more?.locked ? 'lk' : ''}`} style={{ height: 56 }} data-sfx={more?.sfx} aria-label={more?.label} onClick={go}><span className={`ic ${icon}`} style={{ width, height: 30 }} />{name}{more?.badge}</button>
   )
   return (
-    <nav aria-label="Pokój" style={{ position: 'absolute', left: '50%', width: 366, marginLeft: -183, bottom: 10, height: 114, zIndex: 45 }}>
+    <nav aria-label="Pokój" className="pdock" style={{ position: 'absolute', left: '50%', width: 366, marginLeft: -183, height: 114, zIndex: 45 }}>
       <span aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: -60, height: 120, overflow: 'hidden', pointerEvents: 'none' }}><span className="gostar" style={{ left: 98, top: 20, width: 170, height: 170 }} /></span>
       <svg aria-hidden className="stk" width="366" height="114" viewBox="0 0 366 114" style={{ position: 'absolute', inset: 0, overflow: 'visible' }}><polygon points="2,48 20,41 98,45 124,18 183,4 242,18 268,45 346,40 364,48 361,112 5,108" fill="#141118" /></svg>
       <div style={{ position: 'absolute', left: 8, top: 50, width: 100, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>

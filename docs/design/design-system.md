@@ -39,8 +39,10 @@ Every page has exactly one `<main id="tresc" tabIndex={-1}>`.
   gives the zoom, the height and the notch. The phone's is 390 wide and is used
   up to 620 px and on upright tablets; everything else gets the computer's, laid
   out for 1300 x 760 and zoomed. A page never scrolls as a whole; lists scroll
-  inside the paper. The profile is the exception: one scroller under the bar. On a phone also check 390 x 664: that is what an iPhone
-  leaves under Safari's bars.
+  inside the paper. The profile is the exception: one scroller under the bar.
+  On a phone also check 390 x 664: that is what an iPhone leaves under Safari's
+  bars. There the top of a page and the sun behind GRAJ are smaller (`.gptop`,
+  `.gpgap`, `.pdock` in `app/shell.css`), by a media query on the proportions.
 - **`zoom`.** `getBoundingClientRect()` gives zoomed pixels inside a screen.
   Divide by `useLayout().zoom`, or use `onCanvas()` from `3d/useStage.ts`.
 - **`clip-path` cuts shadows and focus rings.** Shadows sit on a wrapper

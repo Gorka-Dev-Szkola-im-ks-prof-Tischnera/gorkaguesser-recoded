@@ -2,9 +2,8 @@
 
 /* ---- the round: the photo lies under a layer that lets the pointer through wherever nothing stands */
 .wp8-pano:where(.gg, .gg *){position:absolute;inset:0;background:radial-gradient(circle,#7b2ff2 2px,transparent 2.6px) 0 0/22px 22px,#24094a}
-/* Until the photo is there: our dots and our "Wczytuję zdjęcie" (PanoramaViewer), not the library's white ground and grey "Loading...". Its sheet is in no layer. */
+/* Until the photo is there: our dots, not the library's white ground. Its sheet is in no layer. */
 .wp8-pano .psv-container:where(.gg, .gg *){background:none!important}
-.wp8-pano .psv-loader-container:where(.gg, .gg *){display:none!important}
 .wp8-live>.wp8-pano~div:where(.gg, .gg *){pointer-events:none}
 .wp8-live :is(button,a,input,textarea,[role=dialog],[role=alertdialog],.shade,.mdock,.vwait,.vsb,.wp8-hit):where(.gg, .gg *){pointer-events:auto}
 /* the window, also where the layout is bigger than it */

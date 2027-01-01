@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { AppIsland } from '@/components/redesign/app/AppIsland'
 import { say } from '@/components/redesign/app/say'
 import { useKeys } from '@/components/redesign/app/useKeys'
+import { underIsland } from '@/components/redesign/GamePage'
 import { Screen } from '@/components/redesign/Screen'
 import { Btn, Section, Tape } from '@/components/redesign/ui'
 import { useLayout } from '@/components/redesign/useLayout'
@@ -181,13 +182,13 @@ function Lobby({ room, username, isStaff, offline, chat, chatOpen, setChatOpen, 
     <Screen cls="p-lobby" tint="lobby" label="Lobby versus" overlay={overlay}>
       {phone ? (
         <>
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 84, height: 124 }}>
+          <div className="gptop">
             <div aria-hidden className="hero hin-a" style={{ position: 'absolute', left: 12, top: 16, width: 92, height: 84 }}><span className="ic ic-fist" /></div>
             <h1 aria-label="Lobby versus" style={{ position: 'absolute', left: 106, top: 10, rotate: '-5deg' }}>{title}</h1>
             <div style={{ position: 'absolute', left: 112, top: 84, rotate: '2deg' }}><Tape style={{ fontSize: 13, padding: '6px 12px 3px' }}>{tape}</Tape></div>
           </div>
-          <main id="tresc" tabIndex={-1} className="scroller" style={{ top: -safe.top, bottom: -safe.bottom }} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 150)}>
-            <div style={{ height: safe.top + 200 }} />
+          <main id="tresc" tabIndex={-1} className="scroller" style={{ top: -safe.top, bottom: -safe.bottom }} onScroll={(e) => setScrolled(underIsland(e.currentTarget))}>
+            <div className="gpgap" />
             <div className="pane"><i className="pe" /><i className="pd" /><div className="pin" style={{ marginBottom: safe.bottom }}>{page}</div></div>
           </main>
           {scrolled && <div aria-hidden className="curtain" style={{ top: -safe.top, height: safe.top + 72 }} />}
