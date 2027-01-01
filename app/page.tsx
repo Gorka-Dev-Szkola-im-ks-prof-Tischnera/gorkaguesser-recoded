@@ -2,19 +2,17 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { AppShell } from '@/components/redesign/app/AppShell'
 import { JsonLd } from '@/components/site/JsonLd'
-import { sitePageMetadata } from '@/components/site/metadata'
+import { SHARE_IMAGE, sitePageMetadata } from '@/components/site/metadata'
 import { GuestPlay } from '@/features/play/GuestPlay'
 import { invitedTo, type InviteQuery } from '@/features/play/invite'
 import { MODE_COOKIE, readMode } from '@/features/play/modes'
 import { roomByCode } from '@/features/play/roomByCode'
-import { MAX_ROUND_SCORE, ROUNDS_PER_GAME } from '@/lib/constants'
 import { loadShell } from '@/lib/shell'
 import { SITE_URL, absoluteUrl } from '@/lib/siteUrl'
 
 const HEADING = 'GórkaGuesser: zgadnij, gdzie w szkole zrobiono zdjęcie'
 const DESCRIPTION =
-  `Szkolna gra w zgadywanie miejsc z panoram 360°. Rozpoznaj korytarz, wybierz piętro, wbij pinezkę. ` +
-  `${ROUNDS_PER_GAME} rund, do ${MAX_ROUND_SCORE} pkt za rundę, za darmo w przeglądarce.`
+  'Dostajesz zdjęcie 360° ze szkoły, wbijasz pinezkę na planie i patrzysz, jak blisko. Solo, 1v1 ze znajomymi i nowe puzzle codziennie. Za darmo, w przeglądarce.'
 
 export const metadata = sitePageMetadata({ title: HEADING, description: DESCRIPTION, path: '/', absoluteTitle: true })
 
@@ -35,7 +33,7 @@ const JSON_LD = {
       name: 'GórkaGuesser',
       url: SITE_URL,
       description: DESCRIPTION,
-      image: absoluteUrl('/opengraph/gg-og.jpg'),
+      image: absoluteUrl(SHARE_IMAGE),
       inLanguage: 'pl-PL',
       genre: ['Gra w zgadywanie miejsc', 'Gra przeglądarkowa'],
       gamePlatform: ['Przeglądarka internetowa'],

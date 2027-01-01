@@ -284,7 +284,13 @@
 .gg.tm-gorka:where(.gg, .gg *){--pane:#0a1630;--dot:#1f3a63;--pedge:#fff8ec;--pi:#fff8ec;--pm:#cdd3da;--xp:#ffd27a;--in:#1f3a63;--bd:#e6eef7;--bdi:#13284d;--acc:#ffd27a;--pop:#ffd27a}
 .gg.tm-swiadectwo:where(.gg, .gg *){--pane:#fdf9ec;--dot:rgba(176,141,87,.55);--pedge:#141118;--pi:#141118;--pm:#5c5448;--xp:#c8102e;--in:#d9d2c0;--bd:#c8102e;--bdi:#fff8ec;--acc:#2f6b52;--pop:#e3b54a}
 
-/* a player's own picture (User.bannerUrl) in the cover's place */
-.cvo:where(.gg, .gg *){position:absolute;inset:0;background:center/cover no-repeat}
-.cvo.whole:where(.gg, .gg *){background-size:contain}
-.cvob:where(.gg, .gg *){position:absolute;inset:-14px;background:center/cover no-repeat;filter:blur(9px) saturate(1.2)}
+/* a player's own picture (User.bannerUrl) in the cover's place: a print with a cream edge, held by two strips of tape */
+.cvph:where(.gg, .gg *){position:relative;rotate:-.5deg;filter:drop-shadow(5px 7px 0 rgba(20,9,48,.72));pointer-events:none}
+.cvphp:where(.gg, .gg *){padding:7px;background:#fff8ec;clip-path:polygon(0 1.6%,18% 0,41% 1.4%,66% .2%,100% 1.8%,99.7% 38%,100% 71%,99.6% 99%,72% 100%,47% 98.7%,21% 99.8%,.3% 98.4%,0 62%,.3% 29%)}
+.cvphi:where(.gg, .gg *){position:relative;overflow:hidden;background:#24094a}
+.cvphi img:where(.gg, .gg *){position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none}
+.cvphi .cvphb:where(.gg, .gg *){inset:-15%;width:130%;height:130%;object-fit:cover;filter:blur(30px) saturate(1.25) brightness(.72)}
+.cvph>i:where(.gg, .gg *){position:absolute;top:-9px;left:9%;width:84px;height:24px;background:repeating-linear-gradient(90deg,rgba(20,17,24,.13) 0 3px,transparent 3px 9px),var(--pop,#ffd02e);clip-path:polygon(0 12%,3% 0,97% 6%,100% 24%,97% 46%,100% 70%,98% 100%,2% 92%,0 74%,3% 50%);rotate:-4deg}
+.cvph>i+i:where(.gg, .gg *){left:auto;right:8%;rotate:3deg}
+.ph .cvph>i:where(.gg, .gg *){top:-7px;width:54px;height:17px}
+.ph .cvphp:where(.gg, .gg *){padding:5px}

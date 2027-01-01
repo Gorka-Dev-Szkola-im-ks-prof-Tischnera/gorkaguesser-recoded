@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import RoundResultsMap from '@/features/versus/RoundResultsMap'
+import type { PlanSpot } from '@/lib/constants'
 import type { Gamemode, PlayerRoundResult, RoundModeInfo } from '@/lib/versusTypes'
 import { RoundRows } from './RoundRows'
 import { CoopBoard, TeamBoard } from './TeamBoard'
@@ -11,7 +12,7 @@ import { CoopBoard, TeamBoard } from './TeamBoard'
 export function RoundSheet({ tag, spot, rows, mode, gamemode, username, startHp, top, foot, sheetRef, dialog }: {
   tag: string
   /** null when the server has not said where the photo was taken */
-  spot: { floor: number; x: number; y: number } | null
+  spot: PlanSpot | null
   rows: readonly PlayerRoundResult[]
   mode: RoundModeInfo | null
   gamemode: Gamemode
@@ -30,12 +31,12 @@ export function RoundSheet({ tag, spot, rows, mode, gamemode, username, startHp,
     <div ref={sheetRef} className="vres wp8-sheet" role={dialog ? 'dialog' : undefined} aria-modal={dialog || undefined} aria-labelledby="wp8-round" style={{ zIndex: 51 }}>
       <span className="stks poptag"><Title id="wp8-round" className="tp">{tag}</Title></span>
       <div className="vresc">
-        {spot && <div className="wp8-plan"><RoundResultsMap key={`${spot.floor}-${spot.x}-${spot.y}`} spot={spot} rows={rows} username={username} /></div>}
+        {spot && <div className="wp8-plan"><RoundResultsMap key={`${spot.building}-${spot.floor}-${spot.x}-${spot.y}`} spot={spot} rows={rows} username={username} /></div>}
         <div className="vrl" tabIndex={-1}>
           {top}
           {mode?.coop && <CoopBoard coop={mode.coop} />}
           {mode?.teams && <TeamBoard teams={mode.teams} mine={mine?.team ?? null} />}
-          <div className="wp8-rows" role="list" aria-label="Wyniki rundy"><RoundRows rows={rows} me={username} gamemode={gamemode} startHp={startHp} /></div>
+          <div className="wp8-rows" role="list" aria-label="Wyniki rundy"><RoundRows building={spot?.building} rows={rows} me={username} gamemode={gamemode} startHp={startHp} /></div>
           {!rows.length && <p className="wp8-none">Nie ma wyników tej rundy.</p>}
         </div>
         {foot}

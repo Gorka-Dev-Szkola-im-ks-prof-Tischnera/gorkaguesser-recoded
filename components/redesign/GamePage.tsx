@@ -20,6 +20,9 @@ const LOOK = {
 } as const satisfies Record<string, { cls: string; tint: WallTint }>
 export type PageLook = keyof typeof LOOK
 
+/** The paper has gone under the island: how far that is depends on the gap above it, which is smaller on a short phone. */
+export const underIsland = (scroller: HTMLElement) => scroller.scrollTop > ((scroller.firstElementChild as HTMLElement | null)?.offsetHeight ?? 200) - 50
+
 /**
  * The frame of a page: wall, island, dock, a big title with its icon and tape, and the torn paper the content lies on.
  * The paper scrolls inside the screen, never the document. Sheets, dialogs and toasts go into `overlay`, so they are zoomed with the page.
@@ -85,13 +88,13 @@ export function GamePage({
     <Screen cls={`${L.cls} ${cls}`} tint={L.tint} server={server} overlay={overlay}>
       {phone ? (
         <>
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 84, height: 124 }}>
+          <div className="gptop">
             <div aria-hidden className="hero hin-a" style={{ position: 'absolute', left: 18, top: 14, width: 80, height: 80 }}>{mark}</div>
             <h1 aria-label={name} style={{ position: 'absolute', left: 104, top: 12, rotate: '-5deg' }}>{word}</h1>
             <div style={{ position: 'absolute', left: 112, top: 84, rotate: '2deg' }}><Tape style={{ fontSize: 13, padding: '6px 12px 3px' }}>{tape}</Tape></div>
           </div>
-          <main id="tresc" tabIndex={-1} className="scroller" style={{ top: -safe.top, bottom: -safe.bottom }} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 150)}>
-            <div style={{ height: safe.top + 200 }} />
+          <main id="tresc" tabIndex={-1} className="scroller" style={{ top: -safe.top, bottom: -safe.bottom }} onScroll={(e) => setScrolled(underIsland(e.currentTarget))}>
+            <div className="gpgap" />
             <div className="pane"><i className="pe" /><i className="pd" /><div className="pin" style={{ marginBottom: safe.bottom }}>{children}</div></div>
           </main>
           {scrolled && <div aria-hidden className="curtain" style={{ top: -safe.top, height: safe.top + 72 }} />}

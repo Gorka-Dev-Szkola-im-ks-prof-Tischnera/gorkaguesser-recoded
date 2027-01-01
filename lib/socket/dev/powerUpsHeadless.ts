@@ -23,6 +23,7 @@ import { createServer } from 'http'
 import type { AddressInfo } from 'net'
 import { io as connectClient, type Socket } from 'socket.io-client'
 import { encode } from 'next-auth/jwt'
+import type { PlanSpot } from '@/lib/constants'
 import { prisma } from '@/lib/prisma'
 import { getSocketIO } from '@/lib/socket'
 import {
@@ -148,10 +149,10 @@ async function answer(code: string) {
   return pano
 }
 
-function shoot(c: Client, pano: { x: number; y: number; floor: number }, dx: number): void {
+function shoot(c: Client, pano: PlanSpot, dx: number): void {
   // To the side where the plan has room: cut off at its edge, a far miss would score after all.
   const guessedX = pano.x + dx > 2000 ? pano.x - dx : pano.x + dx
-  c.socket.emit('submit_guess', { guessedX, guessedY: pano.y, guessedFloor: pano.floor })
+  c.socket.emit('submit_guess', { guessedX, guessedY: pano.y, guessedFloor: pano.floor, guessedBuilding: pano.building })
 }
 
 const SECRETS = ['"held"', 'shieldArmed', 'deadlineAt', 'powerUpsEnabled', '"hint"', 'usedKey', 'extraMs', 'clearViewRound', '"streak"', '"comeback"']
@@ -223,7 +224,7 @@ async function main(): Promise<void> {
       const mb = b.mark(); const mc = c.mark(); m = a.mark()
       const used = await a.use('floor_hint')
       check(used.ok, 'a uses Podpowiedź piętra')
-      eq(used.state?.hint, { kind: 'floor', floor: pano1.floor }, 'the ack carries the true floor')
+      eq(used.state?.hint, { kind: 'floor', building: pano1.building, floor: pano1.floor }, 'the ack carries the true floor')
       const hintEv = await a.waitFor<[{ round: number; hint: { kind: string; floor?: number } }]>('powerup:hint', m)
       eq(hintEv.args[0].hint.floor, pano1.floor, 'powerup:hint to its owner')
       const own = await a.waitFor<[PowerUpAppliedPayload]>('powerup:applied', m)

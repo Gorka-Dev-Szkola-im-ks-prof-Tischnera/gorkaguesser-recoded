@@ -1,9 +1,7 @@
 /**
  * What the playable map covers right now, worded for copy.
  *
- * The landing page used to promise "2 budynki" and "hala WF" while the hall
- * sat in DISABLED_BUILDINGS with no floor plans. Copy that talks about the map
- * reads from here instead, so switching a building on in lib/constants.ts
+ * Copy that talks about the map reads from here, so switching a building on in lib/constants.ts
  * updates every sentence that mentions it.
  */
 import {
@@ -28,6 +26,9 @@ export function plural(n: number, one: string, few: string, many: string): strin
 export function mappedFloors(building: Building): Floor[] {
   return FLOORS.filter((f) => FLOOR_MAP_IMAGES[building][f] !== undefined)
 }
+
+/** Whether a place can stand there: the school has five floors, the gym two. */
+export const hasFloor = (building: Building, floor: number) => mappedFloors(building).some((f) => f === floor)
 
 /** "P1–P5" for the main building, "WF-1–WF-2" for the hall. */
 export function floorRange(building: Building): string {

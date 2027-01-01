@@ -50,7 +50,7 @@ export const BRAND_FILES: BrandFile[] = [
   BRAND_LOGO,
   { href: '/gg/r/brand/logo-mark.png', save: 'gorkaguesser-znak.png', label: 'Znak na małe miejsca', note: 'PNG, 553 × 673' },
   { href: '/icon.png', save: 'gorkaguesser-ikona.png', label: 'Ikona', note: 'PNG, 512 × 512', dark: true },
-  { href: '/opengraph/gg-og.jpg', save: 'gorkaguesser-karta.jpg', label: 'Obrazek do linków', note: 'JPG, 1200 × 630', dark: true },
+  { href: '/opengraph/gg-og-2027.jpg', save: 'gorkaguesser-karta.jpg', label: 'Obrazek do linków', note: 'JPG, 1200 × 630', dark: true },
 ]
 
 export interface BrandFont {

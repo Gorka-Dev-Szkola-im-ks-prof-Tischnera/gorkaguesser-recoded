@@ -4,8 +4,10 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
+import { onSignedIn } from '@/features/auth/gorkaapi/enter'
 import { useDialog } from '../useDialog'
 import { GorkaButton } from './GorkaButton'
+import { BtnLink } from '../ui'
 import { Over } from './Over'
 
 /**
@@ -17,12 +19,12 @@ export const WHY = {
   friends: ['Znajomi', 'ic-peace', 'Zapraszasz, wyzywasz i widzisz, kto gra. Ekipa musi wiedzieć, że to Ty.'],
   puzzle: ['Puzzle dnia', 'ic-puzzle', 'Jedna układanka na dobę i wspólna tabela wyników. Trzeba się pod nim podpisać.'],
   quick: ['Szybki mecz', 'ic-bolt', 'Rywala dobieramy po ELO, a ELO ma tylko konto.'],
-  explore: ['Eksploruj', 'ic-compass', 'Spacer po szkole w 360 jest dla ludzi z Górki.'],
+  explore: ['Eksploruj', 'ic-compass', 'Spacer po szkole w 360, piętro po piętrze. Wejdziesz po zalogowaniu.'],
   money: ['Monety i gemy', 'ic-coin', 'Wpadają za gry na koncie. Jako gość grasz bez nagród.'],
   buy: ['Zakupy', 'ic-cart', 'Oglądać możesz do woli. Kupiona rzecz musi trafić na czyjeś konto.'],
   class: ['Klasy', 'ic-fist', 'Twoje gry liczą się dla klasy, kiedy wiemy, że jesteś z Górki.'],
   rank: ['Miejsce w rankingu', 'ic-trophy', 'Wynik gościa zostaje tylko u Ciebie. Na koncie liczy się każda gra.'],
-  me: ['Twoje konto', 'j-ghost', 'Poziom, ramki, tytuły i statystyki. Szkolnym mailem zajmuje to minutę.'],
+  me: ['Twoje konto', 'j-ghost', 'Poziom, ramki, tytuły i statystyki. Zakładasz je w minutę.'],
 } as const satisfies Record<string, readonly [string, string, string]>
 export type WhyId = keyof typeof WHY
 
@@ -37,12 +39,14 @@ export function GuestSheet() {
   const why = useWhy((s) => s.why)
   const pathname = usePathname()
   useEffect(() => closeWhy, [pathname])
+  useEffect(onSignedIn, [])
   return why && <Why why={why} back={pathname} />
 }
 
 function Why({ why, back }: { why: WhyId; back: string }) {
   const ref = useDialog(closeWhy)
   const [name, icon, text] = WHY[why]
+  const to = back.startsWith('/guest-game') ? '/home' : back
   return (
     <Over layer="guest" solid>
       <div className="shade" onClick={closeWhy} style={{ zIndex: 70 }} />
@@ -51,8 +55,9 @@ function Why({ why, back }: { why: WhyId; back: string }) {
           <button type="button" className="xbtn" aria-label="Zamknij" onClick={closeWhy}>X</button>
           <div className="gshead"><span aria-hidden className="gsic"><span className={`ic ${icon}`} /><i className="ic j-lock" /></span><span className="gg-grow"><small>Tylko na koncie</small><h2>{name}</h2></span></div>
           <p className="gtxt">{text}</p>
-          <GorkaButton returnTo={back.startsWith('/guest-game') ? '/home' : back} />
-          <div className="gslinks"><Link className="lnk" href={`/login?callbackUrl=${encodeURIComponent(back)}`}>Mam stare konto</Link><button type="button" className="lnk" onClick={closeWhy}>Gram dalej jako gość</button></div>
+          <GorkaButton returnTo={to} />
+          <BtnLink tone="y" href={`/register?callbackUrl=${encodeURIComponent(to)}`} wrap={{ display: 'flex' }} style={{ width: '100%' }}>Załóż konto</BtnLink>
+          <div className="gslinks"><Link className="lnk" href={`/login?haslo=1&callbackUrl=${encodeURIComponent(to)}`}>Mam konto na hasło</Link><button type="button" className="lnk" onClick={closeWhy}>Gram dalej jako gość</button></div>
         </div>
       </div>
     </Over>

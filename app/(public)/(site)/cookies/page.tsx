@@ -68,7 +68,7 @@ const PARTS: Part[] = [
     content: (
       <>
         <p><b>Google AdSense</b> ładuje się tylko wtedy, gdy w serwisie jest włączone choć jedno miejsce reklamowe, i wtedy bez względu na Twój wybór: zgoda decyduje o plikach cookie, nie o tym, czy reklama się pokaże. Nazwy i czasy jego plików ustala Google i mogą się zmienić; aktualny opis jest w <Away href="https://policies.google.com/technologies/cookies">opisie plików cookie Google</Away>, a reklamami Google możesz zarządzać w <Away href="https://adssettings.google.com">ustawieniach reklam Google</Away>.</p>
-        <p><b>Cloudflare Turnstile</b> (sprawdzenie „nie jestem botem”) pojawia się tylko w formularzu kontaktowym wysyłanym bez konta (i przy zakładaniu konta z hasłem, gdy taki zapis jest włączony). Działa w osobnej ramce z domeny Cloudflare; my nie zapisujemy dla niego żadnego pliku, a to, co zapisuje sama ramka, opisuje <Away href="https://www.cloudflare.com/turnstile-privacy-policy/">polityka prywatności Turnstile</Away>.</p>
+        <p><b>Cloudflare Turnstile</b> (sprawdzenie „nie jestem botem”) działa tylko przy zakładaniu konta z hasłem i w formularzu kontaktowym wysyłanym bez konta. Siedzi w osobnej ramce z domeny Cloudflare; my nie zapisujemy dla niego żadnego pliku, a to, co zapisuje sama ramka, opisuje <Away href="https://www.cloudflare.com/turnstile-privacy-policy/">polityka prywatności Turnstile</Away>.</p>
         <p>Czcionki, dźwięki, grafiki gry i pozostałe skrypty strony ładujemy z własnego serwera. Zdjęcia profilowe i przesłane panoramy przychodzą z serwerów Cloudflare R2; kto jeszcze dostaje jakie dane, opisujemy w <Link href="/privacy#kto-jeszcze">polityce prywatności</Link>.</p>
       </>
     ),

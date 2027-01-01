@@ -83,6 +83,8 @@ export interface BotGuessInput {
   correctX: number
   correctY: number
   correctFloor: number
+  /** Floors of the building the photo is from: a bot misses by a floor, never by a building. Every floor when left out. */
+  floors?: readonly number[]
   /** Floors the round will accept; empty means only `correctFloor`. */
   validFloors?: number[]
   /** Whether this round uses the tighter perfect radius. */
@@ -108,7 +110,7 @@ export function computeBotGuess(input: BotGuessInput): BotGuess {
 
   let floor = correctFloor
   if (deliberateMiss) {
-    const wrong = FLOORS.filter((f) => !accepted.includes(f))
+    const wrong = (input.floors ?? FLOORS).filter((f) => !accepted.includes(f))
     // If every floor is accepted there is no wrong answer to give, so the miss
     // silently becomes a normal guess rather than a free perfect score.
     if (wrong.length > 0) floor = wrong[Math.floor(rnd() * wrong.length) % wrong.length]

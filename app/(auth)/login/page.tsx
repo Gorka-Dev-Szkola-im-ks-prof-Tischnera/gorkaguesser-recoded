@@ -4,7 +4,7 @@ import { loadEntry, type Query } from '../_lib/entryProps'
 
 export const metadata = sitePageMetadata({
   title: 'Zaloguj się',
-  description: 'Zaloguj się do GórkaGuessera szkolnym kontem GorkaAPI albo starym kontem z hasłem.',
+  description: 'Zaloguj się do GórkaGuessera szkolnym kontem GorkaAPI albo nickiem i hasłem.',
   path: '/login',
 })
 

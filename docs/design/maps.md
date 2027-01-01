@@ -16,8 +16,8 @@ panorama and every old game is stored in them.
 | `lib/floorPlanMeta.generated.ts`, `lib/floorPlanData.generated.ts` | rooms and walls as data, made by `scripts/maps/build-floor-data.mjs` from `public/maps/clean` |
 
 The plans carry their colours as SVG attributes. `components/map/floorPlan.css`
-only overrides them for "mocniejszy kontrast". The gym (`WF-2` in the code) is
-switched off in `DISABLED_BUILDINGS` until it has panoramas.
+only overrides them for "mocniejszy kontrast". The gym is `WF-2` in the
+code, the school `WF-1`; `DISABLED_BUILDINGS` switches one off everywhere.
 
 ## Zoom
 

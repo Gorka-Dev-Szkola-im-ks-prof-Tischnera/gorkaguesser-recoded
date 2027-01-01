@@ -118,7 +118,7 @@ export const useGuestGameStore = create<GuestGameStore>((set, get) => {
         const res = await fetch('/api/game/guest/guess', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId, sessionToken, roundNumber: currentRound, guessedX, guessedY, guessedFloor }),
+          body: JSON.stringify({ sessionId, sessionToken, roundNumber: currentRound, guessedX, guessedY, guessedFloor, guessedBuilding }),
         })
         const data = await res.json()
         if (get().sessionId !== sessionId) return true

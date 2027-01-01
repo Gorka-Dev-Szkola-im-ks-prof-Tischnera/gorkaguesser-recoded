@@ -41,7 +41,7 @@ const PARTS: Part[] = [
   {
     id: 'postanowienia-ogolne',
     name: 'Postanowienia ogólne',
-    content: <p>Ten regulamin opisuje zasady gry w GórkaGuessera, grę dla uczniów i pracowników Szkoły Górki. Grając, akceptujesz te zasady. Wszystko, co tu jest, dotyczy też gości grających bez konta, o ile pasuje.</p>,
+    content: <p>Ten regulamin opisuje zasady gry w GórkaGuessera, grę o Szkole Górki, robioną dla jej uczniów i pracowników. Grając, akceptujesz te zasady. Wszystko, co tu jest, dotyczy też gości grających bez konta, o ile pasuje.</p>,
   },
   {
     id: 'opis-serwisu',
@@ -54,8 +54,9 @@ const PARTS: Part[] = [
     name: 'Konto',
     content: (
       <ul>
-        <li><b>Nowe konta zakładasz szkolnym mailem, przez GorkaAPI</b>, szkolne logowanie Górki. GórkaGuesser nie dostaje Twojego hasła do GorkaAPI.</li>
-        <li>Stare konta z hasłem działają dalej: logujesz się jak dotąd, a konto szkolne możesz do nich podpiąć, kiedy zechcesz.</li>
+        <li><b>Konto zakładasz na dwa sposoby</b>: nickiem, adresem e-mail i hasłem albo szkolnym mailem przez GorkaAPI, szkolne logowanie Górki. GórkaGuesser nie dostaje Twojego hasła do GorkaAPI.</li>
+        <li>Adres e-mail konta z hasłem potwierdzasz kodem z wiadomości, najpóźniej trzy dni po założeniu. Potem bez tego nie zagrasz.</li>
+        <li>Do konta z hasłem możesz podpiąć konto szkolne, kiedy zechcesz.</li>
         <li>Rejestracja jest dobrowolna i bezpłatna. Jedna osoba ma jedno konto.</li>
         <li>Nie udostępniaj konta ani danych logowania. Odpowiadasz za to, co dzieje się na Twoim koncie.</li>
         <li>Nazwa użytkownika i nazwa wyświetlana nie mogą zawierać wulgaryzmów, treści obraźliwych ani danych osobowych innych osób.</li>

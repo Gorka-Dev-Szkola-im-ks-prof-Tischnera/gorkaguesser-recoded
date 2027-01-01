@@ -2,10 +2,13 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin, requireAdminOrMod } from '@/lib/adminAuth'
+import { buildingOf } from '@/lib/constants'
+import { hasFloor } from '@/lib/mapCoverage'
 import { brokenLinksOf } from '@/lib/panoramaLinks'
 
 const updateSchema = z.object({
   name: z.string().min(1).max(100).optional(),
+  building: z.enum(['WF-1', 'WF-2']).optional(),
   floor: z.number().int().min(1).max(5).optional(),
   x: z.number().finite().optional(),
   y: z.number().finite().optional(),
@@ -33,6 +36,13 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
 
     const { validFloors, ...rest } = parsed.data
+    if (rest.building !== undefined || rest.floor !== undefined) {
+      const now = await prisma.panorama.findUnique({ where: { id: parseInt(id) }, select: { building: true, floor: true } })
+      if (!now) return NextResponse.json({ error: 'Nie ma takiej panoramy' }, { status: 404 })
+      if (!hasFloor(rest.building ?? buildingOf(now.building), rest.floor ?? now.floor)) {
+        return NextResponse.json({ error: 'Ten budynek nie ma takiego piętra' }, { status: 400 })
+      }
+    }
     const panorama = await prisma.panorama.update({
       where: { id: parseInt(id) },
       data: {
@@ -44,7 +54,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
        a "walk" now between floors, or a line now through a wall. They are
        not deleted here (the admin decides, in Połączenia or from the
        editor's warning); Eksploruj already skips them (app/api/lern-map). */
-    const moved = rest.x !== undefined || rest.y !== undefined || rest.floor !== undefined
+    const moved = rest.x !== undefined || rest.y !== undefined || rest.floor !== undefined || rest.building !== undefined
     const brokenLinks = moved ? await brokenLinksOf(panorama.id) : []
     return NextResponse.json({ ...panorama, brokenLinks })
   } catch {

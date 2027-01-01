@@ -4,12 +4,10 @@
 import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { gorkaApiErrorMessage } from '@/features/auth/gorkaapi/messages'
+import { enter } from '@/features/auth/gorkaapi/enter'
 import { useGorkaApiPopup } from '@/features/auth/gorkaapi/useGorkaApiPopup'
 import { faceOf } from '@/lib/redesign/faces'
 import { sfx } from '@/lib/redesign/sfx'
-
-/** How long "Siema" stands there before the game opens by itself. */
-const HELLO_MS = 1100
 
 /** Signed in: the way into the game. A full load, because every number on the next page belongs to somebody else now. */
 export function Hello({ name, avatarUrl, to }: { name: string; avatarUrl: string | null; to: string }) {
@@ -66,7 +64,7 @@ export function SchoolSignIn({
         .then((res) => (res.ok ? res.json() : null))
         .then((p) => p && setWho({ name: String(p.displayName || p.username || ''), avatarUrl: p.avatarUrl ?? null }))
         .catch(() => {})
-      setTimeout(() => window.location.assign(returnTo), HELLO_MS)
+      enter(returnTo)
     },
   })
 
@@ -93,9 +91,9 @@ export function SchoolFail({ code, onOld }: { code: string; onOld: () => void })
     return (
       <div className="lfail" role="alert">
         <b>Ten szkolny mail ma już konto</b>
-        <p>Zrobione kiedyś na hasło. Zaloguj się na nie nickiem i hasłem, a potem połącz je ze szkolnym w Ustawieniach. Postępy zostają.</p>
+        <p>Zrobione na hasło. Zaloguj się na nie nickiem i hasłem, a potem połącz je ze szkolnym w Ustawieniach. Postępy zostają.</p>
         <div className="wp11-ways">
-          <button type="button" className="lnk" onClick={onOld}>Mam stare konto</button>
+          <button type="button" className="lnk" onClick={onOld}>Mam konto na hasło</button>
           <Link className="lnk" href="/contact?kategoria=konto">To nie moje konto</Link>
         </div>
       </div>

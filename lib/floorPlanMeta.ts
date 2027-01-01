@@ -12,7 +12,7 @@ export type { FixtureKind, FloorMeta, FloorRoomMeta, LegendKind, PlanBox, PlanFl
 
 export const PLAN_FLOORS: readonly PlanFloor[] = [1, 2, 3, 4, 5]
 
-/** The building that has vector plans. WF-2 is PNG only (and disabled). */
+/** The building that has vector plans. The gym (WF-2) is a picture, drawn by scripts/maps/draw-wf.mjs. */
 export const VECTOR_PLAN_BUILDING: Building = 'WF-1'
 
 /**

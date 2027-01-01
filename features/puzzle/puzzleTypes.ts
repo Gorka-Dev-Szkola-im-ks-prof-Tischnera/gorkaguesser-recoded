@@ -1,4 +1,4 @@
-import type { Floor } from '@/lib/constants'
+import type { Building, Floor } from '@/lib/constants'
 import type { PlayerCosmetics } from '@/lib/playerCosmetics'
 import type { BoardPayload } from '@/lib/puzzleBoard'
 import type { PuzzleRevealDTO, StoredGuess } from '@/lib/puzzleReveal'
@@ -56,11 +56,14 @@ export interface PuzzlePin {
   x: number
   y: number
   floor: Floor
+  building: Building
 }
 
 export interface PuzzleShot extends PuzzlePin {
   score: number
   wrongFloor: boolean
+  /** the photo is from the other building, which is a wrong floor too */
+  wrongBuilding?: boolean
 }
 
 /** POST /api/puzzle/guess. The second half comes with the guess that ends the attempt. */
@@ -68,6 +71,7 @@ export interface GuessAnswer {
   settled: boolean
   score: number
   wrongFloor: boolean
+  wrongBuilding: boolean
   bestScore: number
   guessesLeft: number
   solved?: boolean

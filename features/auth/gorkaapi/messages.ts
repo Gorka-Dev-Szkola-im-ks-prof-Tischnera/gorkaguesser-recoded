@@ -13,7 +13,7 @@ import type { GorkaApiErrorCode } from '@/lib/gorkaapi/types'
 const MESSAGES: Partial<Record<GorkaApiErrorCode, string>> = {
   access_denied: 'Logowanie przez GorkaAPI zostało anulowane.',
   email_taken:
-    'Ten szkolny mail jest już przypisany do innego konta GórkaGuesser, założonego kiedyś hasłem. Zaloguj się na nie nazwą i hasłem („Mam stare konto GórkaGuesser”), a potem w Profilu kliknij „Połącz z GorkaAPI”.',
+    'Ten szkolny mail jest już przypisany do innego konta GórkaGuesser, założonego kiedyś hasłem. Zaloguj się na nie nazwą i hasłem („Mam konto na hasło”), a potem w Profilu kliknij „Połącz z GorkaAPI”.',
   sub_taken: 'To konto GorkaAPI jest już połączone z innym kontem.',
   already_linked: 'Twoje konto jest już połączone z innym kontem GorkaAPI.',
   provider_down: 'GorkaAPI nie odpowiada. Spróbuj ponownie za chwilę.',

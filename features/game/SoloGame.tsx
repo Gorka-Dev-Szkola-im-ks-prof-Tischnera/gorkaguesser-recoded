@@ -11,7 +11,7 @@ import { FailedStart } from './screen/FailedStart'
 import { GameStart } from './screen/GameStart'
 import { RoundScreen } from './screen/RoundScreen'
 import { gameOfEntry } from './screen/useLeaving'
-import { savedSettings } from './settings/soloSettings'
+import { readySettings, savedSettings } from './settings/soloSettings'
 import { SoloSettingsSheet } from './settings/SoloSettingsSheet'
 import { useGameStore, type GameSnapshot } from './useGameStore'
 
@@ -19,8 +19,8 @@ const HOME = '/home'
 const idOf = (sessionId: number | null) => `solo-${sessionId}`
 
 /**
- * /game: a signed-in player's solo game. It starts by itself with the settings of the last one. The game lives in useGameStore.ts; this
- * picks the screen for its phase. The same game without an account is GuestGame.tsx.
+ * /game: a signed-in player's solo game. It starts by itself with what was picked after GRAJ or is remembered, and asks when there is
+ * neither (a link straight to the game). The game lives in useGameStore.ts; this picks the screen for its phase. The same game without an account is GuestGame.tsx.
  */
 export function SoloGame({ setup }: { /** the settings come first */ setup: boolean }) {
   const router = useRouter()
@@ -30,21 +30,24 @@ export function SoloGame({ setup }: { /** the settings come first */ setup: bool
   const [choosing, setChoosing] = useState(setup)
   const left = useRef(false)
 
-  async function begin() {
+  /** False when there is nothing to start with yet: the player has not been asked. */
+  async function begin(again = false): Promise<boolean> {
     const game = useGameStore.getState()
-    if (choosing || game.phase === 'loading') return
+    if (choosing || game.phase === 'loading') return true
     const kept = savedGame<GameSnapshot>('solo')
     // A finished game comes back only where it was left: a reload of its end, or Back from the ranking. Anywhere else it is a new game.
     if (kept && (kept.phase !== 'finished' || gameOfEntry() === idOf(kept.sessionId)) && (await game.resumeGame(kept))) {
       const now = useGameStore.getState()
       if (now.phase === 'playing' || now.phase === 'round-result') say(`Wracasz do rundy ${now.currentRound}.`, { sound: null, id: 'back' })
-      return
+      return true
     }
-    await game.startGame(savedSettings())
+    const next = again ? savedSettings() : readySettings()
+    if (next) await game.startGame(next)
+    return !!next
   }
   const arrive = useEffectEvent(begin)
   useEffect(() => {
-    void arrive()
+    void arrive().then((started) => { if (!started) setChoosing(true) })
     return () => {
       const game = useGameStore.getState()
       if (left.current) game.reset()
@@ -73,7 +76,7 @@ export function SoloGame({ setup }: { /** the settings come first */ setup: bool
       </Screen>
     )
   }
-  if (loadError) return <FailedStart error={loadError} onAgain={() => void begin()} onSettings={() => setChoosing(true)} home={HOME} homeText="Wróć do menu" />
+  if (loadError) return <FailedStart error={loadError} onAgain={() => void begin(true)} onSettings={() => setChoosing(true)} home={HOME} homeText="Wróć do menu" />
   if (phase === 'finished') return <SoloEnd key={store.sessionId} onPlay={play} home={HOME} />
   if ((phase !== 'playing' && phase !== 'round-result') || !photo) return <GameStart round={store.currentRound} back={store.resumed} />
 

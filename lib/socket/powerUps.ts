@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma'
-import { MAP_SIZE_PX } from '@/lib/constants'
+import { MAP_SIZE_PX, type Building } from '@/lib/constants'
 import {
   EXTRA_TIME_MS,
   POWER_UP_MAX_HELD,
@@ -203,7 +203,7 @@ function clampToPlan(v: number): number {
  * centre moved a random distance (uniform over a disc of NARROW_MAX_OFFSET
  * of the radius) so the answer is not simply the middle.
  */
-export function narrowCircle(answer: { x: number; y: number }, rand: () => number = Math.random): PowerUpHint {
+export function narrowCircle(answer: { building: Building; x: number; y: number }, rand: () => number = Math.random): PowerUpHint {
   const r = NARROW_RADIUS_PX
   const angle = rand() * Math.PI * 2
   const dist = Math.sqrt(rand()) * NARROW_MAX_OFFSET * r
@@ -211,7 +211,7 @@ export function narrowCircle(answer: { x: number; y: number }, rand: () => numbe
   // never pushes the answer out of the circle.
   const x = Math.round(clampToPlan(answer.x + Math.cos(angle) * dist))
   const y = Math.round(clampToPlan(answer.y + Math.sin(angle) * dist))
-  return { kind: 'circle', x, y, r }
+  return { kind: 'circle', building: answer.building, x, y, r }
 }
 
 /**
@@ -284,7 +284,7 @@ export async function spendPowerUp(room: RoomData, code: string, p: PlayerState,
       }
       if (!panorama) return giveBack()
       const hint: PowerUpHint = key === 'floor_hint'
-        ? { kind: 'floor', floor: panorama.floor }
+        ? { kind: 'floor', building: panorama.building, floor: panorama.floor }
         : narrowCircle(panorama)
       seat.hint = { round, hint }
       io?.to(p.socketId).emit('powerup:hint', { round, hint })

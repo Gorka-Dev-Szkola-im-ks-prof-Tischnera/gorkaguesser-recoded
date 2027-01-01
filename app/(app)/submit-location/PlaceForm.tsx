@@ -8,15 +8,13 @@ import { LookAround } from '@/components/site/LookAround'
 import { Field, Paper } from '@/components/site/parts'
 import { Sent } from '@/components/site/Sent'
 import LocationPicker from '@/features/moderation/LocationPicker'
-import { AVAILABLE_BUILDINGS, MAP_SIZE_PX, floorLabel, type Floor } from '@/lib/constants'
+import { AVAILABLE_BUILDINGS, MAP_SIZE_PX, floorLabel, type Building, type Floor, type PlanSpot } from '@/lib/constants'
 import { sfx } from '@/lib/redesign/sfx'
 import { PHOTO_MB, PHOTO_TYPES, PLACES_A_DAY, faultIn, sendPlace } from './photo'
 
 const NAME_LONGEST = 100
 const NOTE_LONGEST = 500
-/** The plan the picker draws. */
-const BUILDING = AVAILABLE_BUILDINGS[0]
-const MIDDLE: { x: number; y: number; floor: Floor } = { x: MAP_SIZE_PX / 2, y: MAP_SIZE_PX / 2, floor: 1 }
+const MIDDLE: PlanSpot & { floor: Floor } = { building: AVAILABLE_BUILDINGS[0], floor: 1, x: MAP_SIZE_PX / 2, y: MAP_SIZE_PX / 2 }
 
 type Required = 'photo' | 'spot' | 'name' | 'agreed'
 type Wrong = Partial<Record<Required, string>>
@@ -73,11 +71,18 @@ export function PlaceForm() {
 
   /** The picker also calls when only the floor changes; that is not a pin yet. */
   const place = (x: number, y: number, floor: Floor) => {
-    setSpot({ x, y, floor })
+    setSpot({ ...spot, x, y, floor })
     if (floor !== spot.floor) return
     if (!picked) sfx.play('pin')
     setPicked(true)
     right('spot')
+  }
+
+  /** A point on one plan means nothing on the other, so the pin comes off. */
+  const enter = (building: Building) => {
+    if (building === spot.building) return
+    setSpot({ ...MIDDLE, building })
+    setPicked(false)
   }
 
   const again = () => {
@@ -111,7 +116,7 @@ export function PlaceForm() {
     }
     const form = new FormData()
     form.append('panorama', photo.file)
-    form.append('meta', JSON.stringify({ name: name.trim(), building: BUILDING, floor: spot.floor, x: spot.x, y: spot.y, notes: note.trim() || undefined }))
+    form.append('meta', JSON.stringify({ name: name.trim(), building: spot.building, floor: spot.floor, x: spot.x, y: spot.y, notes: note.trim() || undefined }))
     setPart(0)
     const { status, error } = await sendPlace(form, setPart)
     setPart(null)
@@ -167,9 +172,9 @@ export function PlaceForm() {
       <div className="gwr wp12-still">
         <section className="gsh gdoc" aria-labelledby="miejsce-gdzie">
           <h2 id="miejsce-gdzie"><i aria-hidden>2</i>Gdzie to jest?</h2>
-          <p>{picked ? <>Pinezka stoi na piętrze <b>{floorLabel(BUILDING, spot.floor)}</b>. Możesz ją przesunąć.</> : 'Wybierz piętro i dotknij planu tam, gdzie powstało zdjęcie.'}</p>
+          <p>{picked ? <>Pinezka stoi na piętrze <b>{floorLabel(spot.building, spot.floor)}</b>. Możesz ją przesunąć.</> : `Wybierz ${AVAILABLE_BUILDINGS.length > 1 ? 'budynek, ' : ''}piętro i dotknij planu tam, gdzie powstało zdjęcie.`}</p>
           <div id={idOf('spot')} className="wp12-plan">
-            <LocationPicker value={spot} onChange={place} empty={!picked} />
+            <LocationPicker value={spot} onChange={place} building={spot.building} onBuilding={enter} empty={!picked} />
           </div>
           {picked && <button type="button" className="lnk" onClick={() => setPicked(false)}>Zdejmij pinezkę</button>}
           {wrong.spot && <p className="wp12-wrong" role="alert">{wrong.spot}</p>}

@@ -23,7 +23,7 @@ import {
   allowedPowerUps,
   clearViewModifiers,
 } from '@/lib/versusPowerUps'
-import { panoramaSource } from '../panoramaPool'
+import { panoramaSource, type RoundPanorama } from '../panoramaPool'
 import { rooms } from '../roomState'
 import { getRoomState } from '../roomView'
 import { applyGuess } from '../roundLifecycle'
@@ -43,7 +43,7 @@ import {
 } from '../powerUps'
 import type { PlayerState, RoomData } from '../types'
 
-const PANO = { id: 77, x: 1000, y: 1000, floor: 3, validFloors: '[]' }
+const PANO: RoundPanorama = { id: 77, building: 'WF-1', x: 1000, y: 1000, floor: 3, validFloors: '[]' }
 panoramaSource.load = async (id) => (id === PANO.id ? PANO : null)
 
 function on(extra: Partial<RoomSettings> = {}, gamemode: RoomSettings['gamemode'] = 'standard'): RoomSettings {
@@ -192,7 +192,7 @@ async function main(): Promise<void> {
     res = await spendPowerUp(r, r.code, a, 'floor_hint')
     eq(res.ok ? 'ok' : res.error, POWER_UP_REFUSALS.notPlaying, 'between rounds')
     r.status = 'playing'
-    a.guess = { x: 1, y: 1, floor: 1, submittedAt: Date.now() }
+    a.guess = { x: 1, y: 1, floor: 1, building: 'WF-1', submittedAt: Date.now() }
     res = await spendPowerUp(r, r.code, a, 'floor_hint')
     eq(res.ok ? 'ok' : res.error, POWER_UP_REFUSALS.guessed, 'after the guess')
     a.guess = undefined
@@ -215,7 +215,7 @@ async function main(): Promise<void> {
     powerUpSeat(a).held = ['floor_hint', 'narrow']
     const res = await spendPowerUp(r, r.code, a, 'floor_hint')
     check(res.ok, 'floor hint ok')
-    eq(res.state?.hint, { kind: 'floor', floor: PANO.floor }, 'the true floor, to its owner')
+    eq(res.state?.hint, { kind: 'floor', building: PANO.building, floor: PANO.floor }, 'the true floor, to its owner')
     eq(res.state?.usedThisRound, 'floor_hint', 'marked used this round')
     eq(res.state?.held, ['narrow'], 'the other slot stays')
     const again = await spendPowerUp(r, r.code, a, 'narrow')
@@ -259,7 +259,7 @@ async function main(): Promise<void> {
     eq([canStillGuess(r, a, late), canStillGuess(r, p(r, 'b'), late)], [true, false], 'only the +15 s seat may still guess')
     eq(latestExtendedDeadline(r, late), ends + EXTRA_TIME_MS, 'the round waits for it')
     eq(latestExtendedDeadline(r, ends + EXTRA_TIME_MS + 1), null, 'and not past it')
-    p(r, 'a').guess = { x: 1, y: 1, floor: 1, submittedAt: late }
+    p(r, 'a').guess = { x: 1, y: 1, floor: 1, building: 'WF-1', submittedAt: late }
     eq(latestExtendedDeadline(r, late), null, 'nor once it has guessed')
     rooms.delete(r.code)
   }
@@ -272,10 +272,10 @@ async function main(): Promise<void> {
       powerUpSeat(s).extraMs = EXTRA_TIME_MS
       s.deadlineAt = r.roundEndsAt + EXTRA_TIME_MS
     }
-    eq(await applyGuess(r, r.code, p(r, 'c'), 500, 500, 1), false, 'a guess past the room clock is refused')
+    eq(await applyGuess(r, r.code, p(r, 'c'), 500, 500, 1, 'WF-1'), false, 'a guess past the room clock is refused')
     eq(p(r, 'c').guess, undefined, 'and not recorded')
     // a guesses inside its extension; b still can, so the round stays open.
-    eq(await applyGuess(r, r.code, p(r, 'a'), 500, 500, 1), true, 'a +15 s guess counts')
+    eq(await applyGuess(r, r.code, p(r, 'a'), 500, 500, 1, 'WF-1'), true, 'a +15 s guess counts')
     eq(r.status, 'playing', 'the round waits for the other +15 s seat')
     rooms.delete(r.code)
   }
@@ -286,7 +286,7 @@ async function main(): Promise<void> {
     let offset = true
     let onPlan = true
     for (let i = 0; i < 4000; i++) {
-      const ans = { x: Math.round(rand() * 2000), y: Math.round(rand() * 2000) }
+      const ans = { building: PANO.building, x: Math.round(rand() * 2000), y: Math.round(rand() * 2000) }
       if (i < 4) Object.assign(ans, [{ x: 0, y: 0 }, { x: 2000, y: 2000 }, { x: 0, y: 2000 }, { x: 2000, y: 0 }][i])
       const h = narrowCircle(ans, rand)
       if (h.kind !== 'circle') throw new Error('not a circle')
@@ -298,7 +298,7 @@ async function main(): Promise<void> {
     check(inside, 'Zawężenie: the circle always holds the answer')
     check(offset, 'Zawężenie: the centre is never more than 80% of the radius off')
     check(onPlan, 'Zawężenie: the centre is on the plan')
-    const centred = narrowCircle({ x: 1000, y: 1000 }, () => 0.999)
+    const centred = narrowCircle(PANO, () => 0.999)
     check(centred.kind === 'circle' && Math.hypot(centred.x - 1000, centred.y - 1000) > 100, 'Zawężenie: the answer is not simply the middle')
   }
 
@@ -309,11 +309,11 @@ async function main(): Promise<void> {
     for (const s of r.players.values()) s.hp = 300
     const a = p(r, 'a')
     powerUpSeat(a).held = ['shield']
-    a.guess = { x: PANO.x + 900, y: PANO.y, floor: PANO.floor, submittedAt: 0 }
+    a.guess = { x: PANO.x + 900, y: PANO.y, floor: PANO.floor, building: PANO.building, submittedAt: 0 }
     const res = await spendPowerUp(r, r.code, a, 'shield')
     check(res.ok, 'Tarcza goes up after the guess')
     eq(res.state?.shieldArmed, true, 'armed')
-    p(r, 'b').guess = { x: PANO.x + 900, y: PANO.y, floor: PANO.floor, submittedAt: 0 }
+    p(r, 'b').guess = { x: PANO.x + 900, y: PANO.y, floor: PANO.floor, building: PANO.building, submittedAt: 0 }
     const out = scoreRoundCore(r, 1, PANO, [])
     const rowA = out.results.find((x) => x.username === 'a')!
     const rowB = out.results.find((x) => x.username === 'b')!
@@ -329,16 +329,16 @@ async function main(): Promise<void> {
     const r = liveRoom(on({ startHp: 1000, maxPlayers: 2 }, 'duel'), ['a', 'b'])
     for (const s of r.players.values()) s.hp = 1000
     powerUpSeat(p(r, 'b')).shieldArmed = true
-    p(r, 'a').guess = { x: PANO.x, y: PANO.y, floor: PANO.floor, submittedAt: 0 }
-    p(r, 'b').guess = { x: PANO.x + 300, y: PANO.y, floor: PANO.floor, submittedAt: 0 }
+    p(r, 'a').guess = { x: PANO.x, y: PANO.y, floor: PANO.floor, building: PANO.building, submittedAt: 0 }
+    p(r, 'b').guess = { x: PANO.x + 300, y: PANO.y, floor: PANO.floor, building: PANO.building, submittedAt: 0 }
     const out = scoreRoundCore(r, 1, PANO, [])
     const d = out.info.duel!
     eq([d.loser, d.damage, d.diff > 0], ['b', 0, true], 'the duel hit lands on the shield')
     eq(p(r, 'b').hp, 1000, 'HP untouched')
     eq(out.shielded.map((s) => [s.player.username, s.blocked]), [['b', d.diff]], 'blocked the whole hit')
     // The next hit is not blocked.
-    p(r, 'a').guess = { x: PANO.x, y: PANO.y, floor: PANO.floor, submittedAt: 0 }
-    p(r, 'b').guess = { x: PANO.x + 300, y: PANO.y, floor: PANO.floor, submittedAt: 0 }
+    p(r, 'a').guess = { x: PANO.x, y: PANO.y, floor: PANO.floor, building: PANO.building, submittedAt: 0 }
+    p(r, 'b').guess = { x: PANO.x + 300, y: PANO.y, floor: PANO.floor, building: PANO.building, submittedAt: 0 }
     const out2 = scoreRoundCore(r, 2, PANO, [])
     eq([out2.info.duel!.damage > 0, out2.shielded.length], [true, 0], 'one hit only')
     rooms.delete(r.code)

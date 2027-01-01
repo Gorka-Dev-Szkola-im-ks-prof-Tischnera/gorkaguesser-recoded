@@ -15,8 +15,13 @@ import type { Metadata } from 'next'
  */
 
 const SITE_NAME = 'GórkaGuesser'
+/**
+ * The picture a pasted link shows. Discord and the others keep it by its address, so a new picture needs a new file name
+ * and a redirect from the old one in next.config.ts. See "Link previews" in docs/design/design-system.md.
+ */
+export const SHARE_IMAGE = '/opengraph/gg-og-2027.jpg'
 const OG_IMAGE = {
-  url: '/opengraph/gg-og.jpg',
+  url: SHARE_IMAGE,
   width: 1200,
   height: 630,
   alt: 'GórkaGuesser: gra w zgadywanie miejsc w szkole',

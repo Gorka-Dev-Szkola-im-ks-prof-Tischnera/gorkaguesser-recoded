@@ -9,7 +9,8 @@ import { currentSeason } from '@/lib/season'
 import { planStreakTouch, STREAK_SELECT } from '@/lib/streak'
 import { ensureQuestWindows } from '@/lib/questWindows'
 import { clanPoints, planClanPoints } from '@/lib/clans'
-import { MAP_SIZE_PX } from '@/lib/constants'
+import { MAP_SIZE_PX, buildingOf } from '@/lib/constants'
+import { parseValidFloors } from '@/lib/validFloors'
 import { PUZZLE_MAX_GUESSES, PUZZLE_SOLVE_THRESHOLD, puzzleReward } from '@/lib/puzzle'
 import {
   bestGuessOf,
@@ -25,6 +26,7 @@ const schema = z.object({
   x: z.number().min(0).max(MAP_SIZE_PX),
   y: z.number().min(0).max(MAP_SIZE_PX),
   floor: z.number().int().min(1).max(5),
+  building: z.enum(['WF-1', 'WF-2']).default('WF-1'),
 })
 
 /**
@@ -84,24 +86,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'NO_GUESSES_LEFT' }, { status: 409 })
   }
 
-  let validFloors: number[] = []
-  try {
-    const parsed: unknown = JSON.parse(puzzle.panorama.validFloors || '[]')
-    if (Array.isArray(parsed)) validFloors = parsed.filter((f): f is number => typeof f === 'number')
-  } catch { /* JSON-as-TEXT; treat as "only the true floor" */ }
-
+  const { x, y, floor, building } = body.data
+  // Said out loud, or "złe piętro" would send the player looking on the other floors of the wrong building.
+  const wrongBuilding = building !== buildingOf(puzzle.panorama.building)
   const result = calculateRoundScore(
-    body.data.floor,
-    body.data.x,
-    body.data.y,
-    puzzle.panorama.floor,
-    puzzle.panorama.x,
-    puzzle.panorama.y,
-    validFloors,
+    { building, floor, x, y },
+    { building: buildingOf(puzzle.panorama.building), floor: puzzle.panorama.floor, x: puzzle.panorama.x, y: puzzle.panorama.y },
+    parseValidFloors(puzzle.panorama.validFloors),
   )
 
   const guesses: StoredGuess[] = parseGuesses(attempt.guesses)
-  guesses.push({ x: body.data.x, y: body.data.y, floor: body.data.floor, score: result.score })
+  guesses.push({ x, y, floor, building, score: result.score })
 
   const guessesUsed = attempt.guessesUsed + 1
   const bestScore = Math.max(attempt.bestScore, result.score)
@@ -128,6 +123,7 @@ export async function POST(req: Request) {
       score: result.score,
       distance: result.distance === Infinity ? null : Math.round(result.distance),
       wrongFloor: result.wrongFloor,
+      wrongBuilding,
       bestScore,
       guessesLeft: PUZZLE_MAX_GUESSES - guessesUsed,
     })
@@ -217,6 +213,7 @@ export async function POST(req: Request) {
     score: result.score,
     distance: result.distance === Infinity ? null : Math.round(result.distance),
     wrongFloor: result.wrongFloor,
+    wrongBuilding,
     bestScore,
     solved,
     guessesLeft: 0,

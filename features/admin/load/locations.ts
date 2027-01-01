@@ -1,5 +1,5 @@
 import type { Prisma } from '@/lib/generated/prisma/client'
-import { FLOORS, type Floor } from '@/lib/constants'
+import { buildingOf, FLOORS, type Building, type Floor } from '@/lib/constants'
 import { prisma } from '@/lib/prisma'
 import type { ListQuery } from '../useList'
 import { pageOf, PAGE_ROWS, type Paged } from './paging'
@@ -10,6 +10,7 @@ export type LocationState = 'visible' | 'hidden' | 'pending' | 'rejected'
 export interface PanelLocation {
   id: number
   name: string
+  building: Building
   floor: Floor
   x: number
   y: number
@@ -63,7 +64,7 @@ export async function loadLocations({ q, stan, strona }: ListQuery): Promise<Loc
     skip: page.skip,
     take: PAGE_ROWS,
     select: {
-      id: true, name: true, floor: true, x: true, y: true, validFloors: true, isActive: true, status: true, notes: true, rejectionReason: true, createdAt: true,
+      id: true, name: true, building: true, floor: true, x: true, y: true, validFloors: true, isActive: true, status: true, notes: true, rejectionReason: true, createdAt: true,
       uploadedBy: { select: { username: true } },
     },
   })
@@ -77,8 +78,9 @@ export async function loadLocations({ q, stan, strona }: ListQuery): Promise<Loc
     all,
     page: page.page,
     pages: page.pages,
-    rows: rows.map(({ validFloors, isActive, status, uploadedBy, createdAt, floor, ...r }) => ({
+    rows: rows.map(({ validFloors, isActive, status, uploadedBy, createdAt, floor, building, ...r }) => ({
       ...r,
+      building: buildingOf(building),
       floor: isFloor(floor) ? floor : 1,
       also: otherFloors(validFloors, floor),
       state: status === 'pending' ? 'pending' : isActive ? 'visible' : status === 'rejected' ? 'rejected' : 'hidden',

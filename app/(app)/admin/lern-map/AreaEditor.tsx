@@ -1,12 +1,14 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
+import { BUILDING_TABS } from '@/components/redesign/map/PlanParts'
 import { Failed, Loading, Note, Segs, type NoteText } from '@/features/admin/parts'
 import { send } from '@/features/admin/send'
 import { useGet } from '@/features/admin/useGet'
 import { count, many } from '@/features/admin/words'
 import AreaMap, { type AreaGeometry, type MapTool } from '@/features/explore/AreaMap'
-import { AVAILABLE_BUILDINGS, FLOORS, floorLabel, type Building, type Floor } from '@/lib/constants'
+import { AVAILABLE_BUILDINGS, floorLabel, type Building, type Floor } from '@/lib/constants'
+import { hasFloor, mappedFloors } from '@/lib/mapCoverage'
 import type { AreaShape, ExplorePanoramaDTO, MapAreaDTO } from '@/lib/mapAreas'
 import { DRAFT_ID, TOOLS, emptyDraft, type Draft } from './areaDraft'
 import { AreaForm } from './AreaForm'
@@ -106,8 +108,8 @@ export function AreaEditor() {
   return (
     <>
       <div className="bar2">
-        {AVAILABLE_BUILDINGS.length > 1 && <Segs name="Budynek" value={building} items={AVAILABLE_BUILDINGS.map((b) => ({ id: b, name: b }))} onPick={setBuilding} />}
-        <Segs name="Piętro" value={floor} items={FLOORS.map((f) => ({ id: f, name: floorLabel(building, f) }))} onPick={setFloor} />
+        {AVAILABLE_BUILDINGS.length > 1 && <Segs name="Budynek" value={building} items={AVAILABLE_BUILDINGS.map((b) => ({ id: b, name: BUILDING_TABS[b].name }))} onPick={(b) => { setBuilding(b); if (!hasFloor(b, floor)) setFloor(1) }} />}
+        <Segs name="Piętro" value={floor} items={mappedFloors(building).map((f) => ({ id: f, name: floorLabel(building, f) }))} onPick={setFloor} />
         <Segs name="Narzędzie" value={tool} items={TOOLS} onPick={setTool} />
         <small className="wp13-quiet">{many(areas.length, 'znacznik', 'znaczniki', 'znaczników')}, {count(seen)} widać w grze</small>
       </div>

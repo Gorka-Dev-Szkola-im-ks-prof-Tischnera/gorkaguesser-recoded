@@ -35,7 +35,12 @@ export function GuestEnd({ onAgain, home }: { onAgain: () => void; home: string 
             <span role="img" aria-label={`Punkty karnetu: ${xp}`}><i className="ic ic-star" />{xp}</span>
             <span role="img" aria-label="I miejsce w rankingu"><i className="ic ic-trophy" />Ranking</span>
           </div>
-          {player ? <BtnLink tone="l" href="/game">Zagraj na swoim koncie</BtnLink> : <GorkaButton text="Graj na szkolnym koncie" />}
+          {player ? <BtnLink tone="l" href="/game">Zagraj na swoim koncie</BtnLink> : (
+            <>
+              <BtnLink tone="l" href="/register" wrap={{ display: 'flex' }} style={{ width: '100%' }}>Załóż konto</BtnLink>
+              <GorkaButton text="Mam szkolne konto" />
+            </>
+          )}
         </div>
       )}
       more={<AdSlot placement="gameSummary" hasContent={rounds.length > 0} />}

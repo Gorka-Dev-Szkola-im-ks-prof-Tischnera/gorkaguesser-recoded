@@ -35,7 +35,7 @@ interface Options {
   fixed?: boolean
   /** without an account a mode with a padlock says why, and the screen stays where it is */
   guest?: boolean
-  /** something is missing before GRAJ: points at it and returns true */
+  /** something is missing before GRAJ: points at it or asks for it, and returns true */
   hold?: (mode: Mode) => boolean
   /** The work behind the search. It resolves with the way into the game; left out, that is the mode's own page. */
   enter?: (mode: Mode, signal: AbortSignal) => Promise<() => void>
@@ -99,8 +99,9 @@ export function usePlay({ modes, start, fixed, guest, hold, enter }: Options) {
     now.open()
   }
 
-  const play = () => {
-    if (phase !== 'idle' || hold?.(mode)) return
+  /** `sure`: whatever GRAJ had to ask first has been answered. */
+  const play = (sure = false) => {
+    if (phase !== 'idle' || (!sure && hold?.(mode))) return
     const mine = { stop: new AbortController() } as NonNullable<typeof run.current>
     run.current = mine
     setPhase('search')
@@ -155,7 +156,7 @@ export function usePlay({ modes, start, fixed, guest, hold, enter }: Options) {
     window.clearTimeout(timers.current.cap)
     timers.current.cap = window.setTimeout(() => setCap(''), 160)
   }
-  const main = (e: KeyboardEvent) => press(e, 'space', phase === 'found' ? open : play)
+  const main = (e: KeyboardEvent) => press(e, 'space', phase === 'found' ? open : () => play())
   const left = (e: KeyboardEvent) => press(e, 'left', () => go(near(-1), -1))
   const right = (e: KeyboardEvent) => press(e, 'right', () => go(near(1), 1))
   useKeys({
@@ -181,7 +182,8 @@ export function usePlay({ modes, start, fixed, guest, hold, enter }: Options) {
     cap,
     prev: near(-1),
     next: near(1),
-    play,
+    play: () => play(),
+    start: () => play(true),
     cancel,
     /** the found moment does not have to be watched to its end */
     skip: open,

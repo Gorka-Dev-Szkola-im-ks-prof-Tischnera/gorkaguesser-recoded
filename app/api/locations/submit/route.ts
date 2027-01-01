@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { hasFloor } from '@/lib/mapCoverage'
 import { uploadPanorama } from '@/lib/s3'
 import { createRateLimitStore, checkRateLimit } from '@/lib/rateLimit'
 
@@ -25,7 +26,7 @@ const metaSchema = z.object({
   x: z.number().finite(),
   y: z.number().finite(),
   notes: z.string().max(500).optional(),
-})
+}).refine((p) => hasFloor(p.building, p.floor), { message: 'Ten budynek nie ma takiego piętra' })
 
 export async function POST(request: Request) {
   const session = await auth()

@@ -1,3 +1,4 @@
+import type { PlanSpot } from '@/lib/constants'
 import { calculateRoundScore } from '@/lib/scoreUtils'
 import type { PlayerRoundResult, RoundModeInfo } from '@/lib/versusTypes'
 import type { PlayerState, RoomData } from '../types'
@@ -15,15 +16,6 @@ export interface RoundOutcome {
   shielded: { player: PlayerState; blocked: number }[]
 }
 
-/** Parse Panorama.validFloors (JSON as TEXT). Malformed means "only the true floor". */
-export function parseValidFloors(raw: string | null | undefined): number[] {
-  try {
-    const parsed: unknown = JSON.parse(raw || '[]')
-    if (Array.isArray(parsed)) return parsed.filter((f): f is number => typeof f === 'number')
-  } catch { /* fall through */ }
-  return []
-}
-
 /**
  * Score one round and apply it to the room's seats: totals, HP, who is out,
  * team and co-op totals. No socket.io and no database, so the parity check
@@ -37,7 +29,7 @@ export function parseValidFloors(raw: string | null | undefined): number[] {
 export function scoreRoundCore(
   room: RoomData,
   round: number,
-  panorama: { floor: number; x: number; y: number },
+  panorama: PlanSpot,
   validFloors: number[],
 ): RoundOutcome {
   const mode = getMode(room.settings.gamemode)
@@ -51,8 +43,8 @@ export function scoreRoundCore(
     let wrongFloor = false
     if (player.guess) {
       const result = calculateRoundScore(
-        player.guess.floor, player.guess.x, player.guess.y,
-        panorama.floor, panorama.x, panorama.y,
+        player.guess,
+        panorama,
         validFloors.length > 0 ? validFloors : undefined,
         // 'Precyzja' shrinks the perfect radius for people and bots alike.
         tighterGuess,
@@ -118,6 +110,7 @@ export function scoreRoundCore(
       guessX: player.guess?.x,
       guessY: player.guess?.y,
       guessFloor: player.guess?.floor,
+      guessBuilding: player.guess?.building,
       ...(eliminated.includes(player) ? { eliminatedNow: true } : {}),
       ...(s.timeFactor !== undefined ? { baseScore: s.base, timeFactor: s.timeFactor } : {}),
       ...(player.bot ? { isBot: true } : {}),

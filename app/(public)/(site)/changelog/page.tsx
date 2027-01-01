@@ -35,6 +35,59 @@ interface Release {
 /** The newest first. */
 const CHANGELOG_ENTRIES: Release[] = [
   {
+    version: '3.2.0',
+    date: '1 stycznia 2027',
+    name: 'WF i pierwsze poprawki',
+    sections: [
+      {
+        title: 'Mapa',
+        tag: 'NOWE',
+        items: ['Na planie jest drugi budynek: WF z dwoma piętrami. Strzał w złym budynku to zero punktów'],
+      },
+      {
+        title: 'Konto',
+        tag: 'NOWE',
+        items: [
+          'Konto założysz też bez szkolnego maila: nick, e-mail, hasło i od razu grasz',
+          'Kod z maila możesz wpisać później, masz na to 3 dni',
+          'Na konto z hasłem wejdziesz nickiem albo mailem',
+        ],
+      },
+      {
+        title: 'Solo',
+        tag: 'ZMIANA',
+        items: ['GRAJ najpierw pokazuje ustawienia gry. Zaznacz „Zapamiętaj mój wybór”, a zacznie od razu'],
+      },
+      {
+        title: 'Profil',
+        tag: 'ZMIANA',
+        items: [
+          'Własny baner wisi jako zdjęcie przyklejone do ściany: widać go całego i nic go nie ucina',
+          'Przy wycinaniu banera widać, co zmieści się na telefonie',
+          'Cały profil przewija się razem, bez skoków',
+        ],
+      },
+      {
+        title: 'Telefon',
+        tag: 'ZMIANA',
+        items: ['Na niskim ekranie nagłówek zajmuje mniej, więc od razu widać podium, sklep i karnet', 'Najmniejsze napisy są większe'],
+      },
+      {
+        title: 'Linki',
+        tag: 'NOWE',
+        items: ['Nowy podgląd na Discordzie dla strony, pokoju, profilu i puzzli'],
+      },
+      {
+        title: 'Logowanie',
+        tag: 'POPRAWKA',
+        items: [
+          'Po zalogowaniu od razu jesteś na swoim koncie, nawet jeśli zamkniesz okienko',
+          'Gdy logowanie przez GorkaAPI się nie uda, okno zostaje i mówi dlaczego',
+        ],
+      },
+    ],
+  },
+  {
     version: '3.1.0',
     date: '1 stycznia 2027',
     name: 'Górka po remoncie',

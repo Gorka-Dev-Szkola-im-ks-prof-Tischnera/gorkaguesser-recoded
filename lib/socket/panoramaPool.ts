@@ -1,3 +1,4 @@
+import { buildingOf, type PlanSpot } from '@/lib/constants'
 import { prisma } from '@/lib/prisma'
 import { MODE_RULES } from '@/lib/versusModes'
 import type { RoomSettings } from '@/lib/versusTypes'
@@ -37,11 +38,8 @@ async function pickFromDatabase(n: number, exclude: number[]): Promise<number[]>
 }
 
 /** What a round needs of a panorama: where it is, and which floors count. */
-export interface RoundPanorama {
+export interface RoundPanorama extends PlanSpot {
   id: number
-  x: number
-  y: number
-  floor: number
   validFloors: string
 }
 
@@ -60,10 +58,13 @@ export const panoramaSource: {
   load: (id: number) => Promise<RoundPanorama | null>
 } = {
   pick: pickFromDatabase,
-  load: (id) => prisma.panorama.findUnique({
-    where: { id },
-    select: { id: true, x: true, y: true, floor: true, validFloors: true },
-  }),
+  load: async (id) => {
+    const found = await prisma.panorama.findUnique({
+      where: { id },
+      select: { id: true, x: true, y: true, floor: true, building: true, validFloors: true },
+    })
+    return found && { ...found, building: buildingOf(found.building) }
+  },
 }
 
 /**

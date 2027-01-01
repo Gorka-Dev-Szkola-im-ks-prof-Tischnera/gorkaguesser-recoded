@@ -1,7 +1,6 @@
 /**
  * Cloudflare Turnstile siteverify, for the public forms that take writes from
- * people without an account (the guest contact form; registration has its own
- * copy in app/api/auth/register/route.ts with register-specific wording).
+ * people without an account: signing up, and the contact form of a guest.
  *
  * A token is single-use and lives five minutes, so the two failures a real
  * person hits are not "you are a bot": they are "that token was already spent"
@@ -23,7 +22,7 @@ export async function verifyTurnstile(
     // variable must not silently accept scripted spam.
     if (process.env.NODE_ENV !== 'production') return { ok: true }
     console.error(`[${context}] TURNSTILE_SECRET_KEY is not set; refusing guest submission`)
-    return { ok: false, error: 'Formularz jest chwilowo niedostępny dla niezalogowanych. Spróbuj później.' }
+    return { ok: false, error: 'Formularz jest chwilowo niedostępny bez konta. Spróbuj później.' }
   }
 
   if (!token) return { ok: false, error: 'Potwierdź, że nie jesteś robotem' }
@@ -42,7 +41,7 @@ export async function verifyTurnstile(
     data = await res.json()
   } catch (err) {
     console.error(`[${context}] turnstile siteverify unreachable`, err)
-    return { ok: false, error: 'Nie udało się sprawdzić weryfikacji CAPTCHA. Spróbuj ponownie za chwilę.' }
+    return { ok: false, error: 'Cloudflare nie odpowiada. Spróbuj jeszcze raz za chwilę.' }
   }
 
   if (data.success === true) return { ok: true }
@@ -50,7 +49,7 @@ export async function verifyTurnstile(
   const codes = data['error-codes'] ?? []
   console.warn(`[${context}] turnstile rejected token`, codes)
   if (codes.includes('timeout-or-duplicate') || codes.includes('invalid-input-response')) {
-    return { ok: false, error: 'Weryfikacja CAPTCHA wygasła. Potwierdź ją jeszcze raz i wyślij ponownie.' }
+    return { ok: false, error: 'Sprawdzenie, że nie jesteś botem, wygasło. Wyślij jeszcze raz.' }
   }
-  return { ok: false, error: 'Weryfikacja CAPTCHA nie powiodła się' }
+  return { ok: false, error: 'Cloudflare nie potwierdził, że nie jesteś botem. Odśwież stronę i spróbuj jeszcze raz.' }
 }

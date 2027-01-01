@@ -10,6 +10,7 @@
  *
  *   npx tsx lib/socket/modes/dev/parity.ts [matches=3000] [seed=1]
  */
+import type { PlanSpot } from '@/lib/constants'
 import { calculateRoundScore } from '@/lib/scoreUtils'
 import { calcGemsBoostFromRestriction, calcGemsBoostFromTime } from '@/lib/gameSettings'
 import { gemsFromScore } from '@/lib/gems'
@@ -35,7 +36,7 @@ function oldRoundCap(r: RoomData): number | null {
 function oldResolve(
   r: RoomData,
   round: number,
-  panorama: { floor: number; x: number; y: number },
+  panorama: PlanSpot,
   panoValidFloors: number[],
 ): { results: PlayerRoundResult[]; gameOver: boolean; hpThreshold?: number } {
   const results: PlayerRoundResult[] = []
@@ -54,8 +55,8 @@ function oldResolve(
     let wrongFloor = false
     if (player.guess) {
       const result = calculateRoundScore(
-        player.guess.floor, player.guess.x, player.guess.y,
-        panorama.floor, panorama.x, panorama.y,
+        player.guess,
+        panorama,
         panoValidFloors.length > 0 ? panoValidFloors : undefined,
         tighterGuess,
       )
@@ -155,9 +156,9 @@ function randomSettings(rnd: () => number): RoomSettings {
   })
 }
 
-function randomGuesses(r: RoomData, rnd: () => number, pano: { floor: number; x: number; y: number }): void {
+function randomGuesses(r: RoomData, rnd: () => number, pano: PlanSpot): void {
   // A shared guess some rounds, so ties (and best_score's all-tied rule) happen.
-  const shared = rnd() < 0.15 ? { x: Math.round(pano.x + (rnd() - 0.5) * 400), y: Math.round(pano.y + (rnd() - 0.5) * 400), floor: pano.floor } : null
+  const shared = rnd() < 0.15 ? { x: Math.round(pano.x + (rnd() - 0.5) * 400), y: Math.round(pano.y + (rnd() - 0.5) * 400), floor: pano.floor, building: pano.building } : null
   for (const p of r.players.values()) {
     if (p.eliminated) continue
     if (rnd() < 0.08) { p.guess = undefined; continue }
@@ -168,6 +169,7 @@ function randomGuesses(r: RoomData, rnd: () => number, pano: { floor: number; x:
       x: Math.max(0, Math.min(5000, Math.round(pano.x + (rnd() - 0.5) * spread))),
       y: Math.max(0, Math.min(5000, Math.round(pano.y + (rnd() - 0.5) * spread))),
       floor,
+      building: pano.building,
       submittedAt: 0,
     }
   }
@@ -198,7 +200,7 @@ function playMatch(seed: number): { mode: Gamemode; rounds: number } {
   let round = 0
   for (;;) {
     round++
-    const pano = { floor: 1 + Math.floor(rnd() * 5), x: Math.round(rnd() * 4000), y: Math.round(rnd() * 4000) }
+    const pano: PlanSpot = { building: 'WF-1', floor: 1 + Math.floor(rnd() * 5), x: Math.round(rnd() * 4000), y: Math.round(rnd() * 4000) }
     const validFloors = rnd() < 0.2 ? [pano.floor, 1 + Math.floor(rnd() * 5)] : []
     randomGuesses(oldRoom, rnd, pano)
     copyGuesses(oldRoom, newRoom)

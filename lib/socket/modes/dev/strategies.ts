@@ -5,6 +5,7 @@
  *
  *   npx tsx lib/socket/modes/dev/strategies.ts
  */
+import type { PlanSpot } from '@/lib/constants'
 import { calculateRoundScore } from '@/lib/scoreUtils'
 import { calcGemsBoostFromTime } from '@/lib/gameSettings'
 import { gemsFromScore, modeGemBoost } from '@/lib/gems'
@@ -16,14 +17,14 @@ import { scoreRoundCore, type RoundOutcome } from '../engine'
 import { syncCoopSeat } from '../coop'
 import { check, eq, failureCount, resetForMatch, room, seat, settingsFor } from './fixtures'
 
-const PANO = { floor: 2, x: 1000, y: 1000 }
+const PANO: PlanSpot = { building: 'WF-1', floor: 2, x: 1000, y: 1000 }
 
 /** A guess `dx` px east of the spot on `floor` (2 is right), sent `at` ms into the round. */
 function guess(p: PlayerState, dx: number | null, floor = 2, at = 0): void {
-  p.guess = dx === null ? undefined : { x: PANO.x + dx, y: PANO.y, floor, submittedAt: at }
+  p.guess = dx === null ? undefined : { ...PANO, x: PANO.x + dx, floor, submittedAt: at }
 }
 function pts(dx: number): number {
-  return calculateRoundScore(2, PANO.x + dx, PANO.y, PANO.floor, PANO.x, PANO.y).score
+  return calculateRoundScore({ ...PANO, x: PANO.x + dx }, PANO).score
 }
 
 function begin(r: RoomData): void {
@@ -70,6 +71,23 @@ section('registry: every mode has a strategy and rules', () => {
   eq(getMode('nonsense').key, 'standard', 'unknown mode plays as Klasyk')
   eq(GAMEMODES.filter((g) => MODE_RULES[g].quickMatch), ['standard', 'blitz'], 'quick match modes')
   eq(GAMEMODES.filter((g) => MODE_RULES[g].botMatch), ['standard', 'duel'], 'bot match modes')
+})
+
+/* ── Two buildings on one set of pixels ───────────────────────────────── */
+
+section('the other building is a wrong floor, however close the pin', () => {
+  const gym: PlanSpot = { building: 'WF-2', floor: 2, x: 1000, y: 1000 }
+  const school: PlanSpot = { ...gym, building: 'WF-1' }
+  eq(calculateRoundScore(gym, gym).score, 500, 'the gym, on the spot')
+  eq(calculateRoundScore(school, gym), { score: 0, distance: Infinity, wrongFloor: true }, 'the same pixels in the school')
+  eq(calculateRoundScore(school, gym, [1, 2]).score, 0, 'the floors a photo also counts on are floors of its own building')
+  const r = room(normalizeSettings(settingsFor('standard')), [seat('a'), seat('b')])
+  begin(r)
+  const [a, b] = r.players.values()
+  a.guess = { ...gym, submittedAt: 0 }
+  b.guess = { ...school, submittedAt: 0 }
+  const rows = scoreRoundCore(r, 1, gym, []).results
+  eq(rows.map((x) => [x.score, x.wrongFloor, x.guessBuilding]), [[500, false, 'WF-2'], [0, true, 'WF-1']], 'a match round')
 })
 
 /* ── Pojedynek ────────────────────────────────────────────────────────── */

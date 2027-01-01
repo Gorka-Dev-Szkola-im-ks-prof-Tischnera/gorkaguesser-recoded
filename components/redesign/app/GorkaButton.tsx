@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- a 40 px avatar */
 import { useState } from 'react'
+import { enter } from '@/features/auth/gorkaapi/enter'
 import { useGorkaApiPopup } from '@/features/auth/gorkaapi/useGorkaApiPopup'
 import { gorkaApiErrorMessage } from '@/features/auth/gorkaapi/messages'
 import type { GorkaApiIntent } from '@/lib/gorkaapi/types'
@@ -10,7 +11,8 @@ import { faceOf } from '@/lib/redesign/faces'
 import { say } from './say'
 
 /**
- * Signing in with GorkaAPI, the same on every screen: press, wait for its window, in. "Anuluj" goes back at once.
+ * Signing in with GorkaAPI, the same on every screen: press, wait for its window, "Siema", and `returnTo` opens by itself. "Anuluj" goes
+ * back at once.
  * On a phone the whole tab goes to GorkaAPI and comes back to `returnTo`, so "wait" is the last thing seen here.
  */
 export function GorkaButton({
@@ -28,7 +30,7 @@ export function GorkaButton({
   returnTo?: string
   screen?: 'register'
   referralCode?: string | null
-  /** instead of the green "Siema" button that leads to `returnTo` */
+  /** instead of "Siema" and the way to `returnTo` */
   onDone?: () => void
 }) {
   const [who, setWho] = useState<{ name: string; avatarUrl: string | null } | null>(null)
@@ -49,6 +51,7 @@ export function GorkaButton({
         .then((r) => (r.ok ? r.json() : null))
         .then((p) => p && setWho({ name: String(p.displayName || p.username || ''), avatarUrl: p.avatarUrl ?? null }))
         .catch(() => {})
+      enter(returnTo)
     },
   })
 

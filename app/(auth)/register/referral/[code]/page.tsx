@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { code } = await params
   return sitePageMetadata({
     title: 'Zaproszenie do gry',
-    description: 'Ktoś zaprasza Cię do GórkaGuessera. Załóż konto szkolnym mailem i odbierzcie nagrody.',
+    description: 'Ktoś zaprasza Cię do GórkaGuessera. Załóż konto i odbierzcie nagrody.',
     path: `/register/referral/${encodeURIComponent(code)}`,
     noindex: true,
   })

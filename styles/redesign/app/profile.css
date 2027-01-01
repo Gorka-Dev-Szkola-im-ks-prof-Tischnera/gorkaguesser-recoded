@@ -10,10 +10,22 @@
 .wp6-fit:where(.gg, .gg *){display:inline-block;white-space:nowrap}
 .wp6-line:where(.gg, .gg *){display:block;line-height:1.08;padding:.04em .06em .1em}
 .wp6-caps:where(.gg, .gg *){text-transform:uppercase}
-.dt .wp6-aside:where(.gg, .gg *){width:320px;margin:-30px 16px 0 0;rotate:1.4deg}
+.dt .wp6-aside:where(.gg, .gg *){position:sticky;top:112px;align-self:flex-start;width:320px;margin:-30px 16px 0 0;rotate:1.4deg}
+/* the whole profile is one page that scrolls: on a phone it starts behind the bar on top, on a computer what slides up is cut off behind it
+   (the scrollbar at the right is not) */
+.ph .wp6-page .stick:where(.gg, .gg *){top:26px}
+.dt .wp6-page:where(.gg, .gg *){scrollbar-width:thin;scrollbar-color:#7b2ff2 #141118;scroll-padding:120px 0 30px;clip-path:polygon(0 0,calc(100% - 18px) 0,calc(100% - 18px) 0,100% 0,100% 100%,0 100%);transition:clip-path .22s cubic-bezier(.2,.9,.2,1)}
+.dt .wp6-page.under:where(.gg, .gg *){clip-path:polygon(0 54px,calc(100% - 18px) 54px,calc(100% - 18px) 0,100% 0,100% 100%,0 100%)}
+.wp6-col:where(.gg, .gg *){position:relative;display:flex;flex-direction:column;box-sizing:border-box;min-height:100%;margin:0 max(34px,calc(50% - 640px)) 0 max(168px,calc(50% - 506px));padding-top:208px}
+.wp6-col .ppane:where(.gg, .gg *){flex:1;margin-top:-10px}
+.wp6-col .pin:where(.gg, .gg *){display:flex;gap:4px;padding:44px 0 40px}
+.wp6-col.own .idh:where(.gg, .gg *){margin-top:-122px}
+.wp6-col.own .ppane:where(.gg, .gg *){margin-top:-28px}
+.wp6-col.own .pin:where(.gg, .gg *){padding-top:56px}
+.wp6-col.own .wp6-aside:where(.gg, .gg *){margin-top:-42px}
 .wp6-asidet:where(.gg, .gg *){position:absolute;left:50%;top:-14px;z-index:2;translate:-50% 0;rotate:-3deg}
 /* what gets focus, or is scrolled to, stops between the row of tabs and the dock, not under them */
-.ph .scroller:has(.wp6-tabs,.pacts):where(.gg, .gg *){scroll-padding:146px 0 170px}
+.ph .scroller:has(.wp6-tabs,.pacts):where(.gg, .gg *){scroll-padding:146px 0 170px}.ph .wp6-page:where(.gg, .gg *){scroll-padding-top:102px}
 .ph .wp6-tabs:where(.gg, .gg *){gap:8px}
 .ph .wp6-tabs .chip:where(.gg, .gg *){padding:3px 11px 0}
 .btn.wp6-ink:where(.gg, .gg *){box-shadow:inset 0 0 0 3px #141118}
@@ -131,6 +143,12 @@
 .wp6-crop:where(.gg, .gg *){align-items:center;justify-content:center;min-height:180px;padding:14px;background:#e3d9f3}
 .wp6-crop .ReactCrop:where(.gg, .gg *){--rc-drag-handle-bg-colour:#ffd02e;--rc-border-color:#141118;--rc-focus-color:#ffd02e;max-height:min(46vh,420px)}
 .wp6-crop img:where(.gg, .gg *){max-height:min(46vh,420px)}
+/* what a phone leaves out of a strip */
+.wp6-tel:where(.gg, .gg *){position:absolute;top:0;bottom:0;width:0;border-left:2px dashed #ffd02e;pointer-events:none}
+/* the preview: the same print on the same wall, a little smaller */
+.wp6-pvph:where(.gg, .gg *){position:absolute;left:14px;right:14px;top:14px}
+.picpv.wp6-pv:has(.wp6-pvph):where(.gg, .gg *){height:auto;aspect-ratio:3.5}
+.ph .picpv.wp6-pv:has(.wp6-pvph):where(.gg, .gg *){aspect-ratio:2.5}
 .wp6-rules:where(.gg, .gg *){margin:0;padding:0;gap:9px;list-style:none;font-size:15px;line-height:1.35}
 .wp6-rules li:where(.gg, .gg *){position:relative;padding:9px 12px 8px 40px;background:#e3d9f3;clip-path:polygon(0 6%,99% 0,100% 94%,1% 100%)}
 .wp6-rules li:where(.gg, .gg *)::before{content:"";position:absolute;left:10px;top:50%;width:20px;height:20px;translate:0 -50%;background:#ff3d9a;clip-path:polygon(12% 0,100% 10%,88% 100%,0 86%)}

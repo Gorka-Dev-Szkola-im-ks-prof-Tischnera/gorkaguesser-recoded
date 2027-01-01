@@ -9,7 +9,9 @@ import { AppIsland } from '@/components/redesign/app/AppIsland'
 import { Screen } from '@/components/redesign/Screen'
 import { useLayout } from '@/components/redesign/useLayout'
 import { useChestStore } from '@/features/chests/chestStore'
-import { settingsLine } from '@/features/game/settings/soloSettings'
+import { savedGame } from '@/features/game/savedGame'
+import { isRemembered, pickSettings, settingsLine } from '@/features/game/settings/soloSettings'
+import type { GameSnapshot } from '@/features/game/useGameStore'
 import { useVersusSession } from '@/features/versus/versusSocket'
 import { DeskDock, DeskRail, Go, PhoneDock } from './Bar'
 import { useDayPopups } from './dayPopups'
@@ -52,6 +54,9 @@ function useFresh(at: number) {
 
 const never = () => () => {}
 
+/** A solo game somebody walked out of in the middle: GRAJ goes back to it, so there is nothing to set. */
+const inTheMiddle = () => (savedGame<GameSnapshot>('solo')?.phase ?? 'finished') !== 'finished'
+
 /** The strip of tape says what is true today, not only what the mode is about. */
 function useTape(mode: Mode, data: PlayData): string {
   const online = useOnlineCount()
@@ -81,10 +86,19 @@ export function PlayScreen({ data, start, hint, linked }: {
   linked: boolean
 }) {
   const { phone, scale, height } = useLayout()
-  const play = usePlay({ modes: MODES, start })
+  /** the settings of a solo game: opened by themselves, or on the way into a game */
+  const [setting, setSetting] = useState<'own' | 'game' | null>(null)
+  const play = usePlay({
+    modes: MODES,
+    start,
+    hold: (mode) => {
+      if (mode.id !== 'solo' || isRemembered() || inTheMiddle()) return false
+      setSetting('game')
+      return true
+    },
+  })
   const tape = useTape(play.mode, data)
-  const [setting, setSetting] = useState(false)
-  const onSettings = play.mode.id === 'solo' ? () => setSetting(true) : undefined
+  const onSettings = play.mode.id === 'solo' ? () => setSetting('own') : undefined
   const first = useFirst()
   const inRoom = useVersusSession((s) => s.inRoom)
   const chest = useChestStore((s) => s.busy || s.phase !== 'idle')
@@ -110,7 +124,7 @@ export function PlayScreen({ data, start, hint, linked }: {
             <Moment play={play} phone={phone} tape={tape} />
             {welcome && <WelcomeCards year={welcome.year} onClose={closeWelcome} />}
             {popups.length > 0 && !busy && <DayPopups popups={popups} onClose={closePopups} />}
-            {setting && <SoloSettingsSheet open onClose={() => setSetting(false)} />}
+            {setting && <SoloSettingsSheet open onClose={() => setSetting(null)} onPlay={setting === 'game' ? (next) => { pickSettings(next); setSetting(null); play.start() } : undefined} />}
           </>
         }
       >

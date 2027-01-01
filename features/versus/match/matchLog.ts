@@ -1,6 +1,7 @@
 'use client'
 
 import { create } from 'zustand'
+import type { PlanSpot } from '@/lib/constants'
 import type { PlayerRoundResult, RoundModeInfo } from '@/lib/versusTypes'
 
 /** A photo of a round, as the round itself showed it. */
@@ -12,7 +13,7 @@ export interface RoundPhoto {
 /** A finished round, for going through them again after the match. */
 export interface PlayedRound {
   round: number
-  spot: { floor: number; x: number; y: number }
+  spot: PlanSpot
   rows: PlayerRoundResult[]
   mode: RoundModeInfo | null
   /** HP your own Tarcza took in it */

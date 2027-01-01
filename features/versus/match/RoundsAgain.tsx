@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { floorName } from '@/components/redesign/map/PlanParts'
 import { Btn } from '@/components/redesign/ui'
 import { useDialog } from '@/components/redesign/useDialog'
 import { viewerPanoramaUrl } from '@/features/game/panoramaVariant'
@@ -12,13 +13,16 @@ import { RoundSheet } from './RoundSheet'
 import { points } from './seats'
 
 const photoStyle = (photo: RoundPhoto | undefined) => (photo ? { backgroundImage: `url("${viewerPanoramaUrl(photo.imageUrl)}")` } : undefined)
-const shortFloor = (r: PlayedRound) => floorLabel('WF-1', r.spot.floor as Floor)
+const shortFloor = (r: PlayedRound) => floorLabel(r.spot.building, r.spot.floor as Floor)
+const longFloor = (r: PlayedRound) => floorName(r.spot.building, r.spot.floor as Floor)
 
 /** Where a photo was taken. The plan knows whether it was a corridor or a classroom; that geometry is heavy, so it is read only here. */
 function Place({ round, photo }: { round: PlayedRound; photo: RoundPhoto | undefined }) {
   const [room, setRoom] = useState<string | null>(null)
   const { spot } = round
   useEffect(() => {
+    // Only the school's rooms are drawn with their shapes; the gym is its floor.
+    if (spot.building !== 'WF-1') return
     let on = true
     void import('@/lib/floorPlans').then(({ roomAt }) => {
       const at = roomAt(spot, spot.floor)
@@ -28,7 +32,7 @@ function Place({ round, photo }: { round: PlayedRound; photo: RoundPhoto | undef
       on = false
     }
   }, [spot])
-  return <div className="vrplace"><span aria-hidden className="pano" style={photoStyle(photo)} /><span><small>Tu zrobiono zdjęcie</small><b>{room ? `${room} · ${shortFloor(round)}` : `Piętro ${spot.floor}`}</b></span></div>
+  return <div className="vrplace"><span aria-hidden className="pano" style={photoStyle(photo)} /><span><small>Tu zrobiono zdjęcie</small><b>{room ? `${room} · ${shortFloor(round)}` : longFloor(round)}</b></span></div>
 }
 
 /** "Gdzie to było?": every round of the match as a small photo. A tap opens what everybody shot in it. */
@@ -40,7 +44,7 @@ export function RoundsStrip({ rounds, photos, me, onOpen }: { rounds: PlayedRoun
         {rounds.map((r) => {
           const mine = r.rows.find((x) => x.username === me)
           return (
-            <button key={r.round} type="button" className="vrc" data-sfx="open" aria-label={`Runda ${r.round}: piętro ${r.spot.floor}${mine ? `, ${mine.score} ${plural(mine.score, 'punkt', 'punkty', 'punktów')}` : ''}. Pokaż strzały wszystkich`} onClick={() => onOpen(r.round)}>
+            <button key={r.round} type="button" className="vrc" data-sfx="open" aria-label={`Runda ${r.round}: ${longFloor(r)}${mine ? `, ${mine.score} ${plural(mine.score, 'punkt', 'punkty', 'punktów')}` : ''}. Pokaż strzały wszystkich`} onClick={() => onOpen(r.round)}>
               <span className="pano" style={photoStyle(photos[r.round])} /><i>{r.round}</i><b>{shortFloor(r)}</b><small>{mine ? `${points(mine.score)} pkt` : 'nie było cię'}</small>
             </button>
           )
@@ -86,7 +90,7 @@ export function RoundsAgain({ rounds, photos, at, onPick, onClose, username, gam
         foot={(
           <div className="vrf">
             <div className="vrnav" role="group" aria-label="Runda">
-              {rounds.map((x) => <button key={x.round} ref={x.round === at ? now : undefined} type="button" className={x.round === at ? 'on' : ''} data-sfx="tab" aria-pressed={x.round === at} aria-label={`Runda ${x.round}: piętro ${x.spot.floor}`} onClick={() => onPick(x.round)}>{x.round}</button>)}
+              {rounds.map((x) => <button key={x.round} ref={x.round === at ? now : undefined} type="button" className={x.round === at ? 'on' : ''} data-sfx="tab" aria-pressed={x.round === at} aria-label={`Runda ${x.round}: ${longFloor(x)}`} onClick={() => onPick(x.round)}>{x.round}</button>)}
             </div>
             <Btn tone="k" small data-focus data-sfx="close" onClick={onClose}>Zamknij</Btn>
           </div>

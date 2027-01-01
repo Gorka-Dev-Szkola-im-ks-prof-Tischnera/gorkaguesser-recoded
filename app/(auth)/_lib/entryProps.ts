@@ -1,4 +1,4 @@
-import { classicRegistrationEnabled } from '@/app/api/auth/register/classic'
+import { classicRegistrationEnabled, turnstileSiteKey } from '@/app/api/auth/register/classic'
 import { gorkaApiHelpUrl } from '@/features/auth/gorkaApiHelp'
 import { isReferralCode } from '@/features/auth/referralCode'
 import { isGorkaApiConfigured } from '@/lib/gorkaapi/config'
@@ -47,6 +47,7 @@ export async function loadEntry(query: Query, inviteCode?: string): Promise<Entr
     school: isGorkaApiConfigured(),
     helpUrl: gorkaApiHelpUrl(),
     classic: classicRegistrationEnabled(),
+    siteKey: turnstileSiteKey(),
     invite,
     places,
     returnTo: wanted === '/' ? '/home' : wanted,

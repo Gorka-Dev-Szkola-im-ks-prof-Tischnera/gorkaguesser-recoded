@@ -316,6 +316,8 @@ export function RoundScreen({ game, rules = NO_RULES, endsAt = null, onSeen, onG
           persistKey={roundKey}
           floor={map.floor}
           onFloorChange={map.setFloor}
+          building={map.building}
+          onBuildingChange={map.show}
           viewCommand={map.viewCommand}
           onPinChange={map.setPin}
           hotkeys={false}

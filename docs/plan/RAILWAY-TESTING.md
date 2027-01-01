@@ -195,7 +195,7 @@ redeploy (Railway rebuilds on deploy).
 | `GORKAAPI_CLIENT_ID` | the test client from step 1.8 (`gorkaguesser-testing`) | never production's client |
 | `GORKAAPI_CLIENT_SECRET` | `<test client secret>` | |
 | `GORKAAPI_REDIRECT_URI` | `https://gorkaguesser-testing.up.railway.app/api/auth/gorkaapi/callback` | register exactly this callback on the GorkaAPI test client |
-| `CLASSIC_REGISTRATION` | leave empty (off) | as in production; turn on only if testers have no school account |
+| `CLASSIC_REGISTRATION` | leave empty | since 3.2.0 empty means on, but only with both Turnstile keys; `off` hides the sign-up with a password |
 | `TURNSTILE_SECRET_KEY` | `1x0000000000000000000000000000000AA` | Cloudflare's public test secret: always passes |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | `1x00000000000000000000AA` | Cloudflare's public test site key: always passes. Use `2x00000000000000000000AB` for a day to test the "blocked" path |
 | `RESEND_API_KEY` | leave unset, or a Resend key restricted to a test domain | unset means verification and reset mails fail by design; with the scrubbed `.invalid` addresses nothing reaches a player anyway |

@@ -1,5 +1,26 @@
 # Changelog
 
+## [3.2.0] - 2027-01-01
+
+### Added
+- **The gym is a building of its own.** The map has the tabs "Szkoła" and "WF" in solo, Versus, the puzzle of the day, Eksploruj, "Dodaj miejsce" and the admin panel. The gym has two floors (WF-1 downstairs, WF-2 the hall), and a panorama goes there like anywhere else: pick "WF", the floor, and drop the pin. A guess in the other building is a wrong floor: no points, however close the pin. The server checks that a floor exists in its building, and an old client that names no building means the school.
+- **An account without the school login.** "Pierwszy raz" asks for a nick, an e-mail and a password, and that is all: Cloudflare Turnstile checks the visitor in the background, the username is made out of the nick (a taken one gets a number), and the new player is signed in at once. The code from the mail can wait three days. It is on by default, `CLASSIC_REGISTRATION=off` switches it off, and a production server without the Turnstile keys keeps it off. The school login stands right under it.
+- **Signing in with the e-mail address.** The form with a password takes the nick in any letter case or the address. All of them count as one account for the limit of wrong passwords.
+- **New link previews.** A link to the site, a room, a player or the puzzle shows the new look on Discord and everywhere else. The picture is named in one place (`SHARE_IMAGE`), and the old address leads to the new file.
+
+### Changed
+- **More of a page on a short phone.** An iPhone under Safari's bars leaves 664 of the 844 px the screens were drawn for. There the title, the gap under it and the sun behind GRAJ are smaller, so the podium of the ranking or the first thing in the shop is on the screen without scrolling. On a taller phone nothing changes. The smallest lettering went up from 8 and 9 px to 10.
+- **GRAJ in Solo shows the settings first.** With "Zapamiętaj mój wybór" ticked it starts at once with the remembered ones, which are changed under the strip of tape as before. A game left in the middle is gone back to without asking.
+- **A profile scrolls as one page.** The cover, the name and the paper slide up together under the bar on top, and the wheel works anywhere over them. Before, the computer's header folded away in a jump and only the middle column scrolled.
+- **Your own cover is a photo taped to the wall.** It always hangs in the shape it is cut to (4 : 1, the middle 3 : 1 of it on a phone), whole, instead of being stretched behind the bar and cut at the sides. The cutter shows what a phone leaves out, and "Cały obrazek" keeps a picture of any shape on a blurred copy of itself. New covers are saved up to 2000 px wide.
+
+### Fixed
+- After signing in from the sheet "Tylko na koncie" the page stayed a guest's until the green button was pressed, so closing the sheet looked like being signed out. Every page of a guest now comes back as the player's own by itself, also when the sheet or the tab that asked was left before the sign-in was done.
+- The GorkaAPI sign-in window closed at once when something went wrong. It now stays open and says why.
+- GorkaAPI's own sign-in page shows our logo again (`/gg/assets/logo.png`).
+- The library's grey "Loading..." no longer shows over "Runda 1" in Solo.
+- The nightly puzzle job ran again every 30 seconds until midnight instead of once.
+
 ## [3.1.0] - 2027-01-01
 
 The redesign: every screen drawn again, and the server features it needed. It goes live together with the season "Plan lekcji".

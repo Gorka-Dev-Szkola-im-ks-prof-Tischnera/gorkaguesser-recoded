@@ -14,6 +14,7 @@
  */
 
 import type { PassStep } from '@/lib/apiTypes'
+import type { Building, PlanSpot } from '@/lib/constants'
 import type { ModifierKey } from '@/lib/gameSettings'
 
 /**
@@ -224,6 +225,7 @@ export interface PlayerRoundResult {
   guessX?: number
   guessY?: number
   guessFloor?: number
+  guessBuilding?: Building
   eliminatedAtRound?: number | null
   /** Knocked out by this very round (the results screen calls it out). */
   eliminatedNow?: boolean
@@ -289,7 +291,7 @@ export interface CoopStanding {
 
 export interface RoundResultsPayload {
   results: PlayerRoundResult[]
-  panorama: { floor: number; x: number; y: number }
+  panorama: PlanSpot
   /** How long the server waits before the next round or the podium. */
   nextInMs?: number
   /** True when this was the last round and the podium comes next. */
@@ -624,8 +626,8 @@ export type PowerUpGrantReason = 'great_round' | 'streak' | 'comeback'
 
 /** What Podpowiedź piętra and Zawężenie reveal, in plan pixels (2000 × 2000). */
 export type PowerUpHint =
-  | { kind: 'floor'; floor: number }
-  | { kind: 'circle'; x: number; y: number; r: number }
+  | { kind: 'floor'; building: Building; floor: number }
+  | { kind: 'circle'; building: Building; x: number; y: number; r: number }
 
 /** One seat's power-ups, as its own socket sees them. Never broadcast. */
 export interface PowerUpSelfState {
@@ -711,7 +713,7 @@ export interface ClientToServerEvents {
   /** Redraw after a reload or reconnect: null when this socket holds no seat. */
   sync_state: (cb: (state: SyncStatePayload | null) => void) => void
   set_ready: (ready: boolean) => void
-  submit_guess: (data: { guessedX: number; guessedY: number; guessedFloor: number }) => void
+  submit_guess: (data: { guessedX: number; guessedY: number; guessedFloor: number; guessedBuilding: Building }) => void
   send_chat: (payload: ChatSendPayload) => void
   /** Toggle a reaction (lib/versusChat.ts key) on a line of this room. */
   chat_react: (data: { id: string; reaction: string }) => void

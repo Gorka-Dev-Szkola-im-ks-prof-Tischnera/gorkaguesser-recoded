@@ -9,7 +9,7 @@ import { useDo } from './useDo'
 /** POST /api/admin/panoramas takes no more, and only these. */
 const MAX_MB = 50
 const TYPES = ['image/jpeg', 'image/png', 'image/webp']
-const EMPTY: PlaceForm = { name: '', floor: 1, at: null, multi: false, also: [] }
+const EMPTY: PlaceForm = { name: '', building: 'WF-1', floor: 1, at: null, multi: false, also: [] }
 
 interface Photo {
   file: File
@@ -60,7 +60,8 @@ export function NewLocation() {
       return stored.ok ? added : { ...stored, error: 'Panorama jest dodana, ale bez dodatkowych pięter. Otwórz ją na liście i zapisz jeszcze raz.' }
     }, 'Panorama dodana! Jest już w puli losowania.')
     if (!made) return
-    setForm(EMPTY)
+    // The next one is most often taken in the same building.
+    setForm({ ...EMPTY, building: form.building, floor: form.floor })
     setPhoto(null)
   }
 

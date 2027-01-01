@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { Screen } from '@/components/redesign/Screen'
 import { useLayout } from '@/components/redesign/useLayout'
 import { viewerPanoramaUrl } from '@/features/game/panoramaVariant'
+import type { PlanSpot } from '@/lib/constants'
 import { plural } from '@/lib/mapCoverage'
 import { sfx } from '@/lib/redesign/sfx'
 import { GRANT_REASON_TEXT, POWER_UPS } from '@/lib/versusPowerUps'
@@ -27,7 +28,7 @@ interface VersusRoundResultsScreenProps {
   totalRounds: number | null
   startHp?: number
   hpThreshold?: number | null
-  roundPanorama: { floor: number; x: number; y: number } | null
+  roundPanorama: PlanSpot | null
   roundResults: PlayerRoundResult[]
   /** Seconds until the server moves on, or null once it has. */
   nextRoundIn: number | null

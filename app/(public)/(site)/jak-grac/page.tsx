@@ -12,7 +12,7 @@ import { ROUNDS } from '@/features/game/settings/soloSettings'
 import { COINS_PER_SCORE_POINT, MAP_PIXELS_PER_METER, MAX_ROUND_SCORE, MAX_SCORE_DISTANCE_PX, ROUNDS_PER_GAME, floorLabel } from '@/lib/constants'
 import { DAILY_GEM_MILESTONE, DAILY_MILESTONE_GEMS, DAILY_STREAK_BONUS_CAP_PCT, DAILY_STREAK_BONUS_PER_DAY } from '@/lib/dailyChest'
 import { DEFAULT_SETTINGS, MODIFIERS, calcGemsBoostFromRestriction, calcGemsBoostFromTime, type ModifierKey } from '@/lib/gameSettings'
-import { mappedFloors } from '@/lib/mapCoverage'
+import { HALL_PLAYABLE, mappedFloors } from '@/lib/mapCoverage'
 import { PERFECT_RADIUS_PX, PERFECT_RADIUS_TIGHT_PX, calculateRoundScore, coinsFromScore } from '@/lib/scoreUtils'
 import { PinDemo } from './PinDemo'
 
@@ -41,7 +41,8 @@ const PER_METRE = (MAX_ROUND_SCORE / MAX_SCORE_DISTANCE_PX) * MAP_PIXELS_PER_MET
 const ZERO_AT = Math.floor((MAX_SCORE_DISTANCE_PX + PERFECT_RADIUS_PX) / MAP_PIXELS_PER_METER)
 const FULL_GAME = ROUNDS_PER_GAME * MAX_ROUND_SCORE
 
-const scoreAt = (metres: number) => calculateRoundScore(1, 0, 0, 1, metres * MAP_PIXELS_PER_METER, 0).score
+const AT = { building: 'WF-1', floor: 1, x: 0, y: 0 } as const
+const scoreAt = (metres: number) => calculateRoundScore(AT, { ...AT, x: metres * MAP_PIXELS_PER_METER }).score
 const BARS = [1, 2, 5, 10, 15, ZERO_AT].map((m) => {
   const score = scoreAt(m)
   return { m, score, colour: score >= 450 ? '#8fd41f' : score >= 250 ? '#ffd02e' : score >= 100 ? '#ff9a4d' : '#ff3d9a' }
@@ -108,8 +109,8 @@ export default function HowToPlayPage() {
         <h2>Runda krok po kroku</h2>
         <ol className="gmis wp12-steps">
           <li><em aria-hidden>1</em><p>Dostajesz zdjęcie 360° z jakiegoś miejsca w szkole. Przeciągnij, żeby się rozejrzeć, i przybliż to, co ciekawe: numer sali, plakat, gablotę, kaloryfer.</p></li>
-          <li><em aria-hidden>2</em><p>Otwierasz mapę przyciskiem <b>Mapa</b> albo klawiszem <span className="wp12-nb"><kbd>M</kbd>.</span> To plan szkoły, piętra od {floorLabel('WF-1', FLOORS[0])} do {TOP_FLOOR}.</p></li>
-          <li><em aria-hidden>3</em><p>Wybierasz piętro i stukasz w plan tam, gdzie Twoim zdaniem stał aparat. Pinezkę możesz przesuwać, dopóki nie zgadniesz.</p></li>
+          <li><em aria-hidden>2</em><p>Otwierasz mapę przyciskiem <b>Mapa</b> albo klawiszem <span className="wp12-nb"><kbd>M</kbd>.</span> To plan szkoły, piętra od {floorLabel('WF-1', FLOORS[0])} do {TOP_FLOOR}{HALL_PLAYABLE && <>, a w zakładce <b>WF</b> dwa piętra sali gimnastycznej</>}.</p></li>
+          <li><em aria-hidden>3</em><p>Wybierasz {HALL_PLAYABLE && 'budynek i '}piętro i stukasz w plan tam, gdzie Twoim zdaniem stał aparat. Pinezkę możesz przesuwać, dopóki nie zgadniesz.</p></li>
           <li><em aria-hidden>4</em><p>Klikasz <b>Zgadnij</b> albo wciskasz <span className="wp12-nb"><kbd>Spacja</kbd>.</span> Na planie pojawia się prawdziwe miejsce, Twoja pinezka i odległość w metrach.</p></li>
           <li><em aria-hidden>5</em><p>Po ostatniej rundzie widzisz sumę, wynik każdej rundy i ocenę od {GRADES[0].grade} do {GRADES[GRADES.length - 1].grade}.</p></li>
         </ol>
@@ -143,7 +144,8 @@ export default function HowToPlayPage() {
 
       <Paper id="ustawienia">
         <h2>Ustawienia gry solo</h2>
-        <p>Na ekranie Graj stuknij pasek z zębatką pod napisem SOLO. Wybierasz tam liczbę rund ({ROUNDS.slice(0, -1).join(', ')} albo {ROUNDS.at(-1)}) i czas: 15 albo 30 sekund, minutę, 2 minuty albo bez limitu. Krótszy czas płaci więcej gemów: 15 sekund {bonus(calcGemsBoostFromTime(15))}, 30 sekund {bonus(calcGemsBoostFromTime(30))}. Następne gry ruszą z tym samym wyborem.</p>
+        <p>Pokazują się po kliknięciu GRAJ. Wybierasz liczbę rund ({ROUNDS.slice(0, -1).join(', ')} albo {ROUNDS.at(-1)}) i czas: 15 albo 30 sekund, minutę, 2 minuty albo bez limitu. Krótszy czas płaci więcej gemów: 15 sekund {bonus(calcGemsBoostFromTime(15))}, 30 sekund {bonus(calcGemsBoostFromTime(30))}.</p>
+        <p>Zaznacz „Zapamiętaj mój wybór”, a GRAJ będzie od razu zaczynać grę z tymi ustawieniami. Potem zmienisz je paskiem z zębatką pod napisem SOLO.</p>
         <div className="gcats">
           <Fold name="Utrudnienia, za gemy">
             <ul>{RESTRICTIONS.map((r) => <li key={r.key}><b>{r.name}:</b> {r.text}{r.gems > 0 && `, ${bonus(r.gems)} gemów`}.</li>)}</ul>

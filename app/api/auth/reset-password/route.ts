@@ -34,6 +34,10 @@ export async function POST(req: NextRequest) {
         // password somebody knows. For an account created by the GorkaAPI
         // login this is the moment it stops depending on that link alone.
         hasPassword: true,
+        // For the same reason the address needs no code any more.
+        emailVerified: true,
+        emailVerifyCode: null,
+        emailVerifyExpires: null,
         passwordResetToken: null,
         passwordResetExpires: null,
       },

@@ -7,7 +7,7 @@ export const PICTURE_TYPES = ALLOWED_IMAGE_TYPES.join(',')
 
 const AVATAR = 256
 /** The longer side of a cover: sharp on a big screen, small enough to send. */
-const COVER = 1600
+const COVER = 2000
 
 /** Part of a picture, in percent of it. */
 export interface Part { x: number; y: number; width: number; height: number }

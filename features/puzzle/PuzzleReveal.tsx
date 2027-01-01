@@ -11,13 +11,22 @@ const share = (part: number, whole: number) => `${(part / whole) * 100}%`
 
 /** What one was looking at and where it was: the whole photo with the cut-out in a pink frame, and the place on the plan next to the best shot. */
 export function PuzzleReveal({ reveal, guess, look }: { reveal: PuzzleRevealDTO; guess: StoredGuess | null; look: () => void }) {
-  const building = reveal.building as Building
+  const home = reveal.building as Building
   const answer = reveal.floor as Floor
-  const place = floorLabel(building, answer)
+  const place = floorLabel(home, answer)
   const { crop } = reveal
   const [floor, setFloor] = useState(answer)
+  const [building, setBuilding] = useState(home)
   const [closeIn, setCloseIn] = useState<ViewCommand | null>(null)
-  const elsewhere = guess !== null && guess.floor !== answer
+  const away = guess !== null && guess.building !== home
+  const elsewhere = guess !== null && (away || guess.floor !== answer)
+  const onAnswer = building === home && floor === answer
+  const guessHere = guess !== null && guess.building === building && guess.floor === floor
+  /** In two buildings each has one floor to look at, so a tap on the building turns the plan to it. */
+  const enter = (b: Building) => {
+    setBuilding(b)
+    setFloor(b === home ? answer : (guess?.floor as Floor))
+  }
 
   // the whole plan for a moment, then the two points on it
   useEffect(() => {
@@ -41,23 +50,26 @@ export function PuzzleReveal({ reveal, guess, look }: { reveal: PuzzleRevealDTO;
           <FloorPlanCanvas
             building={building}
             floor={floor}
-            onFloorChange={elsewhere ? setFloor : undefined}
-            floorChoices={elsewhere ? [answer, guess.floor as Floor] : undefined}
-            floorMarks={elsewhere ? [guess.floor as Floor] : []}
-            floorHit={answer}
+            buildings={away ? [home, guess.building] : undefined}
+            buildingMark={away ? guess.building : null}
+            onBuildingChange={away ? enter : undefined}
+            onFloorChange={elsewhere && !away ? setFloor : undefined}
+            floorChoices={elsewhere && !away ? [answer, guess.floor as Floor] : undefined}
+            floorMarks={elsewhere && !away ? [guess.floor as Floor] : []}
+            floorHit={building === home ? answer : null}
             label={`Plan piętra ${floorLabel(building, floor)} z miejscem zdjęcia i Twoim najlepszym strzałem`}
             viewCommand={closeIn}
             zoomControls="inside"
             legend={false}
             scaleBar={false}
-            pin={guess?.floor === floor ? guess : null}
+            pin={guessHere ? guess : null}
             pinContent={<OwnPin />}
             overlay={({ toScreen }) => {
-              if (floor !== answer) return null
+              if (!onAnswer) return null
               const target = toScreen(reveal.x, reveal.y)
               return (
                 <>
-                  {guess?.floor === floor && <Miss from={toScreen(guess.x, guess.y)} to={target} />}
+                  {guess && guessHere && <Miss from={toScreen(guess.x, guess.y)} to={target} />}
                   <span className="ic i-target mtrue" role="img" aria-label="Tu zrobiono zdjęcie" style={target} />
                 </>
               )
