@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
+import { onSignedIn } from '@/features/auth/gorkaapi/enter'
 import { useDialog } from '../useDialog'
 import { GorkaButton } from './GorkaButton'
 import { Over } from './Over'
@@ -37,6 +38,7 @@ export function GuestSheet() {
   const why = useWhy((s) => s.why)
   const pathname = usePathname()
   useEffect(() => closeWhy, [pathname])
+  useEffect(onSignedIn, [])
   return why && <Why why={why} back={pathname} />
 }
 

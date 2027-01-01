@@ -143,7 +143,8 @@ export default function HowToPlayPage() {
 
       <Paper id="ustawienia">
         <h2>Ustawienia gry solo</h2>
-        <p>Na ekranie Graj stuknij pasek z zębatką pod napisem SOLO. Wybierasz tam liczbę rund ({ROUNDS.slice(0, -1).join(', ')} albo {ROUNDS.at(-1)}) i czas: 15 albo 30 sekund, minutę, 2 minuty albo bez limitu. Krótszy czas płaci więcej gemów: 15 sekund {bonus(calcGemsBoostFromTime(15))}, 30 sekund {bonus(calcGemsBoostFromTime(30))}. Następne gry ruszą z tym samym wyborem.</p>
+        <p>Pokazują się po kliknięciu GRAJ. Wybierasz liczbę rund ({ROUNDS.slice(0, -1).join(', ')} albo {ROUNDS.at(-1)}) i czas: 15 albo 30 sekund, minutę, 2 minuty albo bez limitu. Krótszy czas płaci więcej gemów: 15 sekund {bonus(calcGemsBoostFromTime(15))}, 30 sekund {bonus(calcGemsBoostFromTime(30))}.</p>
+        <p>Zaznacz „Zapamiętaj mój wybór”, a GRAJ będzie od razu zaczynać grę z tymi ustawieniami. Potem zmienisz je paskiem z zębatką pod napisem SOLO.</p>
         <div className="gcats">
           <Fold name="Utrudnienia, za gemy">
             <ul>{RESTRICTIONS.map((r) => <li key={r.key}><b>{r.name}:</b> {r.text}{r.gems > 0 && `, ${bonus(r.gems)} gemów`}.</li>)}</ul>

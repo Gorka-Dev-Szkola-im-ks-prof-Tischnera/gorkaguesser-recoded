@@ -72,6 +72,18 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
+        // GorkaAPI shows our logo above its sign-in form and loads it from here.
+        source: '/gg/assets/logo.png',
+        destination: '/gg/r/brand/logo.png',
+        permanent: false,
+      },
+      {
+        // The link picture before January 2027: messages sent then still ask for it.
+        source: '/opengraph/gg-og.jpg',
+        destination: '/opengraph/gg-og-2027.jpg',
+        permanent: false,
+      },
+      {
         // "Warunki korzystania" was a second, shorter copy of the regulamin.
         // The two are one page now; old links and search results follow
         // this 308, and a #fragment survives the hop (see the anchors at the

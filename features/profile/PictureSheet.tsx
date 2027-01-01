@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { say } from '@/components/redesign/app/say'
-import { ProfileCover, ThemeBackground } from '@/components/redesign/ProfileCover'
+import { CoverPhoto, PHOTO_RATIO, ProfileCover, ThemeBackground } from '@/components/redesign/ProfileCover'
 import { Btn, BtnLink, Sheet } from '@/components/redesign/ui'
 import { useLayout } from '@/components/redesign/useLayout'
 import UploadConsentModal from '@/components/UploadConsentModal'
@@ -31,6 +31,7 @@ export function PictureSheet({ me, onChange, onSaved, onClose }: {
   const [own, setOwn] = useState(me.bannerUrl !== null)
   const [whole, setWhole] = useState(me.bannerBlurBg)
   const [y, setY] = useState(me.bannerY)
+  const [ratio, setRatio] = useState(PHOTO_RATIO)
   const [photo, setPhoto] = useState<CutPicture | null>(null)
   const [picture, setPicture] = useState<CutPicture | null>(null)
   const [asking, setAsking] = useState<PictureKind | null>(null)
@@ -62,12 +63,13 @@ export function PictureSheet({ me, onChange, onSaved, onClose }: {
     if (cutting) URL.revokeObjectURL(cutting.src)
     setCutting(null)
   }
-  const take = (next: CutPicture) => {
+  const take = (next: CutPicture, all: boolean) => {
     const old = cutting?.kind === 'avatar' ? photo : picture
     if (old) URL.revokeObjectURL(old.preview)
     if (cutting?.kind === 'avatar') setPhoto(next)
     else {
       setPicture(next)
+      setWhole(all)
       setY(50)
     }
     endCut()
@@ -115,7 +117,9 @@ export function PictureSheet({ me, onChange, onSaved, onClose }: {
     say(newPhoto ? 'Nowe zdjęcie już wisi' : 'Zapisane', { sound: 'copy', undo: newPhoto ? undefined : () => void onChange(before).then((why) => why && say(why, { bad: true })) })
   }
 
-  const canDrag = shown !== null && !whole
+  // A picture cut to the shape of the print fills it exactly. Older ones, and those kept whole, have a part that can be chosen.
+  const loose = shown !== null && Math.abs(ratio / PHOTO_RATIO - 1) > 0.04
+  const canDrag = loose && !whole && ratio < PHOTO_RATIO
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (!canDrag) return
     drag.current = { from: e.clientY, y }
@@ -145,7 +149,9 @@ export function PictureSheet({ me, onChange, onSaved, onClose }: {
       >
         <div className={`setg picpv wp6-pv ${canDrag ? 'drag' : ''}`} {...slider} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <ThemeBackground theme={theme} />
-          <ProfileCover theme={theme} image={shown} whole={whole} y={y} height={phone ? 132 : 172} />
+          {shown
+            ? <div className="wp6-pvph"><CoverPhoto key={shown} src={shown} whole={whole} y={y} phone={phone} onSize={setRatio} /></div>
+            : <ProfileCover theme={theme} height={phone ? 132 : 172} />}
           <i className="pcut" />
           <Portrait avatarUrl={photo?.preview ?? me.avatarUrl} username={me.username} frameEffect={me.cosmetics.frameEffect} size={88} />
         </div>
@@ -162,9 +168,9 @@ export function PictureSheet({ me, onChange, onSaved, onClose }: {
             <BtnLink tone="l" small wrap={{ alignSelf: 'flex-start' }} href="/shop?category=unlock">Zobacz w sklepie</BtnLink>
           </div>
         )}
-        {shown && (
+        {loose && (
           <div className="setg">
-            <small className="optk">Kadr<em>{whole ? 'reszta to rozmyte tło' : phone ? 'przesuń obrazek palcem' : 'przesuń obrazek myszką'}</em></small>
+            <small className="optk">Kadr<em>{whole ? 'reszta to rozmyte tło' : !canDrag ? 'boki wychodzą poza ramkę' : phone ? 'przesuń obrazek palcem' : 'przesuń obrazek myszką'}</em></small>
             <Choice label="Kadr" options={FITS} value={whole} onPick={setWhole} />
           </div>
         )}

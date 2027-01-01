@@ -1,17 +1,12 @@
 /**
- * The shared OpenGraph card.
+ * The card of a link somebody sends: a room, a player, the puzzle. The wall, the sheet of paper and the logo are one picture
+ * (public/opengraph/gg-card-2027.jpg); only the words are drawn here, for every link its own.
  *
- * Rendered with `next/og` (`ImageResponse`), which ships inside Next 16 — no
- * extra dependency. It runs through satori, so this is *not* a normal React
- * tree: only a subset of CSS is supported, every element with more than one
- * child needs an explicit `display: flex`, and there is no cascade. Keep it to
- * flexbox, solid fills, borders and absolute positioning.
- *
- * Type: Zupiter only. The other brand faces used to be commercial Typodermic
- * fonts, and an OG card bakes glyph outlines into a PNG that is then
- * redistributed by whoever shares the link. Their open-licence stand-ins
- * (Paytone One, Saira Semi Condensed; see docs/design/design-system.md) would
- * be fine here too; the card simply keeps to one face.
+ * Rendered with `next/og` (`ImageResponse`), which ships inside Next. It runs through satori, so this is *not* a normal React
+ * tree: only a subset of CSS is supported, every element with more than one child needs an explicit `display: flex`, and there
+ * is no cascade. Fonts have to be TTF or OTF: the WOFF2 cuts the site uses (GG Titling, GG Text) cannot be read, so the cards use
+ * the faces those are made from, Paytone One and Saira Semi Condensed. An OG card bakes the letters into a picture that is passed
+ * on by whoever shares the link; all three licences allow that (docs/design/design-system.md).
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -19,31 +14,35 @@ import path from 'node:path'
 export const OG_SIZE = { width: 1200, height: 630 }
 export const OG_CONTENT_TYPE = 'image/png'
 
-/* Palette, lifted from the dark scheme in app/globals.css. Satori has no CSS
-   variables, so the values are inlined. */
-const INK = '#140B20'
-const CARD = '#241B33'
-const EDGE = '#0B0713'
-const PINK = '#FF3D9A'
-const YELLOW = '#FFD02E'
-const PURPLE = '#7B2FF2'
-const LIME = '#8FD41F'
-const MUTED = '#C2B2D8'
-const WHITE = '#F5EDFF'
+/* The colours of the look. Satori has no CSS variables, so the values are written out. */
+const INK = '#141118'
+const CREAM = '#fff8ec'
+const QUIET = '#d9c8f5'
+const PINK = '#ff3d9a'
+const YELLOW = '#ffd02e'
+const PURPLE = '#a885ff'
+const LIME = '#8fd41f'
 
-/** Read once per process — the file is on disk beside the app. */
-let zupiter: Buffer | null = null
-function brandFont(): Buffer {
-  if (!zupiter) {
-    zupiter = readFileSync(path.join(process.cwd(), 'public', 'gg', 'fonts', 'Zupiter.otf'))
-  }
-  return zupiter
-}
+/** What the torn sheet leaves for the words. */
+const ROOM = 704
+
+const inPublic = (...parts: string[]) => readFileSync(path.join(process.cwd(), 'public', ...parts))
+
+/** Read once per process: the files are on disk beside the app. */
+let fonts: { name: string; data: Buffer; style: 'normal'; weight: 400 }[] | null = null
+let board: string | null = null
 
 /** Fonts array for the ImageResponse options. */
 export function ogFonts() {
-  return [{ name: 'Zupiter', data: brandFont(), style: 'normal' as const, weight: 400 as const }]
+  fonts ??= [
+    { name: 'Title', data: inPublic('gg', 'fonts', 'PaytoneOne-Regular.ttf'), style: 'normal', weight: 400 },
+    { name: 'Text', data: inPublic('gg', 'fonts', 'SairaSemiCondensed-Regular.ttf'), style: 'normal', weight: 400 },
+    { name: 'Tape', data: inPublic('gg', 'fonts', 'Zupiter.otf'), style: 'normal', weight: 400 },
+  ]
+  return fonts
 }
+
+const boardUrl = () => (board ??= `data:image/jpeg;base64,${inPublic('opengraph', 'gg-card-2027.jpg').toString('base64')}`)
 
 export interface OgStat {
   label: string
@@ -51,16 +50,10 @@ export interface OgStat {
   tone?: 'yellow' | 'lime' | 'pink' | 'purple' | 'plain'
 }
 
-const TONE: Record<NonNullable<OgStat['tone']>, string> = {
-  yellow: YELLOW,
-  lime: LIME,
-  pink: PINK,
-  purple: '#C9A6FF',
-  plain: WHITE,
-}
+const TONE: Record<NonNullable<OgStat['tone']>, string> = { yellow: YELLOW, lime: LIME, pink: PINK, purple: PURPLE, plain: CREAM }
 
 export interface OgCardProps {
-  /** Small uppercase strip at the top — the "what kind of thing is this". */
+  /** Small uppercase tape at the top: what kind of thing this is. */
   eyebrow: string
   /** The headline. Kept short; it is set very large. */
   title: string
@@ -72,128 +65,33 @@ export interface OgCardProps {
   accent?: string
 }
 
-/**
- * The card body. Callers wrap this in `new ImageResponse(<OgCard … />, {...OG_SIZE, fonts: ogFonts()})`.
- */
+/** As big as it goes: the longest word fits the sheet, and all of it fits two lines. A capital is about .68 em wide. */
+function titleSize(title: string) {
+  const longest = Math.max(...title.split(/\s+/).map((word) => word.length))
+  const lines = title.length * 104 * 0.69 > ROOM ? 2 : 1
+  return Math.max(38, Math.floor(Math.min(lines === 2 ? 84 : 104, ROOM / (longest * 0.69), (ROOM * 1.75) / (title.length * 0.69))))
+}
+
+/** The card. Callers wrap this in `new ImageResponse(<OgCard … />, {...OG_SIZE, fonts: ogFonts()})`. */
 export function OgCard({ eyebrow, title, subtitle, stats = [], accent = YELLOW }: OgCardProps) {
+  const size = titleSize(title)
   return (
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        backgroundColor: INK,
-        padding: 56,
-        fontFamily: 'Zupiter',
-        position: 'relative',
-      }}
-    >
-      {/* Corner blocks — the die-cut look, without any art to fetch. */}
-      <div
-        style={{
-          position: 'absolute',
-          top: -70,
-          right: -70,
-          width: 260,
-          height: 260,
-          backgroundColor: PURPLE,
-          opacity: 0.55,
-          transform: 'rotate(18deg)',
-          display: 'flex',
-        }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          bottom: -90,
-          left: -60,
-          width: 240,
-          height: 240,
-          backgroundColor: PINK,
-          opacity: 0.3,
-          transform: 'rotate(-12deg)',
-          display: 'flex',
-        }}
-      />
-
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex' }}>
-          <div
-            style={{
-              display: 'flex',
-              backgroundColor: accent,
-              color: '#141118',
-              border: `4px solid ${EDGE}`,
-              padding: '8px 20px',
-              fontSize: 26,
-              letterSpacing: 4,
-              textTransform: 'uppercase',
-              transform: 'rotate(-2deg)',
-            }}
-          >
-            {eyebrow}
-          </div>
+    <div style={{ width: '100%', height: '100%', display: 'flex', position: 'relative', fontFamily: 'Text', color: CREAM }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- drawn by satori, not by a browser */}
+      <img src={boardUrl()} width={1200} height={630} alt="" style={{ position: 'absolute', left: 0, top: 0 }} />
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: ROOM + 56, height: '100%', padding: '52px 0 50px 56px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+          <div style={{ display: 'flex', padding: '12px 24px 8px', background: accent, color: INK, fontFamily: 'Tape', fontSize: 29, letterSpacing: 2, textTransform: 'uppercase', transform: 'rotate(-2deg)', boxShadow: '5px 6px 0 #140930' }}>{eyebrow}</div>
+          <div style={{ display: 'flex', width: ROOM, marginTop: 34, fontFamily: 'Title', fontSize: size, lineHeight: 1.06, textTransform: 'uppercase', textShadow: `${Math.ceil(size / 20)}px ${Math.ceil(size / 16)}px 0 ${PINK}` }}>{title}</div>
+          {subtitle && <div style={{ display: 'flex', width: ROOM - 20, marginTop: 24, fontSize: 33, lineHeight: 1.3, color: QUIET }}>{subtitle}</div>}
         </div>
-
-        <div
-          style={{
-            display: 'flex',
-            marginTop: 34,
-            fontSize: title.length > 26 ? 68 : 88,
-            lineHeight: 1.05,
-            color: WHITE,
-            textTransform: 'uppercase',
-            letterSpacing: 1,
-            maxWidth: 1000,
-          }}
-        >
-          {title}
-        </div>
-
-        {subtitle && (
-          <div style={{ display: 'flex', marginTop: 20, fontSize: 30, color: MUTED, maxWidth: 940 }}>
-            {subtitle}
-          </div>
-        )}
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', gap: 26 }}>
-          {stats.slice(0, 4).map((s) => (
-            <div
-              key={s.label}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                backgroundColor: CARD,
-                border: `4px solid ${EDGE}`,
-                padding: '14px 22px',
-                minWidth: 150,
-              }}
-            >
-              <div style={{ display: 'flex', fontSize: 44, color: TONE[s.tone ?? 'plain'] }}>
-                {s.value}
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  fontSize: 19,
-                  letterSpacing: 3,
-                  color: MUTED,
-                  textTransform: 'uppercase',
-                  marginTop: 4,
-                }}
-              >
-                {s.label}
-              </div>
+        <div style={{ display: 'flex', gap: 16 }}>
+          {stats.slice(0, 4).map((s, k) => (
+            <div key={s.label} style={{ display: 'flex', flexDirection: 'column', padding: '14px 20px 12px', background: TONE[s.tone ?? 'plain'], color: INK, transform: `rotate(${k % 2 ? 1.6 : -1.6}deg)`, boxShadow: '5px 6px 0 #140930' }}>
+              <div style={{ display: 'flex', fontFamily: 'Title', fontSize: 46, lineHeight: 1.1 }}>{s.value}</div>
+              <div style={{ display: 'flex', marginTop: 2, fontSize: 25 }}>{s.label}</div>
             </div>
           ))}
-        </div>
-
-        <div style={{ display: 'flex', fontSize: 30, color: YELLOW, letterSpacing: 2 }}>
-          GÓRKAGUESSER
         </div>
       </div>
     </div>

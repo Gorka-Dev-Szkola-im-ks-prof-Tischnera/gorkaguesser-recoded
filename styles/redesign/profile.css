@@ -1,14 +1,12 @@
 /* The profile, yours and other people's. Works under .p-me, which GamePage look="me" puts on the root. */
 /* the cover: a 3D scene of the theme, standing on the torn edge of the cards */
 .p-me .cvb:where(.p-me, .p-me *){left:0;right:0}
-.ph .cvb:where(.p-me, .p-me *){top:50px;height:212px;--ch:212px}
-.dt .cvb:where(.p-me, .p-me *){top:0;height:336px;--ch:266px;transition:translate .42s cubic-bezier(.2,.9,.2,1)}
+.ph .cvb:where(.p-me, .p-me *){height:212px;--ch:212px}
+.dt .cvb:where(.p-me, .p-me *){top:0;height:336px;--ch:266px}
 .idb:where(.p-me, .p-me *){position:relative;z-index:2;display:flex;gap:10px;align-items:flex-start;padding:0 12px 0 8px;margin:-94px 0 16px}
 .idb .idn:where(.p-me, .p-me *){flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding-top:76px}
-.dt .idh:where(.p-me, .p-me *){position:absolute;left:4px;right:0;top:110px;height:116px;z-index:3;display:flex;align-items:center;gap:16px;pointer-events:none;transition:top .42s cubic-bezier(.2,.9,.2,1)}
+.dt .idh:where(.p-me, .p-me *){position:relative;z-index:3;display:flex;align-items:center;gap:16px;height:116px;margin-left:4px;pointer-events:none}
 .dt .idh>*:where(.p-me, .p-me *){pointer-events:auto}
-.dt .ppane:where(.p-me, .p-me *){position:absolute;left:0;right:0;top:216px;bottom:0;transition:top .42s cubic-bezier(.2,.9,.2,1)}
-.dt.fold .idh:where(.p-me, .p-me *){top:-10px}.dt.fold .ppane:where(.p-me, .p-me *){top:96px}.dt.fold .cvb:where(.p-me, .p-me *){translate:0 -120px}
 .covd .fxc:where(.p-me, .p-me *),.covd span.y:where(.p-me, .p-me *),.covd .fstar:where(.p-me, .p-me *){display:none}
 .pname:where(.p-me, .p-me *){font-size:40px;line-height:1.05;font-weight:400}
 .pname:not([class*="ff-"]):where(.p-me, .p-me *){font-family:var(--font-palamecia),var(--font-space-mono),monospace;text-transform:uppercase}
@@ -33,9 +31,6 @@
 .camb:where(.p-me, .p-me *){width:46px;height:46px;display:grid;place-items:center;background:#ffd02e;clip-path:polygon(9% 4%,96% 0,100% 92%,0 100%)}
 .camw:where(.p-me, .p-me *){position:absolute;left:-4px;bottom:-14px;z-index:2;filter:drop-shadow(3px 4px 0 rgba(20,9,48,.6))}
 .camb:active:where(.p-me, .p-me *){translate:0 2px}
-.cvo:where(.p-me, .p-me *){position:absolute;inset:0;background:center/cover no-repeat}
-.cvo.whole:where(.p-me, .p-me *){background-size:contain}
-.cvob:where(.p-me, .p-me *){position:absolute;inset:-14px;background:center/cover no-repeat;filter:blur(9px) saturate(1.2)}
 .picpv:where(.p-me, .p-me *){position:relative;height:152px;overflow:hidden;background:linear-gradient(168deg,#3a0f86,#5d18bd 46%,#93209f);clip-path:polygon(0 2%,99.4% 0,100% 98%,.5% 100%)}
 .ph .picpv .cvb:where(.p-me, .p-me *),.dt .picpv .cvb:where(.p-me, .p-me *){left:0;right:0;top:0;height:132px;--ch:132px;translate:none;transition:none}
 .dt .picpv:where(.p-me, .p-me *){height:196px}.dt .picpv .cvb:where(.p-me, .p-me *){height:172px;--ch:172px}

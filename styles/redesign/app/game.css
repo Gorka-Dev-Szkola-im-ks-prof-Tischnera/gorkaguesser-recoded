@@ -92,6 +92,14 @@
 .wp2-keyl .kc:where(.gg, .gg *){background:#141118;color:#fff8ec}
 .wp2-keyn:where(.gg, .gg *){grid-column:1/-1;font-size:13px;line-height:1.35;color:var(--qd,#4a3d63)}
 .dt .setsb .setg.wp2-wide:where(.gg, .gg *){grid-column:1/-1}
+/* "Zapamiętaj mój wybór": a line of its own over the button on a phone, beside it on a computer */
+.setshf:has(.wp2-keep):where(.gg, .gg *){flex-wrap:wrap;row-gap:6px}
+.wp2-keep:where(.gg, .gg *){display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.ph .wp2-keep:where(.gg, .gg *){flex:1 0 100%}
+.wp2-keep input:where(.gg, .gg *){flex:none;width:24px;height:24px;margin:0;accent-color:#141118}
+.wp2-keep :is(b,small):where(.gg, .gg *){display:block}
+.wp2-keep+small:where(.gg, .gg *){flex:1;min-width:0}
+.dt .wp2-keep+small:where(.gg, .gg *){text-align:right}
 
 /* ---- the end of the game */
 .wp2-end:where(.gg, .gg *){outline:none;color:#fff8ec}

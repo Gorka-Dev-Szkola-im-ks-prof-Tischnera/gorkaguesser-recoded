@@ -409,7 +409,7 @@ export const STORAGE_ENTRIES: readonly StorageEntry[] = [
     mechanism: 'localStorage',
     party: 'first',
     category: 'funkcjonalne',
-    purpose: 'Ostatnio wybrane ustawienia gry solo, żeby nie klikać ich od nowa przy każdej partii.',
+    purpose: 'Ostatnio wybrane ustawienia gry solo i to, czy pokazywać je przed każdą partią, żeby nie klikać ich od nowa.',
     lifetime: UNTIL_CLEARED,
     setBy: 'Gra solo, ustawienia partii',
     source: CODE,

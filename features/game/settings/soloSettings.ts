@@ -24,19 +24,41 @@ export const MODIFIER_KEYS = Object.keys(MODIFIERS) as ModifierKey[]
 
 const oneOf = <T,>(list: readonly T[], value: unknown, otherwise: T): T => (list.includes(value as T) ? (value as T) : otherwise)
 
+type Kept = Partial<GameSettings> & { /** "Zapamiętaj mój wybór": a game starts without asking */ remember?: boolean }
+
+function read(): Kept {
+  try {
+    return (JSON.parse(localStorage.getItem(KEY) ?? '{}') as Kept | null) ?? {}
+  } catch {
+    return {}
+  }
+}
+
 /** The settings of the last game. Whatever the storage holds that a game cannot be set to gives way to the usual game. */
 export function savedSettings(): GameSettings {
-  try {
-    const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<GameSettings>
-    return {
-      rounds: oneOf<number>(ROUNDS, kept.rounds, DEFAULT_SETTINGS.rounds),
-      timePerRound: oneOf<number>(TIMES.map((t) => t.value), kept.timePerRound, DEFAULT_SETTINGS.timePerRound),
-      gamemode: oneOf(LIMITS.map((l) => l.value), kept.gamemode, DEFAULT_SETTINGS.gamemode),
-      modifiers: Array.isArray(kept.modifiers) ? MODIFIER_KEYS.filter((m) => kept.modifiers?.includes(m)) : [],
-    }
-  } catch {
-    return DEFAULT_SETTINGS
+  const kept = read()
+  return {
+    rounds: oneOf<number>(ROUNDS, kept.rounds, DEFAULT_SETTINGS.rounds),
+    timePerRound: oneOf<number>(TIMES.map((t) => t.value), kept.timePerRound, DEFAULT_SETTINGS.timePerRound),
+    gamemode: oneOf(LIMITS.map((l) => l.value), kept.gamemode, DEFAULT_SETTINGS.gamemode),
+    modifiers: Array.isArray(kept.modifiers) ? MODIFIER_KEYS.filter((m) => kept.modifiers?.includes(m)) : [],
   }
+}
+
+/** Whether the player asked not to be shown the settings before every game. */
+export const isRemembered = () => read().remember === true
+
+/** What was picked after GRAJ, on its way from the play screen to /game. */
+let picked: GameSettings | null = null
+export const pickSettings = (settings: GameSettings) => {
+  picked = settings
+}
+
+/** What the next game starts with: just picked, or remembered. Null when the player has to be asked first. */
+export function readySettings(): GameSettings | null {
+  const ready = picked ?? (isRemembered() ? savedSettings() : null)
+  picked = null
+  return ready
 }
 
 /** What GRAJ starts, for the strip of tape on the play screen: "5 rund · XP i monety", "10 rund · własne ustawienia". */
@@ -46,9 +68,9 @@ export function settingsLine(): string {
   return `${s.rounds} ${plural(s.rounds, 'runda', 'rundy', 'rund')} · ${own ? 'własne ustawienia' : 'XP i monety'}`
 }
 
-export function keepSettings(settings: GameSettings) {
+export function keepSettings(settings: GameSettings, remember: boolean) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(settings))
+    localStorage.setItem(KEY, JSON.stringify({ ...settings, remember }))
   } catch {
     // a private window: they hold for the game that starts now
   }

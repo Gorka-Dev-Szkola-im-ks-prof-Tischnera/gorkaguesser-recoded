@@ -4,12 +4,10 @@
 import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { gorkaApiErrorMessage } from '@/features/auth/gorkaapi/messages'
+import { enter } from '@/features/auth/gorkaapi/enter'
 import { useGorkaApiPopup } from '@/features/auth/gorkaapi/useGorkaApiPopup'
 import { faceOf } from '@/lib/redesign/faces'
 import { sfx } from '@/lib/redesign/sfx'
-
-/** How long "Siema" stands there before the game opens by itself. */
-const HELLO_MS = 1100
 
 /** Signed in: the way into the game. A full load, because every number on the next page belongs to somebody else now. */
 export function Hello({ name, avatarUrl, to }: { name: string; avatarUrl: string | null; to: string }) {
@@ -66,7 +64,7 @@ export function SchoolSignIn({
         .then((res) => (res.ok ? res.json() : null))
         .then((p) => p && setWho({ name: String(p.displayName || p.username || ''), avatarUrl: p.avatarUrl ?? null }))
         .catch(() => {})
-      setTimeout(() => window.location.assign(returnTo), HELLO_MS)
+      enter(returnTo)
     },
   })
 

@@ -24,6 +24,7 @@ import { LayoutGuess } from '@/components/redesign/LayoutGuess'
 import { SoundRoot } from '@/components/redesign/Sound'
 import { StickerDefs } from '@/components/redesign/StickerDefs'
 import { SayHost } from '@/components/redesign/app/SayHost'
+import { SHARE_IMAGE } from '@/components/site/metadata'
 import { ZOOM_BOOT_SCRIPT, guessLayout } from '@/lib/redesign/layoutGuess'
 import { A11Y_BOOT_SCRIPT } from '@/lib/accessibility'
 import { SITE_URL as SITE_URL_ENV } from '@/lib/siteUrl'
@@ -100,7 +101,6 @@ export const viewport: Viewport = {
 // Origin comes from NEXT_PUBLIC_SITE_URL so a preview build does not emit
 // production OpenGraph URLs. See lib/siteUrl.ts.
 const SITE_URL = SITE_URL_ENV
-const OG_IMAGE = '/opengraph/gg-og.jpg'
 const TAGLINE =
   'Rozpoznasz miejsca w swojej szkole? Zgadnij, gdzie w Górce zrobiono to zdjęcie: solo albo w pojedynku 1v1.'
 
@@ -121,7 +121,7 @@ export const metadata: Metadata = {
     siteName: 'GórkaGuesser',
     images: [
       {
-        url: OG_IMAGE,
+        url: SHARE_IMAGE,
         width: 1200,
         height: 630,
         alt: 'GórkaGuesser, gra w zgadywanie miejsc w szkole',
@@ -134,7 +134,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'GórkaGuesser 📍',
     description: TAGLINE,
-    images: [OG_IMAGE],
+    images: [SHARE_IMAGE],
   },
   /* Icons come from app/icon.png, app/apple-icon.png and app/favicon.ico:
      Next picks those up by convention, so declaring them here as well would

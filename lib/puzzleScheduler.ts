@@ -41,6 +41,8 @@ const exec = promisify(execFile)
 /** How long before UTC midnight to build the next batch. */
 const RUN_BEFORE_MIDNIGHT_MS = 10 * 60_000
 
+const DAY_MS = 24 * 60 * 60_000
+
 /** Days to build in each nightly run. */
 const DAYS_AHEAD = 7
 
@@ -49,13 +51,16 @@ const MIN_DELAY_MS = 30_000
 
 let timer: NodeJS.Timeout | null = null
 let running = false
+/** The UTC day whose nightly run is done. The run takes seconds, not ten minutes, so without this it would start again every 30 s until midnight. */
+let doneFor: string | null = null
 
-async function runGenerator(args: string[]): Promise<void> {
+/** True when the generator finished without an error. */
+async function runGenerator(args: string[]): Promise<boolean> {
   // Serialised on purpose: two concurrent decodes is the memory spike this
   // whole arrangement exists to avoid.
   if (running) {
     console.log('[puzzle-cron] a run is already in flight, skipping')
-    return
+    return false
   }
   running = true
   const started = Date.now()
@@ -67,12 +72,14 @@ async function runGenerator(args: string[]): Promise<void> {
     })
     const out = [stdout, stderr].filter(Boolean).join('\n').trim()
     console.log(`[puzzle-cron] ${args.join(' ')} finished in ${Date.now() - started}ms${out ? `\n${out}` : ''}`)
+    return true
   } catch (err) {
     // A failed generation is an operational problem, not a crash. Log it and
     // let the next scheduled run try again; the admin panel can force one.
     const e = err as { stdout?: string; stderr?: string; message?: string }
     console.error(`[puzzle-cron] ${args.join(' ')} FAILED:`,
       [e.stdout, e.stderr, e.message].filter(Boolean).join('\n').trim())
+    return false
   } finally {
     running = false
   }
@@ -101,13 +108,16 @@ async function catchUp(): Promise<void> {
 }
 
 function scheduleNext(): void {
-  const delay = Math.max(
-    MIN_DELAY_MS,
-    nextUtcMidnight().getTime() - RUN_BEFORE_MIDNIGHT_MS - Date.now(),
-  )
-  // Always under 24h, so there is no setTimeout 32-bit overflow to guard.
+  const tonight = nextUtcMidnight().getTime() - RUN_BEFORE_MIDNIGHT_MS
+  const delay = Math.max(MIN_DELAY_MS, (doneFor === utcDayKey() ? tonight + DAY_MS : tonight) - Date.now())
+  // At most a day and ten minutes, so there is no setTimeout 32-bit overflow to guard.
   timer = setTimeout(() => {
-    void runGenerator([utcDayKey(), '--ahead', String(DAYS_AHEAD)]).finally(scheduleNext)
+    const day = utcDayKey()
+    void runGenerator([day, '--ahead', String(DAYS_AHEAD)])
+      .then((ok) => {
+        if (ok) doneFor = day
+      })
+      .finally(scheduleNext)
   }, delay)
   timer.unref?.()
   console.log(`[puzzle-cron] next run in ${Math.round(delay / 60_000)} min`)

@@ -39,7 +39,7 @@ Every page has exactly one `<main id="tresc" tabIndex={-1}>`.
   gives the zoom, the height and the notch. The phone's is 390 wide and is used
   up to 620 px and on upright tablets; everything else gets the computer's, laid
   out for 1300 x 760 and zoomed. A page never scrolls as a whole; lists scroll
-  inside the paper. On a phone also check 390 x 664: that is what an iPhone
+  inside the paper. The profile is the exception: one scroller under the bar. On a phone also check 390 x 664: that is what an iPhone
   leaves under Safari's bars.
 - **`zoom`.** `getBoundingClientRect()` gives zoomed pixels inside a screen.
   Divide by `useLayout().zoom`, or use `onCanvas()` from `3d/useStage.ts`.
@@ -166,3 +166,16 @@ alone. Keyboard: space plays, arrows change the mode, Escape goes back.
 Phone boards are 390 x 844, computer ones 1440 x 810. The dock is 114 high, the
 island 50 at 20 from the top. A screen is done when it holds at 390 x 664,
 360 x 640, 430 x 932, 768 x 1024, 844 x 390, 1280 x 720 and 1920 x 1080 too.
+
+## Link previews
+
+What Discord, Messenger and the others show under a pasted link, always 1200 x 630.
+
+| Link | Picture |
+|---|---|
+| Any public page | `public/opengraph/gg-og-2027.jpg`, named once in `components/site/metadata.ts` (`SHARE_IMAGE`) |
+| A room, a player, the puzzle | `OgCard` in `lib/og/card.tsx`: words drawn per link over `public/opengraph/gg-card-2027.jpg` |
+
+- They keep a picture by its address for days. A new picture gets a new file name and a redirect from the old one in `next.config.ts`.
+- It is looked at about 400 px wide: the logo, one photo of the school and three words, nothing smaller than the address.
+- `OgCard` is drawn by satori: TTF and OTF fonts only, no `filter`, no CSS variables.

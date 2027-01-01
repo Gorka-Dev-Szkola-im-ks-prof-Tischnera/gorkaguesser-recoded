@@ -4,7 +4,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Btn, Sheet } from '@/components/redesign/ui'
 import { Choice } from '@/features/versus/Choice'
 import { calcCoinsBoost, calcGemsBoostFromRestriction, calcGemsBoostFromTime, calcXpBoost, MODIFIERS, type GameSettings, type ModifierKey } from '@/lib/gameSettings'
-import { keepSettings, LIMITS, MODIFIER_KEYS, ROUNDS, savedSettings, TIMES } from './soloSettings'
+import { isRemembered, keepSettings, LIMITS, MODIFIER_KEYS, ROUNDS, savedSettings, TIMES } from './soloSettings'
 
 const ICONS: Record<ModifierKey, string> = {
   pixelated: 'y-px', grayscale: 'i-moon', fog_of_war: 'i-wind', cropped_view: 'ic-puzzle', zoomed_in: 'i-target', mirror: 'i-glasses', inverted: 'i-sun', tighter_guess: 'ic-pin',
@@ -28,7 +28,8 @@ function bonusOf(s: GameSettings): string {
 
 /**
  * Rounds, time and handicaps of a solo game: <SoloSettingsSheet open={open} onClose={close} />, in the `overlay` of any screen.
- * Every change is kept in this browser at once, and /game starts with it. `onPlay` adds the button that starts right away.
+ * Every change is kept in this browser at once. GRAJ shows the sheet before every game until "Zapamiętaj mój wybór" is ticked; then a
+ * game starts with what is kept here, and the sheet waits under the strip of tape. `onPlay` adds the button that starts right away.
  */
 export function SoloSettingsSheet({ open, onClose, onPlay }: { open: boolean; onClose: () => void; onPlay?: (settings: GameSettings) => void }) {
   return open && <Settings onClose={onClose} onPlay={onPlay} />
@@ -36,10 +37,11 @@ export function SoloSettingsSheet({ open, onClose, onPlay }: { open: boolean; on
 
 function Settings({ onClose, onPlay }: { onClose: () => void; onPlay?: (settings: GameSettings) => void }) {
   const [s, setS] = useState(savedSettings)
+  const [remember, setRemember] = useState(isRemembered)
   const put = (patch: Partial<GameSettings>) => {
     const next = { ...s, ...patch }
     setS(next)
-    keepSettings(next)
+    keepSettings(next, remember)
   }
   const gems = calcGemsBoostFromRestriction(s.gamemode)
   const fast = calcGemsBoostFromTime(s.timePerRound)
@@ -47,10 +49,19 @@ function Settings({ onClose, onPlay }: { onClose: () => void; onPlay?: (settings
   return (
     <Sheet
       name="Ustawienia solo"
-      note="Zostają na następne gry"
+      note={remember ? 'GRAJ od razu zaczyna z tym wyborem' : 'Ustaw grę po swojemu'}
       onClose={onClose}
       width={660}
-      footer={<><small role="status">{bonusOf(s)}</small>{onPlay ? <Btn onClick={() => onPlay(s)}>Graj</Btn> : <Btn tone="y" onClick={onClose}>Gotowe</Btn>}</>}
+      footer={
+        <>
+          <label className="wp2-keep">
+            <input type="checkbox" checked={remember} onChange={(e) => { setRemember(e.target.checked); keepSettings(s, e.target.checked) }} />
+            <span><b>Zapamiętaj mój wybór</b><small>Zmienisz go pod napisem SOLO</small></span>
+          </label>
+          <small role="status">{bonusOf(s)}</small>
+          {onPlay ? <Btn data-focus onClick={() => onPlay(s)}>Graj</Btn> : <Btn tone="y" onClick={onClose}>Gotowe</Btn>}
+        </>
+      }
     >
       <Group name="Rundy">
         <Choice label="Rundy" options={ROUNDS.map((n) => ({ value: n as number, name: n }))} value={s.rounds} onPick={(rounds) => put({ rounds })} />

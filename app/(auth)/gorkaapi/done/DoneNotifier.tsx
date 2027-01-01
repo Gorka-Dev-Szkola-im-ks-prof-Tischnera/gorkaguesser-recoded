@@ -7,7 +7,7 @@ import {
   type GorkaApiPopupMessage,
   type GorkaApiStoredResult,
 } from '@/lib/gorkaapi/types'
-import { BtnLink } from '@/components/redesign/ui'
+import { Btn, BtnLink } from '@/components/redesign/ui'
 import { Ways } from '@/features/states/DeadEnd'
 
 /**
@@ -35,6 +35,8 @@ export function DoneNotifier({
   returnTo: string
 }) {
   const [stuck, setStuck] = useState(false)
+  // Why it failed stands on this very screen, so the window waits until it has been read. Whoever pressed "cancel" knows why.
+  const stays = message.status === 'error' && message.code !== 'access_denied'
 
   useEffect(() => {
     try {
@@ -52,6 +54,8 @@ export function DoneNotifier({
       /* Storage disabled. Nothing left to try; the player closes the window. */
     }
 
+    if (stays) return
+
     // A window this script did not open cannot be closed by script, and the
     // player may also have promoted the popup to a tab. Either way the call is
     // silently ignored, which is what the delayed message below is for.
@@ -59,8 +63,15 @@ export function DoneNotifier({
 
     const timer = window.setTimeout(() => setStuck(true), 1500)
     return () => window.clearTimeout(timer)
-  }, [message])
+  }, [message, stays])
 
+  if (stays && !stuck) {
+    return (
+      <Ways>
+        <Btn tone="y" onClick={() => { window.close(); window.setTimeout(() => setStuck(true), 300) }}>Zamknij okno</Btn>
+      </Ways>
+    )
+  }
   if (!stuck) return null
 
   return (

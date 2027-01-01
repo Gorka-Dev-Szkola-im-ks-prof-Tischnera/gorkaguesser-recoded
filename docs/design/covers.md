@@ -19,11 +19,13 @@ of it works only inside `.gg`.
 
 - The picture stands at the right end of the box and its ground is stretched to
   the left, so the box can be as wide as the screen.
-- On a phone the avatar and the nick stand on the torn edge under the cover. On a
-  computer the cover folds away when you scroll the profile and comes back at the top.
-- A player's own picture (`User.bannerUrl`) takes the cover's place and the theme
-  keeps colouring everything below. `bannerBlurBg` shows the whole picture,
-  `bannerY` says which part of it shows when it fills the box.
+- On a phone the avatar and the nick stand on the torn edge under the cover. The
+  cover, the name and the paper are one page: they scroll away together under the
+  bar on top, on a phone and on a computer.
+- A player's own picture (`User.bannerUrl`) hangs on the theme's wall as a taped
+  print (`CoverPhoto`), 4 : 1 on a computer and the middle 3 : 1 of it on a phone.
+  `bannerBlurBg` shows the whole picture on a blurred copy of itself, `bannerY`
+  says which part of an old picture of another shape shows.
 - The same swatch stands for a theme in the shop, the pass, the backpack and the
   seasons page, so the two cannot drift apart.
 

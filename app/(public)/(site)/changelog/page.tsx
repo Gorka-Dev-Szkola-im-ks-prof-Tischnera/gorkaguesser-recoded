@@ -35,6 +35,40 @@ interface Release {
 /** The newest first. */
 const CHANGELOG_ENTRIES: Release[] = [
   {
+    version: '3.1.1',
+    date: '1 stycznia 2027',
+    name: 'Pierwsze poprawki',
+    sections: [
+      {
+        title: 'Solo',
+        tag: 'ZMIANA',
+        items: ['GRAJ najpierw pokazuje ustawienia gry. Zaznacz „Zapamiętaj mój wybór”, a zacznie od razu'],
+      },
+      {
+        title: 'Profil',
+        tag: 'ZMIANA',
+        items: [
+          'Własny baner wisi jako zdjęcie przyklejone do ściany: widać go całego i nic go nie ucina',
+          'Przy wycinaniu banera widać, co zmieści się na telefonie',
+          'Cały profil przewija się razem, bez skoków',
+        ],
+      },
+      {
+        title: 'Linki',
+        tag: 'NOWE',
+        items: ['Nowy podgląd na Discordzie dla strony, pokoju, profilu i puzzli'],
+      },
+      {
+        title: 'Logowanie',
+        tag: 'POPRAWKA',
+        items: [
+          'Po zalogowaniu od razu jesteś na swoim koncie, nawet jeśli zamkniesz okienko',
+          'Gdy logowanie przez GorkaAPI się nie uda, okno zostaje i mówi dlaczego',
+        ],
+      },
+    ],
+  },
+  {
     version: '3.1.0',
     date: '1 stycznia 2027',
     name: 'Górka po remoncie',
