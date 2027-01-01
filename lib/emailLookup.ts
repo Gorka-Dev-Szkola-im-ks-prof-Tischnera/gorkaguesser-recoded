@@ -69,9 +69,13 @@ export async function findUserIdByEmail(input: string): Promise<number | null> {
   return folded.length > 0 ? folded[0].id : null
 }
 
-/** The full row for `findUserIdByEmail`, or null. */
+/**
+ * The full row for `findUserIdByEmail`, or null. Accounts without an address
+ * are never found here, so the one on the answer is always a string to mail to.
+ */
 export async function findUserByEmail(input: string) {
   const id = await findUserIdByEmail(input)
   if (id === null) return null
-  return prisma.user.findUnique({ where: { id } })
+  const user = await prisma.user.findUnique({ where: { id } })
+  return user?.email ? { ...user, email: user.email } : null
 }

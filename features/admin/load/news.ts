@@ -24,10 +24,11 @@ export interface NewsData extends Paged<PanelNews> {
 /** The announcements that went out, and `q` as a search for somebody to write an e-mail to. */
 export async function loadNews({ q, strona }: ListQuery): Promise<NewsData> {
   const text = { contains: q, mode: 'insensitive' } as const
-  const [total, accounts, people] = await Promise.all([
+  const [total, accounts, found] = await Promise.all([
     prisma.announcement.count(),
     prisma.user.count(),
-    q ? prisma.user.findMany({ where: { OR: [{ username: text }, { email: text }] }, orderBy: { username: 'asc' }, take: PEOPLE, select: { id: true, username: true, email: true } }) : [],
+    // Only those a mail can reach: an account may have no address.
+    q ? prisma.user.findMany({ where: { email: { not: null }, OR: [{ username: text }, { email: text }] }, orderBy: { username: 'asc' }, take: PEOPLE, select: { id: true, username: true, email: true } }) : [],
   ])
   const page = pageOf(strona, total, ROWS)
   const rows = await prisma.announcement.findMany({
@@ -39,7 +40,7 @@ export async function loadNews({ q, strona }: ListQuery): Promise<NewsData> {
   return {
     now: new Date().toISOString(),
     accounts,
-    people,
+    people: found.flatMap(({ email, ...person }) => (email ? [{ ...person, email }] : [])),
     total,
     all: total,
     page: page.page,

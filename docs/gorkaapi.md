@@ -36,6 +36,33 @@ asking and the account it would use, and nothing is handed over until the
 player presses the button on that page, so there is deliberately no
 confirmation of our own in front of it.
 
+## Who gets an account
+
+An account is found by `sub` and by nothing else. Somebody who is linked already
+gets in whatever the other claims say. For a `sub` we have not seen,
+`resolveLoginUser()` in `lib/gorkaapi/accounts.ts` makes an account when the
+school has checked one of two things:
+
+| What `/userinfo` says | What happens |
+|---|---|
+| `email` with `email_verified: true` | A new account with that address. When the address belongs to an account here: `email_taken`, never a merge |
+| no verified `email`, `class_verified: true` | A new account without an address |
+| neither | `missing_claims` |
+
+The second row is a student who made the GorkaAPI account through Librus: no
+`email` and no `email_verified` at all, and `class_verified` says that Librus
+confirmed the class this school year. A provider that does not send
+`class_verified` yet counts as `false`.
+
+"No address" is `User.email = NULL`, never an empty or a made-up one.
+`emailVerified` is true for these accounts, because there is nothing to confirm,
+so the three-day lock in `proxy.ts` never closes on them. Code that reads
+`user.email` has to say what happens without it: no mail goes out, the reminder
+in the admin panel skips them, and the settings offer "Dodaj".
+
+`npx tsx lib/gorkaapi/dev/accounts.ts` checks all of this against a local
+database.
+
 ## Registering the client
 
 Register the client on the GorkaAPI side with both callbacks, so one row serves

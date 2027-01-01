@@ -8,7 +8,8 @@ import { z } from 'zod'
 const PlayerSchema = z.object({
   id: z.number().int().optional(),
   username: z.string().min(1),
-  email: z.string().email().optional(),
+  // null in a backup of an account without an address. Never written back, so it must not stop the import either.
+  email: z.string().email().nullish(),
   level: z.number().int().min(1).default(1),
   experience: z.number().int().min(0).default(0),
   totalScore: z.number().int().min(0).default(0),

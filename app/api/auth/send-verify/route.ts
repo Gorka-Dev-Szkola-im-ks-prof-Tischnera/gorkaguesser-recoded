@@ -6,14 +6,16 @@ import { generateVerificationCode } from '@/lib/verificationCode'
 
 export async function POST() {
   const session = await auth()
-  if (!session?.user?.email) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  // By id, and the address out of the row: the one in the session is as old as the sign-in, and some accounts have none.
   const user = await prisma.user.findUnique({
-    where: { email: session.user.email },
-    select: { id: true, emailVerified: true, emailVerifyExpires: true },
+    where: { id: Number(session.user.id) },
+    select: { id: true, email: true, emailVerified: true, emailVerifyExpires: true },
   })
 
   if (!user) return NextResponse.json({ error: 'Nie znaleziono użytkownika' }, { status: 404 })
+  if (!user.email) return NextResponse.json({ error: 'To konto nie ma adresu e-mail' }, { status: 400 })
   if (user.emailVerified) return NextResponse.json({ error: 'E-mail już zweryfikowany' }, { status: 400 })
 
   // Rate limit: 1 send per 58 seconds.
@@ -29,7 +31,7 @@ export async function POST() {
     data: { emailVerifyCode: codeHash, emailVerifyExpires: expires },
   })
 
-  await sendEmailVerificationEmail(session.user.email, code)
+  await sendEmailVerificationEmail(user.email, code)
 
   return NextResponse.json({ ok: true })
 }

@@ -8,7 +8,8 @@ export interface PanelUser {
   id: number
   username: string
   displayName: string
-  email: string
+  /** null for an account without one (a school account made through Librus) */
+  email: string | null
   emailVerified: boolean
   /** the class they joined in the game, and what the school's account says */
   className: string | null
@@ -33,6 +34,8 @@ export interface PanelUser {
 
 export interface UsersData extends Paged<PanelUser> {
   now: string
+  /** accounts with an address, the ones POST /api/admin/notify-verify writes to */
+  withEmail: number
 }
 
 function connectedIds(): number[] {
@@ -49,7 +52,7 @@ export async function loadUsers({ q, stan, strona }: ListQuery): Promise<UsersDa
     ...(stan === 'online' && { id: { in: online } }),
     ...(stan === 'zbanowani' && { isBanned: true }),
   }
-  const [total, all] = await Promise.all([prisma.user.count({ where }), prisma.user.count()])
+  const [total, all, withEmail] = await Promise.all([prisma.user.count({ where }), prisma.user.count(), prisma.user.count({ where: { email: { not: null } } })])
   const page = pageOf(strona, total)
   const rows = await prisma.user.findMany({
     where,
@@ -70,6 +73,7 @@ export async function loadUsers({ q, stan, strona }: ListQuery): Promise<UsersDa
     now: now.toISOString(),
     total,
     all,
+    withEmail,
     page: page.page,
     pages: page.pages,
     rows: rows.map(({ clanMembership, gorkaApiLink, gamesPlayed, avatarUrl, bannerUrl, lastActiveAt, createdAt, mutedUntil, ...u }) => ({

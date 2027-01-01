@@ -32,7 +32,7 @@ function toAuthUser(user: {
   id: number
   username: string
   displayName: string
-  email: string
+  email: string | null
   isAdmin: boolean
   isModerator: boolean
   isBanned: boolean

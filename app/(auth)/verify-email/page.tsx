@@ -22,7 +22,8 @@ export default async function VerifyEmailPage({ searchParams }: { searchParams: 
   const query = await searchParams
   const { player } = await loadShell()
   const email = one(query.email)?.trim() || player?.email
-  if (!email) redirect('/login?haslo=1')
+  // Signed in and no address: an account from Librus, with nothing to confirm.
+  if (!email) redirect(player ? '/home' : '/login?haslo=1')
   if (player?.email !== email) return <ConfirmEmail mine={false} email={email} wait={pauseAfter(Number(one(query.sent)) * 1000 || 0)} />
 
   if (player.verifyDaysLeft === null) redirect('/home')

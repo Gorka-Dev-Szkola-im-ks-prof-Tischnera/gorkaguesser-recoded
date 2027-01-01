@@ -6,11 +6,14 @@ import { requireAdmin } from '@/lib/adminAuth'
 export async function POST() {
   if (!(await requireAdmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-  const users = await prisma.user.findMany({
+  // Only accounts with an address. "Put your address right or lose the account" is no message for a player who has none.
+  const rows = await prisma.user.findMany({
+    where: { email: { not: null } },
     select: { id: true, email: true },
   })
+  const users = rows.flatMap(({ id, email }) => (email ? [{ id, email }] : []))
 
-  // Create in-app notifications for all users
+  // Create in-app notifications for all of them
   await prisma.notification.createMany({
     data: users.map((u) => ({
       userId: u.id,

@@ -49,7 +49,7 @@ export function UsersTab({ data, query }: { data: UsersData; query: ListQuery })
           ))}
         </Table>
         <Pager page={data.page} pages={data.pages} disabled={pending} onPage={(strona) => look({ strona })} />
-        <VerifyReminder all={data.all} />
+        <VerifyReminder all={data.withEmail} />
       </div>
       <Side name="Szczegóły użytkownika" open={open} onClose={() => pick(null)}>
         {user ? <UserPanel key={user.id} user={user} now={data.now} onChange={patch} /> : <p>Wybierz kogoś z listy.</p>}
@@ -58,7 +58,7 @@ export function UsersTab({ data, query }: { data: UsersData; query: ListQuery })
   )
 }
 
-/** One notification and one e-mail to every account, asking them to put their address right. */
+/** One notification and one e-mail to every account with an address, asking them to put it right. */
 function VerifyReminder({ all }: { all: number }) {
   const { busy, note, run } = useDo<'remind'>()
   const [asking, setAsking] = useState(false)
@@ -69,7 +69,7 @@ function VerifyReminder({ all }: { all: number }) {
   return (
     <section className="card wp13-below">
       <div className="line2 wp13-flat">
-        <span>Prośba o potwierdzenie e-maila<small>Powiadomienie w grze i mail do każdego konta</small></span>
+        <span>Prośba o potwierdzenie e-maila<small>Powiadomienie w grze i mail do każdego konta z adresem</small></span>
         <button type="button" className="b g" aria-expanded={asking} disabled={busy !== null} onClick={() => setAsking(!asking)}>Wyślij do wszystkich</button>
       </div>
       {asking && <Ask text={`Napisać do ${many(all, 'osoby', 'osób', 'osób')}? Tego nie da się cofnąć, a wysyłanie maili może chwilę potrwać.`} yes="Tak, wyślij" busy={busy !== null} onYes={remind} onNo={() => setAsking(false)} />}

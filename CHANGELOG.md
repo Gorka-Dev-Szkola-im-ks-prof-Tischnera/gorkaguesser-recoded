@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **Students without an e-mail can play.** A GorkaAPI account made through Librus has no address, and a new player like that was turned away with `missing_claims`. Now a class confirmed by Librus (`class_verified`) is enough for an account. It is stored without an address, the settings say so and let the player add one, and no reminder or reset mail is offered where there is nowhere to send it. A new player with neither a verified address nor a confirmed class is still refused. See `docs/gorkaapi.md`.
+
+### Fixed
+- `POST /api/auth/send-verify` looked the account up by the address in the session, which is as old as the sign-in. It goes by the account now.
+
+### Database
+One migration, `20270101120000_user_email_optional`: `User.email` may be NULL. It changes no rows.
+
 ## [3.1.0] - 2027-01-01
 
 The redesign: every screen drawn again, and the server features it needed. It goes live together with the season "Plan lekcji".

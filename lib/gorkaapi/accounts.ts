@@ -20,6 +20,10 @@ import type { GorkaApiLinkView } from './types'
  * instruction to sign in with the password and link the accounts deliberately,
  * never an automatic merge. Auto-linking on an unverified local address is how
  * an OIDC integration turns into an account-takeover.
+ *
+ * A student who made the school account through Librus has no address at all.
+ * What vouches for them is `class_verified`, and their account here is stored
+ * without one (`User.email` is null).
  */
 
 /** A local account with no usable password must keep its only way in. */
@@ -133,8 +137,8 @@ function uniqueTargetOf(err: unknown): string[] | null {
   return []
 }
 
-/** Create the account and its link together, or neither. */
-async function createLinkedUser(claims: GorkaApiClaims, email: string): Promise<number> {
+/** Create the account and its link together, or neither. `email` is a verified address, or null for a student who has none. */
+async function createLinkedUser(claims: GorkaApiClaims, email: string | null): Promise<number> {
   // The column stays NOT NULL for these accounts, so it holds a bcrypt of
   // random bytes: a hash of a secret nobody has ever seen, which is what
   // `hasPassword: false` is there to announce.
@@ -142,7 +146,7 @@ async function createLinkedUser(claims: GorkaApiClaims, email: string): Promise<
   const snapshot = snapshotOf(claims)
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const username = await generateUsername(claims.username || claims.displayName || email)
+    const username = await generateUsername(claims.username || claims.displayName || email || '')
 
     try {
       const user = await prisma.$transaction(async (tx) => {
@@ -153,9 +157,10 @@ async function createLinkedUser(claims: GorkaApiClaims, email: string): Promise<
             email,
             passwordHash,
             hasPassword: false,
-            // GorkaAPI only releases `email_verified: true` addresses to us and
-            // the caller has already insisted on one, so there is nothing left
-            // for our own verification mail to prove.
+            // The caller lets through an address GorkaAPI has verified or none
+            // at all, so either way there is nothing left for our own
+            // verification mail to prove. False would lock the account after
+            // three days (proxy.ts) until it confirms an address it may not have.
             emailVerified: true,
             referralCode: username,
           },
@@ -217,16 +222,18 @@ export async function resolveLoginUser(claims: GorkaApiClaims): Promise<number> 
     return existing.userId
   }
 
-  // Without a verified address there is nothing to check the local account
-  // space against, and nothing worth storing on a new one.
-  if (!claims.email || claims.email_verified !== true) {
-    throw new GorkaApiError('missing_claims', 'userinfo carried no verified e-mail')
+  // A new account needs something the school has checked: an address, or a class
+  // that Librus confirmed this year. An address nobody verified is neither, so
+  // it is not stored even when the class is enough to get in.
+  const email = claims.email && claims.email_verified === true ? normalizeEmail(claims.email) : null
+  if (email === null && claims.class_verified !== true) {
+    throw new GorkaApiError('missing_claims', 'userinfo carried neither a verified e-mail nor a confirmed class')
   }
-  const email = normalizeEmail(claims.email)
 
   // See the note at the top of this file: a match is a refusal, never a merge.
-  const taken = await findUserIdByEmail(email)
-  if (taken !== null) throw new GorkaApiError('email_taken', 'address belongs to a local account')
+  if (email !== null && (await findUserIdByEmail(email)) !== null) {
+    throw new GorkaApiError('email_taken', 'address belongs to a local account')
+  }
 
   return createLinkedUser(claims, email)
 }
@@ -270,7 +277,7 @@ export async function linkAccount(userId: number, claims: GorkaApiClaims): Promi
       where: { id: userId },
       select: { email: true, emailVerified: true },
     })
-    if (user && !user.emailVerified && normalizeEmail(user.email) === normalizeEmail(claims.email)) {
+    if (user?.email && !user.emailVerified && normalizeEmail(user.email) === normalizeEmail(claims.email)) {
       await prisma.user.update({
         where: { id: userId },
         data: { emailVerified: true, emailVerifyCode: null, emailVerifyExpires: null },

@@ -37,7 +37,7 @@ export function UserPanel({ user, now, onChange }: { user: PanelUser; now: strin
   return (
     <>
       <h3>{user.username}</h3>
-      <p>{user.email}{user.emailVerified ? '' : ' (niepotwierdzony)'}</p>
+      <p>{user.email ? `${user.email}${user.emailVerified ? '' : ' (niepotwierdzony)'}` : 'Konto bez maila'}</p>
       <div className="kv">{facts.flatMap(([name, value]) => [<span key={name}>{name}</span>, <span key={`${name}=`}>{value}</span>])}</div>
       <Grant user={user} onChange={onChange} />
       <section className="grp"><b>Konto</b><Account user={user} now={now} onChange={onChange} /></section>
@@ -45,7 +45,7 @@ export function UserPanel({ user, now, onChange }: { user: PanelUser; now: strin
       <section className="grp"><b>Odznaki</b><UserBadges userId={user.id} /></section>
       <div className="grp row2">
         <Link className="b g" href={`/profile/${encodeURIComponent(user.username)}`}>Profil w grze</Link>
-        <Link className="b g" href={tabHref('/admin', 'ogłoszenia', { do: user.email })}>Napisz maila</Link>
+        {user.email && <Link className="b g" href={tabHref('/admin', 'ogłoszenia', { do: user.email })}>Napisz maila</Link>}
       </div>
     </>
   )
@@ -105,7 +105,7 @@ function Account({ user, now, onChange }: { user: PanelUser; now: string; onChan
         onDone={onChange}
         more={
           <>
-            <button type="button" className="b g" disabled={busy !== null} onClick={reset}>Wyślij reset hasła</button>
+            {user.email && <button type="button" className="b g" disabled={busy !== null} onClick={reset}>Wyślij reset hasła</button>}
             <button type="button" className="b g" aria-expanded={renaming} disabled={busy !== null} onClick={() => { setNote(null); setNick(user.username); setRenaming(!renaming) }}>Zmień nick</button>
           </>
         }
