@@ -18,8 +18,9 @@ export const metadata = sitePageMetadata({
 export default async function VerifyRequiredPage() {
   // The address out of the database. The one in the session is as old as the sign-in, and it may have been changed since.
   const { player } = await loadShell()
-  if (!player?.email) redirect('/login')
-  if (player.verifyDaysLeft === null) redirect('/home')
+  if (!player) redirect('/login')
+  // Confirmed already, or an account that has no address to confirm.
+  if (!player.email || player.verifyDaysLeft === null) redirect('/home')
   const code = await prisma.user.findUnique({ where: { id: player.id }, select: { emailVerifyExpires: true } })
   return <ConfirmEmail mine locked={player.verifyDaysLeft === 0} email={player.email} wait={codeOnItsWay(code?.emailVerifyExpires ?? null)} />
 }

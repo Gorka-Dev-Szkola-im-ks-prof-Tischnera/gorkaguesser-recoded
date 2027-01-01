@@ -56,7 +56,7 @@ export function EmailForm({ people, query }: { people: NewsData['people']; query
         {query.q && (
           <div role="status" className="wp13-found">
             {people.map((p) => <button key={p.id} type="button" onClick={() => pick(p.email)}><b>{p.username}</b> {p.email}</button>)}
-            {!people.length && <p className="wp13-quiet">Nikogo takiego nie ma.</p>}
+            {!people.length && <p className="wp13-quiet">Nikogo takiego z mailem nie ma.</p>}
           </div>
         )}
       </div>

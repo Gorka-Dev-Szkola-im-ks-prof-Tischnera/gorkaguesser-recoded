@@ -7,14 +7,14 @@ export interface ShellPlayer {
   username: string
   displayName: string
   avatarUrl: string | null
-  /** their own address, for the "confirm your e-mail" question. Never of anybody else */
+  /** their own address, for the "confirm your e-mail" question. Never of anybody else. null when the account has none */
   email: string | null
   cosmetics: PlayerCosmetics
   isAdmin: boolean
   isModerator: boolean
   /** unread notifications when the page was made; the live number is useNews() */
   unread: number
-  /** days left to confirm the address, or null when it is confirmed */
+  /** days left to confirm the address, or null when it is confirmed or there is none */
   verifyDaysLeft: number | null
   /** a GorkaAPI account is linked */
   schoolAccount: boolean

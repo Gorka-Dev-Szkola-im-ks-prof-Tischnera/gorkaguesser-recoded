@@ -217,10 +217,10 @@ npm run build
 
 ### Dev test scripts
 
-Headless scripts for the realtime and versus code. The ones marked "DB" start
-an in-process socket server against your local database and write to it
-(test users, rooms, payouts), so run them on a dev or copy database only,
-never on production data:
+Headless scripts for the realtime and versus code and for the school login.
+The ones marked "DB" write to your local database (test users, rooms,
+payouts), most of them through an in-process socket server, so run them on a
+dev or copy database only, never on production data:
 
 ```bash
 set -a; . ./.env.local; set +a
@@ -232,6 +232,7 @@ npx tsx lib/socket/modes/dev/headless.ts      # DB: every versus mode over real 
 npx tsx lib/socket/dev/powerUpsHeadless.ts    # DB: power-ups over real sockets
 npx tsx lib/socket/dev/realtimeHeadless.ts    # DB: presence, duels, invites, blocks
 npx tsx lib/socket/dev/chatHeadless.ts        # DB: chat history, stickers, reactions, reports
+npx tsx lib/gorkaapi/dev/accounts.ts          # DB: who gets an account from a GorkaAPI login
 ```
 
 The floor plans have their own pipeline in `scripts/maps/`:

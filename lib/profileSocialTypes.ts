@@ -212,7 +212,8 @@ export interface OwnItem {
 
 /** GET /api/profile */
 export interface OwnProfileAnswer extends ProfileBase {
-  email: string
+  /** null for an account without one (a school account made through Librus) */
+  email: string | null
   coins: number
   gems: number
   experience: number

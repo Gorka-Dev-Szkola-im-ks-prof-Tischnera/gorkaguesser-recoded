@@ -19,9 +19,12 @@ export interface GorkaApiClaims {
   sub: string
   username?: string
   displayName?: string
+  /** Missing, together with `email_verified`, when the school account was made through Librus. */
   email?: string
   email_verified?: boolean
   class?: string | null
+  /** Librus confirmed the class this school year. False when the student typed it in, and when the provider does not know the claim yet. */
+  class_verified: boolean
   role?: string
   graduated?: boolean
 }
@@ -33,6 +36,7 @@ const claimsSchema = z.object({
   email: z.string().optional(),
   email_verified: z.boolean().optional(),
   class: z.string().nullish(),
+  class_verified: z.boolean().default(false),
   role: z.string().optional(),
   graduated: z.boolean().optional(),
 })

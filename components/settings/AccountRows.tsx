@@ -100,8 +100,8 @@ export function PasswordRow({ has, username, onSaved }: { has: boolean; username
   )
 }
 
-/** Changes the address: six digits go to the new one, and it is put in only once they are typed in here. */
-export function EmailRow({ email, verifyDaysLeft, onChanged }: { email: string; /** null when it is confirmed */ verifyDaysLeft: number | null; onChanged: (email: string) => void }) {
+/** Changes the address, or adds the first one: six digits go to the new one, and it is put in only once they are typed in here. */
+export function EmailRow({ email, verifyDaysLeft, onChanged }: { /** null when the account has none: a school account made through Librus */ email: string | null; /** null when it is confirmed */ verifyDaysLeft: number | null; onChanged: (email: string) => void }) {
   const [step, setStep] = useState<'address' | 'code' | null>(null)
   const [address, setAddress] = useState('')
   const [code, setCode] = useState('')
@@ -131,7 +131,7 @@ export function EmailRow({ email, verifyDaysLeft, onChanged }: { email: string; 
     }
     if (await ask(() => call('PATCH', '/api/profile/email', { email: address.trim() }))) {
       go('code')
-      say('Kod poleciał na nowy adres', { sound: 'sent' })
+      say(email ? 'Kod poleciał na nowy adres' : 'Kod poleciał na Twój adres', { sound: 'sent' })
     }
   }
   const check = async () => {
@@ -142,7 +142,7 @@ export function EmailRow({ email, verifyDaysLeft, onChanged }: { email: string; 
     if (await ask(() => call('POST', '/api/profile/email/verify', { code }))) {
       onChanged(address.trim())
       go(null)
-      say('Adres e-mail zmieniony', { sound: 'good' })
+      say(email ? 'Adres e-mail zmieniony' : 'Adres e-mail dodany', { sound: 'good' })
     }
   }
 
@@ -150,13 +150,13 @@ export function EmailRow({ email, verifyDaysLeft, onChanged }: { email: string; 
     <Row
       icon="wp6-plane"
       title="E-mail"
-      hint={<><span className="wp6-mail">{email}</span>{verifyDaysLeft !== null && <> Niepotwierdzony.</>}</>}
-      end={!step && <button type="button" className="lnk" aria-label="Zmień adres e-mail" onClick={() => go('address')}>Zmień</button>}
+      hint={email ? <><span className="wp6-mail">{email}</span>{verifyDaysLeft !== null && <> Niepotwierdzony.</>}</> : 'Nie masz tu maila i możesz bez niego grać. Przyda się, gdy ustawisz hasło i je zapomnisz.'}
+      end={!step && <button type="button" className="lnk" aria-label={email ? 'Zmień adres e-mail' : 'Dodaj adres e-mail'} onClick={() => go('address')}>{email ? 'Zmień' : 'Dodaj'}</button>}
     >
       {verifyDaysLeft !== null && !step && <div className="wp6-send"><BtnLink tone="y" small href="/verify-required">Potwierdź adres</BtnLink></div>}
       {step === 'address' && (
         <RowForm no={no} busy={busy} send="Wyślij kod" sending="Wysyłam…" onSend={() => void sendCode()} onBack={() => go(null)}>
-          <Field label="Nowy adres e-mail" type="email" name="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="ty@szkola.pl" autoFocus value={address} hint={`Wyślemy na niego ${CODE_LENGTH} cyfr.`} onChange={(e) => setAddress(e.target.value)} />
+          <Field label={email ? 'Nowy adres e-mail' : 'Adres e-mail'} type="email" name="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="ty@szkola.pl" autoFocus value={address} hint={`Wyślemy na niego ${CODE_LENGTH} cyfr.`} onChange={(e) => setAddress(e.target.value)} />
         </RowForm>
       )}
       {step === 'code' && (
