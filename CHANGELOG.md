@@ -4,6 +4,8 @@
 
 ### Added
 - **The gym is a building of its own.** The map has the tabs "Szkoła" and "WF" in solo, Versus, the puzzle of the day, Eksploruj, "Dodaj miejsce" and the admin panel. The gym has two floors (WF-1 downstairs, WF-2 the hall), and a panorama goes there like anywhere else: pick "WF", the floor, and drop the pin. A guess in the other building is a wrong floor: no points, however close the pin. The server checks that a floor exists in its building, and an old client that names no building means the school.
+- **An account without the school login.** "Pierwszy raz" asks for a nick, an e-mail and a password, and that is all: Cloudflare Turnstile checks the visitor in the background, the username is made out of the nick (a taken one gets a number), and the new player is signed in at once. The code from the mail can wait three days. It is on by default, `CLASSIC_REGISTRATION=off` switches it off, and a production server without the Turnstile keys keeps it off. The school login stands right under it.
+- **Signing in with the e-mail address.** The form with a password takes the nick in any letter case or the address. All of them count as one account for the limit of wrong passwords.
 - **New link previews.** A link to the site, a room, a player or the puzzle shows the new look on Discord and everywhere else. The picture is named in one place (`SHARE_IMAGE`), and the old address leads to the new file.
 
 ### Changed

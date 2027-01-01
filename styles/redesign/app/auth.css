@@ -24,13 +24,12 @@
 .lgn .logc:where(.gg, .gg *){--paper:polygon(0 11px,5% 0,38% 9px,72% 0,100% 11px,98.6% 50%,100% calc(100% - 11px),64% 100%,30% calc(100% - 9px),3% 100%,1% 48%)}
 .wp11-form:where(.gg, .gg *){display:flex;flex-direction:column;gap:11px;scroll-margin-bottom:34px}
 .wp11-form .codemsg:where(.gg, .gg *){margin:0}
-.wp11-pair:where(.gg, .gg *){display:flex;flex-direction:column;gap:11px}
-/* on a computer nothing may leave the window: two fields in a row, and what is still too tall scrolls inside the paper */
-.dt .wp11-pair:where(.gg, .gg *){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+/* a form on a phone: the logo stays on the wall, and the fields with their button fit on the screen */
+.ph.lgn.wp11-s .logw:where(.gg, .gg *),.ph.lgn.wp11-s.ask .logw:where(.gg, .gg *){margin-top:118px}
+/* on a computer nothing may leave the window: what is too tall scrolls inside the paper */
 .dt.lgn .logw:where(.gg, .gg *){display:flex;flex:none;max-height:calc(100% - 24px)}
-.dt.lgn.wp11-w .logw:where(.gg, .gg *){width:540px}
 /* a paper that reaches the bottom: the small print moves out from under it */
-.dt.lgn.wp11-w .logf:where(.gg, .gg *),.dt.lgn:has(.wp11-inv) .logf:where(.gg, .gg *){left:150px;right:calc(50% - 130px);gap:4px 12px}
+.dt.lgn.wp11-s .logf:where(.gg, .gg *),.dt.lgn:has(.wp11-inv) .logf:where(.gg, .gg *){left:150px;right:calc(50% - 130px);gap:4px 12px}
 .dt.lgn .logc:where(.gg, .gg *){flex:1;min-width:0;overflow:hidden auto;scrollbar-width:thin}
 .dt.lgn .logc>*:where(.gg, .gg *){flex:none}
 .wp11-end:where(.gg, .gg *){align-items:center;margin:0}
@@ -53,7 +52,9 @@
 .wp11-agree:where(.gg, .gg *){min-height:44px}
 .wp11-agree input:where(.gg, .gg *){flex:none;width:24px;height:24px;margin:0;accent-color:#141118}
 .wp11-agree.bad input:where(.gg, .gg *){outline:3px solid #d10f6b;outline-offset:1px}
-.wp11-cap:where(.gg, .gg *){min-height:65px}
+/* who checks that a human is signing up */
+.wp11-bot:where(.gg, .gg *){display:flex;align-items:center;justify-content:center;gap:8px;margin:-2px 0 0;padding:0;background:none;font-size:14px;line-height:1.25;color:var(--qd,#4a3d63)}
+.wp11-bot i:where(.gg, .gg *){flex:none;display:grid;place-items:center;width:20px;height:20px;background:#8fd41f;color:#141118;font:400 13px/1 var(--font-palamecia),var(--font-space-mono),monospace;font-style:normal;clip-path:polygon(8% 0,100% 8%,92% 100%,0 92%)}
 
 .wp11-off:where(.gg, .gg *){margin:0;padding:11px 13px 9px;background:#ffe58a;color:#141118;font-size:15px;line-height:1.35}
 .wp11-inv:where(.gg, .gg *){display:flex;align-items:center;gap:11px;padding:9px 13px 8px 9px;background:#c9ef7a;color:#141118}

@@ -162,7 +162,7 @@ const PARTS: Part[] = [
     content: (
       <ul>
         <li>Całe połączenie z grą jest szyfrowane (HTTPS).</li>
-        <li>Hasła starych kont trzymamy wyłącznie jako skrót bcrypt. Konta szkolne nie mają u nas hasła: logujesz się w GorkaAPI.</li>
+        <li>Hasła trzymamy wyłącznie jako skrót bcrypt. Konta szkolne nie mają u nas hasła: logujesz się w GorkaAPI.</li>
         <li>Plik sesji jest podpisany i zaszyfrowany, a jednorazowe bilety logowania trzymamy tylko jako skrót.</li>
         <li>Adres IP i identyfikator przeglądarki zapisujemy wyłącznie jako skrót HMAC.</li>
         <li>Kody potwierdzające i linki do zmiany hasła wygasają same po krótkim czasie.</li>

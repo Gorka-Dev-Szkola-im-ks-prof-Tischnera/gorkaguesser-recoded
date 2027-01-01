@@ -49,7 +49,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Sear
         <div className="gfaq">
           <div className="gwr">
             <Fold name="Nie mogę się zalogować">
-              <p>Najczęściej pomaga wejście jeszcze raz przez „Zaloguj szkolnym kontem” i sprawdzenie kodu w szkolnej poczcie, także w spamie. Stare konto z hasłem jest pod „Mam stare konto na hasło”, a hasło zmienisz przez <Link href="/forgot-password">Nie pamiętam hasła</Link>. Dalej nic? Napisz, kategoria „Konto”, i podaj nazwę użytkownika. Hasła nie podawaj nigdy.</p>
+              <p>Najczęściej pomaga wejście jeszcze raz przez „Zaloguj szkolnym kontem” i sprawdzenie kodu w szkolnej poczcie, także w spamie. Konto z hasłem jest pod „Mam konto na hasło”, wejdziesz na nie nickiem albo mailem, a hasło zmienisz przez <Link href="/forgot-password">Nie pamiętam hasła</Link>. Dalej nic? Napisz, kategoria „Konto”, i podaj nazwę użytkownika. Hasła nie podawaj nigdy.</p>
             </Fold>
           </div>
           <div className="gwr">

@@ -29,16 +29,20 @@ type Step = 'ask' | 'code' | 'address' | 'newcode' | 'done'
 
 /**
  * Confirming an e-mail address with six digits, on two pages: /verify-email right after signing up with a password, and /verify-required
- * (`locked`), where proxy.ts sends an account that has not done it for three days.
+ * (`locked`), where proxy.ts sends an account that has not done it for three days. Until then it can wait, and a new player may go and play.
  * Whoever is signed in to the account can put another address in its place, because a typo in it is the usual reason for being here.
  */
-export function ConfirmEmail({ email, wait, locked = false, mine }: {
+export function ConfirmEmail({ email, wait, locked = false, mine, fresh, next = mine ? '/home' : '/login?verified=1' }: {
   email: string
   /** seconds until another code can go out, null when none has been sent */
   wait: number | null
   locked?: boolean
   /** signed in to the account this address belongs to */
   mine: boolean
+  /** the nick of an account made a moment ago */
+  fresh?: string
+  /** the page after this one */
+  next?: string
 }) {
   const first: Step = wait === null ? 'ask' : 'code'
   const [step, setStep] = useState<Step>(first)
@@ -47,7 +51,6 @@ export function ConfirmEmail({ email, wait, locked = false, mine }: {
   const [wrong, setWrong] = useState('')
   const [busy, setBusy] = useState(false)
   const field = useRef<HTMLInputElement>(null)
-  const next = mine ? '/home' : '/login?verified=1'
 
   useEffect(() => {
     if (step !== 'done') return
@@ -125,14 +128,16 @@ export function ConfirmEmail({ email, wait, locked = false, mine }: {
   return (
     <DeadEnd
       icon="a-key"
-      words={['POTWIERDŹ', 'E-MAIL']}
-      label="Potwierdź e-mail"
-      tape={locked ? 'Okres próbny wygasł' : 'Ostatni krok'}
+      words={fresh ? ['KONTO', 'GOTOWE!'] : ['POTWIERDŹ', 'E-MAIL']}
+      label={fresh ? 'Konto gotowe, potwierdź e-mail' : 'Potwierdź e-mail'}
+      tape={locked ? 'Okres próbny wygasł' : fresh ? `Twój nick: @${fresh}` : 'Ostatni krok'}
       tint="rank"
-      plain
-      text={`${locked ? 'Zweryfikuj e-mail, aby grać dalej.' : 'Zostało tylko potwierdzić adres.'} ${step === 'code' || step === 'newcode' ? 'Wpisz 6 cyfr z wiadomości od nas. Nie ma jej? Zajrzyj do spamu.' : 'Konto i postępy czekają.'}`}
+      plain={!fresh}
+      tones={fresh ? ['c3', 'c0', 'c2', 'c0'] : undefined}
+      text={`${locked ? 'Zweryfikuj e-mail, aby grać dalej.' : fresh ? 'Jesteś już w grze.' : 'Zostało tylko potwierdzić adres.'} ${step === 'code' || step === 'newcode' ? `Wpisz 6 cyfr z ${fresh ? 'maila' : 'wiadomości'} od nas. Nie ma ${fresh ? 'go' : 'jej'}? Zajrzyj do spamu${fresh ? ' albo zrób to później, masz 3 dni' : ''}.` : 'Konto i postępy czekają.'}`}
     >
       {card[step]}
+      {mine && !locked && <Ways><BtnLink tone={fresh ? 'y' : 'c'} href={next} prefetch={false}>{fresh ? 'Gram, kod wpiszę później' : 'Wpiszę później'}</BtnLink></Ways>}
       <nav className="wp11-lines" aria-label="Inne możliwości">
         {mine && step !== 'address' && <button type="button" className="lnk lt" onClick={() => to('address')}>Zmień adres e-mail</button>}
         {mine ? <button type="button" className="lnk lt" onClick={() => signOut({ redirectTo: '/login' })}>Wyloguj się</button> : <Link className="lnk lt" href="/login?haslo=1">Wróć do logowania</Link>}

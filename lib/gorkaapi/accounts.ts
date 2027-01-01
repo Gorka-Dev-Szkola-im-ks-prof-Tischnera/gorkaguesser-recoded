@@ -1,8 +1,8 @@
-import { randomBytes, randomInt } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { findUserIdByEmail, normalizeEmail } from '@/lib/emailLookup'
-import { containsProfanity } from '@/lib/profanity'
+import { freeUsername, uniqueTargetOf } from '@/lib/freeUsername'
 import { isGorkaApiConfigured } from './config'
 import type { GorkaApiClaims } from './client'
 import { GorkaApiError } from './errors'
@@ -41,51 +41,6 @@ function snapshotOf(claims: GorkaApiClaims) {
 }
 
 /**
- * A free local username derived from the school one.
- *
- * `base` is whatever GorkaAPI calls the person, which is allowed to contain
- * dots, accents and the school's own conventions; a GorkaGuesser username is
- * `[a-zA-Z0-9_]`, so most of that has to go. When nothing survives, or what
- * survives is a slur someone put in a school record, the player gets `gracz`
- * and a number rather than a refusal: they never chose this name and cannot fix
- * it, so failing the login over it would be absurd.
- *
- * A candidate counts as free only when it matches neither `username` nor
- * `referralCode`. /register writes `referralCode = username` on every account,
- * and that column carries its own unique index, so checking only `username`
- * would hand back a name that the insert then rejects.
- */
-async function generateUsername(base: string): Promise<string> {
-  let core = base.toLowerCase().replace(/[^a-z0-9_]/g, '')
-  if (core.length < 3 || containsProfanity(core)) core = 'gracz'
-  core = core.slice(0, 16)
-
-  const isFree = async (candidate: string) =>
-    (await prisma.user.findFirst({
-      where: { OR: [{ username: candidate }, { referralCode: candidate }] },
-      select: { id: true },
-    })) === null
-
-  if (await isFree(core)) return core
-
-  for (let suffix = 2; suffix <= 30; suffix++) {
-    const candidate = `${core}${suffix}`
-    if (await isFree(candidate)) return candidate
-  }
-
-  // Thirty people share this name. Stop walking the sequence and start
-  // sampling, so a popular base does not cost thirty queries every time.
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const candidate = `${core}${randomInt(1000, 10000)}`
-    if (await isFree(candidate)) return candidate
-  }
-
-  // Vanishingly unlikely. The unique index is the real guard, and the caller
-  // retries once on a collision.
-  return `${core}${randomInt(1000, 10000)}`
-}
-
-/**
  * The display name, filtered by the register route's rule rather than rejected
  * by it: this one is not typed by the player, so anything it cannot keep is
  * dropped and the username stands in.
@@ -100,39 +55,6 @@ function sanitizeDisplayName(raw: string | undefined, username: string): string 
   return kept.length > 0 ? kept : username
 }
 
-/**
- * The columns a unique-constraint violation names.
- *
- * Two shapes, because this repo runs Prisma through a driver adapter. The
- * classic engine puts the column list in `meta.target`; the `@prisma/adapter-pg`
- * path leaves `meta.target` undefined and reports the constraint underneath
- * `meta.driverAdapterError.cause.constraint.fields` instead. Reading only the
- * first shape is the same as reading nothing here, and it fails quietly: every
- * race would fall through to the username-retry branch and a genuine duplicate
- * e-mail would surface as `unknown` rather than the `email_taken` that tells
- * the player what to actually do about it. Both are read, newest first.
- */
-function uniqueTargetOf(err: unknown): string[] | null {
-  if (!err || typeof err !== 'object') return null
-  if ((err as { code?: string }).code !== 'P2002') return null
-
-  const meta = (err as { meta?: Record<string, unknown> }).meta
-
-  const target = meta?.target
-  if (Array.isArray(target)) return target.map(String)
-  if (typeof target === 'string') return [target]
-
-  const fields = (
-    meta as
-      | { driverAdapterError?: { cause?: { constraint?: { fields?: unknown } } } }
-      | undefined
-  )?.driverAdapterError?.cause?.constraint?.fields
-  // Quoted where the column needs it, e.g. `"referralCode"`.
-  if (Array.isArray(fields)) return fields.map((f) => String(f).replace(/"/g, ''))
-
-  return []
-}
-
 /** Create the account and its link together, or neither. */
 async function createLinkedUser(claims: GorkaApiClaims, email: string): Promise<number> {
   // The column stays NOT NULL for these accounts, so it holds a bcrypt of
@@ -142,7 +64,7 @@ async function createLinkedUser(claims: GorkaApiClaims, email: string): Promise<
   const snapshot = snapshotOf(claims)
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const username = await generateUsername(claims.username || claims.displayName || email)
+    const username = await freeUsername(claims.username || claims.displayName || email)
 
     try {
       const user = await prisma.$transaction(async (tx) => {

@@ -27,8 +27,8 @@ const PERKS = [
 ]
 
 const REASONS = [
-  ['Uczciwy ranking', 'Szkolny mail to dowód, że jesteś z Górki. Grają tylko nasi.'],
-  ['Jedno hasło mniej', 'Logujesz się tym samym kontem co w innych szkolnych aplikacjach. Masz już GorkaAPI? Ten sam przycisk.'],
+  ['Twoja klasa', 'Gra od razu wie, z której klasy jesteś, a na profilu masz znak szkolnego konta.'],
+  ['Jedno hasło mniej', 'Logujesz się tym samym kontem co w innych szkolnych aplikacjach.'],
   ['Gra nie widzi hasła', 'Od GorkaAPI dostaje tylko nick, imię i nazwisko, klasę i adres.'],
 ]
 
@@ -68,7 +68,7 @@ export function Perks() {
 
 export function WhySchoolSheet({ onClose }: { onClose: () => void }) {
   return (
-    <Sheet name="Dlaczego szkolny mail?" onClose={onClose} width={520}>
+    <Sheet name="Co daje szkolne konto?" onClose={onClose} width={520}>
       <ol className="lsteps wp11-why">
         {REASONS.map(([title, text], k) => <li key={title}><i aria-hidden>{k + 1}</i><span><b>{title}</b><small>{text}</small></span></li>)}
       </ol>
@@ -76,12 +76,12 @@ export function WhySchoolSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** Without a school address there is only the contact form, unless this server takes password accounts too (`classic`). */
-export function NoSchoolMail({ classic, onWhy }: { classic: boolean; onWhy: () => void }) {
+/** Under the school button: what it is for, and where to ask when signing up does not work. */
+export function WhySchool({ classic, onWhy }: { classic: boolean; onWhy: () => void }) {
   return (
     <p className="lnote wp11-ask">
+      <button type="button" className="lnk" aria-haspopup="dialog" data-sfx="open" onClick={onWhy}>Co daje szkolne konto?</button>
       <span>{classic ? 'Coś nie działa?' : 'Nie masz szkolnego maila?'} <Link href="/contact?kategoria=konto">Napisz do nas</Link></span>
-      <button type="button" className="lnk" aria-haspopup="dialog" data-sfx="open" onClick={onWhy}>Dlaczego szkolny mail?</button>
     </p>
   )
 }

@@ -91,9 +91,9 @@ export function SchoolFail({ code, onOld }: { code: string; onOld: () => void })
     return (
       <div className="lfail" role="alert">
         <b>Ten szkolny mail ma już konto</b>
-        <p>Zrobione kiedyś na hasło. Zaloguj się na nie nickiem i hasłem, a potem połącz je ze szkolnym w Ustawieniach. Postępy zostają.</p>
+        <p>Zrobione na hasło. Zaloguj się na nie nickiem i hasłem, a potem połącz je ze szkolnym w Ustawieniach. Postępy zostają.</p>
         <div className="wp11-ways">
-          <button type="button" className="lnk" onClick={onOld}>Mam stare konto</button>
+          <button type="button" className="lnk" onClick={onOld}>Mam konto na hasło</button>
           <Link className="lnk" href="/contact?kategoria=konto">To nie moje konto</Link>
         </div>
       </div>

@@ -117,7 +117,7 @@ Moderation and admin
 
 - Admin panel (`/admin`): upload panoramas and place them on the plan, link them for the walk (`/admin/lern-map/polaczenia`), manage users, badges, cosmetics, class clans, redeem codes, seasons, the pop-ups of the day and the GorkaCoin, and see stats.
 - Moderator panel (`/moderate`): reports (chat messages included), player-submitted locations, announcements, messages, and an anti-cheat tab with bot flags, linked accounts and bans.
-- Login with the school's GorkaAPI account comes first ([docs/gorkaapi.md](docs/gorkaapi.md)). Old password accounts keep working; new password sign-ups only with `CLASSIC_REGISTRATION=on`.
+- Two ways to an account: a nick, an e-mail and a password, checked by Cloudflare Turnstile and confirmed with a code from the mail within three days, or the school's GorkaAPI login ([docs/gorkaapi.md](docs/gorkaapi.md)). The two can be joined in the settings.
 - Legal pages built from one registry (`lib/legalRegistry.ts`), checked against the code by `npm run legal:check`.
 - A token-protected API for a Discord bot (`/api/bot/*`, `lib/bot/`).
 
@@ -264,11 +264,11 @@ important ones:
 | `NEXT_PUBLIC_SITE_URL` | locally | Origin for OG images, sitemap and email links. Falls back to `https://gorkaguesser.pl` |
 | `PORT` | no | Port for `server.ts`, default 3000 |
 | `SEED_ADMIN_PASSWORD` | no | Password for the seeded `admin` account |
-| `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | production | Cloudflare Turnstile for guests on `/contact` and for classic registration. Skipped in development; in production without the secret, guest messages and classic sign-ups are refused |
+| `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | production | Cloudflare Turnstile for signing up with a password and for guests on `/contact`. Skipped in development; in production without the keys that sign-up is off and guest messages are refused |
 | `RESEND_API_KEY`, `SMTP_FROM` | no | Verification and password reset emails |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | no | Uploads (panoramas, avatars, banners). Without them uploads fail and everything else works |
-| `GORKAAPI_ISSUER`, `GORKAAPI_CLIENT_ID`, `GORKAAPI_CLIENT_SECRET`, `GORKAAPI_REDIRECT_URI` | production | School login, the only way to create a new account. Without them `/login` opens the password form directly and `/register` says school login is off. See [docs/gorkaapi.md](docs/gorkaapi.md) |
-| `CLASSIC_REGISTRATION` | no | `on` brings back password sign-up on `/register`. Anything else and `POST /api/auth/register` answers 410 |
+| `GORKAAPI_ISSUER`, `GORKAAPI_CLIENT_ID`, `GORKAAPI_CLIENT_SECRET`, `GORKAAPI_REDIRECT_URI` | production | School login. Without them `/login` opens the password form directly and `/register` has no school button. See [docs/gorkaapi.md](docs/gorkaapi.md) |
+| `CLASSIC_REGISTRATION` | no | `off` switches off sign-up with a nick, an e-mail and a password on `/register` (the API answers 410). It is off as well in production without the two Turnstile keys |
 | `SEASON_PREVIEW` | no | A `Season.key` to show instead of the live season, for a test server. Read-only for players' pass points |
 | `SEASON_SEED` | no | `off` stops `npm start` from running the shop and season seeds when the season "Plan lekcji" is missing from the database |
 | `SITE_NOINDEX` | no | `1` on a test server: robots.txt disallows everything, every response gets `X-Robots-Tag: noindex, nofollow`. Never in production |

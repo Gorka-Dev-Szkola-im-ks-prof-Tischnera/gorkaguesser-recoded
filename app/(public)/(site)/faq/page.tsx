@@ -80,17 +80,25 @@ const GROUPS: { id: string; name: string; questions: Question[] }[] = [
     name: 'Konto',
     questions: [
       {
-        q: 'Jak zalogować się szkolnym kontem?',
+        q: 'Jak założyć konto?',
         a: (
           <>
-            <p>Na <Link href="/login">stronie logowania</Link> kliknij „Zaloguj szkolnym kontem”. Otworzy się GorkaAPI, szkolny system logowania, i tam podajesz swoje dane. Do gry nic nie trafia, dopóki nie potwierdzisz tego w GorkaAPI.</p>
-            <p>Nie masz jeszcze konta? W zakładce <Link href="/register">Pierwszy raz</Link> kliknij „Załóż konto szkolnym mailem”. Konto w grze zrobi się samo, z nazwą i klasą ze szkolnego systemu, a pod przyciskiem jest pomoc krok po kroku.</p>
+            <p>Wejdź w <Link href="/register">Pierwszy raz</Link>, wpisz nick, e-mail i hasło i kliknij „Zakładam konto”. Od razu jesteś w grze. Na maila przyjdzie kod z 6 cyfr, masz 3 dni, żeby go wpisać.</p>
+            <p>Jesteś z Górki? Pod spodem jest „Mam szkolny mail”: konto zrobi się samo, z nazwą i klasą ze szkolnego systemu.</p>
           </>
         ),
       },
       {
-        q: 'Mam stare konto z hasłem. Co z nim?',
-        a: <p>Działa dalej. Na stronie logowania rozwiń „Mam stare konto na hasło” i zaloguj się jak dawniej. Szkolne konto podepniesz potem w Ustawieniach. Robisz to sam, po zalogowaniu: ten sam adres e-mail nie wystarczy, bo nie dowodzi, że stare konto jest Twoje. Nowe konta zakłada się już tylko przez szkolne logowanie.</p>,
+        q: 'Jak zalogować się szkolnym kontem?',
+        a: (
+          <>
+            <p>Na <Link href="/login">stronie logowania</Link> kliknij „Zaloguj szkolnym kontem”. Otworzy się GorkaAPI, szkolny system logowania, i tam podajesz swoje dane. Do gry nic nie trafia, dopóki nie potwierdzisz tego w GorkaAPI.</p>
+          </>
+        ),
+      },
+      {
+        q: 'Jak zalogować się na konto z hasłem?',
+        a: <p>Na stronie logowania rozwiń „Mam konto na hasło” i wpisz nick albo e-mail. Stare konta działają dalej. Szkolne konto podepniesz potem w Ustawieniach. Robisz to sam, po zalogowaniu: ten sam adres e-mail nie wystarczy, bo nie dowodzi, że konto jest Twoje.</p>,
       },
       {
         q: 'Czy nowy sezon kasuje mój poziom?',

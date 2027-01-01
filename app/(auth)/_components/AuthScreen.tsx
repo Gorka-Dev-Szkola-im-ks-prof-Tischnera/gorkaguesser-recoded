@@ -41,7 +41,7 @@ export function AuthScreen({
   turn = 0,
   wall,
   up,
-  wide,
+  form,
   overlay,
   children,
 }: {
@@ -52,8 +52,8 @@ export function AuthScreen({
   wall?: ReactNode
   /** on a phone: leaves `wall` out and moves the paper up, for a form with a keyboard under it */
   up?: boolean
-  /** on a computer: room for two fields next to each other */
-  wide?: boolean
+  /** the paper holds a form that is taller than usual, so the phone keeps less of the wall above it */
+  form?: boolean
   overlay?: ReactNode
   /** on the paper */
   children: ReactNode
@@ -74,7 +74,7 @@ export function AuthScreen({
     </nav>
   )
   return (
-    <Screen cls={`p-me lgn ${high ? 'up' : ''} ${asking ? 'ask' : ''} ${wide ? 'wp11-w' : ''}`} tint="me" behind={phone ? undefined : <Strip src={src} turn={turn} />} overlay={overlay}>
+    <Screen cls={`p-me lgn ${high ? 'up' : ''} ${asking ? 'ask' : ''} ${form ? 'wp11-s' : ''}`} tint="me" behind={phone ? undefined : <Strip src={src} turn={turn} />} overlay={overlay}>
       {phone ? (
         <main id="tresc" tabIndex={-1} className="lgsc">
           <Strip src={src} turn={turn} />

@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs'
 import { prisma } from './prisma'
 import { authConfig } from '@/auth.config'
 import { consumeLoginTicket } from '@/lib/gorkaapi/tickets'
+import { findUserForLogin } from '@/lib/loginLookup'
 import { createRateLimitStore, checkRateLimit, refundRateLimit, clientIp } from '@/lib/rateLimit'
 
 /*
@@ -14,7 +15,9 @@ import { createRateLimitStore, checkRateLimit, refundRateLimit, clientIp } from 
  * Every attempt is counted up front and refunded on success: checking first
  * and counting after the bcrypt await let a parallel burst all pass the check.
  *
- *  - per username: stops guessing one account from many addresses;
+ *  - per account: stops guessing one account from many addresses. Keyed on the
+ *    account that was found, not on what was typed: a nick, its letter cases, the
+ *    e-mail and its Gmail spellings are one account with one bucket;
  *  - per IP: stops spraying many accounts from one address.
  *
  * A locked-out attempt gets the same silent null as a wrong password, so the
@@ -26,6 +29,9 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000
 const USER_FAILURE_LIMIT = 10
 const IP_FAILURE_LIMIT = 50
 
+/** Compared when there is no account to compare with, so the time of an answer does not say whether an address has one. */
+let nobody: Promise<string> | undefined
+const nobodysHash = () => (nobody ??= bcrypt.hash(crypto.randomUUID(), 12))
 
 /** The shape both providers hand back, so a session looks the same either way. */
 function toAuthUser(user: {
@@ -61,7 +67,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       async authorize(credentials, request) {
         if (!credentials?.username || !credentials?.password) return null
 
-        const userKey = String(credentials.username).toLowerCase()
+        const typed = String(credentials.username).slice(0, 320)
+        const user = await findUserForLogin(typed)
+        const userKey = user ? `u:${user.id}` : typed.trim().toLowerCase()
         const ipKey = request?.headers ? clientIp(request.headers) : 'unknown'
         const userOk = checkRateLimit(loginFailuresByUser, userKey, USER_FAILURE_LIMIT, LOGIN_WINDOW_MS)
         const ipOk = checkRateLimit(loginFailuresByIp, ipKey, IP_FAILURE_LIMIT, LOGIN_WINDOW_MS)
@@ -73,21 +81,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null
         }
 
-        const user = await prisma.user.findUnique({
-          where: { username: credentials.username as string },
-        })
-        if (!user) return null
-
         // Accounts created by the GorkaAPI login carry a bcrypt of random bytes
         // in `passwordHash`, which no submitted password can ever match. The
         // check is here anyway so the outcome does not depend on that: the flag
         // is the truth, and it is answered with the same silent null as a wrong
         // password, because a distinct message would tell anyone with a
         // username list which accounts came from the school.
-        if (!user.hasPassword) return null
-
-        const valid = await bcrypt.compare(credentials.password as string, user.passwordHash)
-        if (!valid) return null
+        const valid = await bcrypt.compare(String(credentials.password), user?.hasPassword ? user.passwordHash : await nobodysHash())
+        if (!user?.hasPassword || !valid) return null
         if (user.isBanned) return null
 
         // Right password: this attempt does not count against either limit.

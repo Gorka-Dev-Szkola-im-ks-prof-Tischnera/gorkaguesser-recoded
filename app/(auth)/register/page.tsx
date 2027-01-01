@@ -4,7 +4,7 @@ import { loadEntry, type Query } from '../_lib/entryProps'
 
 export const metadata = sitePageMetadata({
   title: 'Załóż konto',
-  description: 'Załóż konto w GórkaGuesserze szkolnym mailem przez GorkaAPI: ranking, XP, monety, karnet sezonowy i versus z ekipą.',
+  description: 'Załóż konto w GórkaGuesserze w minutę, mailem albo szkolnym kontem: ranking, XP, monety, karnet sezonowy i versus z ekipą.',
   path: '/register',
 })
 

@@ -822,11 +822,12 @@ export const PROCESSORS: readonly Processor[] = [
     name: 'Cloudflare Turnstile (weryfikacja „nie jestem botem”)',
     role: 'Sprawdza, czy formularz wysyła człowiek.',
     data: 'Adres IP i sygnały przeglądarki potrzebne do weryfikacji. Działa w osobnej ramce Cloudflare; my nie zapisujemy dla niego żadnego pliku cookie.',
-    when: 'Tylko w formularzu kontaktowym wysyłanym bez konta (i przy klasycznej rejestracji, jeśli administrator ją włączy).',
+    when: 'Tylko przy zakładaniu konta z hasłem i w formularzu kontaktowym wysyłanym bez konta.',
     policy: { href: 'https://www.cloudflare.com/turnstile-privacy-policy/', label: 'polityka prywatności Turnstile' },
     evidence: [
       { file: 'lib/turnstile.ts', includes: 'challenges.cloudflare.com/turnstile' },
       { file: 'app/(app)/contact/ContactForm.tsx', includes: '@marsidev/react-turnstile' },
+      { file: 'app/(auth)/_components/SignUp.tsx', includes: '@marsidev/react-turnstile' },
     ],
   },
   {

@@ -19,10 +19,10 @@ interface Wrong {
 const PAPER_MS = 320
 
 /**
- * An account made with a nick and a password, before the school login. They work for good; no new ones are made this way.
+ * An account with a password. Its owner is found by the nick or by the e-mail address (lib/loginLookup.ts).
  * `reveal`: it was just unfolded on a phone, where a low screen would leave its button under the edge.
  */
-export function OldAccount({ returnTo, notice, focus, reveal, onForgot }: { returnTo: string; notice?: string; focus: boolean; reveal: boolean; onForgot: () => void }) {
+export function PasswordSignIn({ returnTo, notice, focus, reveal, onForgot }: { returnTo: string; notice?: string; focus: boolean; reveal: boolean; onForgot: () => void }) {
   const [wrong, setWrong] = useState<Wrong>({})
   const [state, setState] = useState<'' | 'busy' | 'in'>('')
   const form = useRef<HTMLFormElement>(null)
@@ -49,11 +49,11 @@ export function OldAccount({ returnTo, notice, focus, reveal, onForgot }: { retu
     const data = new FormData(e.currentTarget)
     const username = String(data.get('username') ?? '').trim()
     const password = String(data.get('password') ?? '')
-    if (!username) return fail({ nick: 'Wpisz nick z gry.' }, 'username')
+    if (!username) return fail({ nick: 'Wpisz nick albo e-mail.' }, 'username')
     if (!password) return fail({ password: 'Wpisz hasło do tego konta.' }, 'password')
     setWrong({})
     setState('busy')
-    // A wrong nick, a wrong password and too many tries all come back the same: the server does not say which accounts exist.
+    // A wrong name, a wrong password and too many tries all come back the same: the server does not say which accounts exist.
     const result = await signIn('credentials', { username, password, redirect: false }).catch(() => null)
     if (!result) {
       setState('')
@@ -61,7 +61,7 @@ export function OldAccount({ returnTo, notice, focus, reveal, onForgot }: { retu
     }
     if (result.error) {
       setState('')
-      return fail({ both: 'Zły nick albo hasło. Nick to ten z małpą (@), nie nazwa, którą widzą inni.' }, 'password')
+      return fail({ both: 'Złe hasło albo nie ma takiego konta. Nick to ten z małpą (@). Nie pamiętasz? Wpisz e-mail.' }, 'password')
     }
     setState('in')
     sfx.play('good')
@@ -71,7 +71,7 @@ export function OldAccount({ returnTo, notice, focus, reveal, onForgot }: { retu
 
   return (
     <form ref={form} method="post" className="wp11-form" onSubmit={submit} onInput={() => setWrong({})} noValidate>
-      <Field label="Nick" name="username" error={wrong.nick} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="nick z gry" autoFocus={focus} />
+      <Field label="Nick albo e-mail" name="username" error={wrong.nick} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="nick z gry albo e-mail" autoFocus={focus} enterKeyHint="next" />
       <PasswordField label="Hasło" name="password" error={wrong.password} autoComplete="current-password" placeholder="Twoje hasło" />
       {wrong.both && <p className="codemsg bad" role="alert">{wrong.both}</p>}
       {state === 'in' ? <p className="codemsg ok" role="status">Zalogowano. Wchodzisz do gry.</p> : notice && !wrong.both && <p className="codemsg ok" role="status">{notice}</p>}

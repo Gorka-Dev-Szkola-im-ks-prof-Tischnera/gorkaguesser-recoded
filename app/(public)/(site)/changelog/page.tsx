@@ -45,6 +45,15 @@ const CHANGELOG_ENTRIES: Release[] = [
         items: ['Na planie jest drugi budynek: WF z dwoma piętrami. Strzał w złym budynku to zero punktów'],
       },
       {
+        title: 'Konto',
+        tag: 'NOWE',
+        items: [
+          'Konto założysz też bez szkolnego maila: nick, e-mail, hasło i od razu grasz',
+          'Kod z maila możesz wpisać później, masz na to 3 dni',
+          'Na konto z hasłem wejdziesz nickiem albo mailem',
+        ],
+      },
+      {
         title: 'Solo',
         tag: 'ZMIANA',
         items: ['GRAJ najpierw pokazuje ustawienia gry. Zaznacz „Zapamiętaj mój wybór”, a zacznie od razu'],
